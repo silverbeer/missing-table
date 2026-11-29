@@ -15,6 +15,10 @@ no rosters — whose teams cover each placement state:
     m5  day 3  T1 v T2  group_stage, "GA Cup Qualifier · Pathway"
     m6  day 3  T3 v T4  group_stage, "Showcase · Group 1"  (the SB-1873 re-send)
     m7  day 3  T3 v T4  group_stage, "HD · A"  (a division side: plain group stage)
+    m8  day 3  T3 v T4  round_of_16, "GA Cup Qualifier Bracket A"  (SB-1875: same stage as m5)
+    m9  day 3  T3 v T4  round_of_16, "AD · Cup Bracket A"  (SB-1875: the AD Cup)
+    m10 day 3  T3 v T4  placement_final, "HD · Group Play"  (SB-1749 legacy side label)
+    m11 day 3  T3 v T4  group_stage, "Pool A"  (an un-namespaced pool)
 
 The divisions, clubs and teams are created here, so the test owns every count
 it asserts. The cache is bypassed: a live dev backend shares the local Redis.
@@ -154,6 +158,10 @@ def fest():
                     match(DAY_3, t1, t2, "group_stage", "GA Cup Qualifier · Pathway"),
                     match(DAY_3, t3, t4, "group_stage", "Showcase · Group 1"),
                     match(DAY_3, t3, t4, "group_stage", "HD · A"),
+                    match(DAY_3, t3, t4, "round_of_16", "GA Cup Qualifier Bracket A"),
+                    match(DAY_3, t3, t4, "round_of_16", "AD · Cup Bracket A"),
+                    match(DAY_3, t3, t4, "placement_final", "HD · Group Play"),
+                    match(DAY_3, t3, t4, "group_stage", "Pool A"),
                 ]
             )
             .execute()
@@ -209,10 +217,10 @@ def test_either_team_in_the_league(fest):
 
 
 def test_a_team_in_no_league_shows_only_without_a_league(fest):
-    # m2, m4, m6 and m7 are T3 v T4, neither placed anywhere.
-    assert _ids(fest) == _m(fest, 1, 2, 3, 4, 5, 6, 7)
+    # m2, m4 and m6-m11 are T3 v T4, neither placed anywhere.
+    assert _ids(fest) == _m(fest, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
     for league in ("Homegrown", "Academy"):
-        assert not set(_m(fest, 2, 4, 6, 7)) & set(_ids(fest, league=league))
+        assert not set(_m(fest, 2, 4, 6, 7, 8, 9, 10, 11)) & set(_ids(fest, league=league))
 
 
 def test_league_and_day_combine(fest):
@@ -228,10 +236,10 @@ def test_a_conference_of_the_other_league_is_zero(fest):
 def test_team_across_days(fest):
     t3 = fest["teams"][2]
     page = fest["dao"].get_tournament_matches(fest["tid"], team_id=t3, limit=200)
-    assert [m["id"] for m in page["matches"]] == _m(fest, 1, 2, 4, 6, 7)
+    assert [m["id"] for m in page["matches"]] == _m(fest, 1, 2, 4, 6, 7, 8, 9, 10, 11)
     assert {m["match_date"] for m in page["matches"]} == {DAY_1, DAY_2, DAY_3}
     assert _ids(fest, team_id=t3, on_date=DAY_1) == _m(fest, 1, 2)
-    assert _ids(fest, team_id=t3, age_group_id=fest["age"]) == _m(fest, 1, 2, 4, 6, 7)
+    assert _ids(fest, team_id=t3, age_group_id=fest["age"]) == _m(fest, 1, 2, 4, 6, 7, 8, 9, 10, 11)
 
 
 def test_team_and_league_combine(fest):
@@ -253,8 +261,17 @@ def test_team_and_conference_intersect(fest):
 def test_stage_filter(fest):
     # Legacy showcase rounds and the re-sent "Showcase · Group N" are one stage.
     assert _ids(fest, stage="showcase") == _m(fest, 1, 2, 6)
-    assert _ids(fest, stage="ga_cup_qualifier") == _m(fest, 5)
-    assert _ids(fest, stage="group_stage") == _m(fest, 7)
+    # SB-1875: the stage is the competition on every round.
+    assert _ids(fest, stage="ga_cup_qualifier") == _m(fest, 5, 8)
+    assert _ids(fest, stage="ad_cup") == _m(fest, 9)
+    assert _ids(fest, stage="round_of_16") == []
+    # Review: pools of any shape stay in the group stage, a legacy side label
+    # in its round.
+    assert _ids(fest, stage="group_stage") == _m(fest, 7, 11)
+    assert _ids(fest, stage="placement_final") == _m(fest, 10)
+    # A bracket is picked with its round, and agrees with its stage.
+    assert _ids(fest, stage="ga_cup_qualifier", group="GA Cup Qualifier Bracket A", round="round_of_16") == _m(fest, 8)
+    assert _ids(fest, stage="ad_cup", group="GA Cup Qualifier Bracket A", round="round_of_16") == []
     # The stage or= is ANDed with the team or=.
     assert _ids(fest, stage="showcase", team_id=fest["teams"][2]) == _m(fest, 1, 2, 6)
     assert _ids(fest, stage="showcase", league="Homegrown") == _m(fest, 1)
@@ -264,6 +281,8 @@ def test_stage_filter(fest):
     assert stages[_m(fest, 6)[0]] == ("showcase", "Showcase")
     assert stages[_m(fest, 5)[0]] == ("ga_cup_qualifier", "GA Cup Qualifier")
     assert stages[_m(fest, 7)[0]] == ("group_stage", "Group Stage")
+    assert stages[_m(fest, 8)[0]] == ("ga_cup_qualifier", "GA Cup Qualifier")
+    assert stages[_m(fest, 9)[0]] == ("ad_cup", "AD Cup")
     assert stages[_m(fest, 3)[0]] == (None, None)
     # Past the last page the head count uses the same stage filter.
     past = fest["dao"].get_tournament_matches(fest["tid"], stage="showcase", limit=1, offset=50)
@@ -276,9 +295,20 @@ def test_stage_filter(fest):
 def test_stages_and_unstaged_count(fest):
     out = fest["dao"].get_tournament_filters(fest["tid"], age_group_id=fest["age"])
     assert out["stages"] == [
-        {"key": "ga_cup_qualifier", "label": "GA Cup Qualifier", "count": 1},
-        {"key": "group_stage", "label": "Group Stage", "count": 1},
+        {"key": "ga_cup_qualifier", "label": "GA Cup Qualifier", "count": 2},
         {"key": "showcase", "label": "Showcase", "count": 3},
+        {"key": "group_stage", "label": "Group Stage", "count": 2},
+        {"key": "ad_cup", "label": "AD Cup", "count": 1},
+        {"key": "placement_final", "label": "Placement Final", "count": 1},
+    ]
+    # SB-1875: the Group control has every round's groups and brackets.
+    assert [(g["key"], g["stage"], g["label"], g["round"]) for g in out["groups"]] == [
+        ("GA Cup Qualifier · Pathway", "ga_cup_qualifier", "Pathway", "group_stage"),
+        ("HD · A", "group_stage", "A", "group_stage"),
+        ("Showcase · Group 1", "showcase", "Group 1", "group_stage"),
+        ("Pool A", "group_stage", "Pool A", "group_stage"),
+        ("AD · Cup Bracket A", "ad_cup", "Bracket A", "round_of_16"),
+        ("GA Cup Qualifier Bracket A", "ga_cup_qualifier", "Bracket A", "round_of_16"),
     ]
     assert out["unstaged_count"] == 2
     # Each stage count agrees with its own list.

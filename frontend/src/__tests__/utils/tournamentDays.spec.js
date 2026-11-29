@@ -82,11 +82,13 @@ describe('URL query', () => {
       ageGroupId: 3,
       conferenceId: 12,
       group: 'HD · A',
+      groupStage: 'round_of_16',
       league: 'Academy',
       stage: 'showcase',
       teamId: 88,
     };
     const qs = tournamentQueryString(view);
+    expect(qs).toContain('gstage=round_of_16');
     expect(qs.startsWith('?')).toBe(true);
     expect(readTournamentQuery(qs)).toEqual(view);
   });
@@ -102,11 +104,24 @@ describe('URL query', () => {
         ageGroupId: null,
         conferenceId: null,
         group: null,
+        groupStage: null,
         league: null,
         stage: null,
         teamId: null,
       }
     );
+  });
+
+  it('reads gstage only with a group, and only a stage key', () => {
+    // SB-1875: which stage's option of a shared group was picked.
+    expect(readTournamentQuery('?group=A&gstage=final').groupStage).toBe(
+      'final'
+    );
+    expect(readTournamentQuery('?gstage=final').groupStage).toBeNull();
+    expect(
+      readTournamentQuery('?group=A&gstage=Bad%20Key').groupStage
+    ).toBeNull();
+    expect(tournamentQueryString({ groupStage: 'final' })).toBe('');
   });
 });
 
@@ -361,5 +376,49 @@ describe('groups under competition stages (SB-1873)', () => {
     expect(groupDisplayLabel({ key: 'Bracket A' }, 'showcase')).toBe(
       'Bracket A'
     );
+    // SB-1875: a bracket with no namespace is still named by its short label.
+    const bracket = {
+      key: 'GA Cup Qualifier Bracket A',
+      division: null,
+      label: 'Bracket A',
+      stage: 'ga_cup_qualifier',
+    };
+    expect(groupDisplayLabel(bracket, 'ga_cup_qualifier')).toBe('Bracket A');
+    expect(groupDisplayLabel(bracket, null)).toBe('GA Cup Qualifier Bracket A');
+  });
+});
+
+describe('sided groups off the group stage (SB-1875 review)', () => {
+  const ROUND = [
+    {
+      key: 'HD · Bracket A',
+      division: 'HD',
+      label: 'HD · Bracket A',
+      stage: 'round_of_16',
+    },
+    {
+      key: 'AD · Bracket A',
+      division: 'AD',
+      label: 'AD · Bracket A',
+      stage: 'round_of_16',
+    },
+    {
+      key: 'Showcase · Group 1',
+      division: 'Showcase',
+      label: 'Group 1',
+      stage: 'showcase',
+    },
+  ];
+
+  it("a league narrows a side's brackets to its side, keeps a competition's groups", () => {
+    expect(groupsForLeague(ROUND, 'Academy').map(g => g.key)).toEqual([
+      'AD · Bracket A',
+      'Showcase · Group 1',
+    ]);
+  });
+
+  it("a side's bracket keeps its side inside its stage", () => {
+    expect(groupDisplayLabel(ROUND[0], 'round_of_16')).toBe('HD · Bracket A');
+    expect(groupDisplayLabel(ROUND[1], 'round_of_16')).toBe('AD · Bracket A');
   });
 });

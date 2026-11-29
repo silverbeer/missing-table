@@ -152,15 +152,19 @@
           <label for="tournament-group" :class="labelClass">Group</label>
           <select
             id="tournament-group"
-            :value="selectedGroup ?? ''"
+            :value="selectedGroupId"
             :disabled="disabled"
             data-testid="tournament-group-select"
             :class="selectClass"
             @change="onGroupChange"
           >
             <option value="">All groups</option>
-            <option v-for="g in visibleGroups" :key="g.key" :value="g.key">
-              {{ optionLabel(groupDisplayLabel(g, selectedStage), g.matches) }}
+            <option
+              v-for="g in visibleGroups"
+              :key="groupOptionId(g)"
+              :value="optionValue(g)"
+            >
+              {{ optionLabel(groupText(g), g.matches) }}
             </option>
           </select>
         </div>
@@ -240,7 +244,9 @@
 import { computed, nextTick, ref } from 'vue';
 import {
   conferenceDisplayName,
+  findGroupOption,
   groupDisplayLabel,
+  groupOptionId,
   offeredGroupsFor,
 } from '../utils/tournamentDays';
 
@@ -252,6 +258,9 @@ const props = defineProps({
   // null = unknown. Both hide the control.
   groups: { type: Array, default: null },
   selectedGroup: { type: String, default: null },
+  // The stage of the Group option picked, when it was picked here: a stored
+  // group can be an option of two stages (SB-1875).
+  selectedGroupStage: { type: String, default: null },
   // [{ id, name, league, team_count }]. null / [] hide the control.
   conferences: { type: Array, default: null },
   selectedConferenceId: { type: Number, default: null },
@@ -299,6 +308,41 @@ const visibleGroups = computed(() =>
     league: props.selectedLeague,
     stage: selectedStageRow.value,
   })
+);
+const selectedGroupOption = computed(() =>
+  props.selectedGroup
+    ? findGroupOption(
+        props.groups,
+        props.selectedGroup,
+        props.selectedGroupStage ?? props.selectedStage
+      )
+    : null
+);
+// An option's value is its stored group, or — when the same group is an
+// option of two stages — its stage and group (`groupOptionId`), so each is
+// its own choice.
+const sharedKeys = computed(() => {
+  const seen = new Set();
+  const shared = new Set();
+  for (const g of visibleGroups.value || []) {
+    if (seen.has(g.key)) shared.add(g.key);
+    seen.add(g.key);
+  }
+  return shared;
+});
+// A group that is an option of two stages says which stage each one is.
+const stageName = key =>
+  (props.stages || []).find(st => st.key === key)?.label || key;
+const groupText = g => {
+  const text = groupDisplayLabel(g, props.selectedStage);
+  return sharedKeys.value.has(g.key) && g.stage
+    ? `${text} — ${stageName(g.stage)}`
+    : text;
+};
+const optionValue = g =>
+  sharedKeys.value.has(g.key) ? groupOptionId(g) : g.key;
+const selectedGroupId = computed(() =>
+  selectedGroupOption.value ? optionValue(selectedGroupOption.value) : ''
 );
 const hasGroups = computed(
   () => Array.isArray(visibleGroups.value) && visibleGroups.value.length > 0
@@ -409,9 +453,7 @@ const clearableChips = computed(() => {
       key: 'group',
       kind: 'group',
       text: groupDisplayLabel(
-        (props.groups || []).find(g => g.key === props.selectedGroup) ?? {
-          key: props.selectedGroup,
-        },
+        selectedGroupOption.value ?? { key: props.selectedGroup },
         props.selectedStage
       ),
       clear: () => emit('update:group', null),
@@ -442,8 +484,14 @@ const onConferenceChange = event => {
   if (id === null || Number.isFinite(id)) emit('update:conference', id);
 };
 
+// The option a group is sent as carries its round (SB-1875), so the option,
+// not just its key, goes with the change.
 const onGroupChange = event => {
-  emit('update:group', event.target.value || null);
+  const option =
+    (visibleGroups.value || []).find(
+      g => optionValue(g) === event.target.value
+    ) ?? null;
+  emit('update:group', option?.key ?? null, option);
 };
 
 defineExpose({ sheetOpen, openSheet, closeSheet });

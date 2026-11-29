@@ -250,6 +250,7 @@
                   :selected-age-group-id="viewedAgeGroupId"
                   :groups="filterGroups"
                   :selected-group="selectedGroupKey"
+                  :selected-group-stage="selectedGroupStage"
                   :conferences="filterConferences"
                   :selected-conference-id="selectedConferenceId"
                   :unplaced="filterUnplaced"
@@ -592,7 +593,19 @@
               <h3
                 class="text-xs font-semibold text-fg-muted uppercase tracking-wider mb-2"
               >
-                {{ section.title }}
+                <!-- Phones get the short round label (SB-1875); the full
+                     heading stays for screen readers. -->
+                <span
+                  data-testid="tournament-section-title"
+                  :class="section.shortTitle ? 'sr-only sm:not-sr-only' : ''"
+                  >{{ section.title }}</span
+                >
+                <span
+                  v-if="section.shortTitle"
+                  class="sm:hidden"
+                  aria-hidden="true"
+                  >{{ section.shortTitle }}</span
+                >
               </h3>
 
               <div
@@ -879,6 +892,7 @@ import {
 import { canEditMatch } from '../utils/matchPermissions';
 import {
   conferenceDisplayName,
+  findGroupOption,
   formatDayLong,
   groupDisplayLabel,
   groupByTimeSlot,
@@ -896,9 +910,9 @@ import {
 import {
   STAGE_ROUNDS,
   STAGE_ROUND_SECTIONS,
-  buildShowcaseSections,
   buildStageSections,
-  groupStageSections,
+  competitionSections,
+  roundRank,
 } from '../utils/tournamentStages';
 
 // Past this many matches the list is long enough that a team filter earns its
@@ -1431,21 +1445,25 @@ export default {
       return (a.id || 0) - (b.id || 0);
     };
 
-    // Group-stage rows split by the stage the Stage chips call them
-    // (SB-1873): "Group Stage" for groups that name no competition, one
-    // section per competition ("GA Cup Qualifier") otherwise. Showcase groups
-    // are drawn with the Showcase round (stageSections).
-    const groupStageSplit = computed(() =>
-      groupStageSections(filteredMatches.value.slice().sort(byKickoffAsc))
+    // Competition stages (SB-1875) take their matches on every round, each
+    // stage in sections by round and bracket; `rest` is what is left for the
+    // round sections below — the group stage's pools, legacy stage labels,
+    // the knockouts of a tournament whose groups name no competition.
+    const stageSplit = computed(() =>
+      competitionSections(filteredMatches.value.slice().sort(byKickoffAsc))
     );
-    const groupStageMatches = computed(() => groupStageSplit.value.plain);
+    const restMatches = computed(() => stageSplit.value.rest);
+
+    const groupStageMatches = computed(() =>
+      restMatches.value.filter(m => m.tournament_round === 'group_stage')
+    );
 
     // Knockout: round first (R32 → R16 → QF → SF → 3rd → Final), then
     // chronological within the round. This keeps the visual flow of the
     // tournament progression intact while still ordering within each round.
     const knockoutMatches = computed(() => {
       const order = KNOCKOUT_ROUND_ORDER;
-      return filteredMatches.value
+      return restMatches.value
         .filter(m => KNOCKOUT_ROUNDS.has(m.tournament_round))
         .slice()
         .sort((a, b) => {
@@ -1458,38 +1476,24 @@ export default {
 
     // Showcase, placement finals and consolation: one section per stage
     // label within each round (SB-1749).
-    // The Showcase stage also takes the re-sent "Showcase · Group N" rows
-    // (SB-1873), as one section with their group chips.
-    const stageSections = round => {
-      const sorted = filteredMatches.value.slice().sort(byKickoffAsc);
-      const section = STAGE_ROUND_SECTIONS.find(s => s.round === round);
-      if (round === 'showcase') {
-        return buildShowcaseSections(sorted, section).map(
-          ({ groups, ...rest }) => ({
-            ...rest,
-            showRoundChip: false,
-            showGroupChip: groups,
-          })
-        );
-      }
-      return buildStageSections(sorted, section).map(rest => ({
-        ...rest,
+    const stageSections = round =>
+      buildStageSections(
+        restMatches.value,
+        STAGE_ROUND_SECTIONS.find(s => s.round === round)
+      ).map(section => ({
+        ...section,
         showRoundChip: false,
         showGroupChip: false,
       }));
-    };
 
     const untaggedMatches = computed(() =>
-      filteredMatches.value
-        .filter(
-          m =>
-            !m.tournament_round ||
-            (!KNOCKOUT_ROUNDS.has(m.tournament_round) &&
-              !STAGE_ROUNDS.has(m.tournament_round) &&
-              m.tournament_round !== 'group_stage')
-        )
-        .slice()
-        .sort(byKickoffAsc)
+      restMatches.value.filter(
+        m =>
+          !m.tournament_round ||
+          (!KNOCKOUT_ROUNDS.has(m.tournament_round) &&
+            !STAGE_ROUNDS.has(m.tournament_round) &&
+            m.tournament_round !== 'group_stage')
+      )
     );
 
     // ── days, conferences and the address bar (SB-1865) ──
@@ -1530,9 +1534,12 @@ export default {
     // stage, its stored key elsewhere (SB-1873).
     const groupLabel = key =>
       groupDisplayLabel(
-        (tournamentMatches.groups.value || []).find(g => g.key === key) ?? {
+        findGroupOption(
+          tournamentMatches.groups.value,
           key,
-        },
+          tournamentMatches.selectedGroupStage.value ??
+            tournamentMatches.selectedStage.value
+        ) ?? { key },
         tournamentMatches.selectedStage.value
       );
     // The All segment's count: the age's matches on the open day (or in
@@ -1586,6 +1593,20 @@ export default {
     // `/tournaments/<id>?day=&age=&league=&conf=&stage=&group=`, or one
     // team's schedule, `?age=&team=`. Only a large tournament has a
     // server-side view to put there.
+    // The stage of the picked group's option goes in the link only when the
+    // link would not say it otherwise: the group is an option of more than
+    // one stage, and it is not the selected stage's (SB-1875).
+    const linkedGroupStage = () => {
+      const key = tournamentMatches.selectedGroup.value;
+      const stage = tournamentMatches.selectedGroupStage.value;
+      if (!key || !stage || stage === tournamentMatches.selectedStage.value) {
+        return null;
+      }
+      const options = (tournamentMatches.groups.value || []).filter(
+        g => g.key === key
+      );
+      return options.length > 1 ? stage : null;
+    };
     const viewPath = () => {
       if (selectedId.value == null) return null;
       let query = '';
@@ -1600,6 +1621,7 @@ export default {
           ageGroupId: tournamentMatches.selectedAgeGroupId.value,
           conferenceId: tournamentMatches.selectedConferenceId.value,
           group: tournamentMatches.selectedGroup.value,
+          groupStage: linkedGroupStage(),
           league: tournamentMatches.selectedLeague.value,
           stage: tournamentMatches.selectedStage.value,
         });
@@ -1634,7 +1656,8 @@ export default {
     const onAge = id => changeView(() => tournamentMatches.setAgeGroup(id));
     const onConference = id =>
       changeView(() => tournamentMatches.setConference(id));
-    const onGroup = key => changeView(() => tournamentMatches.setGroup(key));
+    const onGroup = (key, option = null) =>
+      changeView(() => tournamentMatches.setGroup(key, option));
     const onLeague = league =>
       changeView(() => tournamentMatches.setLeague(league));
     const onStage = key => changeView(() => tournamentMatches.setStage(key));
@@ -1745,40 +1768,65 @@ export default {
     // The sections, each already sorted, then grouped into days. Empty
     // sections drop out so a tournament with no knockout stage shows no
     // "Knockout Rounds" heading over nothing.
+    //
+    // SB-1875: competition stages sit at the earliest round they play
+    // (`rank`); the round sections keep their own order, each just after the
+    // competitions of the round it starts at, so a tournament with no
+    // competition reads exactly as before.
+    const ROUND_SECTION_RANK = {
+      group: roundRank('group_stage') + 0.5,
+      showcase: roundRank('group_stage') + 0.6,
+      knockout: roundRank('round_of_32') + 0.5,
+      placement_final: roundRank('consolation') + 0.4,
+      consolation: roundRank('consolation') + 0.5,
+      untagged: Infinity,
+    };
+    const ranked = (rank, sections) => sections.map(s => ({ ...s, rank }));
     const listSections = computed(() =>
       [
-        {
-          key: 'group',
-          title: 'Group Stage',
-          matches: groupStageMatches.value,
-          showRoundChip: false,
-          showGroupChip: true,
-        },
-        ...groupStageSplit.value.competitions.map(c => ({
-          key: `competition:${c.key}`,
-          title: c.label || c.key,
-          matches: c.matches,
-          showRoundChip: false,
-          showGroupChip: true,
-        })),
-        ...stageSections('showcase'),
-        {
-          key: 'knockout',
-          title: 'Knockout Rounds',
-          matches: knockoutMatches.value,
-          showRoundChip: true,
-          showGroupChip: true,
-        },
-        ...stageSections('placement_final'),
-        ...stageSections('consolation'),
-        {
-          key: 'untagged',
-          title: 'Matches',
-          matches: untaggedMatches.value,
-          showRoundChip: false,
-          showGroupChip: false,
-        },
+        // A competition played on the showcase round sits with the
+        // Showcase sections, where its rows were drawn before SB-1875.
+        ...stageSplit.value.sections.map(s =>
+          s.rank === roundRank('showcase')
+            ? { ...s, rank: ROUND_SECTION_RANK.showcase }
+            : s
+        ),
+        ...ranked(ROUND_SECTION_RANK.group, [
+          {
+            key: 'group',
+            title: 'Group Stage',
+            matches: groupStageMatches.value,
+            showRoundChip: false,
+            showGroupChip: true,
+          },
+        ]),
+        ...ranked(ROUND_SECTION_RANK.showcase, stageSections('showcase')),
+        ...ranked(ROUND_SECTION_RANK.knockout, [
+          {
+            key: 'knockout',
+            title: 'Knockout Rounds',
+            matches: knockoutMatches.value,
+            showRoundChip: true,
+            showGroupChip: true,
+          },
+        ]),
+        ...ranked(
+          ROUND_SECTION_RANK.placement_final,
+          stageSections('placement_final')
+        ),
+        ...ranked(ROUND_SECTION_RANK.consolation, stageSections('consolation')),
+        ...ranked(ROUND_SECTION_RANK.untagged, [
+          {
+            key: 'untagged',
+            title: 'Matches',
+            matches: untaggedMatches.value,
+            showRoundChip: false,
+            showGroupChip: false,
+          },
+        ]),
       ]
+        // Stable: sections of one rank keep the order they were built in.
+        .sort((a, b) => a.rank - b.rank)
         .filter(section => section.matches.length > 0)
         .map(section => ({
           ...section,
@@ -2135,6 +2183,7 @@ export default {
       filterAgeGroups: tournamentMatches.ageGroups,
       filterGroups: tournamentMatches.groups,
       selectedGroupKey: tournamentMatches.selectedGroup,
+      selectedGroupStage: tournamentMatches.selectedGroupStage,
       filteredTotal: tournamentMatches.total,
       hasMoreMatches: tournamentMatches.hasMore,
       pageLoading: tournamentMatches.pageLoading,

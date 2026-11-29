@@ -74,7 +74,8 @@ const positiveInt = value => {
 
 /**
  * The view a tournament URL's query asks for:
- * `?day=2026-12-02&age=3&league=homegrown&conf=12&stage=showcase&group=HD%20·%20A`,
+ * `?day=2026-12-02&age=3&league=homegrown&conf=12&stage=showcase&group=HD%20·%20A`
+ * (plus `gstage=<stage>` when the group is an option of several stages),
  * or one team's schedule, `?age=3&team=88`. Anything malformed is dropped
  * rather than guessed at, so a hand-edited link still opens.
  */
@@ -83,11 +84,18 @@ export function readTournamentQuery(search) {
   const day = params.get('day');
   const group = params.get('group');
   const stage = params.get('stage');
+  const groupStage = params.get('gstage');
   return {
     day: isDateKey(day) ? day : null,
     ageGroupId: positiveInt(params.get('age')),
     conferenceId: positiveInt(params.get('conf')),
     group: group ? group : null,
+    // The stage of the group's option, when the group is an option of more
+    // than one stage (SB-1875); meaningless without a group.
+    groupStage:
+      group && groupStage && /^[a-z][a-z0-9_]{0,39}$/.test(groupStage)
+        ? groupStage
+        : null,
     league: leagueFromParam(params.get('league')),
     stage: stage ? stage : null,
     teamId: positiveInt(params.get('team')),
@@ -100,6 +108,7 @@ export function tournamentQueryString({
   ageGroupId = null,
   conferenceId = null,
   group = null,
+  groupStage = null,
   league = null,
   stage = null,
   teamId = null,
@@ -111,6 +120,7 @@ export function tournamentQueryString({
   if (conferenceId != null) params.set('conf', conferenceId);
   if (stage) params.set('stage', stage);
   if (group) params.set('group', group);
+  if (group && groupStage) params.set('gstage', groupStage);
   if (teamId != null) params.set('team', teamId);
   const s = params.toString();
   return s ? `?${s}` : '';
@@ -345,6 +355,7 @@ export function groupByTimeSlot(matches = [], timeZone = null) {
 // docs/features/TOURNAMENTS.md "Group format"). A Homegrown conference plays
 // in HD groups and an Academy one in AD groups.
 const LEAGUE_GROUP_DIVISION = { Homegrown: 'HD', Academy: 'AD' };
+const SIDES = new Set(Object.values(LEAGUE_GROUP_DIVISION));
 
 /**
  * The groups worth offering once a conference is chosen: its side's only,
@@ -356,16 +367,17 @@ export function groupsForConference(groups, conference) {
 }
 
 /**
- * The same narrowing for a league on its own (the league toggle). Only the
- * group stage's own groups have a side: a group that says it is in a
- * competition's stage ("Showcase · Group 17", SB-1873) is played by both
- * leagues' teams, so it is always kept.
+ * The same narrowing for a league on its own (the league toggle). A group
+ * has a side when its division is HD or AD — a pool ("HD · A"), a side's
+ * bracket ("HD · Bracket A") or a side's competition ("AD · Cup Bracket A");
+ * a group namespaced by a competition ("Showcase · Group 17", SB-1873) is
+ * played by both leagues' teams, so it is always kept.
  */
 export function groupsForLeague(groups, league) {
   if (!Array.isArray(groups)) return groups;
   const side = LEAGUE_GROUP_DIVISION[league];
   if (!side) return groups;
-  const sided = g => g.stage == null || g.stage === GROUP_STAGE_KEY;
+  const sided = g => SIDES.has(g.division);
   if (!groups.some(g => sided(g) && g.division === side)) return groups;
   return groups.filter(g => !sided(g) || g.division === side);
 }
@@ -422,10 +434,12 @@ export function offeredGroupsFor({
 export const GROUP_STAGE_KEY = 'group_stage';
 
 /**
- * How a group is named in the Group control. Inside its own competition's
- * stage the competition is already said by the stage, so "Showcase · Group 17"
- * is "Group 17"; anywhere else, and for a division side ("HD · A"), it is the
- * stored key.
+ * How a group is named in the Group control. Inside its own stage it is its
+ * short `label`: the competition is already said by the stage, so
+ * "Showcase · Group 17" is "Group 17" and "GA Cup Qualifier Bracket A" is
+ * "Bracket A" (SB-1875), while a side's bracket on a round stage keeps its
+ * side ("HD · Bracket A" is its own label). In the group stage, and with no
+ * stage chosen, it is the stored key, which keeps "HD · A" and "AD · A" apart.
  */
 export function groupDisplayLabel(group, stageKey = null) {
   if (!group) return '';
@@ -433,12 +447,27 @@ export function groupDisplayLabel(group, stageKey = null) {
     stageKey &&
     group.stage === stageKey &&
     stageKey !== GROUP_STAGE_KEY &&
-    group.division &&
     group.label
   ) {
     return group.label;
   }
   return group.key;
+}
+
+/**
+ * One Group option's identity: a stored group can be a group of two stages
+ * ("Final · Group A" on the group stage and on the final), so the stage is
+ * part of it (SB-1875).
+ */
+export const groupOptionId = g => `${g?.stage ?? ''}|${g?.key ?? ''}`;
+
+/**
+ * The option a selected group is, among `groups`: the one of `stage` when
+ * there is one, else the first with that key; null when there is none.
+ */
+export function findGroupOption(groups, key, stage = null) {
+  const options = (groups || []).filter(g => g.key === key);
+  return options.find(g => g.stage === stage) ?? options[0] ?? null;
 }
 
 /**

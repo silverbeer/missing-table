@@ -1001,3 +1001,204 @@ describe('large tournament — groups under a competition stage (SB-1873)', () =
     expect(calls('/matches').map(query).at(-1).group).toBeUndefined();
   });
 });
+
+describe('large tournament — a bracket is sent with its round (SB-1875)', () => {
+  const GROUPS = [
+    {
+      key: 'GA Cup Qualifier · Group A',
+      division: 'GA Cup Qualifier',
+      label: 'Group A',
+      stage: 'ga_cup_qualifier',
+      round: 'group_stage',
+      matches: 3,
+    },
+    {
+      key: 'GA Cup Qualifier Bracket A',
+      division: null,
+      label: 'Bracket A',
+      stage: 'ga_cup_qualifier',
+      round: null, // on the round of 16 and the quarterfinal
+      matches: 2,
+    },
+    {
+      key: 'AD · Cup Bracket A',
+      division: 'AD',
+      label: 'Bracket A',
+      stage: 'ad_cup',
+      round: 'round_of_16',
+      matches: 2,
+    },
+  ];
+
+  async function loaded() {
+    serve({
+      filters: { ...FILTERS_ALL, groups: GROUPS },
+      pages: { '5|': range(1, 10) },
+    });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE);
+    apiRequest.mockClear();
+    return tm;
+  }
+  const last = () => calls('/matches').map(query).at(-1);
+
+  it('a knockout bracket goes with its round', async () => {
+    const tm = await loaded();
+    await tm.setGroup('AD · Cup Bracket A');
+    expect(last()).toMatchObject({
+      group: 'AD · Cup Bracket A',
+      round: 'round_of_16',
+    });
+  });
+
+  it('a group-stage group goes with the group stage', async () => {
+    const tm = await loaded();
+    await tm.setGroup('GA Cup Qualifier · Group A');
+    expect(last().round).toBe('group_stage');
+  });
+
+  it('a bracket on several rounds goes with none', async () => {
+    const tm = await loaded();
+    await tm.setGroup('GA Cup Qualifier Bracket A');
+    expect(last().group).toBe('GA Cup Qualifier Bracket A');
+    expect(last().round).toBeUndefined();
+  });
+
+  it('a group from a link goes with the group stage, then its own round', async () => {
+    // Review finding 6: before the options arrive the group stage's round is
+    // the safe guess; once they say otherwise the page is asked for again.
+    serve({ filters: { ...FILTERS_ALL, groups: GROUPS }, pages: {} });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE, { group: 'AD · Cup Bracket A' });
+    const asked = calls('/matches').map(query);
+    expect(asked[0]).toMatchObject({
+      group: 'AD · Cup Bracket A',
+      round: 'group_stage',
+    });
+    expect(asked.at(-1)).toMatchObject({
+      group: 'AD · Cup Bracket A',
+      round: 'round_of_16',
+    });
+    expect(tm.selectedGroup.value).toBe('AD · Cup Bracket A');
+  });
+
+  it('a group-stage group from a link is asked for once', async () => {
+    serve({ filters: { ...FILTERS_ALL, groups: GROUPS }, pages: {} });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE, { group: 'GA Cup Qualifier · Group A' });
+    expect(calls('/matches')).toHaveLength(1);
+  });
+
+  it('a stage change drops the option picked under another stage', async () => {
+    // Review: the option's stage must not outlive a Stage change.
+    const twice = [
+      {
+        key: 'Final · Group A',
+        division: 'Final',
+        label: 'Group A',
+        stage: 'final_groups',
+        round: 'group_stage',
+        matches: 2,
+      },
+      {
+        key: 'Final · Group A',
+        division: 'Final',
+        label: 'Final · Group A',
+        stage: 'final',
+        round: 'final',
+        matches: 1,
+      },
+    ];
+    serve({
+      filters: {
+        ...FILTERS_ALL,
+        groups: twice,
+        stages: [
+          { key: 'final_groups', label: 'Final', count: 2 },
+          { key: 'final', label: 'Final', count: 1 },
+        ],
+      },
+      pages: { '5|': range(1, 3) },
+    });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE);
+    apiRequest.mockClear();
+    await tm.setGroup('Final · Group A', twice[0]);
+    expect(tm.selectedGroupStage.value).toBe('final_groups');
+    await tm.setStage('final');
+    expect(tm.selectedGroupStage.value).toBeNull();
+    expect(tm.selectedGroup.value).toBe('Final · Group A');
+    expect(last()).toMatchObject({
+      stage: 'final',
+      group: 'Final · Group A',
+      round: 'final',
+    });
+  });
+
+  it('a link names the option of a shared group by its stage', async () => {
+    const twice = [
+      {
+        key: 'HD · Bracket A',
+        division: 'HD',
+        label: 'HD · Bracket A',
+        stage: 'round_of_16',
+        round: 'round_of_16',
+        matches: 4,
+      },
+      {
+        key: 'HD · Bracket A',
+        division: 'HD',
+        label: 'HD · Bracket A',
+        stage: 'quarterfinal',
+        round: 'quarterfinal',
+        matches: 2,
+      },
+    ];
+    serve({ filters: { ...FILTERS_ALL, groups: twice }, pages: {} });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE, {
+      group: 'HD · Bracket A',
+      groupStage: 'quarterfinal',
+    });
+    expect(tm.selectedGroupStage.value).toBe('quarterfinal');
+    expect(calls('/matches').map(query).at(-1)).toMatchObject({
+      group: 'HD · Bracket A',
+      round: 'quarterfinal',
+    });
+  });
+
+  it('two options of one group are told apart by their stage', async () => {
+    const twice = [
+      {
+        key: 'Final · Group A',
+        division: 'Final',
+        label: 'Group A',
+        stage: 'final_groups',
+        round: 'group_stage',
+        matches: 2,
+      },
+      {
+        key: 'Final · Group A',
+        division: 'Final',
+        label: 'Final · Group A',
+        stage: 'final',
+        round: 'final',
+        matches: 1,
+      },
+    ];
+    serve({
+      filters: { ...FILTERS_ALL, groups: twice },
+      pages: { '5|': range(1, 3) },
+    });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE);
+    apiRequest.mockClear();
+    await tm.setGroup('Final · Group A', twice[1]);
+    expect(last()).toMatchObject({ group: 'Final · Group A', round: 'final' });
+    await tm.setGroup('Final · Group A', twice[0]);
+    expect(last()).toMatchObject({
+      group: 'Final · Group A',
+      round: 'group_stage',
+    });
+  });
+});

@@ -14,7 +14,6 @@ from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, dao_cache, invalidates_
 from dao.tournament_filters import (
     DEFAULT_LIMIT,
     TEAM_SEARCH_DEFAULT_LIMIT,
-    StageFilter,
     build_filters_payload,
     build_schedule_facets,
     build_team_index,
@@ -416,8 +415,9 @@ class TournamentDAO(BaseDAO):
         SB-1870: ``league`` keeps the matches where either team is placed in
         any of that league's conferences; with a ``conference_id`` of the other
         league it is an empty page. ``team_id`` keeps that team's matches, home
-        or away. ``stage`` keeps one stage (``match_stage_key``: a round, or
-        for a group-stage match the competition its group names, SB-1873),
+        or away. ``stage`` keeps one stage (``match_stage_of``: the competition
+        a match's group names — on the group stage a namespace, on any other
+        round the stored competition — else its round, SB-1873, SB-1875),
         ``STAGE_NONE`` the matches with no round. Raises on a database error.
         """
         if conference_id is not None:
@@ -428,14 +428,11 @@ class TournamentDAO(BaseDAO):
                     return empty_page(limit, offset)
                 # The conference is one of the league's: its filter is the narrower.
                 league = None
-        # Worked out once per request, and only read from the stored groups
-        # when the stage can come from one (SB-1873).
+        # Worked out once per request, and cached per scope so a cached page
+        # does not cost a read of the scope's groups (SB-1873, SB-1875).
         stage_filter = None
         if stage is not None:
-            rows = []
-            if stage_needs_groups(stage):
-                rows = self._tournament_side_rows(tournament_id, age_group_id, include_test)
-            stage_filter = stage_query_filter(stage, rows)
+            stage_filter = self._stage_filter(tournament_id, age_group_id, include_test, stage)
         filters = {
             "tournament_id": tournament_id,
             "age_group_id": age_group_id,
@@ -467,6 +464,19 @@ class TournamentDAO(BaseDAO):
         )
         return {**empty_page(limit, offset), "total": head.execute().count or 0}
 
+    # The filter's or= string per scope and stage, so every page of it, cached
+    # or not, reuses it. Short like the pages it filters.
+    @dao_cache(
+        "tournaments:stage_filter:{tournament_id}:age{age_group_id}:test{include_test}:stage{stage}",
+        ttl=TOURNAMENT_PAGE_CACHE_TTL,
+    )
+    def _stage_filter(self, tournament_id: int, age_group_id: int | None, include_test: bool, stage: str) -> str:
+        """The ``stage=`` filter (``stage_query_filter``) over the scope's stored groups."""
+        rows = (
+            self._tournament_side_rows(tournament_id, age_group_id, include_test) if stage_needs_groups(stage) else []
+        )
+        return stage_query_filter(stage, rows).either
+
     def _filter_tournament_matches(
         self,
         query,
@@ -479,7 +489,7 @@ class TournamentDAO(BaseDAO):
         on_date: str | None = None,
         conference_id: int | None = None,
         team_id: int | None = None,
-        stage_filter: StageFilter | None = None,
+        stage_filter: str | None = None,
     ):
         """Apply the paged endpoint's filters, all but ``league``, to a matches query.
 
@@ -510,14 +520,9 @@ class TournamentDAO(BaseDAO):
             query = query.or_(f"home_team_id.eq.{team_id},away_team_id.eq.{team_id}")
         if stage_filter is not None:
             # Built by get_tournament_matches from the same rows and rule the
-            # Stage facet counts with (SB-1873).
-            if stage_filter.round_is_null:
-                query = query.is_("tournament_round", "null")
-            if stage_filter.round is not None:
-                query = query.eq("tournament_round", stage_filter.round)
-            if stage_filter.either is not None:
-                # ANDed with any conference or team or= above, as those are with each other.
-                query = query.or_(stage_filter.either)
+            # Stage facet counts with (SB-1873, SB-1875); ANDed with any
+            # conference or team or= above, as those are with each other.
+            query = query.or_(stage_filter)
         return query
 
     def _league_team_ages(
@@ -556,7 +561,7 @@ class TournamentDAO(BaseDAO):
         conference_id: int | None,
         team_id: int | None,
         stage: str | None,
-        stage_filter: StageFilter | None = None,
+        stage_filter: str | None = None,
     ) -> list[int]:
         """Ids of the matches the filters select with either side in ``league``, in page order.
 
@@ -634,7 +639,7 @@ class TournamentDAO(BaseDAO):
         conference_id: int | None,
         team_id: int | None = None,
         stage: str | None = None,
-        stage_filter: StageFilter | None = None,
+        stage_filter: str | None = None,
     ) -> dict | None:
         """The cached page, for canonical requests only. None when it has no rows.
 
@@ -666,7 +671,7 @@ class TournamentDAO(BaseDAO):
         on_date: str | None = None,
         conference_id: int | None = None,
         team_id: int | None = None,
-        stage_filter: StageFilter | None = None,
+        stage_filter: str | None = None,
     ) -> dict | None:
         """One page from the database. None when there are no rows on it.
 
@@ -721,9 +726,12 @@ class TournamentDAO(BaseDAO):
     ) -> dict:
         """Age groups and groups a tournament can be filtered by, with match counts.
 
-        ``groups`` are the group-stage groups of ``age_group_id`` (of every age
-        group when it is None); ``[]`` means there are none. ``on_date`` adds
-        each age group's count for that day.
+        ``groups`` are the groups, pools and brackets inside each stage of
+        ``age_group_id`` (of every age group when it is None), on every round
+        (SB-1875, ``build_stage_group_options``, from the same match rows as
+        ``stages``); when those rows could not be read, the SQL function's
+        group-stage groups stand. ``[]`` means there are none. ``on_date``
+        adds each age group's count for that day.
 
         ``days``, ``conferences``, ``unplaced``, ``leagues``, ``stages``,
         ``unstaged_count`` and ``today`` (SB-1753, SB-1865, SB-1870) are added
@@ -746,12 +754,16 @@ class TournamentDAO(BaseDAO):
             payload = unavailable_filters_payload(self.get_tournament_age_groups(tournament_id))
         else:
             payload = build_filters_payload(rows, on_date=on_date)
-        return {
+        out = {
             **payload,
             **self._schedule_facets(
                 tournament_id, age_group_id=age_group_id, include_test=include_test, on_date=on_date
             ),
         }
+        if not payload["facets_available"]:
+            # Unavailable means no counts: the groups stay unknown with them.
+            out["groups"] = None
+        return out
 
     def _schedule_facets(
         self,

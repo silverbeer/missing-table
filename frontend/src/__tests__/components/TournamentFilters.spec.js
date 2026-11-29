@@ -81,7 +81,11 @@ describe('TournamentFilters — Group', () => {
     const w = mountWith({ groups: GROUPS, selectedGroup: null });
     await groupSelect(w).setValue('HD · A');
     await groupSelect(w).setValue('');
-    expect(w.emitted('update:group')).toEqual([['HD · A'], [null]]);
+    // The option goes with its key: it carries the round (SB-1875).
+    expect(w.emitted('update:group')).toEqual([
+      ['HD · A', GROUPS[1]],
+      [null, null],
+    ]);
   });
 
   it('reflects the selected group', () => {
@@ -528,5 +532,59 @@ describe('TournamentFilters — groups under a competition stage (SB-1873)', () 
     );
     expect(chip.text()).toContain('Group 10');
     expect(chip.text()).not.toContain('Showcase ·');
+  });
+});
+
+describe('TournamentFilters — one group, two stages (SB-1875 review)', () => {
+  const TWICE = [
+    {
+      key: 'Final · Group A',
+      division: 'Final',
+      label: 'Group A',
+      stage: 'final_groups',
+      round: 'group_stage',
+      matches: 2,
+    },
+    {
+      key: 'Final · Group A',
+      division: 'Final',
+      label: 'Final · Group A',
+      stage: 'final',
+      round: 'final',
+      matches: 1,
+    },
+  ];
+
+  it('lists each as its own choice and emits the one picked', async () => {
+    const w = mountWith({ groups: TWICE });
+    const values = groupSelect(w)
+      .findAll('option')
+      .map(o => o.attributes('value'));
+    expect(values).toEqual([
+      '',
+      'final_groups|Final · Group A',
+      'final|Final · Group A',
+    ]);
+    // The text says which stage each one is.
+    expect(
+      groupSelect(w)
+        .findAll('option')
+        .map(o => o.text())
+    ).toEqual([
+      'All groups',
+      'Final · Group A — final_groups (2)',
+      'Final · Group A — final (1)',
+    ]);
+    await groupSelect(w).setValue('final|Final · Group A');
+    expect(w.emitted('update:group')).toEqual([['Final · Group A', TWICE[1]]]);
+  });
+
+  it('reflects the option of the picked stage', () => {
+    const w = mountWith({
+      groups: TWICE,
+      selectedGroup: 'Final · Group A',
+      selectedGroupStage: 'final',
+    });
+    expect(groupSelect(w).element.value).toBe('final|Final · Group A');
   });
 });
