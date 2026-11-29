@@ -3,6 +3,7 @@ Invite Service for Missing Table
 Handles invite code generation, validation, and management
 """
 
+import hashlib
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -11,6 +12,19 @@ from dao.base_dao import clear_cache
 from supabase import Client
 
 logger = logging.getLogger(__name__)
+
+
+def invite_code_ref(code: str | None) -> str:
+    """A log-safe reference to an invite code: a sha256 prefix, never the code (SB-1768).
+
+    A code is a bearer credential for signing up and reveals the invite's team,
+    club and player, so the raw value must not reach the logs. The same code
+    always maps to the same ref, so log lines about one invite still correlate.
+    """
+    if not code:
+        return "none"
+    # surrogatepass: a lone surrogate (a JSON "\ud800" escape) must not raise here.
+    return hashlib.sha256(code.encode("utf-8", "surrogatepass")).hexdigest()[:8]
 
 
 class InviteService:
@@ -238,7 +252,7 @@ class InviteService:
 
             invitation = response.data[0]
 
-            log_msg = f"Created {invite_type} invitation: {invite_code}"
+            log_msg = f"Created {invite_type} invitation: {invite_code_ref(invite_code)}"
             if player_id:
                 log_msg += f" linked to player {player_id}"
             elif jersey_number:
@@ -452,7 +466,7 @@ class InviteService:
             Invitation details if valid, None otherwise
         """
         try:
-            logger.info(f"Validating invite code: {code}")
+            logger.info(f"Validating invite code: {invite_code_ref(code)}")
 
             # Get invitation by code with related data including player roster entry
             response = (
@@ -465,7 +479,7 @@ class InviteService:
             )
 
             if not response.data or len(response.data) == 0:
-                logger.warning(f"Invite code {code} not found in database")
+                logger.warning(f"Invite code {invite_code_ref(code)} not found in database")
                 return None
 
             invitation = response.data[0]
@@ -473,7 +487,7 @@ class InviteService:
 
             # Check if already used
             if invitation["status"] != "pending":
-                logger.warning(f"Invite code {code} has status '{invitation['status']}' (not pending)")
+                logger.warning(f"Invite code {invite_code_ref(code)} has status '{invitation['status']}' (not pending)")
                 return None
 
             # Check if expired
@@ -486,12 +500,15 @@ class InviteService:
             current_time = datetime.now(UTC)
 
             is_expired = expires_at < current_time
-            logger.info(f"Invite code {code}: expires_at={expires_at}, current={current_time}, is_expired={is_expired}")
+            logger.info(
+                f"Invite code {invite_code_ref(code)}: expires_at={expires_at}, "
+                f"current={current_time}, is_expired={is_expired}"
+            )
 
             if expires_at < current_time:
                 # Update status to expired
                 self.supabase.table("invitations").update({"status": "expired"}).eq("id", invitation["id"]).execute()
-                logger.warning(f"Invite code {code} expired at {expires_at}")
+                logger.warning(f"Invite code {invite_code_ref(code)} expired at {expires_at}")
                 return None
 
             # Build player info if linked to roster
@@ -505,7 +522,7 @@ class InviteService:
                     "last_name": player.get("last_name"),
                 }
 
-            logger.info(f"Invite code {code} is valid!")
+            logger.info(f"Invite code {invite_code_ref(code)} is valid!")
             result = {
                 "valid": True,
                 "id": invitation["id"],
@@ -534,7 +551,7 @@ class InviteService:
             return result
 
         except Exception as e:
-            logger.error(f"Error validating invite code {code}: {e}", exc_info=True)
+            logger.error(f"Error validating invite code {invite_code_ref(code)}: {e}", exc_info=True)
             return None
 
     def check_claimable(self, invitation: dict) -> tuple[bool, str | None]:
@@ -624,7 +641,7 @@ class InviteService:
             )
 
             if response.data:
-                logger.info(f"Invitation {code} redeemed by user {user_id}")
+                logger.info(f"Invitation {invite_code_ref(code)} redeemed by user {user_id}")
 
                 # Create team_manager_assignments entry for team_manager invites
                 # This enables the team manager to create player/fan invites for their team
@@ -673,7 +690,7 @@ class InviteService:
                             # an admin can reconcile.
                             logger.error(
                                 f"ROSTER CLAIM FAILED after signup: user {user_id}, "
-                                f"invite {code}, jersey #{jersey}, "
+                                f"invite {invite_code_ref(code)}, jersey #{jersey}, "
                                 f"team {invitation.get('team_id')} - manual link needed"
                             )
                     else:
@@ -684,7 +701,7 @@ class InviteService:
             return False
 
         except Exception as e:
-            logger.error(f"Error redeeming invitation {code}: {e}")
+            logger.error(f"Error redeeming invitation {invite_code_ref(code)}: {e}")
             return False
 
     def _get_team_club_id(self, team_id: int) -> int | None:

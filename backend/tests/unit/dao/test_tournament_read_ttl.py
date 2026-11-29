@@ -178,6 +178,12 @@ class TestScoreBearingReadsUseTheShortTtl:
 
         stored.assert_called_once_with(f"mt:dao:tournaments:by_id:{TOURNAMENT_ID}:testFalse", result, 60)
 
+    def test_the_visibility_lookup_is_stored_for_sixty_seconds(self, tournaments, stored):
+        # Same TTL as the index it mirrors, so by-id and the list agree (SB-1768).
+        result = tournaments.get_tournament_visibility(TOURNAMENT_ID)
+
+        stored.assert_called_once_with(f"mt:dao:tournaments:visibility:{TOURNAMENT_ID}", result, 60)
+
     def test_age_groups_keep_the_default_they_do_not_depend_on_matches(self, tournaments, stored):
         result = tournaments.get_tournament_age_groups(TOURNAMENT_ID)
 

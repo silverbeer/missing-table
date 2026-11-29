@@ -32,7 +32,6 @@ from auth import (
     AuthManager,
     can_manage_match,
     fan_age_group_for_invite,
-    get_current_user_optional,
     get_current_user_required,
     require_admin,
     require_admin_or_service_account,
@@ -106,6 +105,7 @@ from notifications.score_change import final_alert_blocker, is_new_final_score
 from notifications.tasks import notify_event_task
 from services import EmailService, InviteService
 from services.content_filter import contains_objectionable_language
+from services.invite_service import invite_code_ref
 
 # Legacy flag kept for backwards compatibility so existing envs keep working.
 DISABLE_SECURITY = os.getenv("DISABLE_SECURITY", "false").lower() == "true"
@@ -136,7 +136,7 @@ from dao.qop_rankings_dao import QoPRankingsDAO
 from dao.roster_dao import RosterDAO
 from dao.season_dao import SeasonDAO
 from dao.team_dao import TeamDAO
-from dao.tournament_dao import VALID_ROUNDS, TournamentDAO
+from dao.tournament_dao import VALID_ROUNDS, TournamentDAO, tournament_visible
 
 
 # Load environment variables with environment-specific support
@@ -189,7 +189,24 @@ async def _lifespan(_app: FastAPI):
         yield
 
 
-app = FastAPI(title="Enhanced Sports League API", version="2.0.0", lifespan=_lifespan)
+def api_docs_urls(environment: str) -> dict[str, str | None]:
+    """Where FastAPI serves its docs and schema; nowhere in production (SB-1768).
+
+    MT is invite-only, and the schema maps every route. Tooling reads it in
+    process (`app.openapi()`, `app.routes`) or from a local server, so turning
+    the endpoints off in prod costs nothing.
+    """
+    if environment == "production":
+        return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    return {"docs_url": "/docs", "redoc_url": "/redoc", "openapi_url": "/openapi.json"}
+
+
+app = FastAPI(
+    title="Enhanced Sports League API",
+    version="2.0.0",
+    lifespan=_lifespan,
+    **api_docs_urls(os.getenv("ENVIRONMENT", "development")),
+)
 
 # Setup Prometheus metrics - exposes /metrics endpoint for Grafana
 from metrics_config import setup_metrics
@@ -573,7 +590,7 @@ async def signup(request: Request, user_data: UserSignup):
             raise HTTPException(status_code=400, detail=f"Username '{user_data.username}' is already taken")
 
         if invite_info:
-            logger.info(f"Valid invite code for {invite_info['invite_type']}: {user_data.invite_code}")
+            logger.info(f"Valid invite code for {invite_info['invite_type']}: {invite_code_ref(user_data.invite_code)}")
 
         # Convert username to internal email for Supabase Auth
         internal_email = username_to_internal_email(user_data.username)
@@ -2740,7 +2757,7 @@ def divisions_worth_offering(divisions: list[dict], counts: dict[int, dict]) -> 
 
 @app.get("/api/divisions/available")
 async def get_available_divisions(
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
     season_id: int | None = Query(None, description="Season the viewer is looking at"),
     age_group_id: int | None = Query(None, description="Age group the viewer is looking at"),
     league_id: int = Query(..., description="League whose divisions to offer"),
@@ -5631,12 +5648,12 @@ async def delete_season(season_id: int, current_user: dict[str, Any] = Depends(r
 # Leagues CRUD
 @app.get("/api/leagues")
 async def get_leagues(
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
-    """Get all leagues (public access).
+    """Get all leagues (logged-in, SB-1768).
 
-    Test leagues (SB-85) are hidden from anonymous + real users; admins and
-    test users see them.
+    Test leagues (SB-85) are hidden from real users; admins and test users
+    see them.
     """
     try:
         include_test = viewer_sees_test_content(current_user)
@@ -5680,7 +5697,7 @@ def in_display_order(leagues: list[dict]) -> list[dict]:
 
 @app.get("/api/leagues/available")
 async def get_available_leagues(
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
     season_id: int | None = Query(None, description="Season the viewer is looking at"),
 ):
     """Leagues worth offering in a filter for this season (SB-851).
@@ -5716,18 +5733,29 @@ async def get_available_leagues(
 
 
 @app.get("/api/leagues/{league_id}")
-async def get_league(league_id: int):
-    """Get league by ID (public access)."""
+async def get_league(
+    league_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Get league by ID (logged-in, SB-1768).
+
+    A test league (SB-85) is 404 to viewers who cannot see test content, as
+    it is absent from their `/api/leagues`.
+    """
+    # An id outside Postgres int4 is unknown, not a database error.
+    if league_id < 1 or league_id > tournament_filters._MAX_ID:
+        raise HTTPException(status_code=404, detail="League not found")
     try:
         league = league_dao.get_league_by_id(league_id)
-        if not league:
+        if not league or (league.get("is_test") and not viewer_sees_test_content(current_user)):
             raise HTTPException(status_code=404, detail="League not found")
         return league
     except HTTPException:
         raise
     except Exception as e:
+        # The DAO raises on a database error; keep its text out of the response.
         logger.error(f"Error fetching league {league_id}: {e!s}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        raise HTTPException(status_code=500, detail="Could not load league") from e
 
 
 @app.post("/api/leagues")
@@ -7088,16 +7116,16 @@ async def delete_roster_entry(
 async def get_player_stats(
     player_id: int,
     season_id: int = Query(..., description="Season ID for stats"),
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """
     Get aggregated stats for a roster player in a season.
 
     Returns games_played, games_started, total_minutes, total_goals.
-    Public endpoint - stats are visible to everyone.
+    Logged-in only (SB-1768): MT is invite-only.
 
-    The viewer is resolved optionally (SB-591): anonymous and real users get
-    totals excluding test matches, admins and test users get everything.
+    Real users get totals excluding test matches (SB-591), admins and test
+    users get everything.
     """
     try:
         # Verify player exists
@@ -7141,16 +7169,15 @@ async def get_team_stats(
         None, description="Restrict to a competition; repeat to combine; omit for all"
     ),
     age_group_id: int | None = Query(None, description="Restrict to players in one age group; omit for all"),
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """
     Get aggregated stats for all players on a team in a season.
 
     Returns list of players with their stats, sorted by goals (descending).
-    Public endpoint - stats are visible to everyone.
+    Logged-in only (SB-1768): it names players, and MT is invite-only.
 
-    The viewer is resolved optionally (SB-591) so test matches never inflate a
-    real player's totals for anonymous or real users.
+    Test matches never inflate a real player's totals for real users (SB-591).
 
     match_type_id narrows to a competition (SB-433) — a squad leaderboard that
     silently mixes friendlies into league totals is not comparable with the
@@ -9190,15 +9217,35 @@ class TournamentMatchUpdate(BaseModel):
     away_team_id: int | None = None
 
 
+def _visible_tournament_or_404(tournament_id: int, current_user: dict[str, Any]) -> dict:
+    """The tournament's `{id, is_active, is_test}`, or 404 if this viewer may not open it (SB-1768).
+
+    Unknown, inactive and test tournaments read the same — "Tournament not
+    found" — so the detail routes reveal nothing the index does not list.
+    Only admins open inactive ones (the admin panel edits drafts by id).
+    An id outside Postgres int4 is unknown, not a database error.
+    """
+    if tournament_id < 1 or tournament_id > tournament_filters._MAX_ID:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    tournament = tournament_dao.get_tournament_visibility(tournament_id)
+    if not tournament_visible(
+        tournament,
+        viewer_sees_test_content(current_user),
+        is_admin=current_user.get("role") == "admin",
+    ):
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    return tournament
+
+
 @app.get("/api/tournaments")
 async def get_tournaments(
     season_id: int | None = None,
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
-    """List all active tournaments (public), optionally filtered by season.
+    """List all active tournaments (logged-in, SB-1768), optionally filtered by season.
 
-    Test tournaments (SB-85) are hidden from anonymous + real users; admins and
-    test users see them.
+    Test tournaments (SB-85) are hidden from real users; admins and test users
+    see them.
     """
     try:
         include_test = viewer_sees_test_content(current_user)
@@ -9210,24 +9257,27 @@ async def get_tournaments(
 @app.get("/api/tournaments/{tournament_id}")
 async def get_tournament(
     tournament_id: int,
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
-    """Get tournament detail with matches (public).
+    """Get tournament detail with matches (logged-in, SB-1768).
 
-    The viewer is resolved optionally (SB-591): the tournament's match list is
-    filtered to real fixtures unless the caller is an admin or test user.
+    The tournament's match list is filtered to real fixtures unless the caller
+    is an admin or test user (SB-591). An inactive or test tournament is 404
+    to everyone else.
     """
     try:
-        tournament = tournament_dao.get_tournament_by_id(
-            tournament_id, include_test=viewer_sees_test_content(current_user)
-        )
+        include_test = viewer_sees_test_content(current_user)
+        _visible_tournament_or_404(tournament_id, current_user)
+        tournament = tournament_dao.get_tournament_by_id(tournament_id, include_test=include_test)
         if not tournament:
             raise HTTPException(status_code=404, detail="Tournament not found")
         return tournament
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        # The visibility lookup raises on a database error; keep its text out of the response.
+        logger.exception("Error loading tournament", tournament_id=tournament_id)
+        raise HTTPException(status_code=500, detail="Could not load tournament") from e
 
 
 @app.get("/api/tournaments/{tournament_id}/matches")
@@ -9238,20 +9288,21 @@ async def get_tournament_matches(
     round: str | None = Query(None, description="Only this round key, e.g. 'group_stage'"),
     limit: int = Query(tournament_filters.DEFAULT_LIMIT, description="Page size (max 500)"),
     offset: int = Query(0, description="Matches to skip"),
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
-    """One page of a tournament's matches, filtered server-side (public, SB-1749).
+    """One page of a tournament's matches, filtered server-side (logged-in, SB-1749).
 
     Returns ``{matches, total, limit, offset}``; ``total`` is exact at any
     size. A filter value that cannot match (an age group that is not an id, an
     unknown round) is 200 with no matches, never the unfiltered list. An
-    unknown tournament is 404; a tournament with no matches is 200 and empty.
+    unknown tournament is 404, as is an inactive or test one for a viewer who
+    cannot see it (SB-1768); a tournament with no matches is 200 and empty.
     """
     try:
         limit = tournament_filters.clamp_limit(limit)
         offset = tournament_filters.clamp_offset(offset)
-        if tournament_dao.get_tournament_age_groups(tournament_id) is None:
-            raise HTTPException(status_code=404, detail="Tournament not found")
+        include_test = viewer_sees_test_content(current_user)
+        _visible_tournament_or_404(tournament_id, current_user)
         filters = tournament_filters.resolve_match_filters(age_group_id, group, round, VALID_ROUNDS)
         if not filters.satisfiable:
             return tournament_filters.empty_page(limit, offset)
@@ -9262,7 +9313,7 @@ async def get_tournament_matches(
             round=filters.round,
             limit=limit,
             offset=offset,
-            include_test=viewer_sees_test_content(current_user),
+            include_test=include_test,
         )
     except HTTPException:
         raise
@@ -9276,24 +9327,25 @@ async def get_tournament_filters(
     tournament_id: int,
     age_group_id: str | None = Query(None, description="List the groups of this age group"),
     on_date: str | None = Query(None, description="Also count each age group's matches on this day (YYYY-MM-DD)"),
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
-    """What a tournament's matches can be filtered by, with match counts (public, SB-1749).
+    """What a tournament's matches can be filtered by, with match counts (logged-in, SB-1749).
 
     Returns ``{facets_available, age_groups: [{id, name, matches,
     matches_on_date}], groups: [{key, division, label, matches}] | null}``.
     ``groups: []`` means the age group has no groups; ``null`` — and a null
     ``matches`` — means the counts could not be computed, which is not zero.
-    An unknown tournament is 404.
+    An unknown tournament is 404, as is an inactive or test one for a viewer
+    who cannot see it (SB-1768).
     """
     try:
-        if tournament_dao.get_tournament_age_groups(tournament_id) is None:
-            raise HTTPException(status_code=404, detail="Tournament not found")
+        include_test = viewer_sees_test_content(current_user)
+        _visible_tournament_or_404(tournament_id, current_user)
         age_id, age_ok = tournament_filters.parse_age_group_id(age_group_id)
         payload = tournament_dao.get_tournament_filters(
             tournament_id,
             age_group_id=age_id,
-            include_test=viewer_sees_test_content(current_user),
+            include_test=include_test,
             on_date=tournament_filters.parse_on_date(on_date),
         )
         if not age_ok and payload["groups"] is not None:
@@ -9620,6 +9672,7 @@ async def get_qop_rankings(
         description="Optional snapshot ID — omit to get the latest snapshot. "
         "Response includes prev_snapshot_id/next_snapshot_id for navigation.",
     ),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """Get QoP rankings for a division/age_group with week-over-week deltas.
 
@@ -9698,9 +9751,13 @@ async def get_match_of_the_week(
     week_start: str | None = None,
     age_group_id: int | None = None,
     pool: str | None = None,
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
 ):
     """The featured matches for a week (SB-1010, SB-1638).
+
+    TEMPORARY exception to the invite-only rule (SB-1768 → SB-1863): the
+    sb-agents MOTW readers (motw-agent, sb-support) call this with no token.
+    Until they send one, it stays anonymous and real-only (no test picks for
+    anyone). SB-1863 moves it to get_current_user_required.
 
     `week_start` is any date in the week of interest; it is snapped to that
     week's Monday, so the Matches tab can pass the Monday it is already
@@ -9719,8 +9776,7 @@ async def get_match_of_the_week(
     pool = _motw_pool(pool)
     try:
         target = week_start_for(week_start) if week_start else week_start_for(datetime.now(UTC).date())
-        include_test = viewer_sees_test_content(current_user)
-        picks = motw_dao.list_for_week(target, include_test=include_test)
+        picks = motw_dao.list_for_week(target, include_test=False)
         if age_group_id is None and pool is None:
             motw = picks[0] if picks else None
         else:
@@ -10099,7 +10155,7 @@ async def get_tournament_match_of_the_day(
     tournament_id: int,
     date: str | None = None,
     age_group_id: int | None = None,
-    current_user: dict[str, Any] | None = Depends(get_current_user_optional),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """Match of the Day for a tournament (SB-1559), one per age group (SB-1750).
 
@@ -10112,8 +10168,18 @@ async def get_tournament_match_of_the_day(
     Without `date`: every pick in the tournament as `picks` (narrowed to
     `age_group_id` when given), so the page can choose "today" in the viewer's
     timezone rather than the server guessing which day it is at the venue.
+
+    An unknown tournament is 404, as is an inactive or test one for a viewer
+    who cannot see it (SB-1768).
     """
     include_test = viewer_sees_test_content(current_user)
+    try:
+        _visible_tournament_or_404(tournament_id, current_user)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error reading match of the day: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Could not read match of the day") from e
     if date:
         day = _iso_date(date, "date")
         try:

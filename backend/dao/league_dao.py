@@ -43,13 +43,13 @@ class LeagueDAO(BaseDAO):
 
     @dao_cache("leagues:by_id:{league_id}")
     def get_league_by_id(self, league_id: int) -> dict | None:
-        """Get league by ID."""
-        try:
-            response = self.client.table("leagues").select("*").eq("id", league_id).execute()
-            return response.data[0] if response.data else None
-        except Exception:
-            logger.exception("Error querying league", league_id=league_id)
-            return None
+        """Get league by ID, or None when there is no such league.
+
+        A database error is raised, not turned into None: "the lookup failed"
+        must not read as "not found".
+        """
+        response = self.client.table("leagues").select("*").eq("id", league_id).limit(1).execute()
+        return response.data[0] if response.data else None
 
     # === League CRUD Methods ===
 

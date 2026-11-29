@@ -18,6 +18,7 @@ propagates - BaseHTTPMiddleware unbinds them before either (SB-1283).
 """
 
 import logging
+import re
 import time
 import uuid
 from contextvars import ContextVar
@@ -25,6 +26,8 @@ from contextvars import ContextVar
 import structlog
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from services.invite_service import invite_code_ref
 
 access_logger = structlog.get_logger("access")
 
@@ -65,6 +68,24 @@ def get_session_id() -> str | None:
 def get_request_id() -> str | None:
     """Get current request ID from context."""
     return _request_id.get()
+
+
+# The one public route whose path carries a credential: an invite code is a
+# bearer token for signing up, so it never reaches the access log (SB-1768).
+_INVITE_CODE_IN_PATH = re.compile(r"(/api/invites/validate/)([^/]+)")
+
+
+def loggable_path(scope: Scope) -> str:
+    """The path to write to the access log.
+
+    The matched route's template (`/api/invites/validate/{invite_code}`) when
+    there is one, so no path parameter is logged. An unmatched request falls
+    back to the raw path, with any invite code replaced by its log-safe ref.
+    """
+    route_path = getattr(scope.get("route"), "path", None)
+    if isinstance(route_path, str):
+        return route_path
+    return _INVITE_CODE_IN_PATH.sub(lambda m: m.group(1) + invite_code_ref(m.group(2)), scope["path"])
 
 
 def access_log_level(status: int, path: str = "") -> int:
@@ -131,7 +152,7 @@ class TraceMiddleware:
                 access_log_level(final_status, scope["path"]),
                 "http_request",
                 method=scope["method"],
-                path=scope["path"],
+                path=loggable_path(scope),
                 status=final_status,
                 duration_ms=round((time.perf_counter() - started) * 1000, 1),
                 client_ip=client[0] if client else None,

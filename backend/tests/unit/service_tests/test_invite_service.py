@@ -460,3 +460,35 @@ class TestExpireOldInvitations:
         result = service.expire_old_invitations()
 
         assert result == 3
+
+
+@pytest.mark.unit
+class TestInviteCodesStayOutOfLogs:
+    """SB-1768: an invite code is a sign-up credential, so logs carry a ref, never the code."""
+
+    def test_ref_is_a_stable_short_hash(self):
+        from backend.services.invite_service import invite_code_ref
+
+        assert invite_code_ref("SECRETCODE12") == invite_code_ref("SECRETCODE12")
+        assert len(invite_code_ref("SECRETCODE12")) == 8
+        assert "SECRET" not in invite_code_ref("SECRETCODE12")
+        assert invite_code_ref(None) == "none"
+
+    @pytest.mark.parametrize(
+        "rows",
+        [
+            [],
+            [{"id": 1, "invite_code": "SECRETCODE12", "status": "used",
+              "expires_at": (datetime.now(UTC) + timedelta(days=1)).isoformat()}],
+        ],
+        ids=["not-found", "used"],
+    )
+    def test_validate_never_logs_the_code(self, caplog, rows):
+        mock_supabase = MagicMock()
+        mock_supabase.table.return_value.select.return_value.eq.return_value.execute.return_value.data = rows
+
+        with caplog.at_level("DEBUG"):
+            InviteService(mock_supabase).validate_invite_code("SECRETCODE12")
+
+        assert caplog.records, "expected the validation to log something"
+        assert "SECRETCODE12" not in caplog.text

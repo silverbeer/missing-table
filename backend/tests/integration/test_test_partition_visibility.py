@@ -1,13 +1,15 @@
 """Prod test-partition visibility (SB-85, Phase 1).
 
-Verifies the is_test partition on the two public list endpoints:
-  GET /api/tournaments
-  GET /api/leagues
+Verifies the is_test partition on the list endpoints and their by-id reads:
+  GET /api/tournaments, /api/tournaments/{id}
+  GET /api/leagues, /api/leagues/{id}
 
-A test-flagged league / tournament must be hidden from anonymous and real
-(non-test, non-admin) viewers, and visible to test users + admins.
+A test-flagged league / tournament must be hidden from real (non-test,
+non-admin) viewers, and visible to test users + admins. Anonymous callers get
+401 from all of them (SB-1768: MT is invite-only); an inactive or test
+tournament, and a test league, is 404 by id for a real viewer.
 
-The viewer is controlled by overriding get_current_user_optional (the same
+The viewer is controlled by overriding get_current_user_required (the same
 dependency the endpoints depend on) — no real tokens needed. The DB rows are
 real (seeded with is_test) so the DAO's WHERE filter is exercised for real.
 
@@ -24,7 +26,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import app
-from auth import get_current_user_optional
+from auth import get_current_user_required
 from dao.base_dao import clear_cache
 
 pytestmark = [pytest.mark.integration, pytest.mark.backend, pytest.mark.database]
@@ -79,6 +81,10 @@ def world():
         {"name": _unique("ZZ Real Cup"), "start_date": today, "season_id": season_id,
          "is_active": True, "is_test": False}
     ).execute().data[0]
+    inactive_tourney = admin.table("tournaments").insert(
+        {"name": _unique("ZZ Inactive Cup"), "start_date": today, "season_id": season_id,
+         "is_active": False, "is_test": False}
+    ).execute().data[0]
 
     # Raw inserts above bypass the DAO's invalidates_cache, so stale cached
     # lists could hide the just-seeded rows. Bust both.
@@ -90,6 +96,7 @@ def world():
         "real_league": real_league,
         "test_tourney": test_tourney,
         "real_tourney": real_tourney,
+        "inactive_tourney": inactive_tourney,
     }
 
     def _safe(fn):
@@ -100,20 +107,20 @@ def world():
 
     _safe(lambda: admin.table("tournaments").delete().eq("id", test_tourney["id"]).execute())
     _safe(lambda: admin.table("tournaments").delete().eq("id", real_tourney["id"]).execute())
+    _safe(lambda: admin.table("tournaments").delete().eq("id", inactive_tourney["id"]).execute())
     _safe(lambda: admin.table("leagues").delete().eq("id", test_league["id"]).execute())
     _safe(lambda: admin.table("leagues").delete().eq("id", real_league["id"]).execute())
 
 
 # Viewer fixtures injected via dependency override.
-_ANON = None
 _REAL_FAN = {"user_id": "real", "role": "team-fan", "is_test": False}
 _TEST_USER = {"user_id": "tester", "role": "team-fan", "is_test": True}
 _ADMIN = {"user_id": "admin", "role": "admin", "is_test": False}
 
 
 def _as(viewer):
-    """Context: run the TestClient with get_current_user_optional → viewer."""
-    app.dependency_overrides[get_current_user_optional] = lambda: viewer
+    """Context: run the TestClient with get_current_user_required → viewer."""
+    app.dependency_overrides[get_current_user_required] = lambda: viewer
     return TestClient(app)
 
 
@@ -127,13 +134,25 @@ def _ids(rows):
     return {r["id"] for r in rows}
 
 
+class TestAnonymous:
+    @pytest.mark.parametrize("path", ["/api/tournaments", "/api/leagues"])
+    def test_anonymous_is_401(self, world, path):
+        app.dependency_overrides.clear()
+        assert TestClient(app).get(path).status_code == 401
+
+    def test_anonymous_is_401_by_id(self, world):
+        app.dependency_overrides.clear()
+        with TestClient(app) as client:
+            assert client.get(f"/api/tournaments/{world['real_tourney']['id']}").status_code == 401
+            assert client.get(f"/api/leagues/{world['real_league']['id']}").status_code == 401
+
+
 class TestTournamentPartition:
-    def test_anonymous_and_real_users_dont_see_test_tournament(self, world):
-        for viewer in (_ANON, _REAL_FAN):
-            with _as(viewer) as client:
-                ids = _ids(client.get("/api/tournaments").json())
-            assert world["real_tourney"]["id"] in ids
-            assert world["test_tourney"]["id"] not in ids, f"viewer={viewer}"
+    def test_real_users_dont_see_test_tournament(self, world):
+        with _as(_REAL_FAN) as client:
+            ids = _ids(client.get("/api/tournaments").json())
+        assert world["real_tourney"]["id"] in ids
+        assert world["test_tourney"]["id"] not in ids
 
     def test_test_user_and_admin_see_test_tournament(self, world):
         for viewer in (_TEST_USER, _ADMIN):
@@ -142,14 +161,39 @@ class TestTournamentPartition:
             assert world["real_tourney"]["id"] in ids
             assert world["test_tourney"]["id"] in ids, f"viewer={viewer}"
 
+    @pytest.mark.parametrize("key", ["test_tourney", "inactive_tourney"])
+    def test_hidden_tournament_by_id_is_404_for_a_real_user(self, world, key):
+        with _as(_REAL_FAN) as client:
+            resp = client.get(f"/api/tournaments/{world[key]['id']}")
+        assert resp.status_code == 404
+        assert resp.json() == {"detail": "Tournament not found"}
+
+    @pytest.mark.parametrize("key", ["test_tourney", "inactive_tourney"])
+    def test_hidden_tournament_by_id_is_200_for_admin(self, world, key):
+        with _as(_ADMIN) as client:
+            resp = client.get(f"/api/tournaments/{world[key]['id']}")
+        assert resp.status_code == 200
+        assert resp.json()["id"] == world[key]["id"]
+
+    def test_real_tournament_by_id_is_200_for_a_real_user(self, world):
+        with _as(_REAL_FAN) as client:
+            assert client.get(f"/api/tournaments/{world['real_tourney']['id']}").status_code == 200
+
 
 class TestLeaguePartition:
-    def test_anonymous_and_real_users_dont_see_test_league(self, world):
-        for viewer in (_ANON, _REAL_FAN):
-            with _as(viewer) as client:
-                ids = _ids(client.get("/api/leagues").json())
-            assert world["real_league"]["id"] in ids
-            assert world["test_league"]["id"] not in ids, f"viewer={viewer}"
+    def test_real_users_dont_see_test_league(self, world):
+        with _as(_REAL_FAN) as client:
+            ids = _ids(client.get("/api/leagues").json())
+        assert world["real_league"]["id"] in ids
+        assert world["test_league"]["id"] not in ids
+
+    def test_test_league_by_id_is_404_for_a_real_user(self, world):
+        with _as(_REAL_FAN) as client:
+            assert client.get(f"/api/leagues/{world['test_league']['id']}").status_code == 404
+
+    def test_test_league_by_id_is_200_for_admin(self, world):
+        with _as(_ADMIN) as client:
+            assert client.get(f"/api/leagues/{world['test_league']['id']}").status_code == 200
 
     def test_test_user_and_admin_see_test_league(self, world):
         for viewer in (_TEST_USER, _ADMIN):

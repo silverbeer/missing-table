@@ -11,19 +11,21 @@ import pytest
 from fastapi.testclient import TestClient
 
 ADMIN = {"user_id": "admin-1", "username": "admin", "role": "admin"}
+# Reads need a login (SB-1768).
+FAN = {"user_id": "fan-1", "username": "fan", "role": "team-fan", "is_test": False}
 PICK = {"week_start": "2026-11-02", "match": {"id": 4093}, "blurb": None, "reasons": None}
 
 
 @pytest.fixture
 def client():
     import app as app_module
-    from auth import get_current_user_optional, require_admin, require_motw_editor
+    from auth import get_current_user_required, require_admin, require_motw_editor
 
     dao = MagicMock()
     dao.set_for_match.return_value = PICK
     app_module.app.dependency_overrides[require_admin] = lambda: ADMIN
     app_module.app.dependency_overrides[require_motw_editor] = lambda: ADMIN
-    app_module.app.dependency_overrides[get_current_user_optional] = lambda: None
+    app_module.app.dependency_overrides[get_current_user_required] = lambda: FAN
     with patch.object(app_module, "motw_dao", dao):
         yield TestClient(app_module.app), dao, app_module
     app_module.app.dependency_overrides.clear()
@@ -99,14 +101,13 @@ SCRAPER = {**MOTW_AGENT, "service_name": "match-scraper", "permissions": ["manag
 def as_caller():
     """The real role checks, with the authenticated caller swapped in."""
     import app as app_module
-    from auth import get_current_user_optional, get_current_user_required
+    from auth import get_current_user_required
 
     dao = MagicMock()
     dao.set_for_match.return_value = PICK
     dao.clear_week.return_value = True
     caller: dict = {}
     app_module.app.dependency_overrides[get_current_user_required] = lambda: caller["user"]
-    app_module.app.dependency_overrides[get_current_user_optional] = lambda: None
 
     def use(user):
         caller["user"] = user

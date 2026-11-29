@@ -349,13 +349,14 @@ UNAVAILABLE = {
 @pytest.fixture
 def client():
     import app as app_module
-    from auth import get_current_user_optional
+    from auth import get_current_user_required
 
     dao = MagicMock()
-    dao.get_tournament_age_groups.return_value = [{"id": 5, "name": "U13"}]
+    dao.get_tournament_visibility.return_value = {"id": 6, "is_active": True, "is_test": False}
     dao.get_tournament_matches.return_value = PAGE
     dao.get_tournament_filters.return_value = FILTERS
-    app_module.app.dependency_overrides[get_current_user_optional] = lambda: None
+    # Reads need a login (SB-1768); the default viewer is a real fan.
+    app_module.app.dependency_overrides[get_current_user_required] = lambda: REAL_FAN
     with patch.object(app_module, "tournament_dao", dao):
         yield TestClient(app_module.app), dao
     app_module.app.dependency_overrides.clear()
@@ -363,10 +364,12 @@ def client():
 
 def _sign_in(user):
     import app as app_module
-    from auth import get_current_user_optional
+    from auth import get_current_user_required
 
-    app_module.app.dependency_overrides[get_current_user_optional] = lambda: user
+    app_module.app.dependency_overrides[get_current_user_required] = lambda: user
 
+
+REAL_FAN = {"id": "u0", "role": "team-fan", "is_test": False}
 
 # Who sees the test partition: admins and flagged test users, nobody else.
 VIEWERS = [
@@ -412,13 +415,12 @@ class TestMatchesEndpoint:
 
     def test_unknown_tournament_is_404(self, client):
         http, dao = client
-        dao.get_tournament_age_groups.return_value = None
+        dao.get_tournament_visibility.return_value = None
         assert http.get("/api/tournaments/999/matches").status_code == 404
         dao.get_tournament_matches.assert_not_called()
 
     def test_known_tournament_with_no_matches_is_200_and_empty(self, client):
         http, dao = client
-        dao.get_tournament_age_groups.return_value = []
         dao.get_tournament_matches.return_value = {"matches": [], "total": 0, "limit": 200, "offset": 0}
         r = http.get("/api/tournaments/6/matches")
         assert r.status_code == 200
@@ -432,7 +434,7 @@ class TestMatchesEndpoint:
         assert r.json() == {"matches": [], "total": 0, "limit": 200, "offset": 0}
         dao.get_tournament_matches.assert_not_called()
 
-    def test_anonymous_viewers_never_see_test_matches(self, client):
+    def test_real_viewers_never_see_test_matches(self, client):
         http, dao = client
         http.get("/api/tournaments/6/matches")
         assert dao.get_tournament_matches.call_args.kwargs["include_test"] is False
@@ -471,7 +473,7 @@ class TestFiltersEndpoint:
         assert body["groups"] is None
         assert body["age_groups"][0]["matches"] is None
 
-    def test_anonymous_viewers_never_get_test_matches_counted(self, client):
+    def test_real_viewers_never_get_test_matches_counted(self, client):
         http, dao = client
         http.get("/api/tournaments/6/filters")
         assert dao.get_tournament_filters.call_args.kwargs["include_test"] is False
@@ -500,7 +502,7 @@ class TestFiltersEndpoint:
 
     def test_unknown_tournament_is_404(self, client):
         http, dao = client
-        dao.get_tournament_age_groups.return_value = None
+        dao.get_tournament_visibility.return_value = None
         assert http.get("/api/tournaments/999/filters").status_code == 404
 
     def test_an_age_group_that_is_not_an_id_has_no_groups(self, client):
@@ -536,5 +538,14 @@ class TestDetailEndpointUnchanged:
 
     def test_detail_unknown_tournament_is_still_404(self, client):
         http, dao = client
-        dao.get_tournament_by_id.return_value = None
+        dao.get_tournament_visibility.return_value = None
         assert http.get("/api/tournaments/999").status_code == 404
+        dao.get_tournament_by_id.assert_not_called()
+
+    def test_detail_failed_read_of_a_visible_tournament_is_500_not_404(self, client):
+        # The DAO raises on a database error, so "could not load" never reads as "not found".
+        http, dao = client
+        dao.get_tournament_by_id.side_effect = RuntimeError("canceling statement due to statement timeout")
+        r = http.get("/api/tournaments/6")
+        assert r.status_code == 500
+        assert r.json() == {"detail": "Could not load tournament"}
