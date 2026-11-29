@@ -458,6 +458,60 @@ class TestHeldStatus:
         assert self._check(task, existing, new_data) is True
 
 
+# ── a live-scored match is not un-started by the feed (SB-1891) ──────
+
+
+class TestLiveIsHeld:
+    HOME_ID = 10
+    AWAY_ID = 20
+
+    def _existing(self, **kwargs):
+        base = {
+            "id": 12495,
+            "match_status": "live",
+            "match_date": "2026-12-10",
+            "home_score": 1,
+            "away_score": 0,
+            "scheduled_kickoff": "2026-12-10T15:00:00+00:00",
+            "home_team_id": self.HOME_ID,
+            "away_team_id": self.AWAY_ID,
+        }
+        base.update(kwargs)
+        return base
+
+    def _check(self, task, existing, new_data):
+        return task._check_needs_update(existing, new_data, self.HOME_ID, self.AWAY_ID)
+
+    def _payload(self, task):
+        return task._dao.client.table("matches").update.call_args[0][0]
+
+    @pytest.mark.parametrize("incoming", ["scheduled", "tbd", None])
+    def test_a_scoreless_resend_is_not_a_change(self, task, incoming):
+        new_data = {"match_status": incoming, "match_date": "2026-12-10"}
+        assert self._check(task, self._existing(), new_data) is False
+
+    def test_a_location_update_keeps_live(self, task):
+        existing = self._existing()
+        new_data = {"match_status": "scheduled", "match_date": "2026-12-10", "location": "Field 7"}
+        task._update_match_scores(existing, new_data)
+        payload = self._payload(task)
+        assert payload["match_status"] == "live"
+        assert "home_score" not in payload
+
+    def test_the_feeds_final_score_still_wins(self, task):
+        existing = self._existing()
+        new_data = {"match_status": "completed", "match_date": "2026-12-10", "home_score": 2, "away_score": 1}
+        assert self._check(task, existing, new_data) is True
+        task._update_match_scores(existing, new_data)
+        payload = self._payload(task)
+        assert payload["match_status"] == "completed"
+        assert (payload["home_score"], payload["away_score"]) == (2, 1)
+
+    def test_half_a_score_is_not_a_result(self, task):
+        new_data = {"match_status": "scheduled", "match_date": "2026-12-10", "home_score": 1}
+        assert task._incoming_status(self._existing(), new_data) == "live"
+
+
 # ── the feed's placeholder date is not a reschedule (SB-1136) ────────
 
 
