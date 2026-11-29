@@ -314,6 +314,9 @@ MLS NEXT Fest added three keys (SB-1752):
 | `showcase` | Showcase / Showcase | no | no | no |
 | `consolation` | Consolation / Consolation | no | no | yes |
 | `placement_final` | Placement / Placement Final | no | no | yes |
+| `crossover` | Crossover / Crossover | no | no | no |
+
+`crossover` (SB-1879) is the U15 GA Cup Qualifier's bracketless games between groups, filed with the group "GA Cup Qualifier", so they are a Crossover section of the GA Cup Qualifier stage, ordered right after its group stage.
 
 None of the three is a knockout or bracket round. A tournament whose only
 "finals" are `placement_final` therefore does **not** switch on the Bracket

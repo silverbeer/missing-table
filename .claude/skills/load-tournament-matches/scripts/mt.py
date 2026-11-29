@@ -501,6 +501,7 @@ def tournament_create(
 
 VALID_ROUNDS = {
     "group_stage",
+    "crossover",
     "round_of_32",
     "round_of_16",
     "quarterfinal",
