@@ -796,7 +796,7 @@ export const useAuthStore = () => {
       defaultHeaders.Authorization = `Bearer ${token}`;
     }
 
-    const response = await fetchWithTimeout(endpoint, {
+    let response = await fetchWithTimeout(endpoint, {
       ...options,
       cache: 'no-store',
       headers: {
@@ -805,61 +805,53 @@ export const useAuthStore = () => {
       },
     });
 
-    const duration = performance.now() - startTime;
+    let duration = performance.now() - startTime;
 
     if (response.status === 401) {
       // Token expired, try refresh
       const refreshResult = await refreshSession();
-      if (refreshResult.success) {
-        // Retry original request
-        const retryToken = localStorage.getItem('auth_token');
-        if (retryToken) {
-          defaultHeaders.Authorization = `Bearer ${retryToken}`;
-          const retryResponse = await fetchWithTimeout(endpoint, {
-            ...options,
-            cache: 'no-store',
-            headers: {
-              ...defaultHeaders,
-              ...options.headers,
-            },
-          });
-          const retryDuration = performance.now() - startTime;
-          if (retryResponse.ok) {
-            recordHttpRequest(
-              endpoint,
-              method,
-              retryResponse.status,
-              retryDuration
-            );
-            // A write invalidates the service worker's read cache (SB-902).
-            if (method !== 'GET') await bustApiCache();
-            if (
-              retryResponse.status === 204 ||
-              retryResponse.headers.get('content-length') === '0'
-            ) {
-              return null;
-            }
-            return retryResponse.json();
-          }
-          recordHttpRequest(
-            endpoint,
-            method,
-            retryResponse.status,
-            retryDuration
+      const retryToken = refreshResult.success
+        ? localStorage.getItem('auth_token')
+        : null;
+      if (retryToken) {
+        // Retry original request. The refreshed token must win over the
+        // caller's headers: apiRequest passes the expired Authorization in
+        // options.headers, and letting it override would 401 the retry.
+        response = await fetchWithTimeout(endpoint, {
+          ...options,
+          cache: 'no-store',
+          headers: {
+            ...defaultHeaders,
+            ...options.headers,
+            Authorization: `Bearer ${retryToken}`,
+          },
+        });
+        duration = performance.now() - startTime;
+        if (response.status === 401) {
+          // The refresh succeeded, so the session is valid — a 401 here is
+          // not "your session expired" (e.g. a transient backend failure
+          // verifying the token). Surface it without destroying the session.
+          recordHttpRequest(endpoint, method, 401, duration);
+          const err = new Error(
+            'Could not authorize this request. Please try again.'
           );
+          err.status = 401;
+          throw err;
         }
+        // Any other retry outcome goes through the normal handling below.
+      } else {
+        recordHttpRequest(endpoint, method, 401, duration);
+        // A transient refresh failure (network/5xx) leaves the refresh token
+        // intact — don't destroy the session over a blip; surface a retryable
+        // error so the caller can try again once connectivity returns.
+        if (refreshResult.transient) {
+          throw new Error('Could not reach the server. Please try again.');
+        }
+        // Genuine auth failure — refreshSession already cleared state; finish the
+        // logout for CSRF/Faro cleanup, then send the user back to login.
+        await logout();
+        throw new Error('Session expired. Please log in again.');
       }
-      recordHttpRequest(endpoint, method, 401, duration);
-      // A transient refresh failure (network/5xx) leaves the refresh token
-      // intact — don't destroy the session over a blip; surface a retryable
-      // error so the caller can try again once connectivity returns.
-      if (refreshResult.transient) {
-        throw new Error('Could not reach the server. Please try again.');
-      }
-      // Genuine auth failure — refreshSession already cleared state; finish the
-      // logout for CSRF/Faro cleanup, then send the user back to login.
-      await logout();
-      throw new Error('Session expired. Please log in again.');
     }
 
     // Record HTTP request metrics

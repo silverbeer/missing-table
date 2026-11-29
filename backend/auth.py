@@ -590,19 +590,10 @@ def can_manage_match(
 
 
 # Auth dependency functions for FastAPI
-def get_current_user_optional(
-    credentials: HTTPAuthorizationCredentials | None = Depends(HTTPBearer(auto_error=False)),
-) -> dict[str, Any] | None:
-    """Get current user if authenticated, None otherwise."""
-    if not credentials:
-        return None
-
-    # This will be injected by the main app
-    from app import auth_manager
-
-    return auth_manager.verify_token(credentials.credentials)
-
-
+#
+# There is deliberately no optional variant (SB-1768): MT is invite-only, so no
+# route serves data to a caller who is not logged in.
+# tests/unit/test_route_auth_guard.py enforces it.
 def get_current_user_required(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> dict[str, Any]:

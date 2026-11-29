@@ -197,6 +197,10 @@ Detailed in [authentication.md](../authentication.md).
 - **Most reads require login** — teams, clubs, matches, table, seasons and more. This is
   the invite-only posture expressed in code. Only `/health*`, `/api/qop-rankings` and
   the VAPID key are fully public; leagues, tournaments and some stats are optional-auth.
+  - **Update 2026-11-28 (SB-1768):** optional auth is gone — `get_current_user_optional`
+    was removed. Leagues, tournaments, `/api/qop-rankings` and the team/roster stats
+    reads now require login; the counts above predate that. The public routes are the
+    `PUBLIC_ROUTES` list in `backend/tests/unit/test_route_auth_guard.py`, which CI enforces.
 
 ---
 

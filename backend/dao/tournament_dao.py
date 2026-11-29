@@ -99,6 +99,24 @@ TOURNAMENT_SCORE_CACHE_TTL = 60
 TOURNAMENT_PAGE_CACHE_TTL = TOURNAMENT_SCORE_CACHE_TTL
 
 
+def tournament_visible(tournament: dict | None, include_test: bool, is_admin: bool = False) -> bool:
+    """Whether a viewer may open one tournament (SB-1768).
+
+    Mirrors the index (get_active_tournaments): an inactive or is_test
+    tournament is not listed for a real user, so it must not be reachable by
+    id either. include_test (admins and test users) waives only the is_test
+    check; only an admin may open an inactive tournament, as the admin panel
+    edits drafts by id.
+    """
+    if not tournament:
+        return False
+    if is_admin:
+        return True
+    if not tournament.get("is_active"):
+        return False
+    return include_test or not tournament.get("is_test")
+
+
 class TournamentDAO(BaseDAO):
     """Data access object for tournament operations."""
 
@@ -214,32 +232,29 @@ class TournamentDAO(BaseDAO):
 
         include_test gates the SB-591 test partition on the match list; it is
         part of the cache key so the two audiences never share a response.
+
+        None means no such tournament. A database error is raised, not turned
+        into None: "the lookup failed" must not read as "not found".
         """
-        try:
-            t_response = (
-                self.client.table("tournaments").select(TOURNAMENT_SELECT).eq("id", tournament_id).single().execute()
-            )
-            if not t_response.data:
-                return None
-
-            tournament = self._attach_age_groups([t_response.data])[0]
-
-            # Fetch matches linked to this tournament
-            m_query = (
-                self.client.table(MATCHES_READ_RELATION)
-                .select(TOURNAMENT_MATCH_SELECT)
-                .eq("tournament_id", tournament_id)
-            )
-            if not include_test:
-                m_query = m_query.eq("is_test", False)
-            m_response = m_query.order("match_date", desc=False).execute()
-
-            tournament["matches"] = self._flatten_clubs(m_response.data or [])
-            return tournament
-
-        except Exception:
-            logger.exception("Error fetching tournament by id", tournament_id=tournament_id)
+        rows = (
+            self.client.table("tournaments").select(TOURNAMENT_SELECT).eq("id", tournament_id).limit(1).execute().data
+            or []
+        )
+        if not rows:
             return None
+
+        tournament = self._attach_age_groups([rows[0]])[0]
+
+        # Fetch matches linked to this tournament
+        m_query = (
+            self.client.table(MATCHES_READ_RELATION).select(TOURNAMENT_MATCH_SELECT).eq("tournament_id", tournament_id)
+        )
+        if not include_test:
+            m_query = m_query.eq("is_test", False)
+        m_response = m_query.order("match_date", desc=False).execute()
+
+        tournament["matches"] = self._flatten_clubs(m_response.data or [])
+        return tournament
 
     @staticmethod
     def _flatten_clubs(matches: list[dict]) -> list[dict]:
@@ -259,6 +274,28 @@ class TournamentDAO(BaseDAO):
     # -------------------------------------------------------------------------
     # Paged matches and filter facets (SB-1749)
     # -------------------------------------------------------------------------
+
+    # The index this mirrors (get_active_tournaments) is cached for the same
+    # TTL, so a tournament is openable by id exactly when it is listed. is_test
+    # is only ever set by SQL (scripts/mark_tsc_test_data.sql), which never
+    # clears Redis, so the default day-long TTL would let the two disagree.
+    @dao_cache("tournaments:visibility:{tournament_id}", ttl=TOURNAMENT_SCORE_CACHE_TTL)
+    def get_tournament_visibility(self, tournament_id: int) -> dict | None:
+        """`{id, is_active, is_test}` of one tournament, or None when there is no such tournament.
+
+        A database error is raised, not turned into None: "the lookup failed"
+        must not read as "not found".
+        """
+        rows = (
+            self.client.table("tournaments")
+            .select("id, is_active, is_test")
+            .eq("id", tournament_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        return rows[0] if rows else None
 
     # Default TTL: a tournament's age groups do not depend on its matches.
     @dao_cache("tournaments:age_groups:{tournament_id}")

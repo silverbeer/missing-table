@@ -470,6 +470,8 @@ Secrets are managed via Kubernetes Secrets - NEVER committed to git.
 ### API Routes
 `/api/auth/*`, `/api/standings`, `/api/matches`, `/api/match-types`, `/api/teams`, `/api/motw`, `/api/tournaments/{id}/motd`, `/api/notification-channels`, `/api/channels/*`, `/api/leaderboards` (cross-conference stat boards, logged-in), `/api/rankings` + `/api/rankings/teams/{id}` (MT Power Rating, logged-in), `/api/teams/{id}/dossier` (team inside its own conferences, logged-in), `/api/matches/{id}/matchup` (both teams' dossiers side by side, logged-in), `/api/admin/*` (incl. `/api/admin/coverage`, `/api/admin/clubs/logo-gaps`, `/api/admin/{teams,clubs}/{id}/merge-into/{id}`)
 
+**Every route needs a login** (SB-1768, invite-only). The only exceptions are login/signup plumbing, probes and webhooks, listed in `PUBLIC_ROUTES` in `backend/tests/unit/test_route_auth_guard.py`. That test fails CI on any new route that has no auth. The list and its reasons: [docs/06-security/security-guide.md](docs/06-security/security-guide.md#invite-only-every-route-needs-a-login-sb-1768).
+
 ### Authentication Flow
 ```
 Frontend → Backend API → Supabase

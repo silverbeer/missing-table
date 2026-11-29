@@ -1495,7 +1495,7 @@ class MissingTableClient:
     # Tournaments
 
     def get_active_tournaments(self) -> list[dict[str, Any]]:
-        """Get all active tournaments (public)."""
+        """Get all active tournaments (requires login)."""
         response = self._request("GET", "/api/tournaments")
         return response.json()
 
@@ -1514,7 +1514,7 @@ class MissingTableClient:
         return response.json()
 
     def get_tournament(self, tournament_id: int) -> dict[str, Any]:
-        """Get tournament detail including its matches (public).
+        """Get tournament detail including its matches (requires login).
 
         The returned dict has a ``matches`` list; each match carries ``id``,
         ``home_team``/``away_team`` (with ``name``), scores, penalty scores,
@@ -1534,7 +1534,7 @@ class MissingTableClient:
         limit: int | None = None,
         offset: int | None = None,
     ) -> dict[str, Any]:
-        """One page of a tournament's matches, filtered server-side (public, SB-1749).
+        """One page of a tournament's matches, filtered server-side (requires login, SB-1749).
 
         Returns ``{"matches", "total", "limit", "offset"}``. ``total`` is the
         exact number of matches the filters select, not the page length.
@@ -1556,7 +1556,7 @@ class MissingTableClient:
     def get_tournament_filters(
         self, tournament_id: int, *, age_group_id: int | None = None, on_date: str | None = None
     ) -> dict[str, Any]:
-        """The age groups and groups a tournament can be filtered by (public, SB-1749).
+        """The age groups and groups a tournament can be filtered by (requires login, SB-1749).
 
         ``groups`` is ``[]`` when the age group has none and ``None`` when the
         counts could not be computed; a ``None`` ``matches`` is likewise

@@ -216,6 +216,57 @@ The application supports four user roles:
 - **team-player**: Can update their own profile
 - **team-fan**: Read-only access (default)
 
+### Invite-only: every route needs a login (SB-1768)
+
+Missing Table is invite-only. No club, team, player or match data is served to
+a caller who is not logged in, so every API route depends on
+`get_current_user_required` (user JWTs and service-account tokens) or
+`get_ai_user`, directly or through `require_admin` and friends. A missing token
+is `401 {"detail": "Not authenticated"}`; a bad or expired one is `401`.
+
+There is no optional auth on data routes. The test partition (SB-85) still
+applies once logged in: `viewer_sees_test_content(user)` decides whether test
+leagues, tournaments and matches are included. A test league, or an inactive
+or test tournament, is `404` by id to a viewer who cannot see it, the same as
+one that does not exist (`/api/leagues/{id}`, `/api/tournaments/{id}` and its
+`/matches`, `/filters`, `/motd`). Test users see test tournaments but not
+inactive ones; only admins open an inactive tournament by id, and admin
+tournament management (`/api/admin/tournaments*`) still reaches them.
+
+The only routes reachable without a login, and why:
+
+| Route | Why it is public |
+|-------|------------------|
+| `POST /api/auth/signup`, `/login`, `/forgot-password`, `/reset-password`, `/oauth/callback`, `/refresh` | Getting, recovering or renewing the login itself |
+| `GET /api/auth/username-available/{username}` | The signup form checks a name before the account exists |
+| `GET /api/csrf-token` | The login form needs it |
+| `GET /api/invites/validate/{invite_code}` | An invitee checks their code before signing up |
+| `POST /api/invite-requests` | A visitor asks for an invite; writes only, returns no data |
+| `POST /api/webhooks/email/inbound` | Mail provider webhook, verified by its own signature |
+| `GET /api/push/vapid-public-key` | A public key, needed to subscribe a browser to push |
+| `GET /api/version` | Build version in the footer |
+| `GET /health`, `/health/full`, `/metrics` | Probes and Prometheus |
+| `GET /api/motw` | **Temporary (SB-1863):** sb-agents MOTW readers call it without a token; real picks only. Moves behind login once they send one |
+
+`/mcp` (when enabled) verifies its own tokens. FastAPI's `/docs`, `/redoc` and
+`/openapi.json` are served everywhere except production (`ENVIRONMENT=production`,
+see `api_docs_urls` in `app.py`), because the schema maps every route. Tooling
+reads the schema in process (`app.openapi()`, `app.routes`) or from a local
+server, so nothing depends on the live endpoint.
+
+Invite codes are sign-up credentials and reveal the invite's team, club and
+player, so they never reach the logs. Log `invite_code_ref(code)` instead (a
+sha256 prefix, from `services/invite_service.py`). The access log records the
+matched route template (`/api/invites/validate/{invite_code}`), not the raw
+path; an unmatched path has any invite code replaced by its ref
+(`loggable_path` in `middleware/trace_middleware.py`).
+
+`backend/tests/unit/test_route_auth_guard.py` walks every route in the app and
+fails CI on any route that neither requires a login nor appears in its
+`PUBLIC_ROUTES` list. Websocket routes are checked the same way, and a route
+type the walk does not recognise fails rather than being skipped. That list must match the table above. Adding a route to it
+is a decision for review, and it needs a reason.
+
 ### Row Level Security (RLS)
 
 Database-level security is enforced via Supabase RLS policies:

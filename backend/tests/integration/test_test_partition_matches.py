@@ -35,7 +35,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import app
-from auth import get_current_user_optional, get_current_user_required
+from auth import get_current_user_required
 from dao.base_dao import clear_cache
 
 pytestmark = [pytest.mark.integration, pytest.mark.backend, pytest.mark.database]
@@ -164,8 +164,7 @@ HIDDEN_FROM_REAL = ("test_by_league", "test_by_club", "test_by_neither")
 
 
 def _as(viewer):
-    """Run the TestClient with both auth dependencies resolved to `viewer`."""
-    app.dependency_overrides[get_current_user_optional] = lambda: viewer
+    """Run the TestClient with the auth dependency resolved to `viewer`."""
     app.dependency_overrides[get_current_user_required] = lambda: viewer
     return TestClient(app)
 

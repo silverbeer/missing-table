@@ -420,7 +420,7 @@ which age group the visitor is looking at reads that one computed.
 
 ### Endpoints
 
-Both are public, and both hide test fixtures from anyone who is not an admin or
+Both require login (SB-1768), and both hide test fixtures from anyone who is not an admin or
 test user — the same rule as the detail endpoint. An unknown tournament is
 `404`; a tournament with no matches is `200` with empty lists.
 

@@ -11,6 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 ADMIN = {"user_id": "admin-1", "username": "admin", "role": "admin"}
+# Reads need a login (SB-1768); a real fan never sees the test partition.
+FAN = {"user_id": "fan-1", "username": "fan", "role": "team-fan", "is_test": False}
+VISIBLE = {"id": 12, "is_active": True, "is_test": False}
 PICK = {"tournament_id": 12, "match_date": "2026-12-04", "age_group_id": 3, "match": {"id": 501}, "reasons": None}
 U16_PICK = {**PICK, "age_group_id": 4, "match": {"id": 502}}
 
@@ -18,12 +21,15 @@ U16_PICK = {**PICK, "age_group_id": 4, "match": {"id": 502}}
 @pytest.fixture
 def client():
     import app as app_module
-    from auth import get_current_user_optional, require_admin
+    from auth import get_current_user_required, require_admin
 
     dao = MagicMock()
     app_module.app.dependency_overrides[require_admin] = lambda: ADMIN
-    app_module.app.dependency_overrides[get_current_user_optional] = lambda: None
-    with patch.object(app_module, "motd_dao", dao):
+    app_module.app.dependency_overrides[get_current_user_required] = lambda: FAN
+    with (
+        patch.object(app_module, "motd_dao", dao),
+        patch.object(app_module.tournament_dao, "get_tournament_visibility", return_value=VISIBLE),
+    ):
         yield TestClient(app_module.app), dao
     app_module.app.dependency_overrides.clear()
 
@@ -77,7 +83,7 @@ class TestRead:
         http, _ = client
         assert http.get("/api/tournaments/12/motd", params={"date": "Dec 4"}).status_code == 400
 
-    def test_anonymous_viewers_never_see_test_matches(self, client):
+    def test_real_viewers_never_see_test_matches(self, client):
         http, dao = client
         dao.list_for_day.return_value = []
         http.get("/api/tournaments/12/motd", params={"date": "2026-12-04"})
