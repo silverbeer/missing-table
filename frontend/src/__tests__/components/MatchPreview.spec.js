@@ -447,9 +447,10 @@ describe('MatchPreview — Scouting tab (SB-1782)', () => {
     expect(text(home.find('[data-testid="scouting-badge"]'))).toBe(
       '2nd in U15 Homegrown goals for per game, of 134 teams'
     );
-    expect(home.find('[data-testid="scouting-badges-note"]').text()).toContain(
-      'not a ranking'
-    );
+    // Short caption; the full coverage note is the tooltip (SB-1887).
+    const note = home.find('[data-testid="scouting-badges-note"]');
+    expect(note.text()).toBe('Stat boards across all conferences');
+    expect(note.attributes('title')).toContain('not a ranking');
     // The away side has a Flex line too; the home side is Homegrown only.
     const away = wrapper.find('[data-testid="scouting-away"]');
     expect(away.find('[data-testid="scouting-conference-flex"]').exists()).toBe(
@@ -534,19 +535,23 @@ describe('MatchPreview — Scouting tab (SB-1782)', () => {
     expect(labels).toContain('Small sample');
   });
 
-  it('marks a pro academy upset', async () => {
+  it('never labels a key win a pro academy upset (SB-1887)', async () => {
     const data = matchupOf();
     data.home.dossier.key_wins = [
       {
         match_id: 9,
         score: '3-2',
         opponent: { id: 10, name: 'Pro FC' },
-        opponent_position: null,
-        kind: 'pro_academy_upset',
+        opponent_position: 2,
+        opponent_table_size: 12,
+        opponent_conference: 'U15 Academy East',
+        kind: 'top_third',
       },
     ];
     const wrapper = await mountScouting({ matchupData: data });
-    expect(wrapper.find('[data-testid="scouting-upset"]').exists()).toBe(true);
+    expect(
+      text(wrapper.find('[data-testid="scouting-key-win"]'))
+    ).not.toContain('upset');
   });
 
   it('a failed matchup (5xx) shows a retry, and the other tabs still work', async () => {

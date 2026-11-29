@@ -25,16 +25,17 @@ line with null position and stats and `no_results`: absent is never 0.
 
 ## Key wins
 
-Played wins (any competition at the age) over:
+League and Flex wins (never a Friendly, a tournament or a showcase) over a team
+in the top third of its *own* table (position <= ceil(N/3), N >= 3). The
+opponent's table is, in order: the division the match counted in, if the
+opponent is registered there; else its registration in the match's competition
+(League or Flex); else its first registration, League before Pro Player Pathway
+before Flex. Opponent tables are loaded lazily, and at most `MAX_OPPONENT_TABLES`
+distinct ones beyond the team's own.
 
-- a team in the top third of its *own* table (position <= ceil(N/3), N >= 3).
-  The opponent's table is, in order: the division the match counted in, if the
-  opponent is registered there; else its registration in the match's competition
-  (League or Flex); else its first registration, League before Pro Player
-  Pathway before Flex. Opponent tables are loaded lazily, and at most
-  `MAX_OPPONENT_TABLES` distinct ones beyond the team's own;
-- a pro academy (`clubs.pro_academy`): `pro_academy_upset` when the winner is not
-  one, `pro_academy` when it is.
+A win over a pro academy is not a key win by itself (SB-1887): academies often
+field a younger squad in Flex, so the scoreline overstates it. It is one when the
+academy is top third of its own table, like any other opponent.
 
 Forfeits are never key wins. Strongest opponent first (its strength in its own
 table), then newest. Registrations outside Homegrown, Academy and Flex are no table.
@@ -94,7 +95,9 @@ NOT_COMPARED = (
 )
 
 Kind = Literal["league", "flex", "pathway"]
-KeyWinKind = Literal["top_third", "pro_academy", "pro_academy_upset"]
+KeyWinKind = Literal["top_third"]
+# The competitions a key win can come from (SB-1887): a Friendly proves nothing.
+KEY_WIN_COMPETITIONS = frozenset({"League", "Flex"})
 
 
 # --- result models -----------------------------------------------------------
@@ -381,39 +384,38 @@ def key_wins(
     prefix: str,
     played: Iterable[dict],
     *,
-    team_is_pro: bool,
     is_pro: Callable[[int], bool],
     opponent_table: Callable[[dict, int], OpponentTable | None],
     refs: Callable[[int, str], TeamRef],
 ) -> list[KeyWin]:
-    """Wins over a top-third team (in its own table) or a pro academy, strongest first."""
+    """League/Flex wins over a team top third of its own table, strongest first."""
     out: list[tuple[float, KeyWin]] = []
     for m in played:
         # A forfeit is a result, not a win anyone earned on the pitch.
         if m.get("match_status") == "forfeit" or result_for(m, team_id) != "W":
             continue
-        opp_id, opp_name = _opponent(m, team_id)
-        pro = is_pro(opp_id)
-        table = opponent_table(m, opp_id)
-        top = is_top_third(table)
-        if not (top or pro):
+        if m.get("match_type_name") not in KEY_WIN_COMPETITIONS:
             continue
-        kind: KeyWinKind = ("pro_academy" if team_is_pro else "pro_academy_upset") if pro else "top_third"
+        opp_id, opp_name = _opponent(m, team_id)
+        table = opponent_table(m, opp_id)
+        if not is_top_third(table):
+            continue
+        assert table is not None and table.standing is not None  # is_top_third guarantees both
         win = KeyWin(
             match_id=m["id"],
             date=_date(m["match_date"]),
             competition=m.get("match_type_name"),
             opponent=refs(opp_id, opp_name),
-            opponent_conference=table.conference if table and table.standing else None,
-            opponent_position=table.standing.position if table and table.standing else None,
-            opponent_table_size=table.size if table and table.standing else None,
-            opponent_pro_academy=pro,
-            top_third=top,
+            opponent_conference=table.conference,
+            opponent_position=table.standing.position,
+            opponent_table_size=table.size,
+            opponent_pro_academy=is_pro(opp_id),
+            top_third=True,
             score=_score(m, team_id),
-            kind=kind,
+            kind="top_third",
             fact_id=f"{prefix}:win:{m['id']}",
         )
-        strength = table.strength if table and table.strength is not None else -1.0
+        strength = table.strength if table.strength is not None else -1.0
         out.append((strength, win))
     out.sort(key=lambda sw: (-sw[0], -sw[1].date.toordinal(), sw[1].match_id))
     return [w for _, w in out]
@@ -527,12 +529,7 @@ def dossier_facts(
 
     for w in wins:
         when = f"{w.date:%b %-d}" + (f" ({w.competition})" if w.competition else "")
-        if w.kind == "pro_academy_upset":
-            text = f"{name}, not a pro academy, beat pro academy {w.opponent.name} {w.score} on {when}."
-        elif w.kind == "pro_academy":
-            text = f"{name} beat fellow pro academy {w.opponent.name} {w.score} on {when}."
-        else:
-            text = f"{name} beat {w.opponent.name} {w.score} on {when}."
+        text = f"{name} beat {w.opponent.name} {w.score} on {when}."
         if w.opponent_position is not None:
             standing = f"{_ordinal(w.opponent_position)} of {w.opponent_table_size}"
             text += f" {w.opponent.name} are {standing} in {w.opponent_conference}."
@@ -767,7 +764,6 @@ def get_team_dossier(
             team_id,
             prefix,
             played,
-            team_is_pro=is_pro(team_id),
             is_pro=is_pro,
             opponent_table=opponent_table,
             refs=refs,

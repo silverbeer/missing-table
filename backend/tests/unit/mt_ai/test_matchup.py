@@ -142,6 +142,11 @@ class TestBadges:
         assert [b for b in badges(3, teams) if b.board == "gf"] == []
         assert [b for b in badges(8, teams) if b.board == "gf"] == []
 
+    def test_wins_over_pro_academies_is_never_a_badge(self):
+        """Top of the board, but academies field younger squads in Flex (SB-1887)."""
+        teams = [tt(i, w=1, d=5, pro_gp=3, pro_w=10 - i) for i in range(1, 10)]
+        assert "pro_wins" not in {b.board for b in badges(1, teams)}
+
     def test_a_zero_on_a_count_board_is_no_badge(self):
         """Nine teams that each met a pro academy and none won: all 1st, all 0."""
         teams = [tt(i, w=1, d=5, ga=i, pro_gp=1, pro_w=0) for i in range(1, 10)]
