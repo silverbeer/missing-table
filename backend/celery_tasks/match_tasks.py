@@ -792,6 +792,17 @@ class DatabaseTask(Task):
         if new_status == "postponed" and existing_status in ("completed", "forfeit"):
             return existing_status
 
+        # A match a person is scoring live (SB-1891). Before it has a result
+        # the feed still calls the fixture scheduled/tbd, and writing that
+        # would un-start the match mid-game. A real score still wins: that is
+        # the feed's final result.
+        if (
+            existing_status == "live"
+            and new_status in (None, "scheduled", "tbd")
+            and (new_data.get("home_score") is None or new_data.get("away_score") is None)
+        ):
+            return existing_status
+
         if existing_status not in cls.HELD_STATUSES:
             return new_status
 
