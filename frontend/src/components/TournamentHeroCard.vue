@@ -1,6 +1,9 @@
 <template>
   <div
-    class="bg-card rounded-xl shadow-sm border border-line overflow-hidden mb-6"
+    :class="[
+      'bg-card rounded-xl shadow-sm border border-line overflow-hidden',
+      compact ? 'mb-3 sm:mb-6' : 'mb-6',
+    ]"
     data-testid="tournament-hero"
   >
     <!-- Status ribbon: where this tournament is in its own life. Hidden
@@ -39,6 +42,7 @@
       v-if="announcement"
       class="flex items-start gap-2 px-4 sm:px-5 py-2 bg-brand-700 text-accent-300 text-sm font-semibold break-words"
       data-testid="tournament-announcement"
+      :title="compact ? announcement : undefined"
     >
       <svg
         viewBox="0 0 24 24"
@@ -53,23 +57,59 @@
         <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" />
         <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
       </svg>
-      <span class="min-w-0">{{ announcement }}</span>
+      <span
+        :class="['min-w-0', compact ? 'line-clamp-2 sm:line-clamp-none' : '']"
+        >{{ announcement }}</span
+      >
     </div>
 
-    <div class="px-4 sm:px-5 pt-4 flex items-start gap-3 sm:gap-4 flex-wrap">
+    <!-- Compact on a phone for a large tournament (SB-1865): one-line title
+         and dates / location, the rest behind "More", so the day strip is on
+         the first screen. From `sm` up nothing is hidden. -->
+    <div
+      :class="[
+        'px-4 sm:px-5 flex items-start gap-3 sm:gap-4 flex-wrap',
+        compact ? 'pt-3 sm:pt-4' : 'pt-4',
+        compact && !expanded ? 'max-sm:pb-3' : '',
+      ]"
+    >
       <img
         v-if="tournament.logo_url"
         :src="tournament.logo_url"
         :alt="`${tournament.name} logo`"
-        class="w-14 h-14 sm:w-16 sm:h-16 object-contain shrink-0"
+        :class="[
+          'object-contain shrink-0',
+          compact ? 'w-10 h-10 sm:w-16 sm:h-16' : 'w-14 h-14 sm:w-16 sm:h-16',
+        ]"
         data-testid="tournament-logo"
       />
       <div class="min-w-0 flex-1">
-        <h2 class="text-xl sm:text-2xl font-bold text-fg leading-tight">
-          {{ tournament.name }}
-        </h2>
+        <div class="flex items-start gap-2">
+          <h2
+            :class="[
+              'flex-1 min-w-0 text-xl sm:text-2xl font-bold text-fg leading-tight',
+              compact ? 'max-sm:text-lg max-sm:truncate' : '',
+            ]"
+            :title="compact ? tournament.name : undefined"
+          >
+            {{ tournament.name }}
+          </h2>
+          <button
+            v-if="compact"
+            type="button"
+            class="sm:hidden shrink-0 -mt-1.5 -mr-2 h-11 px-3 rounded-full text-sm font-medium text-brand-600 dark:text-brand-300 hover:bg-surface-alt focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            :aria-expanded="expanded ? 'true' : 'false'"
+            data-testid="tournament-hero-more"
+            @click="expanded = !expanded"
+          >
+            {{ expanded ? 'Less' : 'More' }}
+          </button>
+        </div>
         <div
-          class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-sm text-fg-muted"
+          :class="[
+            'flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted',
+            compact ? 'mt-0.5 sm:mt-1.5' : 'mt-1.5',
+          ]"
         >
           <span v-if="dateRange">{{ dateRange }}</span>
           <span v-if="dateRange && tournament.location" aria-hidden="true"
@@ -77,11 +117,13 @@
           >
           <span v-if="tournament.location">{{ tournament.location }}</span>
           <template v-for="ag in tournament.age_groups || []" :key="ag.id">
-            <span aria-hidden="true">·</span>
-            <TournamentChip variant="age">{{ ag.name }}</TournamentChip>
+            <span :class="extraClass" aria-hidden="true">·</span>
+            <TournamentChip :class="extraClass" variant="age">{{
+              ag.name
+            }}</TournamentChip>
           </template>
-          <span aria-hidden="true">·</span>
-          <span
+          <span :class="extraClass" aria-hidden="true">·</span>
+          <span :class="extraClass"
             >{{ matchCount }} {{ matchCount === 1 ? 'match' : 'matches' }}</span
           >
           <template v-if="descriptionLink">
@@ -99,7 +141,7 @@
         </div>
         <p
           v-if="descriptionText"
-          class="mt-2 text-sm text-fg-muted"
+          :class="['mt-2 text-sm text-fg-muted', extraClass]"
           data-testid="tournament-description"
         >
           {{ descriptionText }}
@@ -139,7 +181,7 @@
          none of them need a coverage denominator; the "played" tile is dimmed
          at zero because zero played is an honest count of a tournament that has
          not started, not a missing measurement. -->
-    <div class="mt-4 border-t border-line flex flex-wrap">
+    <div :class="['mt-4 border-t border-line flex flex-wrap', extraClass]">
       <div
         v-for="stat in stats"
         :key="stat.key"
@@ -207,6 +249,14 @@ onUnmounted(() => {
 // match, the next kickoff, the stage in play, the viewer's next match — would
 // describe that page and could be wrong for the tournament, so none is shown.
 const isPartial = computed(() => props.totalMatches != null);
+
+// A large tournament's card folds on a phone (SB-1865); `extraClass` hides
+// what "More" reveals, below `sm` only.
+const compact = isPartial;
+const expanded = ref(false);
+const extraClass = computed(() =>
+  compact.value && !expanded.value ? 'max-sm:hidden' : ''
+);
 
 // For a partial list the status comes from the tournament's own dates alone:
 // "Happening today" and "Completed" are true without a single match, while

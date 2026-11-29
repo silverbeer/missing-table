@@ -279,7 +279,7 @@ describe('TournamentMatchRow — highlighting the viewer club', () => {
     const wrapper = mountRow({ myClubId: 999 });
 
     expect(wrapper.attributes('data-mine')).toBe('false');
-    expect(wrapper.classes()).toContain('border-l-transparent');
+    expect(wrapper.classes()).not.toContain('border-l-accent-400');
   });
 });
 
@@ -544,5 +544,27 @@ describe('TournamentMatchRow — inline scoring (SB-906)', () => {
       wrapper.find('[data-testid="tournament-score-editor"]').exists()
     ).toBe(false);
     expect(wrapper.emitted('save')).toBeUndefined();
+  });
+});
+
+describe('TournamentMatchRow — reachable by keyboard and screen reader (SB-1865)', () => {
+  it('the card is not a role=button; the team block is a real button', async () => {
+    const wrapper = mountRow({ canEdit: true });
+    expect(wrapper.attributes('role')).toBeUndefined();
+    expect(wrapper.attributes('tabindex')).toBeUndefined();
+    const select = wrapper.find('[data-testid="match-select"]');
+    expect(select.element.tagName).toBe('BUTTON');
+    expect(select.attributes('aria-label')).toContain('IFA');
+    await select.trigger('click');
+    expect(wrapper.emitted('select')).toHaveLength(1);
+  });
+
+  it('the edit control is not inside the select button, and does not open the match', async () => {
+    const wrapper = mountRow({ canEdit: true });
+    const edit = wrapper.find('[data-testid="edit-score-button"]');
+    expect(edit.element.closest('[data-testid="match-select"]')).toBe(null);
+    expect(edit.element.closest('[role="button"]')).toBe(null);
+    await edit.trigger('click');
+    expect(wrapper.emitted('select')).toBeUndefined();
   });
 });

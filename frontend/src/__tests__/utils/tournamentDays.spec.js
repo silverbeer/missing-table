@@ -1,0 +1,159 @@
+/**
+ * tournamentDays.js — day navigation, URL state and venue time (SB-1865).
+ */
+
+import { describe, it, expect } from 'vitest';
+import {
+  adjacentDay,
+  conferenceDisplayName,
+  dateKeyInZone,
+  dayChipParts,
+  formatKickoff,
+  groupByTimeSlot,
+  pickDefaultDay,
+  readTournamentQuery,
+  tournamentQueryString,
+  venueTimeZone,
+} from '@/utils/tournamentDays';
+
+const DAYS = [
+  { date: '2026-12-02', count: 172 },
+  { date: '2026-12-03', count: 156 },
+  { date: '2026-12-04', count: 142 },
+];
+
+describe('pickDefaultDay', () => {
+  it('opens on today when the tournament plays today', () => {
+    expect(pickDefaultDay(DAYS, '2026-12-03')).toBe('2026-12-03');
+  });
+
+  it('opens on the first day when today is not a tournament day', () => {
+    expect(pickDefaultDay(DAYS, '2026-11-28')).toBe('2026-12-02');
+    expect(pickDefaultDay(DAYS, null)).toBe('2026-12-02');
+  });
+
+  it('honours a wanted day the tournament plays, and ignores one it does not', () => {
+    expect(pickDefaultDay(DAYS, '2026-12-03', '2026-12-04')).toBe('2026-12-04');
+    expect(pickDefaultDay(DAYS, '2026-12-03', '2026-12-25')).toBe('2026-12-03');
+  });
+
+  it('is null when there are no days (unknown is not a day)', () => {
+    expect(pickDefaultDay(null, '2026-12-03')).toBe(null);
+    expect(pickDefaultDay([], '2026-12-03')).toBe(null);
+  });
+});
+
+describe('adjacentDay', () => {
+  it('steps back and forward', () => {
+    expect(adjacentDay(DAYS, '2026-12-03', -1)).toBe('2026-12-02');
+    expect(adjacentDay(DAYS, '2026-12-03', 1)).toBe('2026-12-04');
+  });
+
+  it('stops at either end rather than wrapping', () => {
+    expect(adjacentDay(DAYS, '2026-12-02', -1)).toBe(null);
+    expect(adjacentDay(DAYS, '2026-12-04', 1)).toBe(null);
+  });
+
+  it('is null for a day not in the list', () => {
+    expect(adjacentDay(DAYS, '2026-12-25', 1)).toBe(null);
+  });
+});
+
+describe('dayChipParts', () => {
+  it('names the weekday and day of month', () => {
+    expect(dayChipParts('2026-12-02')).toEqual({
+      weekday: 'Wed',
+      day: '2',
+      month: 'Dec',
+    });
+  });
+});
+
+describe('URL query', () => {
+  it('round-trips a full view', () => {
+    const view = {
+      day: '2026-12-04',
+      ageGroupId: 3,
+      conferenceId: 12,
+      group: 'HD · A',
+    };
+    const qs = tournamentQueryString(view);
+    expect(qs.startsWith('?')).toBe(true);
+    expect(readTournamentQuery(qs)).toEqual(view);
+  });
+
+  it('is empty for no selection', () => {
+    expect(tournamentQueryString({})).toBe('');
+  });
+
+  it('drops malformed values instead of guessing', () => {
+    expect(readTournamentQuery('?day=tomorrow&age=-1&conf=abc&group=')).toEqual(
+      { day: null, ageGroupId: null, conferenceId: null, group: null }
+    );
+  });
+});
+
+describe('venue time', () => {
+  it('reads the zone off the state in the location', () => {
+    expect(venueTimeZone({ location: 'Mesa, Arizona' })).toBe(
+      'America/Phoenix'
+    );
+    expect(venueTimeZone({ location: 'Bradenton, FL' })).toBe(
+      'America/New_York'
+    );
+  });
+
+  it('prefers the API’s own zone, and is null when nothing says', () => {
+    expect(
+      venueTimeZone({ location: 'Mesa, Arizona', timezone: 'America/Denver' })
+    ).toBe('America/Denver');
+    expect(venueTimeZone({ location: 'Test Grounds' })).toBe(null);
+    expect(venueTimeZone(null)).toBe(null);
+  });
+
+  it('formats a kickoff in the venue zone', () => {
+    // 15:00 UTC is 8:00 AM in Arizona, which keeps MST all year.
+    expect(formatKickoff('2026-12-02T15:00:00+00:00', 'America/Phoenix')).toBe(
+      '8:00 AM'
+    );
+    expect(formatKickoff(null, 'America/Phoenix')).toBe('');
+  });
+
+  it('groups a day into kickoff slots, with unknown kickoffs last', () => {
+    const m = (id, k) => ({ id, scheduled_kickoff: k });
+    const slots = groupByTimeSlot(
+      [
+        m(3, null),
+        m(2, '2026-12-02T17:00:00Z'),
+        m(1, '2026-12-02T15:00:00Z'),
+        m(4, '2026-12-02T15:00:00Z'),
+      ],
+      'America/Phoenix'
+    );
+    expect(slots.map(s => s.label)).toEqual(['8:00 AM', '10:00 AM', null]);
+    expect(slots[0].matches.map(x => x.id)).toEqual([1, 4]);
+    expect(slots[2].key).toBe('tbd');
+  });
+});
+
+describe('conferenceDisplayName', () => {
+  const all = [
+    { id: 1, name: 'Northeast', league: 'Homegrown' },
+    { id: 420, name: 'Northeast', league: 'Academy' },
+    { id: 7, name: 'New England', league: 'Academy' },
+  ];
+  it('adds the league only when the name is shared', () => {
+    expect(conferenceDisplayName(all[1], all)).toBe('Northeast (Academy)');
+    expect(conferenceDisplayName(all[2], all)).toBe('New England');
+    expect(conferenceDisplayName(null, all)).toBe('');
+  });
+});
+
+describe('dateKeyInZone', () => {
+  it('is the calendar date where the venue is', () => {
+    const at = new Date('2026-12-03T05:00:00Z');
+    expect(dateKeyInZone('America/Phoenix', at)).toBe('2026-12-02');
+    expect(dateKeyInZone('America/New_York', at)).toBe('2026-12-03');
+    expect(dateKeyInZone(null, at)).toBe(null);
+  });
+});

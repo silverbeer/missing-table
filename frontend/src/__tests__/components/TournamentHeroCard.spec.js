@@ -264,3 +264,44 @@ describe('TournamentHeroCard — announcement (SB-1797)', () => {
     ).toBe(false);
   });
 });
+
+describe('TournamentHeroCard — compact on a phone for a large tournament (SB-1865)', () => {
+  const FEST = {
+    id: 9,
+    name: '2026 MLS NEXT Fest',
+    start_date: '2026-12-02',
+    end_date: '2026-12-13',
+    location: 'Mesa, Arizona',
+    description: 'Showcase event will feature more than 1,600 teams.',
+    age_groups: [{ id: 3, name: 'U15' }],
+  };
+
+  it('folds the description and stats behind More below sm', async () => {
+    const card = mount(TournamentHeroCard, {
+      props: { tournament: FEST, matches: [], totalMatches: 2365 },
+    });
+    const more = card.find('[data-testid="tournament-hero-more"]');
+    expect(more.text()).toBe('More');
+    expect(
+      card.find('[data-testid="tournament-description"]').classes()
+    ).toContain('max-sm:hidden');
+
+    await more.trigger('click');
+    expect(more.attributes('aria-expanded')).toBe('true');
+    expect(
+      card.find('[data-testid="tournament-description"]').classes()
+    ).not.toContain('max-sm:hidden');
+  });
+
+  it('a small tournament is not folded', () => {
+    const card = mount(TournamentHeroCard, {
+      props: { tournament: FEST, matches: [] },
+    });
+    expect(card.find('[data-testid="tournament-hero-more"]').exists()).toBe(
+      false
+    );
+    expect(
+      card.find('[data-testid="tournament-description"]').classes()
+    ).not.toContain('max-sm:hidden');
+  });
+});

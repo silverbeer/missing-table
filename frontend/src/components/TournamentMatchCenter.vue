@@ -19,7 +19,7 @@
     :class="
       viewMode === 'bracket' || viewMode === 'standings'
         ? 'max-w-7xl mx-auto'
-        : 'max-w-4xl mx-auto'
+        : '-mx-2 sm:mx-auto max-w-5xl'
     "
   >
     <!-- Loading -->
@@ -40,7 +40,7 @@
     <template v-else>
       <!-- Season selector: always visible so the user can switch seasons even
            when the selected season has no tournaments. -->
-      <div v-if="seasons.length > 0" class="mb-6 max-w-xs">
+      <div v-if="seasons.length > 0" class="mb-3 sm:mb-6 max-w-xs">
         <label
           for="tournament-season"
           class="block text-sm font-medium text-fg mb-1"
@@ -88,7 +88,7 @@
       <template v-else>
         <!-- Back to the index, and a compact switcher between this season's
              tournaments when there is more than one. -->
-        <div class="mb-6 flex items-center gap-2 min-w-0">
+        <div class="mb-3 sm:mb-6 flex items-center gap-2 min-w-0">
           <button
             type="button"
             class="shrink-0 px-3 py-2 rounded-full text-sm font-medium text-brand-600 dark:text-brand-300 hover:text-brand-800 dark:hover:text-brand-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
@@ -185,6 +185,35 @@
               </div>
             </template>
           </TournamentHeroCard>
+          <!-- Large tournament: day strip and filters, pinned while the list
+               scrolls (SB-1865). Compact on a phone — one row of days, one
+               row holding a Filters button and the active choices. -->
+          <div
+            v-if="isLargeTournament && viewMode === 'list' && !matchesLoading"
+            class="sticky top-0 z-30 -mx-2 sm:-mx-4 px-2 sm:px-4 pt-1 pb-2 mb-3 bg-card border-b border-line shadow-[0_6px_12px_-10px_rgba(0,0,0,0.35)] space-y-1.5"
+            data-testid="tournament-sticky-bar"
+          >
+            <TournamentDayStrip
+              v-if="showDayStrip"
+              :days="filterDays"
+              :selected="selectedDay"
+              :today="tournamentToday"
+              @update:day="onDay"
+            />
+            <TournamentFilters
+              :age-groups="filterAgeGroups"
+              :selected-age-group-id="viewedAgeGroupId"
+              :groups="filterGroups"
+              :selected-group="selectedGroupKey"
+              :conferences="filterConferences"
+              :selected-conference-id="selectedConferenceId"
+              :unplaced="filterUnplaced"
+              :day-mode="dayMode"
+              @update:age-group="onAge"
+              @update:group="onGroup"
+              @update:conference="onConference"
+            />
+          </div>
           <!-- Tournament Match of the Day (SB-1560): today's pick only, in
                every view, for the age group being viewed (SB-1750). All Ages
                stacks one banner per age group. No pick renders nothing. -->
@@ -196,28 +225,24 @@
             day-label="Today"
             @select-match="viewMatch"
           />
-          <!-- Match loading -->
-          <div v-if="matchesLoading" class="flex justify-center py-8">
+          <!-- Match loading: the shape of what is coming, only while it is. -->
+          <div
+            v-if="matchesLoading"
+            class="grid gap-2 lg:grid-cols-2"
+            aria-busy="true"
+            aria-label="Loading matches"
+          >
             <div
-              class="animate-spin rounded-full h-6 w-6 border-b-2 border-brand-600"
+              v-for="n in 4"
+              :key="n"
+              class="h-[104px] rounded-xl border border-line bg-surface-alt/60 animate-pulse"
             ></div>
           </div>
 
           <template v-else-if="selected.matches && viewMode === 'list'">
-            <!-- Large tournament: filters are applied by the server, and an
-                 age group is always selected (SB-1749). -->
-            <TournamentFilters
-              v-if="isLargeTournament"
-              :age-groups="filterAgeGroups"
-              :selected-age-group-id="viewedAgeGroupId"
-              :groups="filterGroups"
-              :selected-group="selectedGroupKey"
-              @update:age-group="setAgeGroup"
-              @update:group="setGroup"
-            />
             <!-- Age group filter -->
             <div
-              v-else-if="availableAgeGroups.length > 1"
+              v-if="!isLargeTournament && availableAgeGroups.length > 1"
               class="mb-4 flex flex-wrap gap-2"
             >
               <button
@@ -291,11 +316,15 @@
             <template v-if="isLargeTournament">
               <div
                 v-if="pageLoading"
-                class="flex justify-center py-8"
+                class="grid gap-2 lg:grid-cols-2"
+                aria-busy="true"
+                aria-label="Loading matches"
                 data-testid="tournament-page-loading"
               >
                 <div
-                  class="animate-spin rounded-full h-6 w-6 border-b-2 border-brand-600"
+                  v-for="n in 6"
+                  :key="n"
+                  class="h-[104px] rounded-xl border border-line bg-surface-alt/60 animate-pulse"
                 ></div>
               </div>
               <div
@@ -314,10 +343,27 @@
               </div>
               <div
                 v-else-if="selected.matches.length === 0"
-                class="text-center py-10 text-fg-muted"
-                data-testid="tournament-page-empty"
+                class="text-center py-10 px-4 rounded-xl border border-dashed border-line"
+                data-testid="tournament-page-empty-state"
               >
-                {{ largeEmptyText }}
+                <p class="text-fg-muted" data-testid="tournament-page-empty">
+                  {{ largeEmptyText }}
+                </p>
+                <div
+                  v-if="emptyActions.length > 0"
+                  class="mt-3 flex flex-wrap justify-center gap-2"
+                >
+                  <button
+                    v-for="action in emptyActions"
+                    :key="action.key"
+                    type="button"
+                    class="h-11 px-4 rounded-full border border-line bg-card text-sm font-medium text-brand-600 dark:text-brand-300 hover:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    :data-testid="`tournament-empty-${action.key}`"
+                    @click="action.run"
+                  >
+                    {{ action.label }}
+                  </button>
+                </div>
               </div>
             </template>
             <!-- No matches -->
@@ -336,10 +382,87 @@
               No matches match this filter.
             </div>
 
+            <!-- One day of a large tournament (SB-1865): the day's matches
+                 under kickoff time-slot headers, in venue time. -->
+            <template v-if="dayMode && !pageLoading">
+              <div
+                v-if="selected.matches.length > 0"
+                class="flex items-baseline justify-between gap-3 mb-2 px-0.5"
+                data-testid="tournament-day-heading"
+              >
+                <h3 class="text-sm font-bold text-fg">
+                  {{ selectedDayLong }}
+                  <span
+                    v-if="relativeDay(selectedDay)"
+                    class="text-accent-600 dark:text-accent-400"
+                    >· {{ relativeDay(selectedDay) }}</span
+                  >
+                </h3>
+                <span
+                  v-if="zoneLabel"
+                  class="text-xs text-fg-muted shrink-0"
+                  data-testid="tournament-zone-note"
+                  >Times {{ zoneLabel }}</span
+                >
+              </div>
+              <section
+                v-for="slot in timeSlots"
+                :key="slot.key"
+                class="mb-4"
+                :aria-label="
+                  slot.label
+                    ? `Kickoff ${slot.label}`
+                    : 'Kickoff time to be decided'
+                "
+                data-testid="tournament-time-slot"
+              >
+                <div class="flex items-center gap-3 mb-2 px-0.5">
+                  <span
+                    class="text-xs font-bold uppercase tracking-wider text-fg tabular-nums"
+                    data-testid="tournament-time-slot-label"
+                    >{{ slot.label || 'Time TBD' }}</span
+                  >
+                  <span class="flex-1 h-px bg-line"></span>
+                  <!-- Every match here shares one tag: said once, here. -->
+                  <TournamentChip
+                    v-if="slot.sharedGroup"
+                    variant="group"
+                    class="shrink-0 max-w-[45%] truncate"
+                    data-testid="tournament-time-slot-group"
+                    >{{ slot.sharedGroup }}</TournamentChip
+                  >
+                  <span class="text-xs text-fg-muted tabular-nums shrink-0">
+                    {{ slot.matches.length }}
+                    {{ slot.matches.length === 1 ? 'match' : 'matches' }}
+                  </span>
+                </div>
+                <div class="grid gap-2 lg:grid-cols-2">
+                  <TournamentMatchRow
+                    v-for="match in slot.matches"
+                    :key="match.id"
+                    :match="match"
+                    :show-kickoff="false"
+                    :time-zone="venueZone"
+                    :show-age-chip="false"
+                    :show-round-chip="isKnockoutRound(match)"
+                    :show-group-chip="!slot.sharedGroup"
+                    :my-club-id="myClubId"
+                    :my-team-id="myTeamId"
+                    :can-edit="canEditMatchRow(match)"
+                    :saving="savingMatchId === match.id"
+                    :save-error="saveErrorMatchId === match.id ? saveError : ''"
+                    :is-motd="motdMatchIds.includes(match.id)"
+                    @select="viewMatch"
+                    @save="saveScore"
+                  />
+                </div>
+              </section>
+            </template>
+
             <!-- Group stage / Showcase / Knockout / Placement finals /
                  Consolation / Matches, each grouped by day. -->
             <div
-              v-for="section in listSections"
+              v-for="section in dayMode ? [] : listSections"
               :key="section.key"
               class="mb-6"
               data-testid="tournament-section"
@@ -379,7 +502,7 @@
                   </span>
                 </div>
 
-                <div class="space-y-1.5">
+                <div class="grid gap-2 lg:grid-cols-2">
                   <TournamentMatchRow
                     v-for="match in day.matches"
                     :key="match.id"
@@ -611,6 +734,8 @@ import TournamentHeroCard from './TournamentHeroCard.vue';
 import TournamentMatchRow from './TournamentMatchRow.vue';
 import TournamentMotdBanner from './TournamentMotdBanner.vue';
 import TournamentFilters from './TournamentFilters.vue';
+import TournamentDayStrip from './TournamentDayStrip.vue';
+import TournamentChip from './ui/TournamentChip.vue';
 import TournamentIndex from './TournamentIndex.vue';
 import { parseTournamentPath, tournamentPath } from '../utils/tournamentRoute';
 import { useLiveRowSync } from '@/composables/useLiveRowSync';
@@ -627,6 +752,15 @@ import {
   relativeDayLabel,
 } from '../utils/tournamentStatus';
 import { canEditMatch } from '../utils/matchPermissions';
+import {
+  conferenceDisplayName,
+  formatDayLong,
+  groupByTimeSlot,
+  readTournamentQuery,
+  tournamentQueryString,
+  venueTimeZone,
+  zoneAbbreviation,
+} from '../utils/tournamentDays';
 import { pickAgeGroupId, picksForView } from '../utils/tournamentMotd';
 import {
   BRACKET_ROUNDS,
@@ -654,6 +788,8 @@ export default {
     TournamentMatchRow,
     TournamentMotdBanner,
     TournamentFilters,
+    TournamentDayStrip,
+    TournamentChip,
     TournamentIndex,
   },
   setup() {
@@ -916,7 +1052,14 @@ export default {
         showIndex();
         return;
       }
-      if (route.id === selectedId.value) return;
+      if (route.id === selectedId.value) {
+        // Same tournament, another day or filter: put that view back.
+        tournamentMatches
+          .applyView(readTournamentQuery(window.location?.search))
+          .then(() => syncViewUrl('replaceState'))
+          .catch(err => console.error('Error restoring the view:', err));
+        return;
+      }
       if (tournaments.value.some(t => t.id === route.id)) {
         selectTournament(route.id);
       } else {
@@ -980,8 +1123,16 @@ export default {
       const summary = tournaments.value.find(t => t.id === id) ?? { id };
       // A large tournament has no bracket or standings view to stay on.
       if (isLargeSummary(summary)) viewMode.value = 'list';
+      // A link to this tournament may name a day and filters (SB-1865).
+      const route = currentRoute();
+      const wanted =
+        route?.kind === 'detail' && route.id === id
+          ? readTournamentQuery(window.location?.search)
+          : {};
       try {
-        await tournamentMatches.load(summary);
+        await tournamentMatches.load(summary, wanted);
+        // The address bar says what actually opened, not what was asked.
+        if (selectedId.value === id) syncViewUrl('replaceState');
       } catch (err) {
         error.value = err.message;
       } finally {
@@ -1036,15 +1187,53 @@ export default {
     // What an empty page of a large tournament says. An age group with no
     // matches is a real state, so it is named, not left spinning.
     const largeEmptyText = computed(() => {
-      if (tournamentMatches.selectedGroup.value) {
-        return 'No matches match this filter.';
-      }
       const age = tournamentMatches.ageGroups.value.find(
         ag => ag.id === tournamentMatches.selectedAgeGroupId.value
       );
+      if (dayMode.value) {
+        const day = formatDayLong(selectedDay.value);
+        const conference = selectedConference.value;
+        const group = tournamentMatches.selectedGroup.value;
+        const who = [
+          age?.name,
+          conferenceDisplayName(
+            conference,
+            tournamentMatches.conferences.value
+          ),
+          group,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return `No ${who ? `${who} ` : ''}matches on ${day}.`;
+      }
+      if (tournamentMatches.selectedGroup.value) {
+        return 'No matches match this filter.';
+      }
       return age?.name
         ? `No ${age.name} matches entered yet.`
         : 'No matches entered yet.';
+    });
+
+    // Ways out of an empty day: drop the narrowing filter, or go to the
+    // nearest day this selection does play.
+    const emptyActions = computed(() => {
+      if (!dayMode.value) return [];
+      const out = [];
+      if (tournamentMatches.selectedConferenceId.value != null) {
+        out.push({
+          key: 'all-conferences',
+          label: 'Show all conferences',
+          run: () => onConference(null),
+        });
+      }
+      if (tournamentMatches.selectedGroup.value) {
+        out.push({
+          key: 'all-groups',
+          label: 'Show all groups',
+          run: () => onGroup(null),
+        });
+      }
+      return out;
     });
 
     // In a large tournament the server has already applied the filters, so
@@ -1125,6 +1314,96 @@ export default {
         .slice()
         .sort(byKickoffAsc)
     );
+
+    // ── days, conferences and the address bar (SB-1865) ──
+
+    const selectedDay = tournamentMatches.selectedDay;
+    const filterDays = computed(() => tournamentMatches.days.value ?? []);
+    // A day is open: the list is that day's, under time-slot headers.
+    const dayMode = computed(
+      () => isLargeTournament.value && !!selectedDay.value
+    );
+    // One day needs no strip; its date is in the heading.
+    const showDayStrip = computed(() => filterDays.value.length > 1);
+    const tournamentToday = computed(
+      () => tournamentMatches.venueToday.value ?? localDateKey()
+    );
+    const selectedConference = computed(
+      () =>
+        (tournamentMatches.conferences.value || []).find(
+          c => c.id === tournamentMatches.selectedConferenceId.value
+        ) ?? null
+    );
+    const selectedDayLong = computed(() => formatDayLong(selectedDay.value));
+
+    // Kickoffs read in the venue's time, and say which zone that is.
+    const venueZone = computed(() => venueTimeZone(selected.value));
+    const zoneLabel = computed(() => {
+      if (!venueZone.value) return '';
+      const abbr = zoneAbbreviation(venueZone.value);
+      const place = selected.value?.location;
+      return place ? `local to ${place}${abbr ? ` (${abbr})` : ''}` : abbr;
+    });
+    // A tag every match in a slot shares rides on the slot header instead
+    // of repeating on each card; a slot with mixed tags keeps them per card.
+    const timeSlots = computed(() =>
+      groupByTimeSlot(selected.value?.matches ?? [], venueZone.value).map(
+        slot => {
+          const tags = new Set(slot.matches.map(m => m.tournament_group));
+          const [only] = tags;
+          return {
+            ...slot,
+            sharedGroup: tags.size === 1 && only ? only : null,
+          };
+        }
+      )
+    );
+    const isKnockoutRound = match =>
+      KNOCKOUT_ROUNDS.has(match.tournament_round);
+
+    // The open view as a URL: `/tournaments/<id>?day=&age=&conf=&group=`.
+    // Only a large tournament has a server-side view to put there.
+    const viewPath = () => {
+      if (selectedId.value == null) return null;
+      const query = isLargeTournament.value
+        ? tournamentQueryString({
+            day: selectedDay.value,
+            ageGroupId: tournamentMatches.selectedAgeGroupId.value,
+            conferenceId: tournamentMatches.selectedConferenceId.value,
+            group: tournamentMatches.selectedGroup.value,
+          })
+        : '';
+      return `${tournamentPath(selectedId.value)}${query}`;
+    };
+    // Writes only while this tournament is the one in the address bar, and
+    // only when the view actually differs from it.
+    function syncViewUrl(method) {
+      const route = currentRoute();
+      if (route?.kind !== 'detail' || route.id !== selectedId.value) return;
+      const path = viewPath();
+      if (!path) return;
+      const now = `${window.location.pathname}${window.location.search}`;
+      if (now === path) return;
+      writeHistory(method, path);
+    }
+
+    // A visitor's change is a new history entry, so back undoes it. The
+    // entry is rewritten once the server has had its say (a conference the
+    // new age does not have is dropped, say).
+    const changeView = async change => {
+      const pending = change();
+      syncViewUrl('pushState');
+      try {
+        await pending;
+      } finally {
+        syncViewUrl('replaceState');
+      }
+    };
+    const onDay = day => changeView(() => tournamentMatches.setDay(day));
+    const onAge = id => changeView(() => tournamentMatches.setAgeGroup(id));
+    const onConference = id =>
+      changeView(() => tournamentMatches.setConference(id));
+    const onGroup = key => changeView(() => tournamentMatches.setGroup(key));
 
     // ── who is viewing ──
     // A parent follows a club across age groups, so club is the primary
@@ -1621,6 +1900,24 @@ export default {
       largeEmptyText,
       setAgeGroup: tournamentMatches.setAgeGroup,
       setGroup: tournamentMatches.setGroup,
+      onDay,
+      onAge,
+      onConference,
+      onGroup,
+      emptyActions,
+      selectedDay,
+      selectedDayLong,
+      filterDays,
+      dayMode,
+      showDayStrip,
+      tournamentToday,
+      filterConferences: tournamentMatches.conferences,
+      selectedConferenceId: tournamentMatches.selectedConferenceId,
+      filterUnplaced: tournamentMatches.unplaced,
+      venueZone,
+      zoneLabel,
+      timeSlots,
+      isKnockoutRound,
       loadMore: tournamentMatches.loadMore,
       reloadPage: tournamentMatches.reloadPage,
       todayMotds,

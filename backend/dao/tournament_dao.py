@@ -14,7 +14,11 @@ from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, dao_cache, invalidates_
 from dao.tournament_filters import (
     DEFAULT_LIMIT,
     build_filters_payload,
+    build_schedule_facets,
+    conference_divisions,
+    conference_match_filter,
     empty_page,
+    match_sides,
     unavailable_filters_payload,
 )
 
@@ -97,6 +101,13 @@ TOURNAMENT_SCORE_CACHE_TTL = 60
 # The match pages and their facets are score-bearing too. Short also keeps the
 # keys of a big event expiring on their own instead of piling up for a day.
 TOURNAMENT_PAGE_CACHE_TTL = TOURNAMENT_SCORE_CACHE_TTL
+
+# PostgREST's row cap per response; lookups that can exceed it are read in
+# pages of this size.
+_READ_PAGE = 1000
+
+# The match columns the day and conference facets are computed from.
+_SIDE_SELECT = "id, match_date, age_group_id, home_team_id, away_team_id, home_age_group_id, away_age_group_id"
 
 
 def tournament_visible(tournament: dict | None, include_test: bool, is_admin: bool = False) -> bool:
@@ -320,6 +331,8 @@ class TournamentDAO(BaseDAO):
         limit: int = DEFAULT_LIMIT,
         offset: int = 0,
         include_test: bool = False,
+        on_date: str | None = None,
+        conference_id: int | None = None,
     ) -> dict:
         """One page of a tournament's matches: ``{matches, total, limit, offset}``.
 
@@ -327,14 +340,21 @@ class TournamentDAO(BaseDAO):
         ``total`` is the exact number of matches the filters select, however
         many that is — it comes from the database's count, not from the page.
         Ordered by day, then kickoff, then id, so pages neither overlap nor
-        skip. Raises on a database error.
+        skip. ``on_date`` keeps one ``match_date``; ``conference_id`` keeps
+        the matches where either team is placed in that conference at its age
+        group (SB-1753) — a division that is not a conference, or one with no
+        teams, is an empty page. Raises on a database error.
         """
+        if conference_id is not None and not self._conference_team_ages_or_none(conference_id):
+            return empty_page(limit, offset)
         filters = {
             "tournament_id": tournament_id,
             "age_group_id": age_group_id,
             "group": group,
             "round": round,
             "include_test": include_test,
+            "on_date": on_date,
+            "conference_id": conference_id,
         }
         # Only the pages the site itself asks for are cached: the default page
         # size at a multiple of it. Any other limit or offset is served
@@ -352,8 +372,8 @@ class TournamentDAO(BaseDAO):
         )
         return {**empty_page(limit, offset), "total": head.execute().count or 0}
 
-    @staticmethod
     def _filter_tournament_matches(
+        self,
         query,
         *,
         tournament_id: int,
@@ -361,6 +381,8 @@ class TournamentDAO(BaseDAO):
         group: str | None,
         round: str | None,
         include_test: bool,
+        on_date: str | None = None,
+        conference_id: int | None = None,
     ):
         """Apply the paged endpoint's filters to a matches query."""
         query = query.eq("tournament_id", tournament_id)
@@ -372,11 +394,20 @@ class TournamentDAO(BaseDAO):
             query = query.eq("tournament_group", group)
         if round is not None:
             query = query.eq("tournament_round", round)
+        if on_date is not None:
+            query = query.eq("match_date", on_date)
+        if conference_id is not None:
+            # get_tournament_matches has already answered an empty conference
+            # with an empty page; an empty filter here would select everything.
+            either_team = conference_match_filter(self._conference_team_ages_or_none(conference_id) or [])
+            if either_team is None:
+                raise ValueError("conference filter has no teams")
+            query = query.or_(either_team)
         return query
 
     @dao_cache(
         "tournaments:matches:{tournament_id}:age{age_group_id}:round{round}"
-        ":l{limit}:o{offset}:test{include_test}:group{group}",
+        ":l{limit}:o{offset}:test{include_test}:group{group}:on{on_date}:conf{conference_id}",
         ttl=TOURNAMENT_PAGE_CACHE_TTL,
     )
     def _tournament_matches_page(
@@ -388,6 +419,8 @@ class TournamentDAO(BaseDAO):
         limit: int,
         offset: int,
         include_test: bool,
+        on_date: str | None,
+        conference_id: int | None,
     ) -> dict | None:
         """The cached page, for canonical requests only. None when it has no rows."""
         return self._fetch_tournament_matches_page(
@@ -398,6 +431,8 @@ class TournamentDAO(BaseDAO):
             limit=limit,
             offset=offset,
             include_test=include_test,
+            on_date=on_date,
+            conference_id=conference_id,
         )
 
     def _fetch_tournament_matches_page(
@@ -409,6 +444,8 @@ class TournamentDAO(BaseDAO):
         limit: int,
         offset: int,
         include_test: bool,
+        on_date: str | None = None,
+        conference_id: int | None = None,
     ) -> dict | None:
         """One page from the database. None when there are no rows on it.
 
@@ -425,6 +462,8 @@ class TournamentDAO(BaseDAO):
                     group=group,
                     round=round,
                     include_test=include_test,
+                    on_date=on_date,
+                    conference_id=conference_id,
                 )
                 .order("match_date", desc=False)
                 .order("scheduled_kickoff", desc=False)
@@ -462,6 +501,9 @@ class TournamentDAO(BaseDAO):
         group when it is None); ``[]`` means there are none. ``on_date`` adds
         each age group's count for that day.
 
+        ``days``, ``conferences``, ``unplaced`` and ``today`` (SB-1753,
+        SB-1865) are added in every case; see ``_schedule_facets``.
+
         The counts come from the ``tournament_filter_facets`` SQL function,
         which reaches production separately from this code. Until it exists
         the facets are reported unavailable — ``groups`` None and every
@@ -476,8 +518,113 @@ class TournamentDAO(BaseDAO):
             on_date=on_date,
         )
         if rows is None:
-            return unavailable_filters_payload(self.get_tournament_age_groups(tournament_id))
-        return build_filters_payload(rows, on_date=on_date)
+            payload = unavailable_filters_payload(self.get_tournament_age_groups(tournament_id))
+        else:
+            payload = build_filters_payload(rows, on_date=on_date)
+        return {
+            **payload,
+            **self._schedule_facets(
+                tournament_id, age_group_id=age_group_id, include_test=include_test, on_date=on_date
+            ),
+        }
+
+    def _schedule_facets(
+        self,
+        tournament_id: int,
+        *,
+        age_group_id: int | None,
+        include_test: bool,
+        on_date: str | None,
+    ) -> dict:
+        """Days, conferences and unplaced teams of ``age_group_id``'s matches.
+
+        Each lookup degrades on its own: one that fails is logged and its
+        fields are None — unknown, never zero — while the others still answer.
+        """
+        rows = conferences = placements = None
+        try:
+            rows = self._tournament_side_rows(tournament_id, age_group_id, include_test)
+        except Exception:
+            logger.exception("Error fetching tournament days", tournament_id=tournament_id)
+        try:
+            conferences = self._conferences()
+        except Exception:
+            logger.exception("Error fetching conferences", tournament_id=tournament_id)
+        if rows is not None and conferences is not None:
+            try:
+                ages = sorted({age for _, age in match_sides(rows, on_date=on_date)})
+                placements = [p for age in ages for p in self._conference_placements(age)]
+            except Exception:
+                logger.exception("Error fetching conference placements", tournament_id=tournament_id)
+        return build_schedule_facets(rows, conferences, placements, on_date=on_date)
+
+    def _read_all(self, make_query) -> list[dict]:
+        """Every row of ``make_query()``, read past the row cap in id order."""
+        rows: list[dict] = []
+        while True:
+            page = make_query().order("id", desc=False).range(len(rows), len(rows) + _READ_PAGE - 1).execute()
+            batch = page.data or []
+            rows.extend(batch)
+            if len(batch) < _READ_PAGE:
+                return rows
+
+    @dao_cache(
+        "tournaments:facets:sides:{tournament_id}:age{age_group_id}:test{include_test}",
+        ttl=TOURNAMENT_PAGE_CACHE_TTL,
+    )
+    def _tournament_side_rows(self, tournament_id: int, age_group_id: int | None, include_test: bool) -> list[dict]:
+        """Date, age group and both teams of each match, with the endpoint's filters."""
+
+        def query():
+            q = self.client.table(MATCHES_READ_RELATION).select(_SIDE_SELECT).eq("tournament_id", tournament_id)
+            if not include_test:
+                q = q.eq("is_test", False)
+            if age_group_id is not None:
+                q = q.eq("age_group_id", age_group_id)
+            return q
+
+        return self._read_all(query)
+
+    # Short like the pages: a division moved between leagues, or a team
+    # placed by the conference backfill (SB-1748), shows within a minute.
+    @dao_cache("tournaments:conferences", ttl=TOURNAMENT_PAGE_CACHE_TTL)
+    def _conferences(self) -> list[dict]:
+        """Every Homegrown and Academy conference, league then name."""
+        rows = self.client.table("divisions").select("id, name, league:leagues(name, is_test)").execute().data or []
+        return conference_divisions(rows)
+
+    @dao_cache("tournaments:conference_placements:age{age_group_id}", ttl=TOURNAMENT_PAGE_CACHE_TTL)
+    def _conference_placements(self, age_group_id: int) -> list[dict]:
+        """``team_mappings`` rows placing a team in a conference at this age group."""
+        conference_ids = [c["id"] for c in self._conferences()]
+        if not conference_ids:
+            return []
+        return self._read_all(
+            lambda: self.client.table("team_mappings")
+            .select("id, team_id, age_group_id, division_id")
+            .eq("age_group_id", age_group_id)
+            .in_("division_id", conference_ids)
+        )
+
+    def _conference_team_ages_or_none(self, division_id: int) -> list[dict] | None:
+        """The conference's ``[{team_id, age_group_id}]``; None when it is not a conference.
+
+        Checked against the conference list first, so a caller sweeping
+        division ids creates no cache keys.
+        """
+        if division_id not in {c["id"] for c in self._conferences()}:
+            return None
+        return self._conference_team_ages(division_id)
+
+    @dao_cache("tournaments:conference_teams:{division_id}", ttl=TOURNAMENT_PAGE_CACHE_TTL)
+    def _conference_team_ages(self, division_id: int) -> list[dict]:
+        """Every team placed in this conference, with the age group it is placed at."""
+        rows = self._read_all(
+            lambda: self.client.table("team_mappings")
+            .select("id, team_id, age_group_id")
+            .eq("division_id", division_id)
+        )
+        return [{"team_id": r["team_id"], "age_group_id": r["age_group_id"]} for r in rows]
 
     # Short-lived for the same reason as the match pages: on_date and
     # age_group_id are caller-supplied, so a day-long TTL would let a visitor

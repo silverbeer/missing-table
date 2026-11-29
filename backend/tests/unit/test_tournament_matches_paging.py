@@ -50,6 +50,7 @@ class _Query:
         self.filters = []
         self.orders = []
         self.range_args = None
+        self.or_args = []
         self._result = result
 
     def select(self, *args, **kwargs):
@@ -58,6 +59,14 @@ class _Query:
 
     def eq(self, col, val):
         self.filters.append((col, val))
+        return self
+
+    def in_(self, col, values):
+        self.filters.append((col, tuple(values)))
+        return self
+
+    def or_(self, filters):
+        self.or_args.append(filters)
         return self
 
     def order(self, col, desc=False):
@@ -177,6 +186,136 @@ class TestGetTournamentMatches:
             dao.get_tournament_matches(6)
 
 
+NORTHEAST = {"id": 1, "name": "Northeast", "league": "Homegrown"}
+FLEX_DIVISION_ID = 304
+
+
+class TestDayAndConferenceFilters:
+    """SB-1753 / SB-1865: a day, and a conference either team is placed in."""
+
+    @pytest.fixture
+    def conferences(self, dao):
+        with (
+            patch.object(type(dao), "_conferences", return_value=[NORTHEAST]),
+            patch.object(
+                type(dao),
+                "_conference_team_ages",
+                return_value=[{"team_id": 1, "age_group_id": 5}, {"team_id": 3, "age_group_id": 5}],
+            ) as team_ages,
+        ):
+            yield team_ages
+
+    def test_on_date_keeps_that_day(self, dao):
+        queries = _wire(dao, [_response([_scraped_match(1)], count=1)])
+        dao.get_tournament_matches(6, age_group_id=5, on_date="2026-12-04")
+        assert ("match_date", "2026-12-04") in queries[0].filters
+
+    def test_either_team_in_the_conference(self, dao, conferences):
+        queries = _wire(dao, [_response([_scraped_match(1)], count=37)])
+
+        page = dao.get_tournament_matches(6, age_group_id=5, on_date="2026-12-04", conference_id=1)
+
+        assert page["total"] == 37
+        (either,) = queries[0].or_args
+        assert "home_team_id.in.(1,3)" in either
+        assert "away_team_id.in.(1,3)" in either
+        assert ("age_group_id", 5) in queries[0].filters
+        assert ("match_date", "2026-12-04") in queries[0].filters
+
+    def test_a_conference_with_no_teams_is_empty_not_unfiltered(self, dao, conferences):
+        conferences.return_value = []
+        page = dao.get_tournament_matches(6, age_group_id=5, conference_id=1)
+        assert page == {"matches": [], "total": 0, "limit": 200, "offset": 0}
+        dao.client.table.assert_not_called()
+
+    def test_flex_is_not_a_conference(self, dao, conferences):
+        page = dao.get_tournament_matches(6, age_group_id=5, conference_id=FLEX_DIVISION_ID)
+        assert page["total"] == 0
+        dao.client.table.assert_not_called()
+        conferences.assert_not_called()
+
+    def test_the_recount_past_the_end_keeps_the_conference(self, dao, conferences):
+        past_end = APIError({"code": "PGRST103", "message": "Requested range not satisfiable"})
+        queries = _wire(dao, [past_end, _response(count=12)])
+        page = dao.get_tournament_matches(6, age_group_id=5, conference_id=1, limit=200, offset=400)
+        assert page["total"] == 12
+        assert queries[1].or_args == queries[0].or_args
+
+
+class TestScheduleFacetsLookups:
+    """The day/conference facets degrade per field; failure is None, never 0."""
+
+    ROWS = [
+        {"match_date": "2026-12-02", "age_group_id": 5, "home_team_id": 1, "away_team_id": 2},
+        {"match_date": "2026-12-03", "age_group_id": 5, "home_team_id": 3, "away_team_id": 4},
+    ]
+
+    def _facets(self, dao, rows=ROWS, conferences=(NORTHEAST,), placements=(), on_date=None):
+        def stub(value):
+            # An exception is raised by the lookup; anything else is its answer.
+            return {"side_effect": value} if isinstance(value, Exception) else {"return_value": list(value)}
+
+        with (
+            patch.object(type(dao), "_tournament_side_rows", **stub(rows)),
+            patch.object(type(dao), "_conferences", **stub(conferences)),
+            patch.object(type(dao), "_conference_placements", **stub(placements)),
+        ):
+            return dao._schedule_facets(6, age_group_id=5, include_test=False, on_date=on_date)
+
+    def test_days_conferences_and_unplaced(self, dao):
+        placed = [{"team_id": 1, "age_group_id": 5, "division_id": 1}]
+        out = self._facets(dao, placements=placed)
+        assert out["days"] == [{"date": "2026-12-02", "count": 1}, {"date": "2026-12-03", "count": 1}]
+        assert out["conferences"] == [{**NORTHEAST, "team_count": 1}]
+        assert out["unplaced"] == {"count": 3, "total": 4}
+        assert len(out["today"]) == 10
+
+    def test_on_date_narrows_the_counts_not_the_days(self, dao):
+        placed = [{"team_id": 1, "age_group_id": 5, "division_id": 1}]
+        out = self._facets(dao, placements=placed, on_date="2026-12-03")
+        assert len(out["days"]) == 2
+        assert out["unplaced"] == {"count": 2, "total": 2}
+        assert out["conferences"][0]["team_count"] == 0
+
+    def test_placement_lookup_failure_is_unknown_not_zero(self, dao):
+        out = self._facets(dao, placements=RuntimeError("timeout"))
+        assert out["unplaced"] is None
+        assert out["conferences"] == [{**NORTHEAST, "team_count": None}]
+        assert out["days"] is not None
+
+    def test_match_lookup_failure_still_lists_conferences(self, dao):
+        out = self._facets(dao, rows=RuntimeError("timeout"))
+        assert out["days"] is None
+        assert out["unplaced"] is None
+        assert out["conferences"] == [{**NORTHEAST, "team_count": None}]
+
+    def test_conference_lookup_failure(self, dao):
+        out = self._facets(dao, conferences=RuntimeError("timeout"))
+        assert out["conferences"] is None
+        assert out["unplaced"] is None
+        assert out["days"] is not None
+
+    def test_filters_carry_the_schedule_facets(self, dao):
+        call = MagicMock()
+        call.execute.return_value = _response([])
+        dao.client.rpc.return_value = call
+        with patch.object(type(dao), "_schedule_facets", return_value={"days": [], "today": "2026-12-02"}) as sched:
+            out = dao.get_tournament_filters(6, age_group_id=5, on_date="2026-12-02")
+        assert out["days"] == [] and out["today"] == "2026-12-02"
+        assert out["facets_available"] is True
+        sched.assert_called_once_with(6, age_group_id=5, include_test=False, on_date="2026-12-02")
+
+    def test_side_rows_are_read_past_the_row_cap(self, dao):
+        from dao.tournament_dao import _READ_PAGE
+
+        full = [{"id": i, "match_date": "2026-12-02"} for i in range(_READ_PAGE)]
+        queries = _wire(dao, [_response(full), _response([{"id": _READ_PAGE, "match_date": "2026-12-03"}])])
+        rows = dao._tournament_side_rows(6, 5, False)
+        assert len(rows) == _READ_PAGE + 1
+        assert [q.range_args for q in queries] == [(0, _READ_PAGE - 1), (_READ_PAGE, 2 * _READ_PAGE - 1)]
+        assert queries[0].filters == [("tournament_id", 6), ("is_test", False), ("age_group_id", 5)]
+
+
 class TestMatchesPageCaching:
     """Only the pages the site asks for are cached, and briefly."""
 
@@ -239,6 +378,7 @@ class TestMatchesPageCaching:
             {**base, "group": "AD · A"},
             {**base, "round": "showcase"},
             {**base, "include_test": True},
+            {**base, "on_date": "2026-12-04"},
         ]
         _wire(dao, [_response([_scraped_match(1)], count=1) for _ in range(len(variants) + 2)])
 
@@ -288,7 +428,10 @@ class TestGetTournamentFilters:
 
     def test_missing_function_degrades_to_unavailable_not_zero(self, dao):
         self._rpc(dao, APIError({"code": "PGRST202", "message": "Could not find the function"}))
-        with patch.object(type(dao), "get_tournament_age_groups", return_value=[{"id": 5, "name": "U13"}]):
+        with (
+            patch.object(type(dao), "get_tournament_age_groups", return_value=[{"id": 5, "name": "U13"}]),
+            patch.object(type(dao), "_schedule_facets", return_value={}),
+        ):
             out = dao.get_tournament_filters(6, age_group_id=5)
         assert out == {
             "facets_available": False,
@@ -393,6 +536,8 @@ class TestMatchesEndpoint:
             "limit": 200,
             "offset": 0,
             "include_test": False,
+            "on_date": None,
+            "conference_id": None,
         }
 
     def test_filters_are_passed_to_the_dao(self, client):
@@ -402,6 +547,15 @@ class TestMatchesEndpoint:
         kwargs = dao.get_tournament_matches.call_args.kwargs
         assert (kwargs["age_group_id"], kwargs["group"], kwargs["round"]) == (5, "HD · A", "group_stage")
         assert (kwargs["limit"], kwargs["offset"]) == (50, 100)
+
+    def test_day_and_conference_are_passed_to_the_dao(self, client):
+        http, dao = client
+        http.get(
+            "/api/tournaments/6/matches",
+            params={"age_group_id": "5", "on_date": "2026-12-04", "conference_id": "1"},
+        )
+        kwargs = dao.get_tournament_matches.call_args.kwargs
+        assert (kwargs["on_date"], kwargs["conference_id"]) == ("2026-12-04", 1)
 
     def test_limit_is_capped_at_500(self, client):
         http, dao = client
@@ -426,7 +580,17 @@ class TestMatchesEndpoint:
         assert r.status_code == 200
         assert r.json()["matches"] == []
 
-    @pytest.mark.parametrize("params", [{"age_group_id": "abc"}, {"round": "not_a_round"}, {"age_group_id": "-3"}])
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"age_group_id": "abc"},
+            {"round": "not_a_round"},
+            {"age_group_id": "-3"},
+            {"on_date": "Dec 4"},
+            {"on_date": "2026-02-30"},
+            {"conference_id": "northeast"},
+        ],
+    )
     def test_a_filter_that_cannot_match_returns_nothing_not_everything(self, client, params):
         http, dao = client
         r = http.get("/api/tournaments/6/matches", params=params)

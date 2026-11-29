@@ -11,11 +11,19 @@
  *   always selected and a page is never more than TOURNAMENT_PAGE_SIZE rows.
  *
  * Backend endpoints (large mode):
- *   GET /api/tournaments/{id}/matches?age_group_id=&group=&round=&limit=&offset=
+ *   GET /api/tournaments/{id}/matches?age_group_id=&group=&round=&on_date=
+ *        &conference_id=&limit=&offset=
  *        → { matches, total, limit, offset }
  *   GET /api/tournaments/{id}/filters?age_group_id=&on_date=
  *        → { facets_available, age_groups: [{ id, name, matches, matches_on_date }],
- *            groups: [{ key, division, label, matches }] | null }
+ *            groups: [{ key, division, label, matches }] | null,
+ *            days: [{ date, count }], conferences: [{ id, name, league,
+ *            team_count }], unplaced: { count, total } | null, today }
+ *
+ * Day and conference (SB-1865): a large tournament is read one day at a time
+ * once the server lists its days, and can be narrowed to one conference. An
+ * API without `days` / `conferences` leaves both off — the list is then the
+ * whole age group, exactly as before.
  *
  * The filters are decoration on the list: when that request fails, or the
  * server cannot count (`matches: null`, `groups: null`), the list still loads
@@ -28,6 +36,13 @@ import { ref, computed } from 'vue';
 import { useAuthStore } from '../stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import { localDateKey } from '../utils/tournamentStatus';
+import {
+  dateKeyInZone,
+  groupsForConference,
+  isDateKey,
+  pickDefaultDay,
+  venueTimeZone,
+} from '../utils/tournamentDays';
 
 // The scale switch. A tournament with more matches than this is "large".
 export const LARGE_TOURNAMENT_MATCH_THRESHOLD = 300;
@@ -74,6 +89,29 @@ export function useTournamentMatches() {
   const groups = ref(null);
   const selectedAgeGroupId = ref(null);
   const selectedGroup = ref(null);
+  // [{ date, count }] ascending; null = the API does not list days, so the
+  // list is not narrowed to one.
+  const days = ref(null);
+  // [{ id, name, league, team_count }]; null = unknown (no control).
+  const conferences = ref(null);
+  // { count, total } of teams with no known conference; null = not known,
+  // which is never shown as 0.
+  const unplaced = ref(null);
+  // The server's venue day (`today` on the filters response); null until it
+  // says. The server knows one venue, so a tournament whose own zone is known
+  // uses that zone's date instead — see `today` below.
+  const serverToday = ref(null);
+  // The open tournament's venue zone, read off its summary.
+  const zone = ref(null);
+  // Today where the tournament is played: its own zone's date, else the
+  // server's, else the browser's.
+  const today = () =>
+    dateKeyInZone(zone.value) ?? serverToday.value ?? localDateKey();
+  const venueToday = computed(() =>
+    zone.value || serverToday.value ? today() : null
+  );
+  const selectedDay = ref(null);
+  const selectedConferenceId = ref(null);
   // Exact number of matches the current filters select; null until known.
   const total = ref(null);
   const pageLoading = ref(false);
@@ -84,6 +122,10 @@ export function useTournamentMatches() {
   // that arrives for something the visitor has already left is dropped.
   let loadSeq = 0;
   let pageSeq = 0;
+  // Filters answers have their own sequence: a page reload (a conference or
+  // group change) must not throw away facets that are still for the same
+  // age group and day.
+  let filtersSeq = 0;
   // Loads that have not settled, and the tournament the latest one asked for.
   // While either disagrees with what is on screen, `tournament` is not the
   // tournament the visitor selected and must not be refreshed.
@@ -107,16 +149,21 @@ export function useTournamentMatches() {
       params.set('group', selectedGroup.value);
       params.set('round', GROUP_FILTER_ROUND);
     }
+    if (selectedDay.value) params.set('on_date', selectedDay.value);
+    if (selectedConferenceId.value != null) {
+      params.set('conference_id', selectedConferenceId.value);
+    }
     params.set('limit', TOURNAMENT_PAGE_SIZE);
     params.set('offset', offset);
     return get(`${getApiBaseUrl()}/api/tournaments/${id}/matches?${params}`);
   };
 
-  // Never throws: a failed filters request resolves to null.
-  const fetchFilters = async (id, ageGroupId) => {
+  // Never throws: a failed filters request resolves to null. `onDate` is the
+  // day the age groups' `matches_on_date` counts; today when none is open.
+  const fetchFilters = async (id, ageGroupId, onDate = null) => {
     const params = new URLSearchParams();
     if (ageGroupId != null) params.set('age_group_id', ageGroupId);
-    params.set('on_date', localDateKey());
+    params.set('on_date', onDate || today());
     try {
       return await get(
         `${getApiBaseUrl()}/api/tournaments/${id}/filters?${params}`
@@ -146,6 +193,55 @@ export function useTournamentMatches() {
     }
     if (Array.isArray(data?.groups)) groups.value = data.groups;
     else if (!keepGroups) groups.value = null;
+    // A failed request (no answer) leaves the day and conference facets as
+    // they were; an answer without them means the API does not offer them.
+    if (data == null && keepGroups) return;
+    days.value = Array.isArray(data?.days)
+      ? data.days.filter(d => isDateKey(d?.date))
+      : null;
+    conferences.value = Array.isArray(data?.conferences)
+      ? data.conferences
+      : null;
+    unplaced.value =
+      data?.unplaced && typeof data.unplaced.count === 'number'
+        ? data.unplaced
+        : null;
+    if (isDateKey(data?.today)) serverToday.value = data.today;
+  };
+
+  // The groups the Group control offers: a chosen conference narrows them
+  // to its side (SB-1753).
+  const offeredGroups = () =>
+    groupsForConference(
+      groups.value,
+      (conferences.value || []).find(c => c.id === selectedConferenceId.value)
+    );
+
+  // After the facets change, drop any selection they no longer offer: a day
+  // this age does not play, a conference or group it does not have. Returns
+  // true when the page on screen no longer matches the selection.
+  const reconcile = () => {
+    let changed = false;
+    const day = pickDefaultDay(days.value, today(), selectedDay.value);
+    if (day !== selectedDay.value) {
+      selectedDay.value = day;
+      changed = true;
+    }
+    if (
+      selectedConferenceId.value != null &&
+      !(conferences.value || []).some(c => c.id === selectedConferenceId.value)
+    ) {
+      selectedConferenceId.value = null;
+      changed = true;
+    }
+    if (
+      selectedGroup.value != null &&
+      !(offeredGroups() || []).some(g => g.key === selectedGroup.value)
+    ) {
+      selectedGroup.value = null;
+      changed = true;
+    }
+    return changed;
   };
 
   const setMatches = matches => {
@@ -157,21 +253,26 @@ export function useTournamentMatches() {
    * `match_count` decides the mode, and in large mode it is also the header
    * (name, dates, age groups), since the detail endpoint is never called.
    * Throws when the matches cannot be loaded.
+   *
+   * `wanted`: { day, ageGroupId, conferenceId, group } from a link. Each is
+   * honoured when the tournament offers it, and quietly dropped when not.
    */
-  const load = async summary => {
+  const load = async (summary, wanted = {}) => {
     wantedId = summary.id;
     loadsInFlight += 1;
     try {
-      await loadTournament(summary);
+      await loadTournament(summary, wanted || {});
     } finally {
       loadsInFlight -= 1;
     }
   };
 
-  const loadTournament = async summary => {
+  const loadTournament = async (summary, wanted) => {
     const seq = ++loadSeq;
     pageSeq += 1;
+    filtersSeq += 1;
     const id = summary.id;
+    zone.value = venueTimeZone(summary);
     const large = isLargeTournament(summary);
 
     if (!large) {
@@ -182,6 +283,11 @@ export function useTournamentMatches() {
       groups.value = null;
       selectedAgeGroupId.value = null;
       selectedGroup.value = null;
+      days.value = null;
+      conferences.value = null;
+      unplaced.value = null;
+      selectedDay.value = null;
+      selectedConferenceId.value = null;
       total.value = null;
       pageError.value = null;
       pageLoading.value = false;
@@ -191,25 +297,37 @@ export function useTournamentMatches() {
 
     const all = await fetchFilters(id, null);
     if (seq !== loadSeq) return;
-    selectedGroup.value = null;
     // Filters failed or came back empty: the tournament's own age groups
     // still make the Age Group control possible.
     applyFilters(all, { fallbackAgeGroups: summary.age_groups || [] });
-    selectedAgeGroupId.value = pickDefaultAgeGroupId(ageGroups.value);
+    selectedAgeGroupId.value = ageGroups.value.some(
+      ag => ag.id === wanted.ageGroupId
+    )
+      ? wanted.ageGroupId
+      : pickDefaultAgeGroupId(ageGroups.value);
     // That answer's groups span every age; the scoped one below replaces it.
     groups.value = null;
+    // A first guess at the day from every age's days, so the page and the
+    // scoped filters can be asked for together; corrected below if this age
+    // does not play it.
+    selectedDay.value = pickDefaultDay(days.value, today(), wanted.day);
+    selectedConferenceId.value = wanted.conferenceId ?? null;
+    selectedGroup.value = wanted.group ?? null;
 
     const [scoped, page] = await Promise.all([
-      fetchFilters(id, selectedAgeGroupId.value),
+      fetchFilters(id, selectedAgeGroupId.value, selectedDay.value),
       fetchPage(id, 0),
     ]);
     if (seq !== loadSeq) return;
     applyFilters(scoped);
+    const dayAsked = selectedDay.value;
+    const stale = reconcile();
     isLarge.value = true;
     pageError.value = null;
     pageLoading.value = false;
     total.value = page?.total ?? null;
     tournament.value = { ...summary, matches: page?.matches ?? [] };
+    if (stale) await settle(dayAsked);
   };
 
   // First page for the current filters, replacing what is on screen.
@@ -240,15 +358,47 @@ export function useTournamentMatches() {
   // age-group change they were cleared and stay unknown, and on a refresh the
   // Group control stays on screen — a group may be selected, and hiding the
   // control would leave the list narrowed with nothing to clear it.
+  // Resolves true when the answer was applied.
+  // Dropped only when a newer filters request has gone out, or the age group
+  // or day it was for is no longer the one selected.
   const reloadFilters = async () => {
     const id = tournament.value?.id;
-    if (id == null) return;
-    const seq = pageSeq;
+    if (id == null) return false;
+    const seq = ++filtersSeq;
     const ageGroupId = selectedAgeGroupId.value;
-    const data = await fetchFilters(id, ageGroupId);
-    if (seq !== pageSeq || ageGroupId !== selectedAgeGroupId.value) return;
-    if (tournament.value?.id !== id) return;
+    const day = selectedDay.value;
+    const data = await fetchFilters(id, ageGroupId, day);
+    if (
+      seq !== filtersSeq ||
+      ageGroupId !== selectedAgeGroupId.value ||
+      day !== selectedDay.value
+    ) {
+      return false;
+    }
+    if (tournament.value?.id !== id) return false;
     applyFilters(data, { keepGroups: true });
+    return true;
+  };
+
+  // After `reconcile()` dropped part of the selection: ask again for what
+  // changed. A different day means the facets on screen were counted for the
+  // old day, so they are asked for again too — once; `days` does not depend
+  // on the day asked for, so the day cannot move twice.
+  const settle = async dayAsked => {
+    if (selectedDay.value === dayAsked) {
+      await reloadPage();
+      return;
+    }
+    const [, applied] = await Promise.all([reloadPage(), reloadFilters()]);
+    if (applied && reconcile()) await reloadPage();
+  };
+
+  // Page and filters together; when the new facets drop part of the
+  // selection, the page is asked for again with what is left.
+  const reloadBoth = async () => {
+    const dayAsked = selectedDay.value;
+    const [, applied] = await Promise.all([reloadPage(), reloadFilters()]);
+    if (applied && reconcile()) await settle(dayAsked);
   };
 
   const setAgeGroup = async ageGroupId => {
@@ -257,8 +407,7 @@ export function useTournamentMatches() {
     selectedGroup.value = null;
     // The old age's groups are not this age's; unknown until they arrive.
     groups.value = null;
-    const page = reloadPage();
-    await Promise.all([page, reloadFilters()]);
+    await reloadBoth();
   };
 
   const setGroup = async groupKey => {
@@ -266,6 +415,59 @@ export function useTournamentMatches() {
     if (!isLarge.value || next === selectedGroup.value) return;
     selectedGroup.value = next;
     await reloadPage();
+  };
+
+  // A day the age does not play stays selectable from a link only until the
+  // facets say otherwise; the list for it is simply empty meanwhile.
+  const setDay = async day => {
+    if (!isLarge.value || !isDateKey(day) || day === selectedDay.value) return;
+    selectedDay.value = day;
+    await Promise.all([reloadPage(), reloadFilters()]);
+  };
+
+  const setConference = async conferenceId => {
+    const next = conferenceId ?? null;
+    if (!isLarge.value || next === selectedConferenceId.value) return;
+    selectedConferenceId.value = next;
+    // A group on the other side of the new conference goes with it.
+    if (
+      selectedGroup.value != null &&
+      !(offeredGroups() || []).some(g => g.key === selectedGroup.value)
+    ) {
+      selectedGroup.value = null;
+    }
+    await reloadPage();
+  };
+
+  /**
+   * Put the whole selection back at once — back / forward to a URL. Values
+   * the tournament does not offer are dropped once its facets say so.
+   */
+  const applyView = async ({
+    day = null,
+    ageGroupId = null,
+    conferenceId = null,
+    group = null,
+  } = {}) => {
+    if (!isLarge.value) return;
+    const age = ageGroups.value.some(ag => ag.id === ageGroupId)
+      ? ageGroupId
+      : selectedAgeGroupId.value;
+    const ageChanged = age !== selectedAgeGroupId.value;
+    if (
+      !ageChanged &&
+      (day ?? selectedDay.value) === selectedDay.value &&
+      conferenceId === selectedConferenceId.value &&
+      group === selectedGroup.value
+    ) {
+      return;
+    }
+    selectedAgeGroupId.value = age;
+    if (day) selectedDay.value = day;
+    selectedConferenceId.value = conferenceId;
+    selectedGroup.value = group;
+    if (ageChanged) groups.value = null;
+    await reloadBoth();
   };
 
   const loadMore = async () => {
@@ -339,6 +541,12 @@ export function useTournamentMatches() {
     groups,
     selectedAgeGroupId,
     selectedGroup,
+    days,
+    conferences,
+    unplaced,
+    venueToday,
+    selectedDay,
+    selectedConferenceId,
     total,
     loadedCount,
     hasMore,
@@ -350,6 +558,9 @@ export function useTournamentMatches() {
     reloadPage,
     setAgeGroup,
     setGroup,
+    setDay,
+    setConference,
+    applyView,
     loadMore,
   };
 }

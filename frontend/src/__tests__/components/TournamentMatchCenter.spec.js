@@ -156,8 +156,9 @@ describe('TournamentMatchCenter — list polish (SB-73)', () => {
 
     const imgs = wrapper.findAll('img');
     const srcs = imgs.map(i => i.attributes('src'));
-    expect(srcs).toContain('https://cdn.example/oakwood.png');
-    expect(srcs).toContain('https://cdn.example/bolts.png');
+    // ClubLogo asks for the small variant of each crest first (SB-1865).
+    expect(srcs).toContain('https://cdn.example/oakwood_sm.png');
+    expect(srcs).toContain('https://cdn.example/bolts_sm.png');
   });
 
   it('omits the logo img when a team has no club logo_url', async () => {
