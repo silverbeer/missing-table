@@ -482,115 +482,54 @@ _check_push_config_on_startup()
 # === Authentication Endpoints ===
 
 
-async def _update_existing_user_role(user_data, invite_info, audit_logger):
-    """Helper to update an existing user's role when they re-signup with an invite code.
-
-    This handles the case where a user already exists (e.g., created as team-fan)
-    but is now signing up with an invite code to get a different role (e.g., team-manager).
-    """
-    from auth import username_to_internal_email
-
-    try:
-        logger.info(f"Updating existing user {user_data.username} role via invite code")
-
-        # Get the user's ID from user_profiles
-        existing_profile = player_dao.get_user_profile_by_username(user_data.username)
-        if not existing_profile:
-            # Try to find by internal email in auth.users
-            internal_email = username_to_internal_email(user_data.username)
-            auth_response = auth_service_client.auth.admin.list_users()
-            existing_user = None
-            for user in auth_response:
-                if user.email == internal_email:
-                    existing_user = user
-                    break
-
-            if not existing_user:
-                raise HTTPException(status_code=400, detail=f"User {user_data.username} not found")
-            user_id = existing_user.id
-        else:
-            user_id = existing_profile["id"]
-
-        # Map invite type to user role
-        new_role = role_for_invite_type(invite_info["invite_type"])
-
-        # Update user profile with new role and invite info
-        update_data = {
-            "username": user_data.username.lower(),
-            "role": new_role,
-            "team_id": invite_info.get("team_id"),
-            "club_id": invite_info.get("club_id"),
-            "assigned_age_group_id": fan_age_group_for_invite(invite_info),
-        }
-        player_dao.update_user_profile(user_id, update_data)
-
-        # Redeem the invitation
-        invite_service = InviteService(db_conn_holder_obj.client)
-        invite_service.redeem_invitation(user_data.invite_code, user_id)
-
-        logger.info(f"Updated existing user {user_id} role to {new_role} via invite code")
-        audit_logger.info("auth_role_update_success", user_id=user_id, new_role=new_role)
-
-        role_display = invite_info["invite_type"].replace("_", " ")
-        return {
-            "message": f"Welcome back, {user_data.username}! Your role has been updated to {role_display}.",
-            "user_id": user_id,
-            "username": user_data.username,
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to update existing user role: {e}", exc_info=True)
-        raise HTTPException(status_code=400, detail=str(e)) from e
-
-
 @app.post("/api/auth/signup")
 @rate_limit(RATE_LIMITS["signup"])
 async def signup(request: Request, user_data: UserSignup):
-    """User signup endpoint with username authentication."""
+    """User signup endpoint with username authentication.
+
+    Invite-only (SB-1864): every signup needs a valid invite, and signup only
+    ever creates a new account. A person who already has one accepts an invite
+    signed in, through POST /api/invites/accept.
+    """
     from auth import check_username_available, username_to_internal_email
 
     client_ip = get_client_ip(request)
     audit_logger = logger.bind(flow="auth_signup", username=user_data.username, client_ip=client_ip)
 
     try:
-        # Validate invite code if provided (do this FIRST)
-        invite_info = None
-        if user_data.invite_code:
-            invite_service = InviteService(db_conn_holder_obj.client)
-            invite_info = invite_service.validate_invite_code(user_data.invite_code)
-            if not invite_info:
-                raise HTTPException(status_code=400, detail="Invalid or expired invite code")
+        # Validate the invite FIRST. No invite and a bad invite are the same
+        # refusal: MT has no open registration.
+        invite_service = InviteService(db_conn_holder_obj.client)
+        invite_info = invite_service.validate_invite_code(user_data.invite_code) if user_data.invite_code else None
+        if not invite_info:
+            raise HTTPException(status_code=400, detail="Invalid or expired invite code")
 
-            # If invite has email specified, verify it matches (if user provided email)
-            if invite_info.get("email") and user_data.email:
-                if invite_info["email"] != user_data.email:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"This invite code is for {invite_info['email']}. Please use that email address.",
-                    )
-
-            # Roster-claim preflight (SB-287): block BEFORE creating the auth
-            # user when the invite's roster spot can't be claimed - no orphan
-            # accounts, and the registrant gets an actionable message.
-            if invite_info.get("claimable") is False:
+        # If invite has email specified, verify it matches (if user provided email)
+        if invite_info.get("email") and user_data.email:
+            if invite_info["email"] != user_data.email:
                 raise HTTPException(
                     status_code=400,
-                    detail=invite_info.get("claim_reason") or "This invite can no longer be used.",
+                    detail=f"This invite code is for {invite_info['email']}. Please use that email address.",
                 )
 
-        # Validate username availability
+        # Roster-claim preflight (SB-287): block BEFORE creating the auth
+        # user when the invite's roster spot can't be claimed - no orphan
+        # accounts, and the registrant gets an actionable message.
+        if invite_info.get("claimable") is False:
+            raise HTTPException(
+                status_code=400,
+                detail=invite_info.get("claim_reason") or "This invite can no longer be used.",
+            )
+
+        # A taken username is a refusal, nothing more (SB-1864). It used to
+        # rewrite that account's role from the invite with no password check,
+        # so any invite could demote any user - the sole admin included. The
+        # invite stays pending and no profile is touched.
         username_available = await check_username_available(db_conn_holder_obj.client, user_data.username)
         if not username_available:
-            # If user has invite code, allow them to "re-signup" to update their role
-            if invite_info:
-                logger.info(f"User {user_data.username} exists but has invite code - will update role")
-                # Redirect to the role update flow
-                return await _update_existing_user_role(user_data, invite_info, audit_logger)
-            raise HTTPException(status_code=400, detail=f"Username '{user_data.username}' is already taken")
+            raise HTTPException(status_code=400, detail="Username is already taken")
 
-        if invite_info:
-            logger.info(f"Valid invite code for {invite_info['invite_type']}: {invite_code_ref(user_data.invite_code)}")
+        logger.info(f"Valid invite code for {invite_info['invite_type']}: {invite_code_ref(user_data.invite_code)}")
 
         # Convert username to internal email for Supabase Auth
         internal_email = username_to_internal_email(user_data.username)
@@ -613,45 +552,41 @@ async def signup(request: Request, user_data: UserSignup):
 
         if response.user:
             # Create/update user profile with username and optional contact info
-            # Convert empty strings to None for optional fields
+            # Convert empty strings to None for optional fields; the invite
+            # determines role and team/club.
             profile_data = {
                 "id": response.user.id,
                 "username": user_data.username,
                 "email": user_data.email if user_data.email else None,  # Optional real email
                 "phone_number": user_data.phone_number if user_data.phone_number else None,  # Optional phone
                 "display_name": user_data.display_name or user_data.username,
-                "role": "team-fan",  # Default role
+                "role": role_for_invite_type(invite_info["invite_type"]),
+                "team_id": invite_info.get("team_id"),
+                "club_id": invite_info.get("club_id"),
+                "assigned_age_group_id": fan_age_group_for_invite(invite_info),
             }
-
-            # If signup with invite code, override role and team
-            if invite_info:
-                # Map invite type to user role
-                profile_data["role"] = role_for_invite_type(invite_info["invite_type"])
-                profile_data["team_id"] = invite_info.get("team_id")
-                profile_data["club_id"] = invite_info.get("club_id")
-                profile_data["assigned_age_group_id"] = fan_age_group_for_invite(invite_info)
 
             # Insert user profile
             player_dao.create_or_update_user_profile(profile_data)
 
-            # Redeem invitation if used
-            if invite_info:
-                invite_service.redeem_invitation(user_data.invite_code, response.user.id)
-                logger.info(f"User {response.user.id} assigned role {profile_data['role']} via invite code")
+            # Redeem the invitation. Redemption only succeeds on a still-pending
+            # invite, so of two signups racing on one code only one keeps its
+            # account; the other is removed again rather than left holding the
+            # invite's role.
+            if not invite_service.redeem_invitation(user_data.invite_code, response.user.id):
+                audit_logger.warning("auth_signup_failed", reason="invite_redeem_lost", user_id=response.user.id)
+                _discard_unredeemed_signup(response.user.id)
+                raise HTTPException(status_code=400, detail="Invalid or expired invite code")
+            logger.info(f"User {response.user.id} assigned role {profile_data['role']} via invite code")
 
-            audit_logger.info(
-                "auth_signup_success",
-                user_id=response.user.id,
-                used_invite=bool(user_data.invite_code),
-            )
+            audit_logger.info("auth_signup_success", user_id=response.user.id, used_invite=True)
 
             message = f"Account created successfully! Welcome, {user_data.username}!"
-            if invite_info:
-                invite_type_display = invite_info["invite_type"].replace("_", " ")
-                if invite_info.get("club_name"):
-                    message += f" You have been assigned to {invite_info['club_name']} as a {invite_type_display}."
-                elif invite_info.get("team_name"):
-                    message += f" You have been assigned to {invite_info['team_name']} as a {invite_type_display}."
+            invite_type_display = invite_info["invite_type"].replace("_", " ")
+            if invite_info.get("club_name"):
+                message += f" You have been assigned to {invite_info['club_name']} as a {invite_type_display}."
+            elif invite_info.get("team_name"):
+                message += f" You have been assigned to {invite_info['team_name']} as a {invite_type_display}."
 
             return {"message": message, "user_id": response.user.id, "username": user_data.username}
         else:
@@ -661,55 +596,26 @@ async def signup(request: Request, user_data: UserSignup):
     except HTTPException:
         raise
     except Exception as e:
-        error_msg = str(e)
-        # Handle "User already registered" case - update role if invite code is valid
-        logger.info(f"Signup exception handler: error='{error_msg}', invite_info={invite_info is not None}")
-        if "User already registered" in error_msg and invite_info:
-            try:
-                logger.info(f"Attempting to update existing user {user_data.username} role via invite")
-                # Get existing user by internal email from auth.users
-                from auth import username_to_internal_email
-
-                internal_email = username_to_internal_email(user_data.username)
-                # Query auth.users to get user_id
-                auth_response = auth_service_client.auth.admin.list_users()
-                existing_user = None
-                for user in auth_response:
-                    if user.email == internal_email:
-                        existing_user = user
-                        break
-                logger.info(f"Found existing auth user: {existing_user.id if existing_user else None}")
-                if existing_user:
-                    # Map invite type to user role
-                    new_role = role_for_invite_type(invite_info["invite_type"])
-
-                    # Update user profile with new role, username, and invite info
-                    update_data = {
-                        "username": user_data.username.lower(),  # Fix missing username
-                        "role": new_role,
-                        "team_id": invite_info.get("team_id"),
-                        "club_id": invite_info.get("club_id"),
-                        "assigned_age_group_id": fan_age_group_for_invite(invite_info),
-                    }
-                    player_dao.update_user_profile(existing_user.id, update_data)
-
-                    # Redeem the invitation
-                    invite_service = InviteService(db_conn_holder_obj.client)
-                    invite_service.redeem_invitation(user_data.invite_code, existing_user.id)
-
-                    logger.info(f"Updated existing user {existing_user.id} role to {new_role} via invite code")
-                    role_display = invite_info["invite_type"].replace("_", " ")
-                    return {
-                        "message": f"Welcome back! Your role has been updated to {role_display}.",
-                        "user_id": existing_user.id,
-                        "username": user_data.username,
-                    }
-            except Exception as update_error:
-                logger.error(f"Failed to update existing user role: {update_error}", exc_info=True)
-
-        audit_logger.error("auth_signup_error", error=error_msg, email=user_data.email)
+        # Never echo the exception to the client, and never act on it: an
+        # "already registered" auth user is a taken username, not an account
+        # to update (SB-1864).
+        audit_logger.error("auth_signup_error", error=str(e), email=user_data.email)
         logger.error(f"Signup error: {e}", exc_info=True)
-        raise HTTPException(status_code=400, detail=error_msg) from e
+        if "User already registered" in str(e):
+            raise HTTPException(status_code=400, detail="Username is already taken") from e
+        raise HTTPException(status_code=400, detail="Could not create the account. Please try again.") from e
+
+
+def _discard_unredeemed_signup(user_id: str) -> None:
+    """Remove an account created moments ago whose invite another signup won.
+
+    Best effort: logs, never raises - the caller is already refusing the signup.
+    """
+    try:
+        auth_service_client.table("user_profiles").delete().eq("id", user_id).execute()
+        auth_service_client.auth.admin.delete_user(user_id)
+    except Exception:
+        logger.exception("Could not remove an account whose invite was already used", user_id=user_id)
 
 
 @app.post("/api/auth/login")
@@ -1164,10 +1070,11 @@ async def oauth_callback(callback_data: OAuthCallbackData, request: Request):
                 reason="email_already_exists",
                 existing_username=existing_profile.get("username"),
             )
-            username = existing_profile.get("username")
+            # The username stays out of the response (SB-1864): it is a login
+            # credential, and this caller has not proven they own it.
             raise HTTPException(
                 status_code=400,
-                detail=f"An account with this email already exists (username: {username}). Please login instead.",
+                detail="An account with this email already exists. Please login instead.",
             )
 
         # Either new user OR trigger-created stub that needs to be completed

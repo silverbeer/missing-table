@@ -77,6 +77,7 @@ class TestAdminSetup:
         self,
         tsc_client: TSCClient,
         tsc_config: TSCConfig,
+        entity_registry: EntityRegistry,
         existing_admin_credentials: tuple[str, str],
     ):
         """Create TSC admin user via signup (idempotent - handles existing users)."""
@@ -84,12 +85,19 @@ class TestAdminSetup:
         # Admin role needs to be assigned separately or via invite
         # For now, we'll create the user and use the existing admin for admin operations
 
+        # Signup is invite-only (SB-1864): the existing admin mints a club-fan
+        # invite for the TSC club, created in test_06.
+        invite = tsc_client.client.create_club_fan_invite_admin(entity_registry.club_id)
+        entity_registry.add_invite(invite["id"], invite["invite_code"], "club_fan")
+
         # Create TSC admin user (handle if already exists)
         try:
             result = tsc_client.client.signup(
                 username=tsc_config.full_admin_username,
                 password=tsc_config.admin_password,
                 display_name=f"TSC Admin ({tsc_config.prefix})",
+                email=tsc_config.email_for(tsc_config.full_admin_username),
+                invite_code=invite["invite_code"],
             )
             assert "user_id" in result or "user" in result or "id" in result
             print(f"Created TSC admin user: {tsc_config.full_admin_username}")

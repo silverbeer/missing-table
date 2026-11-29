@@ -626,7 +626,9 @@ class InviteService:
             if not invitation:
                 return False
 
-            # Update invitation status
+            # Update invitation status. Only a still-pending row flips, so two
+            # redemptions racing past validate_invite_code cannot both win
+            # (SB-1864): the loser updates nothing and gets False.
             response = (
                 self.supabase.table("invitations")
                 .update(
@@ -637,6 +639,7 @@ class InviteService:
                     }
                 )
                 .eq("invite_code", code)
+                .eq("status", "pending")
                 .execute()
             )
 
@@ -698,6 +701,8 @@ class InviteService:
 
                 return True
 
+            # No row updated: another redemption got there first.
+            logger.warning(f"Invitation {invite_code_ref(code)} was already used; not redeemed by user {user_id}")
             return False
 
         except Exception as e:

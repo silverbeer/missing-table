@@ -62,8 +62,35 @@ def api_client(api_base_url: str) -> MissingTableClient:
         yield client
 
 
+def mint_fan_invite(api_base_url: str) -> str:
+    """An admin-minted club-fan invite code: signup is invite-only (SB-1864)."""
+    admin_username = os.getenv("ADMIN_TEST_USERNAME", "admin")
+    admin_password = os.getenv("ADMIN_TEST_PASSWORD", "admin123")
+    with MissingTableClient(base_url=api_base_url) as admin:
+        try:
+            admin.login(username=admin_username, password=admin_password)
+        except Exception as e:
+            pytest.skip(f"Admin user not available to mint a signup invite: {e}")
+        clubs = admin.get_clubs()
+        if not clubs:
+            pytest.skip("No club to mint a signup invite for")
+        return admin.create_club_fan_invite_admin(clubs[0]["id"])["invite_code"]
+
+
 @pytest.fixture
-def authenticated_api_client(api_base_url: str) -> MissingTableClient:
+def signup_invite_code(api_base_url: str) -> str:
+    """A fresh invite code for one signup."""
+    return mint_fan_invite(api_base_url)
+
+
+@pytest.fixture
+def mint_signup_invite(api_base_url: str):
+    """Mint as many signup invite codes as a test needs."""
+    return lambda: mint_fan_invite(api_base_url)
+
+
+@pytest.fixture
+def authenticated_api_client(api_base_url: str, signup_invite_code: str) -> MissingTableClient:
     """Create an authenticated API client."""
     client = MissingTableClient(base_url=api_base_url)
 
@@ -73,7 +100,12 @@ def authenticated_api_client(api_base_url: str) -> MissingTableClient:
 
     try:
         # Try to signup (may fail if user exists)
-        client.signup(username=test_username, password=test_password, display_name="Contract Test User")
+        client.signup(
+            username=test_username,
+            password=test_password,
+            display_name="Contract Test User",
+            invite_code=signup_invite_code,
+        )
     except Exception:
         pass  # User probably exists
 

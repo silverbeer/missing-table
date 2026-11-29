@@ -267,6 +267,42 @@ fails CI on any route that neither requires a login nor appears in its
 type the walk does not recognise fails rather than being skipped. That list must match the table above. Adding a route to it
 is a decision for review, and it needs a reason.
 
+### Signup needs an invite, and only creates accounts (SB-1864)
+
+`POST /api/auth/signup` refuses a request with no `invite_code` exactly as it
+refuses a bad one: `400 "Invalid or expired invite code"`. The field stays
+optional in `UserSignup` so a missing code is the endpoint's 400, not a 422.
+
+Signup never touches an existing account. A taken username is a plain
+`400 "Username is already taken"`: the invite stays pending and no profile is
+written. (It used to rewrite that account's role, team and club from the
+invite and redeem it, with no password check — any invite could demote any
+user, the sole admin included. Supabase's "User already registered" error took
+the same path; it now gets the same 400.) Unexpected errors return a generic
+message; the exception text is logged, never sent.
+
+An existing user joins a team with `POST /api/invites/accept
+{"invite_code": ...}`, signed in. It acts only on the caller's own account:
+
+- An invite addressed to an email must match the profile email
+  (case-insensitive), otherwise `403` with a message naming neither address.
+- A role is never lowered. Rank: `admin` > `club_manager` > `team-manager` >
+  `team-player` > `team-fan` / `club-fan` (both spellings of each). Team, club
+  and fan age group change only when the role does; otherwise the invite just
+  adds its side effects (team manager assignment, roster link). A role not in
+  the table is never changed.
+- Redemption runs first and is the atomic claim: the `invitations` update is
+  guarded on `status = 'pending'`, so of two concurrent redemptions only one
+  updates a row. The loser gets `400` and nothing is written. At signup, the
+  loser's just-created account is deleted again.
+- Every acceptance is recorded in `admin_user_audit_log`, actor = target = the
+  user, with the role/team/club changes and `invite_accepted`.
+
+In the web app, a signed-in user opening `?code=` gets a "Join {team} as
+{role}?" dialog (`InviteAcceptDialog.vue`) instead of the signup form. The
+OAuth callback's "account already exists" error no longer includes the
+username.
+
 ### Row Level Security (RLS)
 
 Database-level security is enforced via Supabase RLS policies:

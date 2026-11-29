@@ -470,6 +470,12 @@ export default {
           if (loginResult.success) {
             emit('login-success');
           }
+        } else if (result.error === 'Username is already taken') {
+          // Signup never changes an existing account (SB-1864); someone who
+          // already has one accepts the invite signed in.
+          authStore.setError(
+            'Username is already taken. Already have an account? Sign in, then open your invite link again.'
+          );
         }
       } else {
         const result = await authStore.login(form.username, form.password);

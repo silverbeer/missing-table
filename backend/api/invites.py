@@ -15,7 +15,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 logger = structlog.get_logger(__name__)
 
-from auth import get_current_user_required
+from auth import fan_age_group_for_invite, get_current_user_required, role_for_invite_type
 from dao.match_dao import SupabaseConnection as DbConnectionHolder
 from services import InviteService, TeamManagerService
 from supabase import create_client
@@ -159,6 +159,10 @@ class InviteCodeValidation(BaseModel):
     invite_code: str = Field(..., min_length=12, max_length=12)
 
 
+class AcceptInviteRequest(BaseModel):
+    invite_code: str = Field(..., min_length=1, max_length=64)
+
+
 class InviteResponse(BaseModel):
     id: str
     invite_code: str
@@ -186,6 +190,117 @@ async def validate_invite_code(invite_code: str):
         raise HTTPException(status_code=404, detail="Invalid or expired invite code")
 
     return validation
+
+
+# Accepting an invite never lowers a role (SB-1864): an admin who opens a fan
+# invite is still an admin afterwards. Same rank = no change. A role missing
+# from this table is never changed either - better a stuck role than a guess.
+ROLE_RANK: dict[str, int] = {
+    "team-fan": 1,
+    "team_fan": 1,
+    "club-fan": 1,
+    "club_fan": 1,
+    "team-player": 2,
+    "team_player": 2,
+    "team-manager": 3,
+    "team_manager": 3,
+    "club_manager": 4,
+    "admin": 5,
+}
+
+
+def is_promotion(current_role: str | None, new_role: str) -> bool:
+    """True only when new_role strictly outranks a known current role."""
+    if current_role not in ROLE_RANK:
+        return False
+    return ROLE_RANK.get(new_role, 0) > ROLE_RANK[current_role]
+
+
+# Signed in: an existing account accepts an invite (SB-1864)
+@router.post("/accept")
+async def accept_invite(request: AcceptInviteRequest, current_user=Depends(get_current_user_required)):
+    """Accept an invite as the signed-in user.
+
+    This replaced signup's "re-signup with an invite" path, which rewrote
+    whichever account owned the username. Here the only account touched is the
+    caller's own, and only upward.
+    """
+    user_id = current_user.get("user_id")
+    if not user_id or current_user.get("role") == "service_account":
+        raise HTTPException(status_code=403, detail="Only a signed-in person can accept an invite")
+
+    invite_service = InviteService(service_client)
+    invite = invite_service.validate_invite_code(request.invite_code)
+    if not invite:
+        raise HTTPException(status_code=400, detail="Invalid or expired invite code")
+    if invite.get("claimable") is False:
+        raise HTTPException(status_code=400, detail=invite.get("claim_reason") or "This invite can no longer be used.")
+
+    profile_rows = (
+        service_client.table("user_profiles")
+        .select("id, username, email, role, team_id, club_id, assigned_age_group_id")
+        .eq("id", user_id)
+        .execute()
+    ).data
+    if not profile_rows:
+        raise HTTPException(status_code=403, detail="Only a signed-in person can accept an invite")
+    profile = profile_rows[0]
+
+    # An invite addressed to someone is theirs alone. The message names
+    # neither address.
+    invited_email = (invite.get("email") or "").strip().lower()
+    if invited_email and invited_email != (profile.get("email") or "").strip().lower():
+        raise HTTPException(status_code=403, detail="This invite was sent to a different account")
+
+    # Redeem first: it is the atomic claim (pending -> used), so a lost race
+    # leaves the profile untouched. It also adds the invite's side effects -
+    # team manager assignment, roster link.
+    if not invite_service.redeem_invitation(request.invite_code, user_id):
+        raise HTTPException(status_code=400, detail="Invalid or expired invite code")
+
+    new_role = role_for_invite_type(invite.get("invite_type"))
+    role_changed = is_promotion(profile.get("role"), new_role)
+    changes: dict = {}
+    if role_changed:
+        updates = {
+            "role": new_role,
+            "team_id": invite.get("team_id"),
+            "club_id": invite.get("club_id"),
+            "assigned_age_group_id": fan_age_group_for_invite(invite),
+        }
+        changes = {
+            field: {"from": profile.get(field), "to": value}
+            for field, value in updates.items()
+            if profile.get(field) != value
+        }
+        service_client.table("user_profiles").update(updates).eq("id", user_id).execute()
+    changes["invite_accepted"] = {
+        "from": None,
+        "to": {"invite_id": invite.get("id"), "invite_type": invite.get("invite_type")},
+    }
+
+    # The person is both actor and target: nobody else changed this account.
+    try:
+        service_client.table("admin_user_audit_log").insert(
+            {
+                "actor_id": user_id,
+                "actor_username": profile.get("username"),
+                "target_id": user_id,
+                "target_username": profile.get("username"),
+                "changes": changes,
+            }
+        ).execute()
+    except Exception:
+        logger.exception("Invite accepted but the audit write failed", user_id=user_id, changes=changes)
+
+    logger.info("invite_accepted", user_id=user_id, invite_type=invite.get("invite_type"), role_changed=role_changed)
+    return {
+        "success": True,
+        "role": new_role if role_changed else profile.get("role"),
+        "role_changed": role_changed,
+        "team_name": invite.get("team_name"),
+        "club_name": invite.get("club_name"),
+    }
 
 
 # Admin endpoints

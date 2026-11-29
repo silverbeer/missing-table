@@ -13,7 +13,7 @@ from api_client import AuthenticationError, MissingTableClient, ValidationError
 class TestAuthenticationContract:
     """Test authentication endpoint contracts."""
 
-    def test_login_success(self, api_client: MissingTableClient):
+    def test_login_success(self, api_client: MissingTableClient, signup_invite_code: str):
         """Test successful login returns expected structure."""
         # First create a test user
         import time
@@ -21,7 +21,7 @@ class TestAuthenticationContract:
         test_password = "Test123!@#"  # pragma: allowlist secret
 
         try:
-            api_client.signup(username=test_username, password=test_password)
+            api_client.signup(username=test_username, password=test_password, invite_code=signup_invite_code)
         except Exception:
             pass  # User may already exist
 
@@ -52,7 +52,7 @@ class TestAuthenticationContract:
         with pytest.raises((ValidationError, Exception)):
             api_client._request("POST", "/api/auth/login", json_data={"username": "test_user"})
 
-    def test_signup_success(self, api_client: MissingTableClient):
+    def test_signup_success(self, api_client: MissingTableClient, signup_invite_code: str):
         """Test successful signup returns expected structure."""
         import time
         test_username = f"test_signup_{int(time.time())}"
@@ -61,27 +61,28 @@ class TestAuthenticationContract:
         response = api_client.signup(
             username=test_username,
             password=test_password,
-            display_name="Test User"
+            display_name="Test User",
+            invite_code=signup_invite_code,
         )
 
         # Verify response structure - different implementations may return different structures
         assert "access_token" in response or "user" in response or "user_id" in response
 
-    def test_signup_duplicate_username(self, api_client: MissingTableClient):
-        """Test signup with duplicate username fails."""
+    def test_signup_duplicate_username(self, api_client: MissingTableClient, mint_signup_invite):
+        """Test signup with duplicate username fails, even with a valid invite (SB-1864)."""
         import time
         test_username = f"duplicate_{int(time.time())}"
         test_password = "Test123!@#"  # pragma: allowlist secret
 
         # First signup should succeed
         try:
-            api_client.signup(username=test_username, password=test_password)
+            api_client.signup(username=test_username, password=test_password, invite_code=mint_signup_invite())
         except Exception:
             pass  # May already exist
 
-        # Second signup should fail
+        # Second signup should fail: a taken username never updates the account
         with pytest.raises((ValidationError, Exception)):
-            api_client.signup(username=test_username, password=test_password)
+            api_client.signup(username=test_username, password=test_password, invite_code=mint_signup_invite())
 
     def test_logout(self, authenticated_api_client: MissingTableClient):
         """Test logout clears tokens."""
@@ -116,7 +117,7 @@ class TestAuthenticationContract:
         # Should return success or updated profile
         assert response is not None
 
-    def test_refresh_token(self, api_client: MissingTableClient):
+    def test_refresh_token(self, api_client: MissingTableClient, signup_invite_code: str):
         """Test refreshing access token."""
         # Login to get tokens
         import time
@@ -124,7 +125,7 @@ class TestAuthenticationContract:
         test_password = "Test123!@#"  # pragma: allowlist secret
 
         try:
-            api_client.signup(username=test_username, password=test_password)
+            api_client.signup(username=test_username, password=test_password, invite_code=signup_invite_code)
         except Exception:
             pass
 
@@ -195,22 +196,26 @@ class TestSignupWithInviteContract:
         # Should fail with 400 (or 422 for validation)
         assert exc_info.value.status_code in [400, 422]
 
-    def test_signup_without_invite_code_still_works(self, api_client: MissingTableClient):
-        """Test that signup still works without invite code (backward compatibility)."""
+    def test_signup_without_invite_code_is_rejected(self, api_client: MissingTableClient):
+        """MT is invite-only (SB-1864): no invite code is refused like a bad one."""
         import time
         test_username = f"test_no_invite_{int(time.time())}"
         test_password = "Test123!@#"  # pragma: allowlist secret
 
-        # Sign up without invite code should still work
-        response = api_client.signup(
-            username=test_username,
-            password=test_password,
-            display_name="Test User No Invite"
-        )
+        with pytest.raises(Exception) as exc_info:
+            api_client._request(
+                "POST",
+                "/api/auth/signup",
+                json_data={
+                    "username": test_username,
+                    "password": test_password,
+                    "email": f"{test_username}@example.com",
+                    "display_name": "Test User No Invite",
+                },
+            )
 
-        # Should succeed
-        assert response is not None
-        assert "user_id" in response or "user" in response or "access_token" in response
+        # 400 from the endpoint; 422 if the (short) password is refused first
+        assert exc_info.value.status_code in [400, 422]
 
 
 @pytest.mark.contract
