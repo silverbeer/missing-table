@@ -659,9 +659,10 @@ def match_stage_of(round_key: str | None, group: str | None) -> MatchStage | Non
     ("HD · Bracket A", which keeps its side as its label).
 
     With no competition the stage is the round, exactly as stored, since
-    ``stage=`` compares it with ``eq``.
+    ``stage=`` compares it with ``eq``; a blank round (empty or whitespace
+    only) is no round.
     """
-    if round_key is None or round_key == "":
+    if _blank(round_key):
         return None
 
     def own(sub: str | None = None) -> MatchStage:
@@ -674,7 +675,8 @@ def match_stage_of(round_key: str | None, group: str | None) -> MatchStage | Non
         if ns is not None and ns.head and not _is_division(ns.head):
             key = competition_stage_key(ns.head)
             if key is not None:
-                return MatchStage(key, ns.head, ns.rest, True)
+                # A blank label ("Showcase · ") is still offered, by its key.
+                return MatchStage(key, ns.head, ns.rest or group, True)
         return own(split_group(group)["label"])
     if ns is not None:
         if not _is_division(ns.head) or not ns.rest:
@@ -765,7 +767,8 @@ class StageFilter:
     pairs: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
-_NO_ROUND = 'tournament_round.is.null,tournament_round.eq.""'
+# No round: null, or blank — empty or whitespace only, as ``_blank`` says.
+_NO_ROUND = 'tournament_round.is.null,tournament_round.match."^[[:space:]]*$"'
 
 
 def stage_query_filter(stage: str, rows: list[dict]) -> StageFilter:

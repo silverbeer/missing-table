@@ -56,7 +56,6 @@ const COMPETITION_SUFFIX = '_groups';
 const STAGE_KEY_PATTERN = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const STAGE_KEY_MAX_LENGTH = 40;
 const LOWER_WORDS = new Set(['of']);
-// The same three patterns as tournament_filters.py.
 // The same patterns and words as tournament_filters.py.
 const SUB_TOKEN =
   /^(?:(.*[^ ]) +)?((?:Group|Bracket) +(?:[A-Za-z]|[0-9]{1,3}))$/;
@@ -140,7 +139,8 @@ const humanize = key =>
 
 /** `match_stage_of`: `{ key, label, group, competition }`, or null with no round. */
 export function stageOf(round, group) {
-  if (round == null || round === '') return null;
+  // A blank round (empty or whitespace only) is no round, as `_blank`.
+  if (round == null || !String(round).trim()) return null;
   const own = (sub = null) => ({
     key: round,
     label: humanize(round),
@@ -154,7 +154,13 @@ export function stageOf(round, group) {
     if (ns && ns.head && !isDivision(ns.head)) {
       const key = competitionStageKey(ns.head);
       if (key != null) {
-        return { key, label: ns.head, group: ns.rest, competition: true };
+        // A blank label ("Showcase · ") is still offered, by its key.
+        return {
+          key,
+          label: ns.head,
+          group: ns.rest ?? text,
+          competition: true,
+        };
       }
     }
     return own(splitGroup(text).label);
@@ -251,21 +257,37 @@ export function competitionSectionTitle(stageLabel, roundLabel, sub = null) {
 export function competitionSections(matches) {
   const all = (matches || []).map(m => ({ m, st: matchStage(m) }));
   const stages = new Map();
+  // The Showcase, merged with its round: once any of its matches is a
+  // re-sent group, its legacy round rows ("Fest - Showcase", "HD · Showcase")
+  // join that one section, as before SB-1875; until then they keep their own
+  // per-label sections.
+  const merged = new Set(
+    all
+      .filter(({ st }) => st.competition && COMPETITION_MERGES.has(st.key))
+      .map(({ st }) => st.key)
+  );
   const rest = [];
   for (const { m, st } of all) {
-    // A match in its round's own stage — the Showcase's legacy rows included
-    // — is left to the round sections.
-    if (!st.key || !st.competition) {
+    // A match in its round's own stage is left to the round sections.
+    if (!st.key || !(st.competition || merged.has(st.key))) {
       rest.push(m);
       continue;
     }
     if (!stages.has(st.key)) {
-      stages.set(st.key, { key: st.key, label: st.label, rows: [] });
+      stages.set(st.key, {
+        key: st.key,
+        label: null,
+        rows: [],
+        first: Infinity,
+      });
     }
-    stages.get(st.key).rows.push(m);
+    const stage = stages.get(st.key);
+    if (st.competition && stage.label == null) stage.label = st.label;
+    stage.rows.push(m);
+    // The earliest round it plays, worked out once.
+    stage.first = Math.min(stage.first, roundRank(m.tournament_round));
   }
-  const first = s =>
-    Math.min(...s.rows.map(m => roundRank(m.tournament_round)));
+  const first = s => s.first;
   const sections = [];
   for (const stage of [...stages.values()].sort(
     (a, b) => first(a) - first(b) || natural(a.label, b.label)
@@ -280,9 +302,8 @@ export function competitionSections(matches) {
       (a, b) => roundRank(a) - roundRank(b) || natural(a, b)
     );
     if (COMPETITION_MERGES.has(stage.key)) {
-      // The Showcase's re-sent groups are one section with group chips, so
-      // the list keeps its shape through a re-send: the legacy rows' own
-      // sections stay as they are while they remain (SB-1873).
+      // One section with group chips, legacy rows and re-sent groups alike,
+      // so the list reads as one Showcase block during and after a re-send.
       sections.push({
         key: `stage:${stage.key}`,
         stage: stage.key,

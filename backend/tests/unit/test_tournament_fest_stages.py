@@ -83,7 +83,8 @@ class TestMatchStageOf:
             # Group stage: only a namespace that is not a side is a competition.
             ("group_stage", "GA Cup Qualifier · Group A", "ga_cup_qualifier", "GA Cup Qualifier", "Group A", True),
             ("group_stage", "Showcase · Group 17", "showcase", "Showcase", "Group 17", True),
-            ("group_stage", "Showcase · ", "showcase", "Showcase", None, True),  # blank label, as the LIKE says
+            # A blank label, as the LIKE says; still offered by its key.
+            ("group_stage", "Showcase · ", "showcase", "Showcase", "Showcase · ", True),
             ("group_stage", "Final · Group A", "final_groups", "Final", "Group A", True),
             ("group_stage", "None · Group A", "none_groups", "None", "Group A", True),
             ("group_stage", "2026 Cup · Group A", "group_stage", "Group Stage", "Group A", False),
@@ -139,7 +140,7 @@ class TestMatchStageOf:
 
         assert frozenset({"Showcase", "Group", "Bracket"}) == LEGACY_SIDE_WORDS
 
-    @pytest.mark.parametrize("round_key", [None, ""])
+    @pytest.mark.parametrize("round_key", [None, "", "  "])
     def test_no_round_is_no_stage(self, round_key):
         assert match_stage_of(round_key, "Showcase · Group 1") is None
         assert match_stage_key(round_key, None) is None
@@ -252,7 +253,7 @@ def _selects(f, row):
     """Whether a StageFilter selects a row — the clause kinds it builds."""
     rnd, grp = row["tournament_round"], row["tournament_group"]
     if f.own_round is None:  # STAGE_NONE
-        return rnd is None or rnd == ""
+        return rnd is None or not rnd.strip()
     if rnd == f.own_round and (
         grp is None or (not any(grp.startswith(p) for p in f.own_exclude_prefixes) and grp not in f.own_exclude_groups)
     ):
@@ -339,7 +340,10 @@ class TestStageQueryFilter:
             assert sum(_selects(f, r) for r in rows) == 1
 
     def test_none_is_no_round(self):
-        assert stage_query_filter(STAGE_NONE, FEST).either == 'tournament_round.is.null,tournament_round.eq.""'
+        # Null, empty or whitespace only: the blank rounds the facet counts unstaged.
+        assert stage_query_filter(STAGE_NONE, FEST).either == (
+            'tournament_round.is.null,tournament_round.match."^[[:space:]]*$"'
+        )
 
     def test_an_unknown_key_is_only_a_round(self):
         # Never user text in the or=: only the validated key, as a round.

@@ -568,7 +568,7 @@ class TestDaoTeamAndStage:
         (q,) = _wire(dao, [{"id": 1, "home_team": {}, "away_team": {}}])
         with patch.object(type(dao), "_tournament_side_rows", side_effect=AssertionError("not needed")):
             dao.get_tournament_matches(9, stage=STAGE_NONE)
-        assert q.or_args == ['tournament_round.is.null,tournament_round.eq.""']
+        assert q.or_args == ['tournament_round.is.null,tournament_round.match."^[[:space:]]*$"']
         assert not any(col == "tournament_round" for col, _ in q.filters)
 
 

@@ -789,9 +789,9 @@ describe('Fest scale — sections by stage (SB-1873, SB-1875)', () => {
       pages: { '7|': rows },
     });
 
-  it('the list keeps its shape through a Showcase re-send', async () => {
-    // Review finding 3: the legacy side sections stay as long as their rows
-    // do; the re-sent groups are one Showcase section beside them.
+  it('the Showcase is one block from the first re-sent group on', async () => {
+    // Review: before the re-send the legacy side sections stand; from the
+    // first re-sent group on, legacy and re-sent rows are one Showcase block.
     const legacy = [
       ...many(2, 'showcase', 'HD · Showcase', U15),
       ...many(1, 'showcase', 'AD · Showcase', U15),
@@ -803,19 +803,19 @@ describe('Fest scale — sections by stage (SB-1873, SB-1875)', () => {
       mkMatch('group_stage', 'Showcase · Group 17', U15),
       mkMatch('group_stage', 'Showcase · Group 2', U15),
     ]);
-    expect(sectionTitles(during)).toEqual([
-      'Showcase',
-      'AD · Showcase',
-      'HD · Showcase',
-    ]);
-    const after = await mountRows([
+    expect(sectionTitles(during)).toEqual(['Showcase']);
+    expect(
+      during.findAllComponents({ name: 'TournamentMatchRow' })
+    ).toHaveLength(5);
+    // Prod today: the re-sent groups and three cancelled legacy rows.
+    const prod = await mountRows([
+      ...many(3, 'showcase', 'Fest - Showcase', U15, {
+        match_status: 'cancelled',
+      }),
       mkMatch('group_stage', 'Showcase · Group 17', U15),
       mkMatch('group_stage', 'Showcase · Group 2', U15),
     ]);
-    expect(sectionTitles(after)).toEqual(['Showcase']);
-    expect(
-      after.findAllComponents({ name: 'TournamentMatchRow' })
-    ).toHaveLength(2);
+    expect(sectionTitles(prod)).toEqual(['Showcase']);
   });
 
   it('a GA Cup group is under its own heading, not Group Stage', async () => {
@@ -860,13 +860,14 @@ describe('Fest scale — sections by stage (SB-1873, SB-1875)', () => {
       'GA Cup Qualifier — Placement Final',
       // One round, not a knockout: the stage alone.
       'Showcase',
-      // A knockout round is always said.
-      'AD Cup — Round of 16 · Bracket A',
+      // Competitions on the showcase round sit with the Showcase.
       'AD Cup Showcase',
       'Best of East/West',
       'GA Cup Showcase · Bracket A',
       'Pro Player Pathway',
       'Showcase H2H',
+      // A knockout round is always said.
+      'AD Cup — Round of 16 · Bracket A',
       'Showcase Consolation',
       'Matches',
     ]);

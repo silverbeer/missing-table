@@ -164,7 +164,7 @@
               :key="groupOptionId(g)"
               :value="optionValue(g)"
             >
-              {{ optionLabel(groupDisplayLabel(g, selectedStage), g.matches) }}
+              {{ optionLabel(groupText(g), g.matches) }}
             </option>
           </select>
         </div>
@@ -330,6 +330,15 @@ const sharedKeys = computed(() => {
   }
   return shared;
 });
+// A group that is an option of two stages says which stage each one is.
+const stageName = key =>
+  (props.stages || []).find(st => st.key === key)?.label || key;
+const groupText = g => {
+  const text = groupDisplayLabel(g, props.selectedStage);
+  return sharedKeys.value.has(g.key) && g.stage
+    ? `${text} — ${stageName(g.stage)}`
+    : text;
+};
 const optionValue = g =>
   sharedKeys.value.has(g.key) ? groupOptionId(g) : g.key;
 const selectedGroupId = computed(() =>

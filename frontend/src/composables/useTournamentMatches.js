@@ -303,13 +303,23 @@ export function useTournamentMatches() {
     return !c?.league || c.league === selectedLeague.value;
   };
 
+  // Whether the selected group is still offered — as the option of the
+  // stage it was picked under, when one was (SB-1875: one stored group can
+  // be an option of two stages, each with its own round).
+  const groupOffered = () =>
+    (offeredGroups() || []).some(
+      g =>
+        g.key === selectedGroup.value &&
+        (selectedGroupStage.value == null ||
+          g.stage === selectedGroupStage.value)
+    );
+  const dropGroup = () => {
+    selectedGroup.value = null;
+    selectedGroupStage.value = null;
+  };
+
   const dropUnofferedGroup = () => {
-    if (
-      selectedGroup.value != null &&
-      !(offeredGroups() || []).some(g => g.key === selectedGroup.value)
-    ) {
-      selectedGroup.value = null;
-    }
+    if (selectedGroup.value != null && !groupOffered()) dropGroup();
   };
 
   // After the facets change, drop any selection they no longer offer: a day
@@ -346,11 +356,8 @@ export function useTournamentMatches() {
       selectedStage.value = null;
       changed = true;
     }
-    if (
-      selectedGroup.value != null &&
-      !(offeredGroups() || []).some(g => g.key === selectedGroup.value)
-    ) {
-      selectedGroup.value = null;
+    if (selectedGroup.value != null && !groupOffered()) {
+      dropGroup();
       changed = true;
     }
     return changed;
@@ -433,7 +440,9 @@ export function useTournamentMatches() {
     selectedDay.value = pickDefaultDay(days.value, today(), wanted.day);
     selectedConferenceId.value = wanted.conferenceId ?? null;
     selectedGroup.value = wanted.group ?? null;
-    selectedGroupStage.value = null;
+    selectedGroupStage.value = wanted.group
+      ? (wanted.groupStage ?? null)
+      : null;
     selectedLeague.value = wanted.league ?? null;
     selectedStage.value = wanted.stage ?? null;
     viewBeforeTeam = null;
@@ -661,6 +670,9 @@ export function useTournamentMatches() {
     const next = stageKey || null;
     if (!isLarge.value || next === selectedStage.value) return;
     selectedStage.value = next;
+    // The option a group was picked as belongs to the stage left behind; the
+    // new stage's own option of it, if any, is the one now.
+    selectedGroupStage.value = null;
     dropUnofferedGroup();
     await reloadPage();
   };
@@ -671,6 +683,7 @@ export function useTournamentMatches() {
     ageGroupId: selectedAgeGroupId.value,
     conferenceId: selectedConferenceId.value,
     group: selectedGroup.value,
+    groupStage: selectedGroupStage.value,
     league: selectedLeague.value,
     stage: selectedStage.value,
   });
@@ -719,6 +732,7 @@ export function useTournamentMatches() {
     ageGroupId = null,
     conferenceId = null,
     group = null,
+    groupStage = null,
     league = null,
     stage = null,
   }) => {
@@ -730,7 +744,7 @@ export function useTournamentMatches() {
     selectedDay.value = day || pickDefaultDay(days.value, today(), null);
     selectedConferenceId.value = conferenceId;
     selectedGroup.value = group;
-    selectedGroupStage.value = null;
+    selectedGroupStage.value = group ? groupStage : null;
     selectedLeague.value = league;
     selectedStage.value = stage;
     await reloadBoth();
@@ -745,6 +759,7 @@ export function useTournamentMatches() {
     ageGroupId = null,
     conferenceId = null,
     group = null,
+    groupStage = null,
     league = null,
     stage = null,
     teamId = null,
@@ -771,6 +786,7 @@ export function useTournamentMatches() {
         ageGroupId,
         conferenceId,
         group,
+        groupStage,
         league,
         stage,
       });
@@ -785,6 +801,7 @@ export function useTournamentMatches() {
       (day ?? selectedDay.value) === selectedDay.value &&
       conferenceId === selectedConferenceId.value &&
       group === selectedGroup.value &&
+      (group ? groupStage : null) === selectedGroupStage.value &&
       league === selectedLeague.value &&
       stage === selectedStage.value
     ) {
@@ -793,7 +810,7 @@ export function useTournamentMatches() {
     selectedAgeGroupId.value = age;
     if (day) selectedDay.value = day;
     selectedConferenceId.value = conferenceId;
-    if (group !== selectedGroup.value) selectedGroupStage.value = null;
+    selectedGroupStage.value = group ? groupStage : null;
     selectedGroup.value = group;
     selectedLeague.value = league;
     selectedStage.value = stage;

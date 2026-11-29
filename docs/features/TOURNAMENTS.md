@@ -86,6 +86,7 @@ There is no router, so the two paths are hand-parsed by
 | `/tournaments/<not-a-number>` | the index |
 | `/tournaments/<id>?day=&age=&conf=&group=` | that tournament on that day, age group, conference and group (large tournaments, SB-1865) |
 | `…&league=homegrown\|academy&stage=<key>` | narrowed to one league and / or one stage (SB-1870) |
+| `…&group=<group>&gstage=<stage key>` | a group that is an option of several stages, as that stage's option (SB-1875) |
 | `/tournaments/<id>?age=&team=<id>` | one team's whole schedule, every day, at that age (SB-1870) |
 
 **The view is in the query** for a large tournament (`readTournamentQuery` /
@@ -336,13 +337,14 @@ label:
 | one knockout round | "AD Cup — Round of 16 · Bracket A" |
 | one other round | the stage alone: "Pro Player Pathway", "GA Cup Showcase · Bracket A" |
 
-**The Showcase keeps its shape through a re-send.** It is merged with the
-`showcase` round (SB-1873), so its re-sent groups (`Showcase · Group N`) are
-**one "Showcase" section** with group chips, while its legacy rows on the
-round (`HD · Showcase`, `AD · Showcase`, `Fest - Showcase`) keep their own
-per-label sections for as long as they remain. A re-send only adds the
-Showcase section and empties the legacy ones; nothing is regrouped. A round
-named like the stage is not repeated. On phones the heading uses the
+**The Showcase is one block once it is re-sent.** It is merged with the
+`showcase` round (SB-1873). Before any re-sent group exists, its legacy rows
+on the round (`HD · Showcase`, `AD · Showcase`, `Fest - Showcase`) keep their
+own per-label sections, as before. From the first re-sent group
+(`Showcase · Group N`) on, legacy and re-sent rows are **one "Showcase"
+section** with group chips — prod's 2,081 re-sent rows and 3 cancelled
+`Fest - Showcase` rows render as that one block. A round named like the stage
+is not repeated. On phones the heading uses the
 short round label ("GA Cup Qualifier — R16 · Bracket A", `ROUND_LABELS_SHORT`);
 the full heading stays for screen readers.
 
@@ -359,7 +361,10 @@ sections as before:
 | Matches | no round, or a round with no section | "Matches" |
 
 Each round section sits just after the competitions that start at its round,
-so a tournament with no competition reads exactly as before. A round section's
+so a tournament with no competition reads exactly as before. A competition
+played first on the showcase round ("Pro Player Pathway") sits with the
+Showcase sections, where its rows were drawn before SB-1875, ahead of the
+knockouts; the Stage chips still order it by `ROUND_SEQUENCE`. A round section's
 label (`HD · Showcase` and `AD · Showcase` are two sections) is titled by
 `stageSectionTitle`: a label that already names the round stands alone,
 otherwise the round leads. Empty sections drop out, as before.
@@ -576,9 +581,11 @@ Group A" on the group stage is `final_groups`, "Final" on a semifinal too);
 name casefolded, each run of other characters one `_`, held to
 `STAGE_KEY_PATTERN`; a name that makes no key (one starting with a digit) is
 the round's stage. Only leading whitespace is trimmed before the ` · ` split,
-so a blank label (`Showcase · `) is still Showcase, as the filter's LIKE says.
+so a blank label (`Showcase · `) is still Showcase, as the filter's LIKE says,
+and is still offered in the Group control, by its stored key.
 The round is used **exactly as stored** (not trimmed), because `stage=`
-compares it with `eq`; a match whose round is null or empty has no stage.
+compares it with `eq`; a match whose round is null or blank (empty or
+whitespace only, `_blank`) has no stage.
 
 **Chip order (SB-1875).** The `stages` facet lists stages by the earliest
 round they play (`ROUND_SEQUENCE`): competitions with a group stage first
@@ -595,7 +602,10 @@ Accepted consequences:
   new pool, and a new group under a group-stage namespace already seen
   (`Showcase · Group 76`), are covered at once; a new competition value off the
   group stage (a new bracket) shows under its round's stage until the cache
-  turns over.
+  turns over. The two caches stack: the filter is cached from side rows that
+  are themselves cached, so it can be up to about 120 seconds old while the
+  `stages` facet (60 s) already shows the new competition — briefly listing
+  its matches under both the round and the competition. Accepted.
 - **An old `stage=group_stage` link for GA Cup now selects only pools.** GA
   Cup Qualifier is its own stage, `ga_cup_qualifier`; the old link still
   opens, with the GA Cup matches under that chip instead.
@@ -622,6 +632,15 @@ SB-1873 behaviour), and once the options arrive a different round asks for the
 page again. An option with no `round` field (an older API) is sent with
 `round=group_stage`; groups with no `stage` are offered only under
 `group_stage`.
+
+The option's stage is dropped whenever the Stage changes or the group is
+dropped, and whether a group is still offered is checked by (stage, group),
+so a group picked under one stage is never sent with another stage's round.
+A link keeps it: when the group is an option of more than one stage and the
+picked one is not the selected stage's, the URL carries **`gstage=<stage
+key>`** (`readTournamentQuery` / `tournamentQueryString`); otherwise the
+selected stage's own option is used. In the dropdown, a group that is an
+option of two stages says which: "Final · Group A — Final (2)".
 
 A league or conference narrows **sided** groups — any whose division is HD or
 AD: pools, a side's brackets, a side's competition — to its side; a group
@@ -730,7 +749,8 @@ whole-Fest scope of ~2,200 rows stays under 600 characters, pinned in a test):
 | a group-stage namespace of the stage | a competition with group-stage groups | `and(tournament_round.eq.group_stage,tournament_group.like."Showcase · %")` |
 | exact groups, per round | the stage's competition groups off the group stage | `and(tournament_round.eq."round_of_16",tournament_group.in.("GA Cup Qualifier Bracket A",…))` |
 
-`stage=none` is `tournament_round.is.null,tournament_round.eq.""`.
+`stage=none` is `tournament_round.is.null,tournament_round.match."^[[:space:]]*$"`
+— null or blank, the rows `unstaged_count` counts.
 
 A namespace LIKE is restricted to the group stage, where every value under it
 is the same stage, so it holds for any stored round — including one outside

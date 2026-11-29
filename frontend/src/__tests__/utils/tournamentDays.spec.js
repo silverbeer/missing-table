@@ -82,11 +82,13 @@ describe('URL query', () => {
       ageGroupId: 3,
       conferenceId: 12,
       group: 'HD · A',
+      groupStage: 'round_of_16',
       league: 'Academy',
       stage: 'showcase',
       teamId: 88,
     };
     const qs = tournamentQueryString(view);
+    expect(qs).toContain('gstage=round_of_16');
     expect(qs.startsWith('?')).toBe(true);
     expect(readTournamentQuery(qs)).toEqual(view);
   });
@@ -102,11 +104,24 @@ describe('URL query', () => {
         ageGroupId: null,
         conferenceId: null,
         group: null,
+        groupStage: null,
         league: null,
         stage: null,
         teamId: null,
       }
     );
+  });
+
+  it('reads gstage only with a group, and only a stage key', () => {
+    // SB-1875: which stage's option of a shared group was picked.
+    expect(readTournamentQuery('?group=A&gstage=final').groupStage).toBe(
+      'final'
+    );
+    expect(readTournamentQuery('?gstage=final').groupStage).toBeNull();
+    expect(
+      readTournamentQuery('?group=A&gstage=Bad%20Key').groupStage
+    ).toBeNull();
+    expect(tournamentQueryString({ groupStage: 'final' })).toBe('');
   });
 });
 

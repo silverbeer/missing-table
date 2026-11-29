@@ -1089,6 +1089,84 @@ describe('large tournament — a bracket is sent with its round (SB-1875)', () =
     expect(calls('/matches')).toHaveLength(1);
   });
 
+  it('a stage change drops the option picked under another stage', async () => {
+    // Review: the option's stage must not outlive a Stage change.
+    const twice = [
+      {
+        key: 'Final · Group A',
+        division: 'Final',
+        label: 'Group A',
+        stage: 'final_groups',
+        round: 'group_stage',
+        matches: 2,
+      },
+      {
+        key: 'Final · Group A',
+        division: 'Final',
+        label: 'Final · Group A',
+        stage: 'final',
+        round: 'final',
+        matches: 1,
+      },
+    ];
+    serve({
+      filters: {
+        ...FILTERS_ALL,
+        groups: twice,
+        stages: [
+          { key: 'final_groups', label: 'Final', count: 2 },
+          { key: 'final', label: 'Final', count: 1 },
+        ],
+      },
+      pages: { '5|': range(1, 3) },
+    });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE);
+    apiRequest.mockClear();
+    await tm.setGroup('Final · Group A', twice[0]);
+    expect(tm.selectedGroupStage.value).toBe('final_groups');
+    await tm.setStage('final');
+    expect(tm.selectedGroupStage.value).toBeNull();
+    expect(tm.selectedGroup.value).toBe('Final · Group A');
+    expect(last()).toMatchObject({
+      stage: 'final',
+      group: 'Final · Group A',
+      round: 'final',
+    });
+  });
+
+  it('a link names the option of a shared group by its stage', async () => {
+    const twice = [
+      {
+        key: 'HD · Bracket A',
+        division: 'HD',
+        label: 'HD · Bracket A',
+        stage: 'round_of_16',
+        round: 'round_of_16',
+        matches: 4,
+      },
+      {
+        key: 'HD · Bracket A',
+        division: 'HD',
+        label: 'HD · Bracket A',
+        stage: 'quarterfinal',
+        round: 'quarterfinal',
+        matches: 2,
+      },
+    ];
+    serve({ filters: { ...FILTERS_ALL, groups: twice }, pages: {} });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE, {
+      group: 'HD · Bracket A',
+      groupStage: 'quarterfinal',
+    });
+    expect(tm.selectedGroupStage.value).toBe('quarterfinal');
+    expect(calls('/matches').map(query).at(-1)).toMatchObject({
+      group: 'HD · Bracket A',
+      round: 'quarterfinal',
+    });
+  });
+
   it('two options of one group are told apart by their stage', async () => {
     const twice = [
       {

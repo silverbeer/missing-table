@@ -150,7 +150,7 @@ describe('matchStage — the stage the chips call a match (SB-1873, SB-1875)', (
       'Group 17',
       true,
     ],
-    ['group_stage', 'Showcase · ', 'showcase', 'Showcase', null, true],
+    ['group_stage', 'Showcase · ', 'showcase', 'Showcase', 'Showcase · ', true],
     [
       'group_stage',
       'Final · Group A',
@@ -327,7 +327,7 @@ describe('matchStage — the stage the chips call a match (SB-1873, SB-1875)', (
   );
 
   it('has no stage without a round', () => {
-    for (const round of [null, '']) {
+    for (const round of [null, '', '  ']) {
       expect(matchStage(m(1, round, 'Showcase · Group 1')).key).toBeNull();
     }
   });
@@ -408,7 +408,7 @@ describe('competitionSections — by stage, round and bracket (SB-1875)', () => 
     ]);
   });
 
-  it('the Showcase is one section, its legacy rows left to their own', () => {
+  it('the Showcase is one section, its legacy rows folded in', () => {
     const out = competitionSections([
       m(1, 'showcase', 'HD · Showcase'),
       m(2, 'group_stage', 'Showcase · Group 17'),
@@ -416,9 +416,19 @@ describe('competitionSections — by stage, round and bracket (SB-1875)', () => 
       m(4, 'group_stage', 'Showcase · Group 2'),
     ]);
     expect(titles(out)).toEqual(['Showcase']);
-    expect(out.sections[0].matches.map(x => x.id)).toEqual([2, 4]);
+    expect(out.sections[0].matches.map(x => x.id)).toEqual([1, 2, 3, 4]);
     expect(out.sections[0].showGroupChip).toBe(true);
-    expect(out.rest.map(x => x.id)).toEqual([1, 3]);
+    expect(out.rest).toEqual([]);
+  });
+
+  it('legacy Showcase rows alone keep their own sections', () => {
+    const rows = [
+      m(1, 'showcase', 'HD · Showcase'),
+      m(2, 'showcase', 'Fest - Showcase'),
+    ];
+    const out = competitionSections(rows);
+    expect(out.sections).toEqual([]);
+    expect(out.rest).toEqual(rows);
   });
 
   it('leaves round stages to the round sections', () => {

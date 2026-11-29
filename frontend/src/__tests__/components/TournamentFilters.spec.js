@@ -565,6 +565,16 @@ describe('TournamentFilters — one group, two stages (SB-1875 review)', () => {
       'final_groups|Final · Group A',
       'final|Final · Group A',
     ]);
+    // The text says which stage each one is.
+    expect(
+      groupSelect(w)
+        .findAll('option')
+        .map(o => o.text())
+    ).toEqual([
+      'All groups',
+      'Final · Group A — final_groups (2)',
+      'Final · Group A — final (1)',
+    ]);
     await groupSelect(w).setValue('final|Final · Group A');
     expect(w.emitted('update:group')).toEqual([['Final · Group A', TWICE[1]]]);
   });

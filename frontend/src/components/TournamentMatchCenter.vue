@@ -1593,6 +1593,20 @@ export default {
     // `/tournaments/<id>?day=&age=&league=&conf=&stage=&group=`, or one
     // team's schedule, `?age=&team=`. Only a large tournament has a
     // server-side view to put there.
+    // The stage of the picked group's option goes in the link only when the
+    // link would not say it otherwise: the group is an option of more than
+    // one stage, and it is not the selected stage's (SB-1875).
+    const linkedGroupStage = () => {
+      const key = tournamentMatches.selectedGroup.value;
+      const stage = tournamentMatches.selectedGroupStage.value;
+      if (!key || !stage || stage === tournamentMatches.selectedStage.value) {
+        return null;
+      }
+      const options = (tournamentMatches.groups.value || []).filter(
+        g => g.key === key
+      );
+      return options.length > 1 ? stage : null;
+    };
     const viewPath = () => {
       if (selectedId.value == null) return null;
       let query = '';
@@ -1607,6 +1621,7 @@ export default {
           ageGroupId: tournamentMatches.selectedAgeGroupId.value,
           conferenceId: tournamentMatches.selectedConferenceId.value,
           group: tournamentMatches.selectedGroup.value,
+          groupStage: linkedGroupStage(),
           league: tournamentMatches.selectedLeague.value,
           stage: tournamentMatches.selectedStage.value,
         });
@@ -1769,7 +1784,13 @@ export default {
     const ranked = (rank, sections) => sections.map(s => ({ ...s, rank }));
     const listSections = computed(() =>
       [
-        ...stageSplit.value.sections,
+        // A competition played on the showcase round sits with the
+        // Showcase sections, where its rows were drawn before SB-1875.
+        ...stageSplit.value.sections.map(s =>
+          s.rank === roundRank('showcase')
+            ? { ...s, rank: ROUND_SECTION_RANK.showcase }
+            : s
+        ),
         ...ranked(ROUND_SECTION_RANK.group, [
           {
             key: 'group',

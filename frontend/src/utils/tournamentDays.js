@@ -74,7 +74,8 @@ const positiveInt = value => {
 
 /**
  * The view a tournament URL's query asks for:
- * `?day=2026-12-02&age=3&league=homegrown&conf=12&stage=showcase&group=HD%20·%20A`,
+ * `?day=2026-12-02&age=3&league=homegrown&conf=12&stage=showcase&group=HD%20·%20A`
+ * (plus `gstage=<stage>` when the group is an option of several stages),
  * or one team's schedule, `?age=3&team=88`. Anything malformed is dropped
  * rather than guessed at, so a hand-edited link still opens.
  */
@@ -83,11 +84,18 @@ export function readTournamentQuery(search) {
   const day = params.get('day');
   const group = params.get('group');
   const stage = params.get('stage');
+  const groupStage = params.get('gstage');
   return {
     day: isDateKey(day) ? day : null,
     ageGroupId: positiveInt(params.get('age')),
     conferenceId: positiveInt(params.get('conf')),
     group: group ? group : null,
+    // The stage of the group's option, when the group is an option of more
+    // than one stage (SB-1875); meaningless without a group.
+    groupStage:
+      group && groupStage && /^[a-z][a-z0-9_]{0,39}$/.test(groupStage)
+        ? groupStage
+        : null,
     league: leagueFromParam(params.get('league')),
     stage: stage ? stage : null,
     teamId: positiveInt(params.get('team')),
@@ -100,6 +108,7 @@ export function tournamentQueryString({
   ageGroupId = null,
   conferenceId = null,
   group = null,
+  groupStage = null,
   league = null,
   stage = null,
   teamId = null,
@@ -111,6 +120,7 @@ export function tournamentQueryString({
   if (conferenceId != null) params.set('conf', conferenceId);
   if (stage) params.set('stage', stage);
   if (group) params.set('group', group);
+  if (group && groupStage) params.set('gstage', groupStage);
   if (teamId != null) params.set('team', teamId);
   const s = params.toString();
   return s ? `?${s}` : '';
