@@ -95,6 +95,19 @@ TOURNAMENT_MATCH_SELECT = """
                     away_team:teams!matches_away_team_id_fkey(id, name, club:clubs(id, name, logo_url))
                 """
 
+# The same columns without matches.location, for a database the SB-1874
+# migration has not reached: the match list loses its pitch, not its page.
+TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION = TOURNAMENT_MATCH_SELECT.replace("\n                    location,", "", 1)
+
+# Postgres's "column does not exist", passed through by PostgREST.
+_UNDEFINED_COLUMN = "42703"
+
+
+def _location_not_migrated(error: APIError) -> bool:
+    """Whether a match read failed only because matches.location does not exist yet (SB-1874)."""
+    return error.code == _UNDEFINED_COLUMN and "location" in str(error.message or "")
+
+
 # PostgREST's "requested range not satisfiable": an offset past the last row
 # of a counted query. For a pager that is an empty page, not a failure.
 _RANGE_NOT_SATISFIABLE = "PGRST103"
@@ -285,15 +298,35 @@ class TournamentDAO(BaseDAO):
         tournament = self._attach_age_groups([rows[0]])[0]
 
         # Fetch matches linked to this tournament
-        m_query = (
-            self.client.table(MATCHES_READ_RELATION).select(TOURNAMENT_MATCH_SELECT).eq("tournament_id", tournament_id)
-        )
-        if not include_test:
-            m_query = m_query.eq("is_test", False)
-        m_response = m_query.order("match_date", desc=False).execute()
+        def m_query(select: str):
+            query = self.client.table(MATCHES_READ_RELATION).select(select).eq("tournament_id", tournament_id)
+            if not include_test:
+                query = query.eq("is_test", False)
+            return query.order("match_date", desc=False)
+
+        m_response = self._execute_match_select(m_query)
 
         tournament["matches"] = self._flatten_clubs(m_response.data or [])
         return tournament
+
+    @staticmethod
+    def _execute_match_select(build):
+        """Run a tournament match query, once more without `location` if the column is missing.
+
+        ``build(select)`` returns the query for a select string. The match
+        list selects matches.location (SB-1874); on a database the migration
+        has not reached, the page still loads and every row's location is None.
+        """
+        try:
+            return build(TOURNAMENT_MATCH_SELECT).execute()
+        except APIError as exc:
+            if not _location_not_migrated(exc):
+                raise
+            logger.warning("matches.location is not migrated here; reading tournament matches without it")
+            response = build(TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION).execute()
+            for row in response.data or []:
+                row.setdefault("location", None)
+            return response
 
     @staticmethod
     def _flatten_clubs(matches: list[dict]) -> list[dict]:
@@ -565,14 +598,16 @@ class TournamentDAO(BaseDAO):
             return {**empty_page(limit, offset), "total": len(ids)}
         try:
             rows = (
-                self.client.table(MATCHES_READ_RELATION)
-                .select(TOURNAMENT_MATCH_SELECT)
-                .in_("id", page_ids)
-                .order("match_date", desc=False)
-                .order("scheduled_kickoff", desc=False)
-                .order("id", desc=False)
-                .execute()
-                .data
+                self._execute_match_select(
+                    lambda select: (
+                        self.client.table(MATCHES_READ_RELATION)
+                        .select(select)
+                        .in_("id", page_ids)
+                        .order("match_date", desc=False)
+                        .order("scheduled_kickoff", desc=False)
+                        .order("id", desc=False)
+                    )
+                ).data
                 or []
             )
         except APIError:
@@ -640,24 +675,25 @@ class TournamentDAO(BaseDAO):
         answers. Any other database error is raised.
         """
         try:
-            response = (
-                self._filter_tournament_matches(
-                    self.client.table(MATCHES_READ_RELATION).select(TOURNAMENT_MATCH_SELECT, count="exact"),
-                    tournament_id=tournament_id,
-                    age_group_id=age_group_id,
-                    group=group,
-                    round=round,
-                    include_test=include_test,
-                    on_date=on_date,
-                    conference_id=conference_id,
-                    team_id=team_id,
-                    stage_filter=stage_filter,
+            response = self._execute_match_select(
+                lambda select: (
+                    self._filter_tournament_matches(
+                        self.client.table(MATCHES_READ_RELATION).select(select, count="exact"),
+                        tournament_id=tournament_id,
+                        age_group_id=age_group_id,
+                        group=group,
+                        round=round,
+                        include_test=include_test,
+                        on_date=on_date,
+                        conference_id=conference_id,
+                        team_id=team_id,
+                        stage_filter=stage_filter,
+                    )
+                    .order("match_date", desc=False)
+                    .order("scheduled_kickoff", desc=False)
+                    .order("id", desc=False)
+                    .range(offset, offset + limit - 1)
                 )
-                .order("match_date", desc=False)
-                .order("scheduled_kickoff", desc=False)
-                .order("id", desc=False)
-                .range(offset, offset + limit - 1)
-                .execute()
             )
         except APIError as exc:
             if exc.code == _RANGE_NOT_SATISFIABLE:

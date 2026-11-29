@@ -275,6 +275,16 @@ class TestCheckNeedsUpdate:
 
 
 class TestUpdateMatchScores:
+    def test_half_a_score_is_not_written(self, task):
+        existing = {"id": 42, "home_team_id": 10, "away_team_id": 20, "scheduled_kickoff": None, "location": None}
+        new_data = {"home_score": 3, "away_score": None, "location": "Field 20"}
+
+        task._update_match_scores(existing, new_data, home_team_id=10, away_team_id=20)
+
+        update_payload = task._dao.client.table("matches").update.call_args[0][0]
+        assert update_payload["location"] == "Field 20"
+        assert "home_score" not in update_payload and "away_score" not in update_payload
+
     def test_corrects_home_away_swap(self, task):
         """Home/away team IDs swapped → both corrected in update payload."""
         existing = {"id": 42, "home_team_id": 10, "away_team_id": 20, "scheduled_kickoff": None}
@@ -2391,6 +2401,35 @@ class TestReadLocation:
     def test_absent_is_none(self):
         assert DatabaseTask._read_location({}) is None
 
+    @pytest.mark.parametrize(
+        "raw, expected",
+        [
+            # Postgres rejects a NUL in text; the match must not be lost to it.
+            ("Field\x0020", "Field20"),
+            ("Field 20\x00", "Field 20"),
+            # Zero-width and BOM characters survive strip() and render blank.
+            ("\u200bField 20\ufeff", "Field 20"),
+            ("Field\t20\n", "Field 20"),
+        ],
+    )
+    def test_non_printable_characters_are_dropped(self, raw, expected):
+        assert DatabaseTask._read_location({"location": raw}) == expected
+
+    @pytest.mark.parametrize("raw", ["\x00", "\u200b", "\ufeff\u200b ", "\x00\x01\x7f"])
+    def test_nothing_printable_is_none(self, raw):
+        assert DatabaseTask._read_location({"location": raw}) is None
+
+    def test_a_lone_surrogate_is_none(self):
+        # It cannot be encoded to send at all.
+        assert DatabaseTask._read_location({"location": "Field \ud800 20"}) is None
+
+    @pytest.mark.parametrize("raw", ["TBD", "tba", " Bye ", "TBD.", "tbd -"])
+    def test_a_placeholder_is_none(self, raw):
+        assert DatabaseTask._read_location({"location": raw}) is None
+
+    def test_a_pitch_mentioning_tbd_is_kept(self):
+        assert DatabaseTask._read_location({"location": "Field TBD"}) == "Field TBD"
+
     def test_capped(self):
         location = DatabaseTask._read_location({"location": "x" * 500})
         assert location == "x" * MAX_LOCATION_LENGTH
@@ -2468,6 +2507,29 @@ class TestIngestStoresTheLocation:
         payload = ingest._dao.update_ingested_tournament_match.call_args.args[1]
         assert payload["location"] == FIELD_20
         assert "home_score" not in payload
+
+    @pytest.mark.parametrize("junk", ["TBD", "\u200b", "\x00"])
+    def test_a_placeholder_or_junk_never_replaces_a_stored_pitch(self, ingest, junk):
+        ingest._dao.get_match_by_external_id.return_value = _tournament_row(location=FIELD_20)
+
+        result = _run_tournament(ingest, location=junk)
+
+        assert result["status"] == "skipped"
+        ingest._dao.update_ingested_tournament_match.assert_not_called()
+
+    def test_half_a_score_beside_a_location_leaves_the_result_alone(self, ingest):
+        # The location lets the row through the change check; the half score
+        # must not ride along and turn 2-1 into 3-1.
+        ingest._dao.get_match_by_external_id.return_value = _tournament_row(
+            location=None, home_score=2, away_score=1, match_status="completed"
+        )
+
+        result = _run_tournament(ingest, location=FIELD_20, home_score=3, away_score=None, match_status="completed")
+
+        assert result["status"] == "updated"
+        payload = ingest._dao.update_ingested_tournament_match.call_args.args[1]
+        assert payload["location"] == FIELD_20
+        assert "home_score" not in payload and "away_score" not in payload
 
     def test_a_database_without_the_column_is_left_alone(self, ingest):
         # The row is read with `*`, so no location key means the migration

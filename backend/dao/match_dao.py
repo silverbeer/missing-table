@@ -69,9 +69,10 @@ STANDINGS_QUALIFYING = "qualifying"
 STANDINGS_ALL = "all"
 
 # PostgREST's "could not find the column in the schema cache": a column the
-# code writes has not been migrated into this database yet. Code deploys on
-# merge and migrations are applied afterwards, so for matches.location
-# (SB-1874) the ingest writes the match without it rather than losing it.
+# code writes has not been migrated into this database yet. `migrate prod` is
+# run by hand, and the ingest worker is rebuilt by hand, each on its own
+# schedule, so for matches.location (SB-1874) the ingest writes the match
+# without it rather than losing it.
 _COLUMN_NOT_FOUND = "PGRST204"
 
 

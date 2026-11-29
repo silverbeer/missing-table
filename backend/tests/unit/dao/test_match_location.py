@@ -10,7 +10,7 @@ The default fixture is a scraped match with no location: most have none.
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from postgrest.exceptions import APIError
@@ -20,6 +20,13 @@ from dao.match_dao import MatchDAO
 pytestmark = [pytest.mark.unit, pytest.mark.backend, pytest.mark.dao]
 
 FIELD_20 = "Arizona Athletic Grounds - Field 20"
+
+
+@pytest.fixture(autouse=True)
+def _no_redis():
+    """No cache: a developer's local Redis must neither answer nor keep these fake rows."""
+    with patch("dao.base_dao.get_redis_client", return_value=None):
+        yield
 
 
 def _make_dao() -> MatchDAO:
@@ -157,3 +164,127 @@ class TestReadsReturnTheLocation:
         select.eq.return_value.execute.return_value = MagicMock(data=[_raw_row()])
 
         assert dao.get_match_by_id(900, include_test=True)["location"] is None
+
+
+# ── tournament reads before the migration (SB-1874) ──────────────────
+
+_NO_LOCATION_COLUMN = {"code": "42703", "message": "column matches_with_test.location does not exist"}
+
+
+def _tournament_match(match_id: int, **overrides) -> dict:
+    return {
+        "id": match_id,
+        "match_date": "2026-12-04",
+        "home_team": {"id": 1, "name": "Home", "club": None},
+        "away_team": {"id": 2, "name": "Away", "club": None},
+        **overrides,
+    }
+
+
+class _Query:
+    """A PostgREST chain that records its select and answers, or raises, once."""
+
+    def __init__(self, result):
+        self.selected = None
+        self._result = result
+
+    def select(self, columns, **kwargs):
+        self.selected = columns
+        return self
+
+    def __getattr__(self, name):
+        # eq / in_ / order / range / limit / or_: chainable, nothing to check.
+        return lambda *args, **kwargs: self
+
+    def execute(self):
+        if isinstance(self._result, Exception):
+            raise self._result
+        return self._result
+
+
+@pytest.fixture
+def tournament_dao():
+    from dao.tournament_dao import TournamentDAO
+
+    d = TournamentDAO.__new__(TournamentDAO)
+    d.connection_holder = MagicMock()
+    d.client = MagicMock()
+    return d
+
+
+def _wire(dao, results):
+    queries = [_Query(r) for r in results]
+    dao.client.table.side_effect = queries
+    return queries
+
+
+class TestTournamentReadsDegradeWithoutTheColumn:
+    def test_the_fallback_select_is_the_same_but_for_location(self):
+        from dao.tournament_dao import TOURNAMENT_MATCH_SELECT, TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION
+
+        def columns(select):
+            return {c.strip() for c in select.split(",")}
+
+        assert columns(TOURNAMENT_MATCH_SELECT) - columns(TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION) == {"location"}
+        assert columns(TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION) <= columns(TOURNAMENT_MATCH_SELECT)
+
+    def test_the_paged_list_retries_without_location(self, tournament_dao):
+        from dao.tournament_dao import TOURNAMENT_MATCH_SELECT, TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION
+
+        queries = _wire(
+            tournament_dao,
+            [APIError(_NO_LOCATION_COLUMN), MagicMock(data=[_tournament_match(1)], count=1)],
+        )
+
+        page = tournament_dao.get_tournament_matches(6)
+
+        assert [q.selected for q in queries] == [TOURNAMENT_MATCH_SELECT, TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION]
+        assert page["total"] == 1
+        assert page["matches"][0]["location"] is None
+
+    def test_the_detail_read_retries_without_location(self, tournament_dao):
+        tournament_dao._attach_age_groups = lambda rows: rows
+        _wire(
+            tournament_dao,
+            [
+                MagicMock(data=[{"id": 6, "name": "Fest"}]),
+                APIError(_NO_LOCATION_COLUMN),
+                MagicMock(data=[_tournament_match(1), _tournament_match(2)]),
+            ],
+        )
+
+        tournament = tournament_dao.get_tournament_by_id(6)
+
+        assert [m["location"] for m in tournament["matches"]] == [None, None]
+
+    def test_the_league_page_retries_without_location(self, tournament_dao):
+        from dao.tournament_dao import TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION
+
+        queries = _wire(tournament_dao, [APIError(_NO_LOCATION_COLUMN), MagicMock(data=[_tournament_match(3)])])
+
+        page = tournament_dao._league_page([3], limit=50, offset=0, tournament_id=6)
+
+        assert queries[1].selected == TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION
+        assert page["matches"][0]["id"] == 3 and page["matches"][0]["location"] is None
+
+    def test_a_migrated_database_reads_once_and_keeps_the_location(self, tournament_dao):
+        queries = _wire(tournament_dao, [MagicMock(data=[_tournament_match(1, location=FIELD_20)], count=1)])
+
+        page = tournament_dao.get_tournament_matches(6)
+
+        assert len(queries) == 1
+        assert page["matches"][0]["location"] == FIELD_20
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            {"code": "42703", "message": "column matches_with_test.scoring_mode does not exist"},
+            {"code": "57014", "message": "canceling statement due to statement timeout"},
+        ],
+    )
+    def test_any_other_error_is_raised_not_retried(self, tournament_dao, error):
+        queries = _wire(tournament_dao, [APIError(error), MagicMock(data=[])])
+
+        with pytest.raises(APIError):
+            tournament_dao.get_tournament_matches(6)
+        assert queries[1].selected is None

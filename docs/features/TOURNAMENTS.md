@@ -920,13 +920,31 @@ muted map-pin line under the teams, truncated with the full text as a title;
 `null` renders nothing — no placeholder, no "TBD". This is the match's pitch;
 `tournaments.location` is still the event's city, used for its time zone.
 
-The migration is `20261129120000_match_location.sql`, which also rebuilds
-`matches_with_test` (its `m.*` froze at creation). **Apply it to prod right
-after the merge**: until it lands the tournament match reads select a column
-the database does not have and fail. The worker is safe either way — it reads
-a row without a `location` key as "not migrated here" and writes none, and
-`create_match` retries an insert without it if PostgREST reports the column
-missing.
+A location is cleaned before it is stored: non-printable characters (a NUL,
+which Postgres rejects, or a zero-width space) are dropped, whitespace is
+collapsed, and a string with nothing printable, a lone surrogate, or a
+placeholder (`TBD`, `TBA`, `bye`) counts as no location, so it never replaces
+a real pitch. A rescrape writes a score only as a full pair; half a score
+next to a new location leaves the result alone.
+
+**Rollout, in this order:**
+
+1. `20261129120000_match_location.sql` ships in its own PR first. After that
+   PR merges, run `./scripts/db_tools.sh migrate prod` from main. The
+   migration also rebuilds `matches_with_test`, because its `m.*` was frozen
+   when the view was created.
+2. Merge the code, then **rebuild the k3s ingest worker by hand**: run
+   `./k3s/worker/rebuild-and-deploy.sh` from main. CI builds only the backend
+   and frontend images, and the worker runs a local image
+   (`imagePullPolicy: Never`). Until it is rebuilt, the old worker keeps
+   ignoring `location`, every match stays `null`, and nothing errors to say
+   why.
+
+Each half survives the other being missing. The tournament match reads catch
+Postgres `42703` on `location`, retry once without the column, and return
+`location: null`. The worker treats a row with no `location` key as "not
+migrated here" and writes none. `create_match` retries an insert without the
+column when PostgREST reports it missing (`PGRST204`).
 
 The message fields, the stored-group rule and what drops a match are in
 [match-scraper.md](../08-integrations/match-scraper.md#tournament-matches).
@@ -1049,7 +1067,8 @@ showing them.
 | `__tests__/utils/tournamentGroups.spec.js` | Group format: namespaced, legacy, absent |
 | `__tests__/components/ScorePill.spec.js` | The absent-is-not-zero guard, including the 42 real draws |
 | `__tests__/components/TournamentMatchRow.spec.js` | Row states, club highlight, chips, location line present / absent / blank (SB-1874) |
-| `backend/tests/unit/dao/test_match_location.py` | `location` on create (and the unmigrated retry), on the ingest lookups, the tournament select and match detail (SB-1874) |
+| `backend/tests/unit/dao/test_match_location.py` | `location` on create (and the unmigrated retry), on the ingest lookups, match detail, and the tournament reads' retry without the column (SB-1874) |
+| `backend/tests/integration/test_tournament_ingest.py` | Ingest through real DAOs: filing, rescrape, cache catch-up, and `location` stored, filled, kept, and read back through `matches_with_test` (SB-1874; skips if the column is not migrated locally) |
 | `__tests__/components/TournamentHeroCard.spec.js` | Ribbon, announcement strip, schedule link, next-match strip, stats |
 | `__tests__/components/TournamentMatchCenter.spec.js` | Wiring and filters |
 | `__tests__/utils/tournamentRoute.spec.js` | `/tournaments` and `/tournaments/<id>` parsing and building |

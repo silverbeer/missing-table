@@ -27,6 +27,7 @@ from celery_tasks.tournament_filing import (
 from celery_tasks.validation_tasks import validate_match_data
 from dao.club_dao import ClubDAO
 from dao.ingest_failures_dao import CONFLICT_SOURCE, SCORE_LOCKED, SCRAPED_OVERRODE_MANUAL, IngestFailuresDAO
+from dao.ingest_plan import _PLACEHOLDERS as PLACEHOLDER_NAMES
 from dao.league_dao import LeagueDAO
 from dao.match_dao import FEED_SOURCES, MatchDAO, SupabaseConnection
 from dao.match_type_dao import MatchTypeDAO
@@ -458,11 +459,26 @@ class DatabaseTask(Task):
 
     @staticmethod
     def _read_location(match_data: dict[str, Any]) -> str | None:
-        """The message's location, trimmed and capped, or None when it has none (SB-1874)."""
+        """The message's location, cleaned and capped, or None when it has none (SB-1874).
+
+        Non-printable characters are dropped and whitespace collapsed: Postgres
+        rejects a NUL in text, and a zero-width space would render as a blank
+        line. A lone surrogate cannot be sent at all, so it is no location. A
+        placeholder ("TBD", "TBA", "bye") is no location either — written, it
+        would replace a real pitch and render as one.
+        """
         raw = match_data.get("location")
         if not isinstance(raw, str):
             return None
-        return raw.strip()[:MAX_LOCATION_LENGTH].rstrip() or None
+        try:
+            raw.encode("utf-8")
+        except UnicodeEncodeError:
+            return None
+        printable = "".join(c for c in raw if c.isprintable() or c.isspace())
+        location = " ".join(printable.split())[:MAX_LOCATION_LENGTH].rstrip()
+        if not location or location.lower().strip(" .-") in PLACEHOLDER_NAMES:
+            return None
+        return location
 
     @classmethod
     def _incoming_location(cls, existing_match: dict[str, Any], new_data: dict[str, Any]) -> str | None:
@@ -470,7 +486,8 @@ class DatabaseTask(Task):
 
         A message without one never clears a stored location. A row read with
         no location key comes from a database the column has not reached yet
-        (migrations are applied after the deploy), so nothing is written.
+        (``migrate prod`` is run by hand, separately from any deploy), so
+        nothing is written.
         """
         if "location" not in existing_match:
             return None
@@ -993,10 +1010,12 @@ class DatabaseTask(Task):
                 )
 
             if not locked:
-                # Update scores if provided
-                if new_data.get("home_score") is not None:
+                # Update scores as a pair, as _check_needs_update compares
+                # them. Half a score is not a result: written alone it turned a
+                # stored 2-1 into 3-1 once a location change let the row
+                # through (SB-1874).
+                if new_data.get("home_score") is not None and new_data.get("away_score") is not None:
                     update_data["home_score"] = new_data["home_score"]
-                if new_data.get("away_score") is not None:
                     update_data["away_score"] = new_data["away_score"]
 
                 # Update the penalty shootout, both columns together (SB-1020).
