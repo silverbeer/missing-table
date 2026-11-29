@@ -1,0 +1,357 @@
+/**
+ * Day-by-day navigation for a tournament (SB-1865 / SB-1753).
+ *
+ * A multi-day event (MLS NEXT Fest runs twelve days) is read one day at a
+ * time: which day is open, what the chip for it says, what the address bar
+ * carries so a shared link opens the same view, and what time a match kicks
+ * off where it is played.
+ *
+ * Pure: no window, no Vue — callers pass in what they have.
+ */
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True for a `YYYY-MM-DD` string. */
+export const isDateKey = value =>
+  typeof value === 'string' && DATE_RE.test(value);
+
+/**
+ * The day a tournament opens on: the asked-for day when the tournament plays
+ * on it, else today when it is a tournament day, else the first day. Null when
+ * there are no days to choose from.
+ */
+export function pickDefaultDay(days, today = null, wanted = null) {
+  const list = (days || []).map(d => d.date).filter(isDateKey);
+  if (list.length === 0) return null;
+  if (wanted && list.includes(wanted)) return wanted;
+  if (today && list.includes(today)) return today;
+  return list[0];
+}
+
+/**
+ * The day before (`step` -1) or after (`step` 1) `current`, or null at
+ * either end — the arrows stop, they do not wrap.
+ */
+export function adjacentDay(days, current, step) {
+  const list = (days || []).map(d => d.date);
+  const i = list.indexOf(current);
+  if (i === -1) return null;
+  return list[i + step] ?? null;
+}
+
+const parseKey = key => new Date(`${key}T00:00:00`);
+
+/** `{ weekday: 'Wed', day: '2', month: 'Dec' }` for a day chip. */
+export function dayChipParts(key) {
+  if (!isDateKey(key)) return { weekday: '', day: '', month: '' };
+  const d = parseKey(key);
+  return {
+    weekday: d.toLocaleDateString('en-US', { weekday: 'short' }),
+    day: String(d.getDate()),
+    month: d.toLocaleDateString('en-US', { month: 'short' }),
+  };
+}
+
+/** "Wednesday, December 2" — the long form, for labels and empty states. */
+export function formatDayLong(key) {
+  if (!isDateKey(key)) return '';
+  return parseKey(key).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
+// ── address bar ─────────────────────────────────────────────────────────────
+
+const positiveInt = value => {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+};
+
+/**
+ * The view a tournament URL's query asks for:
+ * `?day=2026-12-02&age=3&conf=12&group=HD%20·%20A`. Anything malformed is
+ * dropped rather than guessed at, so a hand-edited link still opens.
+ */
+export function readTournamentQuery(search) {
+  const params = new URLSearchParams(search || '');
+  const day = params.get('day');
+  const group = params.get('group');
+  return {
+    day: isDateKey(day) ? day : null,
+    ageGroupId: positiveInt(params.get('age')),
+    conferenceId: positiveInt(params.get('conf')),
+    group: group ? group : null,
+  };
+}
+
+/** `?day=…&age=…` for a view, or '' when nothing is selected. */
+export function tournamentQueryString({
+  day = null,
+  ageGroupId = null,
+  conferenceId = null,
+  group = null,
+} = {}) {
+  const params = new URLSearchParams();
+  if (day) params.set('day', day);
+  if (ageGroupId != null) params.set('age', ageGroupId);
+  if (conferenceId != null) params.set('conf', conferenceId);
+  if (group) params.set('group', group);
+  const s = params.toString();
+  return s ? `?${s}` : '';
+}
+
+// ── venue time ──────────────────────────────────────────────────────────────
+
+// US states by name and postal code → IANA zone. Only consulted when the API
+// gives the tournament no zone of its own; a state that spans two zones takes
+// the one most of it is in.
+const STATE_ZONES = {
+  'America/New_York': [
+    'connecticut',
+    'ct',
+    'delaware',
+    'de',
+    'district of columbia',
+    'dc',
+    'washington, dc',
+    'florida',
+    'fl',
+    'georgia',
+    'ga',
+    'maine',
+    'me',
+    'maryland',
+    'md',
+    'massachusetts',
+    'ma',
+    'michigan',
+    'mi',
+    'new hampshire',
+    'nh',
+    'new jersey',
+    'nj',
+    'new york',
+    'ny',
+    'north carolina',
+    'nc',
+    'ohio',
+    'oh',
+    'pennsylvania',
+    'pa',
+    'rhode island',
+    'ri',
+    'south carolina',
+    'sc',
+    'vermont',
+    'vt',
+    'virginia',
+    'va',
+    'west virginia',
+    'wv',
+    'indiana',
+    'in',
+    'kentucky',
+    'ky',
+  ],
+  'America/Chicago': [
+    'alabama',
+    'al',
+    'arkansas',
+    'ar',
+    'illinois',
+    'il',
+    'iowa',
+    'ia',
+    'kansas',
+    'ks',
+    'louisiana',
+    'la',
+    'minnesota',
+    'mn',
+    'mississippi',
+    'ms',
+    'missouri',
+    'mo',
+    'nebraska',
+    'ne',
+    'north dakota',
+    'nd',
+    'oklahoma',
+    'ok',
+    'south dakota',
+    'sd',
+    'tennessee',
+    'tn',
+    'texas',
+    'tx',
+    'wisconsin',
+    'wi',
+  ],
+  'America/Denver': [
+    'colorado',
+    'co',
+    'idaho',
+    'id',
+    'montana',
+    'mt',
+    'new mexico',
+    'nm',
+    'utah',
+    'ut',
+    'wyoming',
+    'wy',
+  ],
+  'America/Phoenix': ['arizona', 'az'],
+  'America/Los_Angeles': [
+    'california',
+    'ca',
+    'nevada',
+    'nv',
+    'oregon',
+    'or',
+    'washington',
+    'wa',
+  ],
+};
+const ZONE_BY_STATE = Object.fromEntries(
+  Object.entries(STATE_ZONES).flatMap(([zone, names]) =>
+    names.map(n => [n, zone])
+  )
+);
+
+const isValidZone = zone => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The IANA zone a tournament is played in: the API's own field when it has
+ * one, else read off the state at the end of `location` ("Mesa, Arizona").
+ * Null when neither says — callers then show the viewer's local time.
+ */
+export function venueTimeZone(tournament) {
+  const own = tournament?.timezone ?? tournament?.time_zone;
+  if (typeof own === 'string' && own && isValidZone(own)) return own;
+  const location = String(tournament?.location ?? '')
+    .trim()
+    .toLowerCase();
+  if (!location) return null;
+  if (ZONE_BY_STATE[location]) return ZONE_BY_STATE[location];
+  const parts = location.split(',').map(p => p.trim());
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    if (ZONE_BY_STATE[parts[i]]) return ZONE_BY_STATE[parts[i]];
+  }
+  return null;
+}
+
+/** "8:00 AM" in `timeZone` (viewer local when null), or '' if unknown. */
+export function formatKickoff(iso, timeZone = null) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    ...(timeZone ? { timeZone } : {}),
+  });
+}
+
+/** "MST" for a zone on a given instant, or '' when it cannot be named. */
+export function zoneAbbreviation(timeZone, at = new Date()) {
+  if (!timeZone) return '';
+  try {
+    const part = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'short',
+    })
+      .formatToParts(at)
+      .find(p => p.type === 'timeZoneName');
+    return part?.value ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Matches grouped under kickoff time-slot headers, in kickoff order. Matches
+ * with no kickoff collect last under a `null` slot ("Time TBD") rather than
+ * vanishing.
+ */
+export function groupByTimeSlot(matches = [], timeZone = null) {
+  const sorted = matches.slice().sort((a, b) => {
+    const ka = a.scheduled_kickoff || '￿';
+    const kb = b.scheduled_kickoff || '￿';
+    if (ka !== kb) return ka < kb ? -1 : 1;
+    return (a.id || 0) - (b.id || 0);
+  });
+  const slots = new Map();
+  for (const m of sorted) {
+    const label = formatKickoff(m.scheduled_kickoff, timeZone) || null;
+    if (!slots.has(label)) slots.set(label, []);
+    slots.get(label).push(m);
+  }
+  return [...slots.entries()].map(([label, slotMatches]) => ({
+    key: label ?? 'tbd',
+    label,
+    matches: slotMatches,
+  }));
+}
+
+// ── conference → group side (SB-1753) ───────────────────────────────────────
+
+// A Fest group key carries its division side (`HD · A`, `AD · A` — see
+// docs/features/TOURNAMENTS.md "Group format"). A Homegrown conference plays
+// in HD groups and an Academy one in AD groups.
+const LEAGUE_GROUP_DIVISION = { Homegrown: 'HD', Academy: 'AD' };
+
+/**
+ * The groups worth offering once a conference is chosen: its side's only,
+ * when the groups say which side they are. Otherwise every group — a guess
+ * that hid the visitor's group would be worse than a long list.
+ */
+export function groupsForConference(groups, conference) {
+  if (!Array.isArray(groups)) return groups;
+  const side = LEAGUE_GROUP_DIVISION[conference?.league];
+  if (!side) return groups;
+  if (!groups.some(g => g.division === side)) return groups;
+  return groups.filter(g => g.division === side);
+}
+
+/**
+ * A conference's name, with its league added when another conference has
+ * the same name ("Northeast" is both Homegrown and Academy).
+ */
+export function conferenceDisplayName(conference, all = []) {
+  if (!conference) return '';
+  const shared = (all || []).some(
+    c => c.id !== conference.id && c.name === conference.name
+  );
+  return shared && conference.league
+    ? `${conference.name} (${conference.league})`
+    : conference.name;
+}
+
+/** `YYYY-MM-DD` for `now` in `timeZone`, or null when there is no zone. */
+export function dateKeyInZone(timeZone, now = new Date()) {
+  if (!timeZone) return null;
+  try {
+    // en-CA formats a date as YYYY-MM-DD.
+    const key = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+    return isDateKey(key) ? key : null;
+  } catch {
+    return null;
+  }
+}

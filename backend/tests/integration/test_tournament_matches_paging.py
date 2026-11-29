@@ -397,7 +397,15 @@ def test_matches_on_a_day_are_counted_per_age_group(facets):
 def test_a_tournament_with_no_matches_has_empty_facets(facets):
     out = facets["dao"].get_tournament_filters(-1)
 
-    assert out == {"facets_available": True, "age_groups": [], "groups": []}
+    assert {k: out[k] for k in ("facets_available", "age_groups", "groups")} == {
+        "facets_available": True,
+        "age_groups": [],
+        "groups": [],
+    }
+    # Counted and empty (SB-1753, SB-1865): no days, nobody to place.
+    assert out["days"] == []
+    assert out["unplaced"] == {"count": 0, "total": 0}
+    assert all(c["team_count"] == 0 for c in out["conferences"])
 
 
 def test_filters_degrade_when_the_function_is_missing(fest):

@@ -1,176 +1,97 @@
 <template>
   <div
-    @click="$emit('select', match)"
+    @click="onCardClick"
     :class="[
-      'bg-card rounded-lg border border-line border-l-[3px] px-3 sm:px-4 py-2.5 cursor-pointer',
-      'hover:border-brand-300 hover:shadow-sm transition-all',
+      'group bg-card rounded-xl border border-line px-3 sm:px-4 py-3 cursor-pointer min-w-0',
+      'hover:border-brand-300 dark:hover:border-brand-500 hover:shadow-md transition-all',
+      'focus-within:ring-2 focus-within:ring-brand-500/40',
+      // The viewer's own club gets an amber rail; everyone else a plain edge.
       mine
-        ? 'border-l-accent-400 hover:border-l-accent-400'
-        : 'border-l-transparent',
+        ? 'border-l-[3px] border-l-accent-400 hover:border-l-accent-400'
+        : '',
     ]"
     data-testid="tournament-match-row"
     :data-mine="mine ? 'true' : 'false'"
   >
-    <!-- Mobile meta row: kickoff and chips ride above the fixture. -->
-    <div class="flex items-center justify-between mb-1.5 sm:hidden">
-      <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-        <span class="font-mono text-xs font-semibold text-fg tabular-nums">
-          {{ kickoffLabel || '—' }}
-        </span>
-        <TournamentChip
-          v-for="chip in chips"
-          :key="chip.key"
-          :variant="chip.variant"
-        >
-          {{ chip.text }}
-        </TournamentChip>
-      </div>
-      <MatchStatusLabel
-        :status="match.match_status"
-        :scoring-mode="match.scoring_mode"
-        :match-date="match.match_date"
-        class="shrink-0 ml-2"
-      />
-    </div>
-
-    <div class="flex items-center gap-2 sm:gap-3">
-      <!-- Kickoff time is the row's anchor: it is what a parent at a
-           tournament actually scans for. Tabular figures so the column of
-           times lines up down the list. -->
-      <div class="hidden sm:block w-[68px] shrink-0 leading-tight">
-        <div class="font-mono text-[13px] font-semibold text-fg tabular-nums">
-          {{ kickoffTime || '—' }}
-        </div>
-        <div
-          v-if="kickoffMeridiem"
-          class="font-mono text-[10px] text-fg-muted tracking-wide"
-        >
-          {{ kickoffMeridiem }}
-        </div>
-      </div>
-
-      <div class="hidden sm:flex gap-1 shrink-0">
-        <TournamentChip
-          v-for="chip in chips"
-          :key="chip.key"
-          :variant="chip.variant"
-        >
-          {{ chip.text }}
-        </TournamentChip>
-      </div>
-
-      <div class="flex-1 flex items-center gap-2 min-w-0">
-        <div class="flex-1 flex items-center gap-1.5 min-w-0 justify-end">
-          <span
-            :class="[
-              'text-sm text-right truncate min-w-0',
-              isHomeMine ? 'font-semibold text-fg' : 'font-medium text-fg',
-            ]"
-            >{{ match.home_team?.name }}</span
-          >
-          <img
-            v-if="match.home_team_club?.logo_url"
-            :src="match.home_team_club.logo_url"
-            alt=""
-            class="w-5 h-5 object-contain shrink-0"
-          />
-        </div>
-
-        <div
-          v-if="editing"
-          class="flex items-center gap-1 shrink-0"
-          @click.stop
-          data-testid="tournament-score-editor"
-        >
-          <input
-            ref="homeInput"
-            v-model="homeScore"
-            type="number"
-            min="0"
-            inputmode="numeric"
-            :aria-label="`${match.home_team?.name} score`"
-            data-testid="edit-home-score"
-            class="score-input w-14 h-9 sm:h-8 text-center text-sm font-semibold rounded border border-line bg-surface text-fg tabular-nums"
-            @keyup.enter="advanceOrSubmit"
-            @keyup.esc="cancel"
-          />
-          <span class="text-fg-muted text-xs">-</span>
-          <input
-            ref="awayInput"
-            v-model="awayScore"
-            type="number"
-            min="0"
-            inputmode="numeric"
-            :aria-label="`${match.away_team?.name} score`"
-            data-testid="edit-away-score"
-            class="score-input w-14 h-9 sm:h-8 text-center text-sm font-semibold rounded border border-line bg-surface text-fg tabular-nums"
-            @keyup.enter="submit"
-            @keyup.esc="cancel"
-          />
-        </div>
-        <ScorePill
-          v-else
-          :home-score="match.home_score"
-          :away-score="match.away_score"
-          :home-penalty-score="match.home_penalty_score"
-          :away-penalty-score="match.away_penalty_score"
-          :status="match.match_status"
-        />
-
-        <div class="flex-1 flex items-center gap-1.5 min-w-0">
-          <img
-            v-if="match.away_team_club?.logo_url"
-            :src="match.away_team_club.logo_url"
-            alt=""
-            class="w-5 h-5 object-contain shrink-0"
-          />
-          <span
-            :class="[
-              'text-sm text-left truncate min-w-0',
-              isAwayMine ? 'font-semibold text-fg' : 'font-medium text-fg',
-            ]"
-            >{{ match.away_team?.name }}</span
-          >
-        </div>
-      </div>
-
-      <!-- Status only. The whole row is already clickable, so the old
-           "Preview" pseudo-link here read as a fourth match state. -->
+    <!-- The card is not itself a button: it holds the edit control and the
+         score inputs, which a role="button" would hide from screen readers.
+         The team block is the real button; a click anywhere else on the card
+         is a mouse convenience that does the same. -->
+    <!-- One match as a card (SB-1865): meta line (kickoff, venue, tags,
+         status), then each team on its own line with its crest and score, so a
+         long club name truncates instead of squeezing the score off a phone. -->
+    <!-- Meta line -->
+    <div class="flex items-center gap-2 min-w-0 mb-2">
       <div
-        v-if="!editing"
-        class="hidden sm:flex items-center gap-1.5 w-[86px] shrink-0 justify-end"
+        class="flex items-center gap-1.5 min-w-0 flex-1 text-xs text-fg-muted"
       >
-        <MatchStatusLabel
-          :status="match.match_status"
-          :scoring-mode="match.scoring_mode"
-          :match-date="match.match_date"
-        />
+        <span
+          v-if="showKickoff"
+          class="font-semibold text-fg tabular-nums whitespace-nowrap"
+          data-testid="match-kickoff"
+          >{{ kickoffLabel || '—' }}</span
+        >
+        <span
+          v-if="venueLabel"
+          class="truncate min-w-0"
+          data-testid="match-venue"
+          ><span v-if="showKickoff" aria-hidden="true">· </span
+          >{{ venueLabel }}</span
+        >
+        <span class="flex items-center gap-1 min-w-0 overflow-hidden">
+          <TournamentChip
+            v-for="chip in chips"
+            :key="chip.key"
+            :variant="chip.variant"
+            class="truncate max-w-[10rem]"
+          >
+            {{ chip.text }}
+          </TournamentChip>
+        </span>
+      </div>
+
+      <template v-if="!editing">
+        <span
+          v-if="hasStatus"
+          :class="[
+            'shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5',
+            statusPillClass,
+          ]"
+          data-testid="match-status-pill"
+        >
+          <span
+            v-if="isLiveScored"
+            class="relative flex w-1.5 h-1.5"
+            aria-hidden="true"
+          >
+            <span
+              class="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 animate-ping"
+            ></span>
+            <span
+              class="relative inline-flex rounded-full w-1.5 h-1.5 bg-red-500"
+            ></span>
+          </span>
+          <MatchStatusLabel
+            :status="match.match_status"
+            :scoring-mode="match.scoring_mode"
+            :match-date="match.match_date"
+          />
+        </span>
         <button
           v-if="canEdit"
           type="button"
-          class="text-fg-muted hover:text-brand-500 text-sm leading-none px-1"
+          class="shrink-0 -my-2 -mr-1.5 w-11 h-11 flex items-center justify-center rounded-full text-fg-muted hover:text-brand-500 hover:bg-surface-alt focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           :aria-label="`Edit score: ${match.home_team?.name} vs ${match.away_team?.name}`"
           data-testid="edit-score-button"
           @click.stop="startEditing"
         >
           ✎
         </button>
-        <span
-          v-else
-          aria-hidden="true"
-          class="text-fg-muted text-sm leading-none"
-          >›</span
-        >
-      </div>
-
-      <div
-        v-else
-        class="flex items-center gap-1 shrink-0 justify-end"
-        @click.stop
-      >
+      </template>
+      <div v-else class="flex items-center gap-1 shrink-0" @click.stop>
         <button
           type="button"
-          class="px-2 h-8 rounded text-xs font-semibold bg-brand-500 text-white disabled:opacity-50"
+          class="px-3 h-9 rounded-lg text-xs font-semibold bg-brand-500 text-white disabled:opacity-50"
           data-testid="save-score-button"
           :disabled="saving || !canSubmit"
           @click.stop="submit"
@@ -179,7 +100,8 @@
         </button>
         <button
           type="button"
-          class="px-2 h-8 rounded text-xs font-medium text-fg-muted hover:text-fg"
+          class="px-2 h-9 rounded-lg text-xs font-medium text-fg-muted hover:text-fg"
+          aria-label="Cancel score edit"
           data-testid="cancel-score-button"
           :disabled="saving"
           @click.stop="cancel"
@@ -189,12 +111,90 @@
       </div>
     </div>
 
+    <!-- Teams: the button that opens the match. While the score is being
+         edited it is a plain block, because inputs cannot sit in a button. -->
+    <component
+      :is="editing ? 'div' : 'button'"
+      :type="editing ? undefined : 'button'"
+      :aria-label="editing ? undefined : cardLabel"
+      :class="[
+        'block w-full text-left space-y-1.5 rounded-lg',
+        editing
+          ? ''
+          : 'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card',
+      ]"
+      :data-testid="editing ? 'tournament-score-editor' : 'match-select'"
+      @click.stop="!editing && $emit('select', match)"
+    >
+      <!-- The fixture in words, for anyone copying the text. -->
+      <span class="sr-only" data-testid="match-fixture-text"
+        >{{ match.home_team?.name }} {{ scoreText }}
+        {{ match.away_team?.name }}</span
+      >
+      <div
+        v-for="side in sides"
+        :key="side.key"
+        class="flex items-center gap-2.5 min-w-0"
+      >
+        <ClubLogo
+          v-if="side.club?.logo_url"
+          :logo-url="side.club.logo_url"
+          :name="side.club.name || side.team?.name || ''"
+          size="xs"
+        />
+        <span
+          v-else
+          class="w-6 h-6 shrink-0 rounded-full bg-surface-alt flex items-center justify-center text-[10px] font-bold text-fg-muted"
+          >{{ initialOf(side.team?.name) }}</span
+        >
+        <span
+          :class="[
+            'flex-1 min-w-0 truncate text-sm',
+            side.mine || side.won ? 'font-semibold text-fg' : 'text-fg',
+            side.lost ? 'text-fg-muted' : '',
+          ]"
+          :title="side.team?.name"
+          >{{ side.team?.name }}</span
+        >
+        <input
+          v-if="editing"
+          :ref="el => setInputRef(side.key, el)"
+          :value="side.key === 'home' ? homeScore : awayScore"
+          type="number"
+          min="0"
+          inputmode="numeric"
+          :aria-label="`${side.team?.name} score`"
+          :data-testid="
+            side.key === 'home' ? 'edit-home-score' : 'edit-away-score'
+          "
+          class="score-input w-14 h-10 shrink-0 text-center text-base font-semibold rounded-lg border border-line bg-surface text-fg tabular-nums"
+          @input="onScoreInput(side.key, $event)"
+          @keyup.enter="side.key === 'home' ? advanceOrSubmit() : submit()"
+          @keyup.esc="cancel"
+        />
+        <span
+          v-else-if="played"
+          :class="[
+            'shrink-0 min-w-[1.5rem] text-right text-base tabular-nums',
+            side.lost ? 'font-medium text-fg-muted' : 'font-bold text-fg',
+          ]"
+          data-testid="team-score"
+          >{{ side.score
+          }}<span
+            v-if="hasPenalties"
+            class="ml-1 text-xs font-medium text-fg-muted"
+            >({{ side.pens }})</span
+          ></span
+        >
+      </div>
+    </component>
+
     <!-- Shootouts exist only because regulation ended level, so the inputs
          only exist then — and only in a bracket round, where a draw has to be
          broken. -->
     <div
       v-if="editing && showPenalties"
-      class="flex items-center justify-center gap-1.5 mt-2"
+      class="flex items-center justify-end gap-1.5 mt-2"
       data-testid="penalty-editor"
       @click.stop
     >
@@ -208,7 +208,7 @@
         inputmode="numeric"
         aria-label="Home penalty score"
         data-testid="edit-home-penalty"
-        class="score-input w-12 h-8 sm:h-7 text-center text-xs rounded border border-line bg-surface text-fg tabular-nums"
+        class="score-input w-12 h-9 text-center text-sm rounded-lg border border-line bg-surface text-fg tabular-nums"
       />
       <span class="text-fg-muted text-xs">-</span>
       <input
@@ -218,13 +218,13 @@
         inputmode="numeric"
         aria-label="Away penalty score"
         data-testid="edit-away-penalty"
-        class="score-input w-12 h-8 sm:h-7 text-center text-xs rounded border border-line bg-surface text-fg tabular-nums"
+        class="score-input w-12 h-9 text-center text-sm rounded-lg border border-line bg-surface text-fg tabular-nums"
       />
     </div>
 
     <p
       v-if="editing && saveError"
-      class="mt-1.5 text-xs text-danger-500 text-center"
+      class="mt-1.5 text-xs text-danger-500 text-right"
       role="alert"
       data-testid="save-score-error"
     >
@@ -235,14 +235,15 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
-import ScorePill from './ui/ScorePill.vue';
+import ClubLogo from './shared/ClubLogo.vue';
 import TournamentChip from './ui/TournamentChip.vue';
 import MatchStatusLabel from './ui/MatchStatusLabel.vue';
 import {
   ROUND_LABELS_SHORT as ROUND_LABELS,
   SHOOTOUT_ROUNDS,
 } from '../utils/tournamentRounds';
-import { isMyMatch } from '../utils/tournamentStatus';
+import { SCORED_STATUSES, isMyMatch } from '../utils/tournamentStatus';
+import { formatKickoff } from '../utils/tournamentDays';
 
 const props = defineProps({
   match: { type: Object, required: true },
@@ -267,6 +268,11 @@ const props = defineProps({
   saveError: { type: String, default: '' },
   // This match is a tournament Match of the Day (SB-1560).
   isMotd: { type: Boolean, default: false },
+  // IANA zone kickoffs are shown in — the venue's (SB-1865). Null = the
+  // viewer's own clock.
+  timeZone: { type: String, default: null },
+  // Off under a time-slot header, which already says when.
+  showKickoff: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['select', 'save']);
@@ -274,6 +280,14 @@ const emit = defineEmits(['select', 'save']);
 const editing = ref(false);
 const homeInput = ref(null);
 const awayInput = ref(null);
+const setInputRef = (key, el) => {
+  if (key === 'home') homeInput.value = el;
+  else awayInput.value = el;
+};
+const onScoreInput = (key, event) => {
+  if (key === 'home') homeScore.value = event.target.value;
+  else awayScore.value = event.target.value;
+};
 const homeScore = ref('');
 const awayScore = ref('');
 const homePenaltyScore = ref('');
@@ -385,29 +399,131 @@ const isAwayMine = computed(
       (props.myTeamId != null && props.match.away_team?.id === props.myTeamId))
 );
 
-// Kickoff split into time and meridiem so the meridiem can sit under the time
-// as a caption and keep the numerals aligned in their own column.
-const kickoffParts = computed(() => {
-  const iso = props.match.scheduled_kickoff;
-  if (!iso) return { time: '', meridiem: '' };
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return { time: '', meridiem: '' };
-  const time = d.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-  const [clock, meridiem = ''] = time.split(' ');
-  return { time: clock, meridiem };
+const kickoffLabel = computed(() =>
+  formatKickoff(props.match.scheduled_kickoff, props.timeZone)
+);
+
+// Field / venue, when the feed carries one. Most matches do not; the line
+// is then simply absent.
+const venueLabel = computed(() => {
+  const m = props.match;
+  return m.field_name || m.field || m.venue_name || m.venue || '';
 });
 
-const kickoffTime = computed(() => kickoffParts.value.time);
-const kickoffMeridiem = computed(() => kickoffParts.value.meridiem);
-const kickoffLabel = computed(() =>
-  kickoffParts.value.time
-    ? `${kickoffParts.value.time} ${kickoffParts.value.meridiem}`.trim()
-    : ''
+// A scoreline is shown only under a status that can have one: stored
+// placeholder zeros on an unplayed fixture are not a 0-0 (SB-886).
+const played = computed(
+  () =>
+    props.match.home_score != null &&
+    props.match.away_score != null &&
+    (props.match.match_status == null ||
+      SCORED_STATUSES.includes(props.match.match_status))
 );
+const hasPenalties = computed(
+  () =>
+    played.value &&
+    props.match.home_penalty_score != null &&
+    props.match.away_penalty_score != null
+);
+
+const scoreText = computed(() => {
+  if (!played.value) return 'vs';
+  const pens = hasPenalties.value
+    ? ` (${props.match.home_penalty_score} – ${props.match.away_penalty_score} pk)`
+    : '';
+  return `${props.match.home_score} – ${props.match.away_score}${pens}`;
+});
+
+// Who won, for emphasis only. A finished match with a level score and a
+// shootout is decided on penalties.
+const winner = computed(() => {
+  if (!played.value || props.match.match_status !== 'completed') return null;
+  const m = props.match;
+  if (m.home_score !== m.away_score) {
+    return m.home_score > m.away_score ? 'home' : 'away';
+  }
+  if (hasPenalties.value && m.home_penalty_score !== m.away_penalty_score) {
+    return m.home_penalty_score > m.away_penalty_score ? 'home' : 'away';
+  }
+  return null;
+});
+
+const sides = computed(() => {
+  const m = props.match;
+  return [
+    {
+      key: 'home',
+      team: m.home_team,
+      club: m.home_team_club,
+      score: m.home_score,
+      pens: m.home_penalty_score,
+      mine: isHomeMine.value,
+    },
+    {
+      key: 'away',
+      team: m.away_team,
+      club: m.away_team_club,
+      score: m.away_score,
+      pens: m.away_penalty_score,
+      mine: isAwayMine.value,
+    },
+  ].map(side => ({
+    ...side,
+    won: winner.value === side.key,
+    lost: winner.value != null && winner.value !== side.key,
+  }));
+});
+
+const initialOf = name => (name ? name.trim().charAt(0).toUpperCase() : '?');
+
+// Statuses MatchStatusLabel can name; anything else renders no pill at all.
+const KNOWN_STATUSES = [
+  'completed',
+  'forfeit',
+  'live',
+  'in_progress',
+  'cancelled',
+  'postponed',
+  'scheduled',
+  'tbd',
+];
+const hasStatus = computed(() =>
+  KNOWN_STATUSES.includes(props.match.match_status)
+);
+const isUnderWay = computed(() =>
+  ['live', 'in_progress'].includes(props.match.match_status)
+);
+const isLiveScored = computed(
+  () => isUnderWay.value && props.match.scoring_mode === 'live'
+);
+const statusPillClass = computed(() => {
+  if (isLiveScored.value) return 'bg-red-50 dark:bg-red-950/60';
+  if (isUnderWay.value) return 'bg-amber-50 dark:bg-amber-950/60';
+  if (props.match.match_status === 'completed') {
+    return 'bg-green-50 dark:bg-green-950/50';
+  }
+  return 'bg-surface-alt';
+});
+
+// A click that lands on a control inside the card (edit, save, a score
+// box) belongs to that control; anywhere else opens the match.
+const onCardClick = event => {
+  if (editing.value) return;
+  if (event?.target?.closest?.('button, input, a, select, textarea')) return;
+  emit('select', props.match);
+};
+
+const cardLabel = computed(() => {
+  const m = props.match;
+  const when = props.showKickoff && kickoffLabel.value;
+  return [
+    `${m.home_team?.name ?? 'TBD'} ${scoreText.value} ${m.away_team?.name ?? 'TBD'}`,
+    when || null,
+    'match details',
+  ]
+    .filter(Boolean)
+    .join(', ');
+});
 
 const chips = computed(() => {
   const out = [];

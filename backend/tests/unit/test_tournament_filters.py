@@ -1,4 +1,4 @@
-"""Unit tests for dao/tournament_filters.py (SB-1749).
+"""Unit tests for dao/tournament_filters.py (SB-1749, SB-1753, SB-1865).
 
 Pure functions: reading the paging/filter query values and shaping facet rows.
 Two rules are pinned throughout — a filter that cannot match is not "no
@@ -6,6 +6,8 @@ filter", and unknown is None rather than zero or an empty list.
 """
 
 from __future__ import annotations
+
+from datetime import UTC, datetime
 
 import pytest
 
@@ -16,15 +18,23 @@ from dao.tournament_filters import (
     MAX_OFFSET,
     MatchFilters,
     build_age_group_options,
+    build_conference_options,
+    build_day_options,
     build_filters_payload,
     build_group_options,
+    build_schedule_facets,
+    build_unplaced,
     clamp_limit,
     clamp_offset,
+    conference_divisions,
+    conference_match_filter,
     empty_page,
+    match_sides,
     parse_age_group_id,
     parse_on_date,
     resolve_match_filters,
     unavailable_filters_payload,
+    venue_today,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.backend]
@@ -212,3 +222,188 @@ class TestPayloads:
 
     def test_empty_page(self):
         assert empty_page(200, 400) == {"matches": [], "total": 0, "limit": 200, "offset": 400}
+
+
+# ── Day and conference facets (SB-1753, SB-1865) ─────────────────────────────
+
+
+def _match(home, away, day="2026-12-04", age=5, home_age=None, away_age=None):
+    """A scraped fixture's facet row: teams and a date, nothing a manager entered."""
+    return {
+        "match_date": day,
+        "age_group_id": age,
+        "home_team_id": home,
+        "away_team_id": away,
+        "home_age_group_id": home_age,
+        "away_age_group_id": away_age,
+    }
+
+
+def _division(division_id, name, league, is_test=False):
+    return {"id": division_id, "name": name, "league": {"name": league, "is_test": is_test}}
+
+
+def _placed(team, division, age=5):
+    return {"team_id": team, "age_group_id": age, "division_id": division}
+
+
+NORTHEAST = {"id": 1, "name": "Northeast", "league": "Homegrown"}
+AD_NORTHEAST = {"id": 420, "name": "Northeast", "league": "Academy"}
+CONFERENCES = [NORTHEAST, AD_NORTHEAST]
+
+
+class TestResolveDayAndConference:
+    def test_a_day_and_a_conference(self):
+        out = resolve_match_filters("5", None, None, VALID_ROUNDS, on_date="2026-12-04", conference_id="420")
+        assert out == MatchFilters(age_group_id=5, on_date="2026-12-04", conference_id=420)
+
+    def test_blank_is_not_given(self):
+        assert resolve_match_filters(None, None, None, VALID_ROUNDS, on_date=" ", conference_id="") == MatchFilters()
+
+    @pytest.mark.parametrize("on_date", ["Dec 4", "2026-02-30", "20261204"])
+    def test_a_date_that_is_not_a_day_cannot_match(self, on_date):
+        assert resolve_match_filters(None, None, None, VALID_ROUNDS, on_date=on_date).satisfiable is False
+
+    @pytest.mark.parametrize("conference_id", ["abc", "-1", "0", "1.5"])
+    def test_a_conference_that_is_not_an_id_cannot_match(self, conference_id):
+        out = resolve_match_filters(None, None, None, VALID_ROUNDS, conference_id=conference_id)
+        assert out.satisfiable is False
+        assert out.conference_id is None
+
+
+class TestVenueToday:
+    def test_the_venue_date_not_utcs(self):
+        # 04:30 UTC on Dec 3 is still the evening of Dec 2 in Mesa, AZ (UTC-7, no DST).
+        assert venue_today(datetime(2026, 12, 3, 4, 30, tzinfo=UTC)) == "2026-12-02"
+        assert venue_today(datetime(2026, 12, 3, 7, 30, tzinfo=UTC)) == "2026-12-03"
+
+
+class TestDays:
+    def test_one_per_day_with_matches_ascending(self):
+        rows = [_match(1, 2, "2026-12-05"), _match(3, 4, "2026-12-02"), _match(1, 3, "2026-12-05")]
+        assert build_day_options(rows) == [
+            {"date": "2026-12-02", "count": 1},
+            {"date": "2026-12-05", "count": 2},
+        ]
+
+    def test_an_undated_match_is_on_no_day(self):
+        assert build_day_options([_match(1, 2, None)]) == []
+
+    def test_days_ignore_on_date(self):
+        rows = [_match(1, 2, "2026-12-02"), _match(3, 4, "2026-12-03")]
+        picked = build_schedule_facets(rows, CONFERENCES, [], on_date="2026-12-03", today="2026-12-03")
+        unpicked = build_schedule_facets(rows, CONFERENCES, [], today="2026-12-03")
+        assert picked["days"] == unpicked["days"] == build_day_options(rows)
+
+
+class TestMatchSides:
+    def test_both_sides_at_the_matchs_age_group(self):
+        assert match_sides([_match(1, 2)]) == {(1, 5), (2, 5)}
+
+    def test_a_side_playing_up_is_at_its_own_age_group(self):
+        assert match_sides([_match(1, 2, home_age=6)]) == {(1, 6), (2, 5)}
+
+    def test_on_date_keeps_that_days_matches(self):
+        rows = [_match(1, 2, "2026-12-02"), _match(3, 4, "2026-12-03")]
+        assert match_sides(rows, on_date="2026-12-03") == {(3, 5), (4, 5)}
+
+
+class TestConferenceDivisions:
+    def test_homegrown_then_academy_flex_and_others_excluded(self):
+        rows = [
+            _division(420, "Northeast", "Academy"),
+            _division(304, "New England", "Flex"),
+            _division(294, "Northeast (Pro Player Pathway)", "Homegrown"),
+            _division(1, "Northeast", "Homegrown"),
+            _division(36, "Bracket A", "Kick Futsal"),
+            _division(410, "Carolinas", "Academy"),
+        ]
+        out = conference_divisions(rows)
+        assert [(c["league"], c["name"]) for c in out] == [
+            ("Homegrown", "Northeast"),
+            ("Homegrown", "Northeast (Pro Player Pathway)"),
+            ("Academy", "Carolinas"),
+            ("Academy", "Northeast"),
+        ]
+        assert out[0] == {"id": 1, "name": "Northeast", "league": "Homegrown"}
+
+    def test_a_test_leagues_divisions_are_not_conferences(self):
+        assert conference_divisions([_division(9, "Northeast", "Homegrown", is_test=True)]) == []
+
+
+class TestConferenceOptions:
+    def test_team_count_is_the_teams_placed_there(self):
+        sides = match_sides([_match(1, 2), _match(3, 4)])
+        placements = [_placed(1, 1), _placed(3, 1), _placed(2, 420), _placed(9, 1)]  # 9 is not playing
+        out = build_conference_options(CONFERENCES, sides, placements)
+        assert [(c["id"], c["team_count"]) for c in out] == [(1, 2), (420, 1)]
+
+    def test_a_placement_at_another_age_group_does_not_count(self):
+        sides = match_sides([_match(1, 2)])
+        out = build_conference_options(CONFERENCES, sides, [_placed(1, 1, age=6)])
+        assert out[0]["team_count"] == 0
+
+    def test_a_conference_with_no_teams_here_is_listed_with_zero(self):
+        out = build_conference_options(CONFERENCES, match_sides([_match(1, 2)]), [_placed(1, 1)])
+        assert out[1] == {**AD_NORTHEAST, "team_count": 0}
+
+    def test_counts_unknown_when_placements_were_not_looked_up(self):
+        out = build_conference_options(CONFERENCES, match_sides([_match(1, 2)]), None)
+        assert [c["team_count"] for c in out] == [None, None]
+
+    def test_no_conference_list_is_none(self):
+        assert build_conference_options(None, set(), []) is None
+
+
+class TestUnplaced:
+    def test_a_team_with_no_conference_is_counted(self):
+        sides = match_sides([_match(1, 2), _match(3, 4)])
+        # 3 is only in a division that is not a conference (Flex); 4 has no mapping.
+        placements = [_placed(1, 1), _placed(2, 420), _placed(3, 304)]
+        assert build_unplaced(CONFERENCES, sides, placements) == {"count": 2, "total": 4}
+
+    def test_everyone_placed_is_zero_of_total(self):
+        sides = match_sides([_match(1, 2)])
+        assert build_unplaced(CONFERENCES, sides, [_placed(1, 1), _placed(2, 1)]) == {"count": 0, "total": 2}
+
+    @pytest.mark.parametrize(
+        ("conferences", "sides", "placements"),
+        [(None, {(1, 5)}, []), (CONFERENCES, None, []), (CONFERENCES, {(1, 5)}, None)],
+    )
+    def test_a_failed_lookup_is_none_never_zero(self, conferences, sides, placements):
+        assert build_unplaced(conferences, sides, placements) is None
+
+
+class TestScheduleFacets:
+    def test_counts_follow_on_date(self):
+        rows = [_match(1, 2, "2026-12-02"), _match(3, 4, "2026-12-03")]
+        out = build_schedule_facets(rows, CONFERENCES, [_placed(1, 1)], on_date="2026-12-03", today="2026-12-03")
+        assert out["unplaced"] == {"count": 2, "total": 2}
+        assert out["conferences"][0]["team_count"] == 0
+        assert out["today"] == "2026-12-03"
+
+    def test_failed_match_lookup_leaves_every_count_unknown(self):
+        out = build_schedule_facets(None, CONFERENCES, None, today="2026-12-03")
+        assert out["days"] is None
+        assert out["unplaced"] is None
+        assert [c["team_count"] for c in out["conferences"]] == [None, None]
+
+    def test_today_defaults_to_the_venue_date(self):
+        assert build_schedule_facets([], [], [])["today"] == venue_today()
+
+
+class TestConferenceMatchFilter:
+    def test_no_teams_is_none_so_the_caller_returns_nothing(self):
+        assert conference_match_filter([]) is None
+
+    def test_either_side_at_its_age_group(self):
+        out = conference_match_filter([{"team_id": 2, "age_group_id": 5}, {"team_id": 1, "age_group_id": 5}])
+        assert out == (
+            "and(home_team_id.in.(1,2),or(home_age_group_id.eq.5,and(home_age_group_id.is.null,age_group_id.eq.5))),"
+            "and(away_team_id.in.(1,2),or(away_age_group_id.eq.5,and(away_age_group_id.is.null,age_group_id.eq.5)))"
+        )
+
+    def test_one_clause_pair_per_age_group(self):
+        out = conference_match_filter([{"team_id": 1, "age_group_id": 5}, {"team_id": 1, "age_group_id": 6}])
+        assert out.count("home_team_id.in.(1)") == 2
+        assert "age_group_id.eq.6" in out

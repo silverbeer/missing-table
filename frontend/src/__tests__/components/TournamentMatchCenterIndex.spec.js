@@ -173,8 +173,11 @@ function mockApi(tournaments = ALL) {
 function fakeHistory(start) {
   const entries = [start];
   let index = 0;
+  // A URL with a query (SB-1865) splits the way a browser's does.
   const sync = () => {
-    window.location.pathname = entries[index];
+    const [pathname, query] = entries[index].split('?');
+    window.location.pathname = pathname;
+    window.location.search = query ? `?${query}` : '';
   };
   sync();
   const push = vi
@@ -327,7 +330,8 @@ describe('the season index', () => {
     await w.find('[data-testid="tournament-season-select"]').setValue('3');
     await flushPromises();
 
-    expect(history.path()).toBe('/tournaments/21');
+    // A large tournament's URL carries the view it opened on (SB-1865).
+    expect(history.path()).toBe('/tournaments/21?age=5');
     expect(heroName(w).text()).toBe('MLS NEXT Fest');
   });
 });
@@ -367,7 +371,7 @@ describe('a link to one tournament', () => {
       '4',
       null,
     ]);
-    expect(history.path()).toBe('/tournaments/21');
+    expect(history.path()).toBe('/tournaments/21?age=5');
   });
 
   it('shows the index and a notice for an unknown id, at /tournaments', async () => {
