@@ -470,6 +470,12 @@ export default {
           if (loginResult.success) {
             emit('login-success');
           }
+        } else if (result.error === 'Username is already taken') {
+          // Signup never changes an existing account (SB-1864). A role or
+          // team change for an existing account goes through an admin.
+          authStore.setError(
+            'Username is already taken. Already have an account? Sign in instead — to change your role or team, ask a club admin or MT admin.'
+          );
         }
       } else {
         const result = await authStore.login(form.username, form.password);

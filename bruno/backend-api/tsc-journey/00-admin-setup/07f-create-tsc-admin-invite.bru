@@ -1,0 +1,39 @@
+meta {
+  name: 07f Create TSC Admin Signup Invite
+  type: http
+  seq: 76
+}
+
+post {
+  url: {{api_url}}/api/invites/admin/club-fan
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+body:json {
+  {
+    "club_id": {{club_id}}
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.invite_code: isDefined
+}
+
+script:post-response {
+  // Signup is invite-only (SB-1864): the TSC admin signs up with this code.
+  if (res.body.invite_code) {
+    bru.setEnvVar("tsc_admin_invite_code", res.body.invite_code);
+  }
+}
+
+tests {
+  test("should create the TSC admin signup invite", function() {
+    expect(res.body.invite_code).to.be.a('string');
+  });
+}

@@ -13,8 +13,8 @@ class TestAuthSignup:
     """Test user signup functionality."""
 
     @pytest.mark.e2e
-    def test_signup_valid_data(self, test_client: TestClient):
-        """Test user signup with valid data (username-based auth)."""
+    def test_signup_without_invite_is_rejected(self, test_client: TestClient):
+        """Valid data but no invite: MT is invite-only (SB-1864)."""
         user_data = {
             "username": f"testuser{int(time.time())}",
             "password": "TestPassword123!",
@@ -23,11 +23,10 @@ class TestAuthSignup:
         }
 
         response = test_client.post("/api/auth/signup", json=user_data)
-        assert response.status_code in [200, 201, 400]  # 400 if user exists or other signup error
+        assert response.status_code in [400, 429]  # 429 once the signup rate limit is spent
 
-        if response.status_code in [200, 201]:
-            data = response.json()
-            assert "message" in data or "access_token" in data
+        if response.status_code == 400:
+            assert response.json()["detail"] == "Invalid or expired invite code"
 
     @pytest.mark.e2e
     def test_signup_invalid_email(self, test_client: TestClient):

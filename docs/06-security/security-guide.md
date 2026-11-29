@@ -267,6 +267,55 @@ fails CI on any route that neither requires a login nor appears in its
 type the walk does not recognise fails rather than being skipped. That list must match the table above. Adding a route to it
 is a decision for review, and it needs a reason.
 
+### Signup needs an invite, and only creates accounts (SB-1864)
+
+`POST /api/auth/signup` refuses a request with no `invite_code` exactly as it
+refuses a bad one: `400 "Invalid or expired invite code"`. The field stays
+optional in `UserSignup` so a missing code is the endpoint's 400, not a 422.
+
+Signup never touches an existing account. A taken username is a plain
+`400 "Username is already taken"`: the invite stays pending and no profile is
+written. (It used to rewrite that account's role, team and club from the
+invite and redeem it, with no password check — any invite could demote any
+user, the sole admin included. Supabase's "User already registered" error took
+the same path; it now gets the same 400.) Unexpected errors return a generic
+message; the exception text is logged, never sent.
+
+An existing user does not change role or team through an invite: signup only
+creates accounts, and the web app's hint on a taken username says to sign in
+and ask a club admin or MT admin for a role or team change. (A signed-in
+accept flow is tracked separately in SB-1867.) A signed-in user opening
+`?code=` sees nothing new.
+
+Other signup refusals:
+
+- An invite addressed to an email must match the signup email, compared
+  trimmed and case-insensitively; the refusal is `400 "This invite was sent to
+  a different email address"` and names no address.
+- An email another profile already holds is refused before the auth user is
+  created, with the same generic `400` as any failed creation ("Could not
+  create the account. If you already have one, sign in instead.") so the
+  response does not confirm the address has an account. If the profile write
+  itself fails (e.g. the unique `lower(email)` index wins a race), the new
+  auth user is deleted and the invite is never redeemed.
+
+Redemption is the atomic claim. `InviteService.redeem_invitation` returns a
+`RedeemResult`: the `invitations` update is guarded on `status = 'pending'`, so
+of two concurrent redemptions only one updates a row (`REDEEMED`); the other
+gets `UNAVAILABLE`. A database failure is `ERROR`, which says nothing about who
+holds the invite. What signup and the OAuth callback do with each:
+
+| Result | Password signup | OAuth signup |
+|--------|-----------------|--------------|
+| `UNAVAILABLE` (lost race) | delete the new auth user, then its profile; `400 "Invalid or expired invite code"` | restore the trigger stub (or delete the inserted profile); `400` |
+| `ERROR` | keep the account (the invite may still be pending); generic `500` | keep the profile; generic `500` |
+
+Once the claim succeeds, a failed follow-up (team manager assignment, roster
+link) is logged and the result is still `REDEEMED` - the invite is used.
+
+The OAuth callback's "account already exists" error no longer includes the
+username.
+
 ### Row Level Security (RLS)
 
 Database-level security is enforced via Supabase RLS policies:

@@ -593,3 +593,57 @@ describe('LoginForm — password policy', () => {
     expect(mockAuthStore.setError).not.toHaveBeenCalled();
   });
 });
+
+// Signup never changes an existing account (SB-1864): a taken username in
+// invite mode points the person at signing in, and at an admin for a role or
+// team change.
+describe('LoginForm — taken username on an invite signup', () => {
+  beforeEach(() => {
+    mockAuthStore = createMockAuthStore({
+      signupWithInvite: vi.fn(() =>
+        Promise.resolve({ success: false, error: 'Username is already taken' })
+      ),
+    });
+  });
+
+  const submitInviteSignup = async () => {
+    const wrapper = mountLoginForm();
+    await wrapper.find('[data-testid="signup-link"]').trigger('click');
+    await wrapper.find('[data-testid="username-input"]').setValue('tom');
+    await wrapper
+      .find('[data-testid="password-input"]')
+      .setValue('correct-horse-battery');
+    await wrapper.find('#inviteCode').setValue('GCYUZPX78RX6');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    return wrapper;
+  };
+
+  it('tells an existing user to sign in, and to ask an admin for a role change', async () => {
+    await submitInviteSignup();
+
+    expect(mockAuthStore.setError).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Already have an account? Sign in instead — to change your role or team, ask a club admin or MT admin.'
+      )
+    );
+    expect(mockAuthStore.setError).not.toHaveBeenCalledWith(
+      expect.stringContaining('invite link again')
+    );
+    expect(mockAuthStore.login).not.toHaveBeenCalled();
+  });
+
+  it('leaves other signup errors alone', async () => {
+    mockAuthStore.signupWithInvite = vi.fn(() =>
+      Promise.resolve({
+        success: false,
+        error: 'Invalid or expired invite code',
+      })
+    );
+    await submitInviteSignup();
+
+    expect(mockAuthStore.setError).not.toHaveBeenCalledWith(
+      expect.stringContaining('Already have an account')
+    );
+  });
+});
