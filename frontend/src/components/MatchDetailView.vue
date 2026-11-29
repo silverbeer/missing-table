@@ -59,7 +59,7 @@
     </div>
 
     <!-- Match content -->
-    <div v-else-if="match" class="max-w-5xl" data-testid="match-content">
+    <div v-else-if="match" class="max-w-7xl" data-testid="match-content">
       <div
         class="flex flex-col md:grid md:grid-cols-[2fr_3fr] md:gap-6 md:items-start"
       >
@@ -178,7 +178,7 @@
                       </div>
                     </div>
                     <h2
-                      class="text-sm font-bold text-white mb-0.5 line-clamp-2"
+                      class="text-sm font-bold text-white mb-0.5 line-clamp-3 break-words"
                     >
                       {{ match.home_team_name }}
                     </h2>
@@ -274,7 +274,7 @@
                       </div>
                     </div>
                     <h2
-                      class="text-sm font-bold text-white mb-0.5 line-clamp-2"
+                      class="text-sm font-bold text-white mb-0.5 line-clamp-3 break-words"
                     >
                       {{ match.away_team_name }}
                     </h2>

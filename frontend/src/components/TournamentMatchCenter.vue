@@ -5,6 +5,7 @@
   <ModalOverlay
     v-if="selectedMatchId"
     label="Match details"
+    max-width="max-w-6xl"
     close-label="Close match details"
     @close="handleBackFromMatchDetail"
   >

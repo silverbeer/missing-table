@@ -159,11 +159,11 @@
           <p class="text-sm">No recent form data available.</p>
         </div>
         <!-- At least one team has data -->
-        <div v-else class="grid grid-cols-2 gap-3">
+        <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <!-- Home team column -->
           <div>
             <h3
-              class="text-xs font-semibold text-slate-400 uppercase tracking-wide truncate"
+              class="text-xs font-semibold text-slate-400 uppercase tracking-wide break-words"
               :class="
                 preview.has_qop_data && preview.home_qop_rank != null
                   ? 'mb-0.5'
@@ -206,7 +206,7 @@
             <div
               v-for="m in preview.home_team_recent"
               :key="m.id"
-              class="flex items-center gap-1.5 p-1.5 rounded bg-slate-700 border border-slate-600 text-xs mb-2"
+              class="flex items-start gap-2 p-2 rounded bg-slate-700 border border-slate-600 text-xs mb-2"
               data-testid="home-recent-match"
             >
               <span
@@ -216,39 +216,48 @@
                 ]"
                 >{{ matchOutcome(m, homeTeamId) }}</span
               >
-              <span class="font-mono font-semibold text-slate-200 shrink-0">{{
-                teamScoreline(m, homeTeamId) ?? '—'
-              }}</span>
-              <span
-                class="font-mono text-[10px] text-slate-500 shrink-0"
-                data-testid="form-venue"
-                :title="venueFor(m, homeTeamId) === 'H' ? 'Home' : 'Away'"
-                >{{ venueFor(m, homeTeamId) }}</span
-              >
-              <span class="text-slate-300 truncate flex-1">{{
-                m.home_team_id === homeTeamId
-                  ? m.away_team_name
-                  : m.home_team_name
-              }}</span>
-              <span
-                v-if="m.match_type_name"
-                :class="[
-                  'text-[10px] shrink-0 rounded px-1',
-                  competitionClass(m.match_type_name),
-                ]"
-                data-testid="form-competition"
-                >{{ m.match_type_name }}</span
-              >
-              <span class="text-slate-500 shrink-0">{{
-                shortDate(m.match_date)
-              }}</span>
+              <!-- Two lines (SB-1881): the opponent's full name, then the
+                   score and details. One line truncated every name. -->
+              <div class="min-w-0 flex-1">
+                <div
+                  class="text-slate-200 font-medium leading-snug break-words"
+                  data-testid="form-opponent"
+                >
+                  {{ opponentName(m, homeTeamId) }}
+                </div>
+                <div
+                  class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+                >
+                  <span class="font-mono font-semibold text-slate-200">{{
+                    teamScoreline(m, homeTeamId) ?? '—'
+                  }}</span>
+                  <span
+                    class="font-mono text-[10px] text-slate-500"
+                    data-testid="form-venue"
+                    :title="venueFor(m, homeTeamId) === 'H' ? 'Home' : 'Away'"
+                    >{{ venueFor(m, homeTeamId) }}</span
+                  >
+                  <span
+                    v-if="m.match_type_name"
+                    :class="[
+                      'text-[10px] rounded px-1',
+                      competitionClass(m.match_type_name),
+                    ]"
+                    data-testid="form-competition"
+                    >{{ m.match_type_name }}</span
+                  >
+                  <span class="text-slate-500 ml-auto">{{
+                    shortDate(m.match_date)
+                  }}</span>
+                </div>
+              </div>
             </div>
           </div>
 
           <!-- Away team column -->
           <div>
             <h3
-              class="text-xs font-semibold text-slate-400 uppercase tracking-wide truncate"
+              class="text-xs font-semibold text-slate-400 uppercase tracking-wide break-words"
               :class="
                 preview.has_qop_data && preview.away_qop_rank != null
                   ? 'mb-0.5'
@@ -291,7 +300,7 @@
             <div
               v-for="m in preview.away_team_recent"
               :key="m.id"
-              class="flex items-center gap-1.5 p-1.5 rounded bg-slate-700 border border-slate-600 text-xs mb-2"
+              class="flex items-start gap-2 p-2 rounded bg-slate-700 border border-slate-600 text-xs mb-2"
               data-testid="away-recent-match"
             >
               <span
@@ -301,32 +310,41 @@
                 ]"
                 >{{ matchOutcome(m, awayTeamId) }}</span
               >
-              <span class="font-mono font-semibold text-slate-200 shrink-0">{{
-                teamScoreline(m, awayTeamId) ?? '—'
-              }}</span>
-              <span
-                class="font-mono text-[10px] text-slate-500 shrink-0"
-                data-testid="form-venue"
-                :title="venueFor(m, awayTeamId) === 'H' ? 'Home' : 'Away'"
-                >{{ venueFor(m, awayTeamId) }}</span
-              >
-              <span class="text-slate-300 truncate flex-1">{{
-                m.home_team_id === awayTeamId
-                  ? m.away_team_name
-                  : m.home_team_name
-              }}</span>
-              <span
-                v-if="m.match_type_name"
-                :class="[
-                  'text-[10px] shrink-0 rounded px-1',
-                  competitionClass(m.match_type_name),
-                ]"
-                data-testid="form-competition"
-                >{{ m.match_type_name }}</span
-              >
-              <span class="text-slate-500 shrink-0">{{
-                shortDate(m.match_date)
-              }}</span>
+              <!-- Two lines (SB-1881): the opponent's full name, then the
+                   score and details. One line truncated every name. -->
+              <div class="min-w-0 flex-1">
+                <div
+                  class="text-slate-200 font-medium leading-snug break-words"
+                  data-testid="form-opponent"
+                >
+                  {{ opponentName(m, awayTeamId) }}
+                </div>
+                <div
+                  class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+                >
+                  <span class="font-mono font-semibold text-slate-200">{{
+                    teamScoreline(m, awayTeamId) ?? '—'
+                  }}</span>
+                  <span
+                    class="font-mono text-[10px] text-slate-500"
+                    data-testid="form-venue"
+                    :title="venueFor(m, awayTeamId) === 'H' ? 'Home' : 'Away'"
+                    >{{ venueFor(m, awayTeamId) }}</span
+                  >
+                  <span
+                    v-if="m.match_type_name"
+                    :class="[
+                      'text-[10px] rounded px-1',
+                      competitionClass(m.match_type_name),
+                    ]"
+                    data-testid="form-competition"
+                    >{{ m.match_type_name }}</span
+                  >
+                  <span class="text-slate-500 ml-auto">{{
+                    shortDate(m.match_date)
+                  }}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -590,6 +608,11 @@ function teamScoreline(m, teamId) {
 /** H or A, so "3–1" can only be read one way. */
 function venueFor(m, teamId) {
   return m.home_team_id === teamId ? 'H' : 'A';
+}
+
+/** The other side of a past match, from teamId's point of view. */
+function opponentName(m, teamId) {
+  return m.home_team_id === teamId ? m.away_team_name : m.home_team_name;
 }
 
 function matchOutcomeClass(m, teamId) {

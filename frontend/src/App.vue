@@ -8,6 +8,7 @@
     <ModalOverlay
       v-if="deepLinkMatchId"
       label="Match details"
+      max-width="max-w-6xl"
       close-label="Close match details"
       @close="closeDeepLinkMatch"
     >
