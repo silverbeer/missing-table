@@ -10,6 +10,11 @@ import {
   dayChipParts,
   formatKickoff,
   groupByTimeSlot,
+  groupsForLeague,
+  groupsForStage,
+  leagueBadge,
+  leagueFromParam,
+  offeredGroupsFor,
   pickDefaultDay,
   readTournamentQuery,
   tournamentQueryString,
@@ -76,6 +81,9 @@ describe('URL query', () => {
       ageGroupId: 3,
       conferenceId: 12,
       group: 'HD · A',
+      league: 'Academy',
+      stage: 'showcase',
+      teamId: 88,
     };
     const qs = tournamentQueryString(view);
     expect(qs.startsWith('?')).toBe(true);
@@ -88,7 +96,15 @@ describe('URL query', () => {
 
   it('drops malformed values instead of guessing', () => {
     expect(readTournamentQuery('?day=tomorrow&age=-1&conf=abc&group=')).toEqual(
-      { day: null, ageGroupId: null, conferenceId: null, group: null }
+      {
+        day: null,
+        ageGroupId: null,
+        conferenceId: null,
+        group: null,
+        league: null,
+        stage: null,
+        teamId: null,
+      }
     );
   });
 });
@@ -155,5 +171,64 @@ describe('dateKeyInZone', () => {
     expect(dateKeyInZone('America/Phoenix', at)).toBe('2026-12-02');
     expect(dateKeyInZone('America/New_York', at)).toBe('2026-12-03');
     expect(dateKeyInZone(null, at)).toBe(null);
+  });
+});
+
+describe('league and stage (SB-1870)', () => {
+  const GROUPS = [
+    { key: 'AD · A', division: 'AD', label: 'A' },
+    { key: 'HD · A', division: 'HD', label: 'A' },
+  ];
+
+  it('reads a league from the address bar in any case, else null', () => {
+    expect(leagueFromParam('homegrown')).toBe('Homegrown');
+    expect(leagueFromParam('ACADEMY')).toBe('Academy');
+    expect(leagueFromParam('pro')).toBeNull();
+    expect(leagueFromParam(null)).toBeNull();
+    expect(readTournamentQuery('?league=nonsense').league).toBeNull();
+  });
+
+  it('badges the two leagues and nothing else', () => {
+    expect(leagueBadge('Homegrown')).toBe('HG');
+    expect(leagueBadge('Academy')).toBe('AD');
+    expect(leagueBadge(null)).toBe('');
+  });
+
+  it('narrows groups to a league side only when the groups say their side', () => {
+    expect(groupsForLeague(GROUPS, 'Academy').map(g => g.key)).toEqual([
+      'AD · A',
+    ]);
+    expect(groupsForLeague(GROUPS, null)).toBe(GROUPS);
+    const legacy = [{ key: 'Bracket A', division: null, label: 'Bracket A' }];
+    expect(groupsForLeague(legacy, 'Academy')).toBe(legacy);
+    expect(groupsForLeague(null, 'Academy')).toBeNull();
+  });
+
+  it('narrows groups to a stage by their stage, else by a namespaced label', () => {
+    const staged = [
+      { key: 'HD · A', division: 'HD', stage: 'showcase' },
+      { key: 'GA · 1', division: 'GA', stage: 'ga_cup' },
+    ];
+    expect(
+      groupsForStage(staged, { key: 'ga_cup', label: 'GA Cup' }).map(g => g.key)
+    ).toEqual(['GA · 1']);
+    expect(
+      groupsForStage(GROUPS, { key: 'ad_cup', label: 'AD · Cup' }).map(
+        g => g.key
+      )
+    ).toEqual(['AD · A']);
+    // A stage that says nothing about its groups leaves them alone.
+    expect(groupsForStage(GROUPS, { key: 'showcase', label: 'Showcase' })).toBe(
+      GROUPS
+    );
+  });
+
+  it('a conference outranks the league toggle', () => {
+    const out = offeredGroupsFor({
+      groups: GROUPS,
+      conference: { id: 1, league: 'Homegrown' },
+      league: 'Academy',
+    });
+    expect(out.map(g => g.key)).toEqual(['HD · A']);
   });
 });

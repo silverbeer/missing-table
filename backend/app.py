@@ -9244,6 +9244,9 @@ async def get_tournament_matches(
     round: str | None = Query(None, description="Only this round key, e.g. 'group_stage'"),
     on_date: str | None = Query(None, description="Only matches on this day (YYYY-MM-DD)"),
     conference_id: str | None = Query(None, description="Only matches with a team in this conference (division id)"),
+    league: str | None = Query(None, description="Only matches with a team in this league: Homegrown or Academy"),
+    team_id: str | None = Query(None, description="Only this team's matches, home or away"),
+    stage: str | None = Query(None, description="Only this tournament_round; 'none' for matches with no round"),
     limit: int = Query(tournament_filters.DEFAULT_LIMIT, description="Page size (max 500)"),
     offset: int = Query(0, description="Matches to skip"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -9252,8 +9255,10 @@ async def get_tournament_matches(
 
     Returns ``{matches, total, limit, offset}``; ``total`` is exact at any
     size. A filter value that cannot match (an age group that is not an id, an
-    unknown round, a date that is not a day, a conference with no teams) is
-    200 with no matches, never the unfiltered list. An
+    unknown round, a date that is not a day, a conference with no teams, a
+    league other than Homegrown or Academy or one the conference is not in, a
+    team that is not an id, a stage that is not a round key) is 200 with no
+    matches, never the unfiltered list (league, team_id, stage: SB-1870). An
     unknown tournament is 404, as is an inactive or test one for a viewer who
     cannot see it (SB-1768); a tournament with no matches is 200 and empty.
     """
@@ -9263,7 +9268,15 @@ async def get_tournament_matches(
         include_test = viewer_sees_test_content(current_user)
         _visible_tournament_or_404(tournament_id, current_user)
         filters = tournament_filters.resolve_match_filters(
-            age_group_id, group, round, VALID_ROUNDS, on_date=on_date, conference_id=conference_id
+            age_group_id,
+            group,
+            round,
+            VALID_ROUNDS,
+            on_date=on_date,
+            conference_id=conference_id,
+            league=league,
+            team_id=team_id,
+            stage=stage,
         )
         if not filters.satisfiable:
             return tournament_filters.empty_page(limit, offset)
@@ -9277,6 +9290,9 @@ async def get_tournament_matches(
             include_test=include_test,
             on_date=filters.on_date,
             conference_id=filters.conference_id,
+            league=filters.league,
+            team_id=filters.team_id,
+            stage=filters.stage,
         )
     except HTTPException:
         raise
@@ -9297,8 +9313,11 @@ async def get_tournament_filters(
     Returns ``{facets_available, age_groups: [{id, name, matches,
     matches_on_date}], groups: [{key, division, label, matches}] | null,
     days: [{date, count}] | null, conferences: [{id, name, league,
-    team_count}] | null, unplaced: {count, total} | null, today}`` (days and
-    conferences: SB-1753, SB-1865).
+    team_count}] | null, unplaced: {count, total} | null, leagues: [{league,
+    match_count, team_count}], stages: [{key, label, count}] | null,
+    unstaged_count, today}`` (days and conferences: SB-1753, SB-1865;
+    leagues and stages: SB-1870). A league's null counts, a null ``stages``
+    and a null ``unstaged_count`` mean not looked up, not zero.
     ``groups: []`` means the age group has no groups; ``null`` — and a null
     ``matches`` — means the counts could not be computed, which is not zero.
     An unknown tournament is 404, as is an inactive or test one for a viewer
@@ -9324,6 +9343,37 @@ async def get_tournament_filters(
         # The specifics stay in the server log; the client gets no internals.
         logger.exception("Error fetching tournament filters", tournament_id=tournament_id)
         raise HTTPException(status_code=500, detail="Could not load tournament filters") from e
+
+
+@app.get("/api/tournaments/{tournament_id}/teams")
+async def search_tournament_teams(
+    tournament_id: int,
+    q: str | None = Query(None, description="Part of a team or club name, at least 2 characters"),
+    limit: int = Query(tournament_filters.TEAM_SEARCH_DEFAULT_LIMIT, description="Most results (max 50)"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Teams playing in a tournament whose team or club name contains ``q`` (logged-in, SB-1870).
+
+    Returns ``[{team_id, name, club_id, club_name, logo_url, age_groups: [{id,
+    name}], league}]`` ordered by name; ``league`` is Homegrown, Academy or
+    null (in no conference, or in both). A query under two characters is
+    ``[]``. An unknown tournament is 404, as is an inactive or test one for a
+    viewer who cannot see it (SB-1768).
+    """
+    try:
+        include_test = viewer_sees_test_content(current_user)
+        _visible_tournament_or_404(tournament_id, current_user)
+        return tournament_dao.search_tournament_teams(
+            tournament_id,
+            q,
+            limit=tournament_filters.clamp_team_search_limit(limit),
+            include_test=include_test,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Error searching tournament teams", tournament_id=tournament_id)
+        raise HTTPException(status_code=500, detail="Could not search tournament teams") from e
 
 
 @app.get("/api/admin/teams/lookup")

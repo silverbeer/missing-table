@@ -301,3 +301,160 @@ describe('TournamentFilters — conferences with no teams here', () => {
     expect(confSelect(w).element.value).toBe('294');
   });
 });
+
+describe('TournamentFilters — league narrows conferences and groups (SB-1870)', () => {
+  const CONFS = [
+    { id: 21, name: 'Northeast', league: 'Homegrown', team_count: 14 },
+    { id: 22, name: 'Florida', league: 'Homegrown', team_count: 9 },
+    { id: 31, name: 'Northeast', league: 'Academy', team_count: 9 },
+  ];
+  const confSelect = w =>
+    w.find('[data-testid="tournament-conference-select"]');
+
+  it('lists only the chosen league’s conferences', () => {
+    const w = mountWith({ conferences: CONFS, selectedLeague: 'Academy' });
+    const ids = confSelect(w)
+      .findAll('option')
+      .map(o => o.attributes('value'));
+    expect(ids).toEqual(['', '31']);
+    expect(confSelect(w).findAll('optgroup')).toHaveLength(1);
+  });
+
+  it('lists both leagues under All', () => {
+    const w = mountWith({ conferences: CONFS });
+    expect(confSelect(w).findAll('optgroup')).toHaveLength(2);
+  });
+
+  it('narrows the groups to the league’s side', () => {
+    const w = mountWith({ groups: GROUPS, selectedLeague: 'Homegrown' });
+    expect(
+      groupSelect(w)
+        .findAll('option')
+        .map(o => o.text())
+    ).toEqual(['All groups', 'HD · A (6)']);
+  });
+
+  it('notes the unplaced teams appear only under All', () => {
+    const w = mountWith({
+      selectedLeague: 'Homegrown',
+      unplaced: { count: 7, total: 120 },
+    });
+    expect(w.find('[data-testid="tournament-unplaced-note"]').text()).toContain(
+      'they appear only under All.'
+    );
+  });
+});
+
+describe('TournamentFilters — Stage (SB-1870)', () => {
+  const STAGES = [
+    { key: 'showcase', label: 'Showcase', count: 120 },
+    { key: 'ga_cup', label: 'GA Cup Qualifier', count: 30 },
+  ];
+  const chips = w => w.findAll('[data-testid="stage-chip"]');
+
+  it('offers All stages plus each stage with its count', () => {
+    const w = mountWith({ stages: STAGES });
+    expect(chips(w).map(c => c.text())).toEqual([
+      'All stages',
+      'Showcase120',
+      'GA Cup Qualifier30',
+    ]);
+    expect(chips(w)[0].attributes('aria-pressed')).toBe('true');
+  });
+
+  it('emits the stage key, and null for All stages', async () => {
+    const w = mountWith({ stages: STAGES, selectedStage: 'showcase' });
+    expect(chips(w)[1].attributes('aria-pressed')).toBe('true');
+    await chips(w)[2].trigger('click');
+    await chips(w)[0].trigger('click');
+    expect(w.emitted('update:stage')).toEqual([['ga_cup'], [null]]);
+  });
+
+  it('says how many matches have no stage, never as a stage', () => {
+    const w = mountWith({ stages: STAGES, unstagedCount: 284 });
+    expect(w.find('[data-testid="tournament-unstaged-note"]').text()).toBe(
+      "284 matches don't have a stage yet."
+    );
+    expect(chips(w).map(c => c.attributes('data-stage'))).toEqual([
+      '',
+      'showcase',
+      'ga_cup',
+    ]);
+  });
+
+  it('says no-stage matches are under All stages once a stage is chosen', () => {
+    const w = mountWith({
+      stages: STAGES,
+      unstagedCount: 1,
+      selectedStage: 'ga_cup',
+    });
+    expect(w.find('[data-testid="tournament-unstaged-note"]').text()).toBe(
+      "1 match doesn't have a stage yet; it's under All stages."
+    );
+  });
+
+  it('shows no note when every match has a stage or the count is unknown', () => {
+    for (const unstagedCount of [0, null]) {
+      const w = mountWith({ stages: STAGES, unstagedCount });
+      expect(w.find('[data-testid="tournament-unstaged-note"]').exists()).toBe(
+        false
+      );
+    }
+  });
+
+  it('hides the control when the server lists no stages', () => {
+    for (const stages of [null, []]) {
+      const w = mountWith({ stages, unstagedCount: 5 });
+      expect(w.find('[data-testid="tournament-stage-filter"]').exists()).toBe(
+        false
+      );
+    }
+  });
+
+  it('a chosen stage is a clearable chip in the phone toolbar', async () => {
+    const w = mountWith({ stages: STAGES, selectedStage: 'ga_cup' });
+    const chip = w.find(
+      '[data-testid="active-filter-chip"][data-kind="stage"]'
+    );
+    expect(chip.text()).toContain('GA Cup Qualifier');
+    await chip.trigger('click');
+    expect(w.emitted('update:stage')).toEqual([[null]]);
+  });
+
+  it('hides the Group control for a stage other than the group stage', () => {
+    const w = mountWith({
+      stages: STAGES,
+      selectedStage: 'showcase',
+      groups: GROUPS,
+    });
+    expect(groupSelect(w).exists()).toBe(false);
+  });
+
+  it('keeps the groups for the group stage, narrowed to its own', () => {
+    const w = mountWith({
+      stages: [{ key: 'group_stage', label: 'Group stage', count: 9 }],
+      selectedStage: 'group_stage',
+      groups: [
+        {
+          key: 'HD · A',
+          division: 'HD',
+          label: 'A',
+          matches: 6,
+          stage: 'group_stage',
+        },
+        {
+          key: 'HD · B',
+          division: 'HD',
+          label: 'B',
+          matches: 3,
+          stage: 'other',
+        },
+      ],
+    });
+    expect(
+      groupSelect(w)
+        .findAll('option')
+        .map(o => o.text())
+    ).toEqual(['All groups', 'HD · A (6)']);
+  });
+});

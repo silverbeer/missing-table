@@ -186,33 +186,90 @@
             </template>
           </TournamentHeroCard>
           <!-- Large tournament: day strip and filters, pinned while the list
-               scrolls (SB-1865). Compact on a phone — one row of days, one
-               row holding a Filters button and the active choices. -->
+               scrolls (SB-1865). Compact on a phone — one row of days, the
+               league toggle, then a Filters button, the active choices and
+               the team search (SB-1870). A team's schedule swaps all of it
+               for one clearable chip. -->
           <div
             v-if="isLargeTournament && viewMode === 'list' && !matchesLoading"
             class="sticky top-0 z-30 -mx-2 sm:-mx-4 px-2 sm:px-4 pt-1 pb-2 mb-3 bg-card border-b border-line shadow-[0_6px_12px_-10px_rgba(0,0,0,0.35)] space-y-1.5"
             data-testid="tournament-sticky-bar"
           >
-            <TournamentDayStrip
-              v-if="showDayStrip"
-              :days="filterDays"
-              :selected="selectedDay"
-              :today="tournamentToday"
-              @update:day="onDay"
-            />
-            <TournamentFilters
-              :age-groups="filterAgeGroups"
-              :selected-age-group-id="viewedAgeGroupId"
-              :groups="filterGroups"
-              :selected-group="selectedGroupKey"
-              :conferences="filterConferences"
-              :selected-conference-id="selectedConferenceId"
-              :unplaced="filterUnplaced"
-              :day-mode="dayMode"
-              @update:age-group="onAge"
-              @update:group="onGroup"
-              @update:conference="onConference"
-            />
+            <div v-if="teamMode" class="flex items-center gap-2 min-w-0 pt-1">
+              <button
+                type="button"
+                class="flex-1 sm:flex-initial min-w-0 inline-flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                :aria-label="`Showing ${teamChipText}. Clear to go back`"
+                data-testid="tournament-team-chip"
+                @click="onClearTeam"
+              >
+                <ClubLogo
+                  v-if="selectedTeam.logo_url"
+                  :logo-url="selectedTeam.logo_url"
+                  :name="selectedTeam.club_name || selectedTeam.name || ''"
+                  size="xs"
+                  class="bg-white rounded-full"
+                />
+                <span class="truncate"
+                  ><span class="font-normal opacity-80">Showing</span>
+                  {{ teamChipText }}</span
+                >
+                <span
+                  aria-hidden="true"
+                  class="ml-auto text-lg leading-none opacity-80"
+                  >×</span
+                >
+              </button>
+              <TournamentTeamSearch
+                class="shrink-0 sm:ml-auto"
+                :tournament-id="selected.id"
+                @select="onTeam"
+              />
+            </div>
+            <template v-else>
+              <TournamentDayStrip
+                v-if="showDayStrip"
+                :days="filterDays"
+                :selected="selectedDay"
+                :today="tournamentToday"
+                @update:day="onDay"
+              />
+              <div
+                class="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0"
+              >
+                <TournamentLeagueToggle
+                  class="order-1"
+                  :leagues="filterLeagues"
+                  :selected="selectedLeague"
+                  :all-count="leagueAllCount"
+                  @update:league="onLeague"
+                />
+                <TournamentFilters
+                  class="order-2 sm:order-3 flex-1 sm:basis-full"
+                  :age-groups="filterAgeGroups"
+                  :selected-age-group-id="viewedAgeGroupId"
+                  :groups="filterGroups"
+                  :selected-group="selectedGroupKey"
+                  :conferences="filterConferences"
+                  :selected-conference-id="selectedConferenceId"
+                  :unplaced="filterUnplaced"
+                  :selected-league="selectedLeague"
+                  :stages="filterStages"
+                  :selected-stage="selectedStage"
+                  :unstaged-count="filterUnstagedCount"
+                  :day-mode="dayMode"
+                  @update:age-group="onAge"
+                  @update:group="onGroup"
+                  @update:conference="onConference"
+                  @update:stage="onStage"
+                />
+                <TournamentTeamSearch
+                  class="order-3 sm:order-2 shrink-0 sm:ml-auto"
+                  :tournament-id="selected.id"
+                  @select="onTeam"
+                />
+              </div>
+            </template>
           </div>
           <!-- Tournament Match of the Day (SB-1560): today's pick only, in
                every view, for the age group being viewed (SB-1750). All Ages
@@ -459,10 +516,75 @@
               </section>
             </template>
 
+            <!-- One team's whole tournament (SB-1870): every day it plays,
+                 under day headers, kickoffs in venue time. -->
+            <template v-if="teamMode && !pageLoading">
+              <div
+                v-if="selected.matches.length > 0"
+                class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 mb-2 px-0.5"
+                data-testid="tournament-team-heading"
+              >
+                <h3 class="text-sm font-bold text-fg min-w-0">
+                  {{ teamChipText }} schedule
+                </h3>
+                <span
+                  v-if="zoneLabel"
+                  class="text-xs text-fg-muted shrink-0"
+                  data-testid="tournament-zone-note"
+                  >Times {{ zoneLabel }}</span
+                >
+              </div>
+              <section
+                v-for="day in teamDays"
+                :key="day.date ?? 'undated'"
+                class="mb-4"
+                :aria-label="day.date ? formatDayBand(day.date) : 'Date TBD'"
+                data-testid="tournament-team-day"
+              >
+                <div class="flex items-center gap-3 px-0.5 pb-1.5">
+                  <span
+                    class="text-sm font-bold text-fg uppercase tracking-wide"
+                    data-testid="tournament-team-day-label"
+                  >
+                    {{ formatDayBand(day.date) }}
+                    <span
+                      v-if="relativeDay(day.date)"
+                      class="text-accent-600 dark:text-accent-400"
+                      >· {{ relativeDay(day.date) }}</span
+                    >
+                  </span>
+                  <span class="flex-1 h-px bg-line"></span>
+                  <span class="text-xs text-fg-muted tabular-nums shrink-0">
+                    {{ day.matches.length }}
+                    {{ day.matches.length === 1 ? 'match' : 'matches' }}
+                  </span>
+                </div>
+                <div class="grid gap-2 lg:grid-cols-2">
+                  <TournamentMatchRow
+                    v-for="match in day.matches"
+                    :key="match.id"
+                    :match="match"
+                    :time-zone="venueZone"
+                    :show-age-chip="false"
+                    :show-round-chip="isKnockoutRound(match)"
+                    :show-group-chip="true"
+                    :my-club-id="myClubId"
+                    :my-team-id="myTeamId"
+                    :can-edit="canEditMatchRow(match)"
+                    :saving="savingMatchId === match.id"
+                    :save-error="saveErrorMatchId === match.id ? saveError : ''"
+                    :is-motd="motdMatchIds.includes(match.id)"
+                    @select="viewMatch"
+                    @save="saveScore"
+                  />
+                </div>
+              </section>
+            </template>
+
             <!-- Group stage / Showcase / Knockout / Placement finals /
                  Consolation / Matches, each grouped by day. -->
             <div
-              v-for="section in dayMode ? [] : listSections"
+              v-for="section in dayMode || teamMode ? [] : listSections"
               :key="section.key"
               class="mb-6"
               data-testid="tournament-section"
@@ -737,6 +859,9 @@ import TournamentFilters from './TournamentFilters.vue';
 import TournamentDayStrip from './TournamentDayStrip.vue';
 import TournamentChip from './ui/TournamentChip.vue';
 import TournamentIndex from './TournamentIndex.vue';
+import TournamentLeagueToggle from './TournamentLeagueToggle.vue';
+import TournamentTeamSearch from './TournamentTeamSearch.vue';
+import ClubLogo from './shared/ClubLogo.vue';
 import { parseTournamentPath, tournamentPath } from '../utils/tournamentRoute';
 import { useLiveRowSync } from '@/composables/useLiveRowSync';
 import { useBracketFollows } from '../composables/useBracketFollows';
@@ -791,6 +916,9 @@ export default {
     TournamentDayStrip,
     TournamentChip,
     TournamentIndex,
+    TournamentLeagueToggle,
+    TournamentTeamSearch,
+    ClubLogo,
   },
   setup() {
     const authStore = useAuthStore();
@@ -1190,40 +1318,71 @@ export default {
       const age = tournamentMatches.ageGroups.value.find(
         ag => ag.id === tournamentMatches.selectedAgeGroupId.value
       );
+      if (teamMode.value) {
+        return `No ${teamChipText.value} matches in this tournament yet.`;
+      }
       if (dayMode.value) {
         const day = formatDayLong(selectedDay.value);
         const conference = selectedConference.value;
         const group = tournamentMatches.selectedGroup.value;
         const who = [
           age?.name,
+          conference ? null : tournamentMatches.selectedLeague.value,
           conferenceDisplayName(
             conference,
             tournamentMatches.conferences.value
           ),
+          selectedStageRow.value?.label,
           group,
         ]
           .filter(Boolean)
           .join(' ');
         return `No ${who ? `${who} ` : ''}matches on ${day}.`;
       }
-      if (tournamentMatches.selectedGroup.value) {
-        return 'No matches match this filter.';
+      // Narrowed but not to a day: say by what, so the way out is plain.
+      const narrowedBy = [
+        age?.name,
+        selectedConference.value
+          ? conferenceDisplayName(
+              selectedConference.value,
+              tournamentMatches.conferences.value
+            )
+          : tournamentMatches.selectedLeague.value,
+        selectedStageRow.value?.label,
+        tournamentMatches.selectedGroup.value,
+      ].filter(Boolean);
+      if (narrowedBy.length > (age?.name ? 1 : 0)) {
+        return `No ${narrowedBy.join(' ')} matches.`;
       }
       return age?.name
         ? `No ${age.name} matches entered yet.`
         : 'No matches entered yet.';
     });
 
-    // Ways out of an empty day: drop the narrowing filter, or go to the
-    // nearest day this selection does play.
+    // Ways out of an empty list: drop the narrowing filter. Offered with or
+    // without a day open.
     const emptyActions = computed(() => {
-      if (!dayMode.value) return [];
+      if (teamMode.value) return [];
       const out = [];
+      if (tournamentMatches.selectedLeague.value) {
+        out.push({
+          key: 'all-leagues',
+          label: 'Show both leagues',
+          run: () => onLeague(null),
+        });
+      }
       if (tournamentMatches.selectedConferenceId.value != null) {
         out.push({
           key: 'all-conferences',
           label: 'Show all conferences',
           run: () => onConference(null),
+        });
+      }
+      if (tournamentMatches.selectedStage.value) {
+        out.push({
+          key: 'all-stages',
+          label: 'Show all stages',
+          run: () => onStage(null),
         });
       }
       if (tournamentMatches.selectedGroup.value) {
@@ -1320,9 +1479,44 @@ export default {
     const selectedDay = tournamentMatches.selectedDay;
     const filterDays = computed(() => tournamentMatches.days.value ?? []);
     // A day is open: the list is that day's, under time-slot headers.
+    const teamMode = tournamentMatches.teamMode;
+    const selectedTeam = tournamentMatches.selectedTeam;
     const dayMode = computed(
-      () => isLargeTournament.value && !!selectedDay.value
+      () => isLargeTournament.value && !!selectedDay.value && !teamMode.value
     );
+    // "IFA · U15" — the team on screen and the age it is shown at.
+    const teamChipText = computed(() => {
+      const team = selectedTeam.value;
+      if (!team) return '';
+      const id = tournamentMatches.selectedAgeGroupId.value;
+      const age =
+        tournamentMatches.ageGroups.value.find(ag => ag.id === id)?.name ??
+        (team.age_groups || []).find(ag => ag.id === id)?.name;
+      return [team.name || 'Selected team', age].filter(Boolean).join(' · ');
+    });
+    // The team's matches, in kickoff order, under one header per day.
+    const teamDays = computed(() =>
+      teamMode.value
+        ? groupMatchesByDay(
+            (selected.value?.matches ?? []).slice().sort(byKickoffAsc)
+          )
+        : []
+    );
+    const selectedStageRow = computed(
+      () =>
+        (tournamentMatches.stages.value || []).find(
+          st => st.key === tournamentMatches.selectedStage.value
+        ) ?? null
+    );
+    // The All segment's count: the age's matches on the open day (or in
+    // all), when the server counted them.
+    const leagueAllCount = computed(() => {
+      const age = tournamentMatches.ageGroups.value.find(
+        ag => ag.id === tournamentMatches.selectedAgeGroupId.value
+      );
+      const n = dayMode.value ? age?.matches_on_date : age?.matches;
+      return typeof n === 'number' ? n : null;
+    });
     // One day needs no strip; its date is in the heading.
     const showDayStrip = computed(() => filterDays.value.length > 1);
     const tournamentToday = computed(
@@ -1361,18 +1555,28 @@ export default {
     const isKnockoutRound = match =>
       KNOCKOUT_ROUNDS.has(match.tournament_round);
 
-    // The open view as a URL: `/tournaments/<id>?day=&age=&conf=&group=`.
-    // Only a large tournament has a server-side view to put there.
+    // The open view as a URL:
+    // `/tournaments/<id>?day=&age=&league=&conf=&stage=&group=`, or one
+    // team's schedule, `?age=&team=`. Only a large tournament has a
+    // server-side view to put there.
     const viewPath = () => {
       if (selectedId.value == null) return null;
-      const query = isLargeTournament.value
-        ? tournamentQueryString({
-            day: selectedDay.value,
-            ageGroupId: tournamentMatches.selectedAgeGroupId.value,
-            conferenceId: tournamentMatches.selectedConferenceId.value,
-            group: tournamentMatches.selectedGroup.value,
-          })
-        : '';
+      let query = '';
+      if (isLargeTournament.value && teamMode.value) {
+        query = tournamentQueryString({
+          ageGroupId: tournamentMatches.selectedAgeGroupId.value,
+          teamId: selectedTeam.value.team_id,
+        });
+      } else if (isLargeTournament.value) {
+        query = tournamentQueryString({
+          day: selectedDay.value,
+          ageGroupId: tournamentMatches.selectedAgeGroupId.value,
+          conferenceId: tournamentMatches.selectedConferenceId.value,
+          group: tournamentMatches.selectedGroup.value,
+          league: tournamentMatches.selectedLeague.value,
+          stage: tournamentMatches.selectedStage.value,
+        });
+      }
       return `${tournamentPath(selectedId.value)}${query}`;
     };
     // Writes only while this tournament is the one in the address bar, and
@@ -1404,6 +1608,11 @@ export default {
     const onConference = id =>
       changeView(() => tournamentMatches.setConference(id));
     const onGroup = key => changeView(() => tournamentMatches.setGroup(key));
+    const onLeague = league =>
+      changeView(() => tournamentMatches.setLeague(league));
+    const onStage = key => changeView(() => tournamentMatches.setStage(key));
+    const onTeam = team => changeView(() => tournamentMatches.selectTeam(team));
+    const onClearTeam = () => changeView(() => tournamentMatches.clearTeam());
 
     // ── who is viewing ──
     // A parent follows a club across age groups, so club is the primary
@@ -1904,6 +2113,20 @@ export default {
       onAge,
       onConference,
       onGroup,
+      onLeague,
+      onStage,
+      onTeam,
+      onClearTeam,
+      teamMode,
+      selectedTeam,
+      teamChipText,
+      teamDays,
+      leagueAllCount,
+      filterLeagues: tournamentMatches.leagues,
+      selectedLeague: tournamentMatches.selectedLeague,
+      filterStages: tournamentMatches.stages,
+      selectedStage: tournamentMatches.selectedStage,
+      filterUnstagedCount: tournamentMatches.unstagedCount,
       emptyActions,
       selectedDay,
       selectedDayLong,

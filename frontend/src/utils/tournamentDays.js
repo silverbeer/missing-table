@@ -9,6 +9,8 @@
  * Pure: no window, no Vue — callers pass in what they have.
  */
 
+import { splitGroup } from './tournamentGroups';
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** True for a `YYYY-MM-DD` string. */
@@ -72,18 +74,23 @@ const positiveInt = value => {
 
 /**
  * The view a tournament URL's query asks for:
- * `?day=2026-12-02&age=3&conf=12&group=HD%20·%20A`. Anything malformed is
- * dropped rather than guessed at, so a hand-edited link still opens.
+ * `?day=2026-12-02&age=3&league=homegrown&conf=12&stage=showcase&group=HD%20·%20A`,
+ * or one team's schedule, `?age=3&team=88`. Anything malformed is dropped
+ * rather than guessed at, so a hand-edited link still opens.
  */
 export function readTournamentQuery(search) {
   const params = new URLSearchParams(search || '');
   const day = params.get('day');
   const group = params.get('group');
+  const stage = params.get('stage');
   return {
     day: isDateKey(day) ? day : null,
     ageGroupId: positiveInt(params.get('age')),
     conferenceId: positiveInt(params.get('conf')),
     group: group ? group : null,
+    league: leagueFromParam(params.get('league')),
+    stage: stage ? stage : null,
+    teamId: positiveInt(params.get('team')),
   };
 }
 
@@ -93,14 +100,41 @@ export function tournamentQueryString({
   ageGroupId = null,
   conferenceId = null,
   group = null,
+  league = null,
+  stage = null,
+  teamId = null,
 } = {}) {
   const params = new URLSearchParams();
   if (day) params.set('day', day);
   if (ageGroupId != null) params.set('age', ageGroupId);
+  if (LEAGUE_PARAMS[league]) params.set('league', LEAGUE_PARAMS[league]);
   if (conferenceId != null) params.set('conf', conferenceId);
+  if (stage) params.set('stage', stage);
   if (group) params.set('group', group);
+  if (teamId != null) params.set('team', teamId);
   const s = params.toString();
   return s ? `?${s}` : '';
+}
+
+// ── league (SB-1870) ────────────────────────────────────────────────────────
+
+// The two leagues a Fest match can be narrowed to, as the API names them, and
+// as the address bar carries them.
+export const LEAGUES = ['Homegrown', 'Academy'];
+const LEAGUE_PARAMS = { Homegrown: 'homegrown', Academy: 'academy' };
+
+/** `homegrown` / `Academy` → the API's league name; anything else → null. */
+export function leagueFromParam(value) {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase();
+  return LEAGUES.find(l => l.toLowerCase() === v) ?? null;
+}
+
+/** "HG" / "AD" for a league badge, '' for none. */
+export function leagueBadge(league) {
+  if (league === 'Homegrown') return 'HG';
+  if (league === 'Academy') return 'AD';
+  return '';
 }
 
 // ── venue time ──────────────────────────────────────────────────────────────
@@ -318,12 +352,58 @@ const LEAGUE_GROUP_DIVISION = { Homegrown: 'HD', Academy: 'AD' };
  * that hid the visitor's group would be worse than a long list.
  */
 export function groupsForConference(groups, conference) {
+  return groupsForLeague(groups, conference?.league);
+}
+
+/** The same narrowing for a league on its own (the league toggle). */
+export function groupsForLeague(groups, league) {
   if (!Array.isArray(groups)) return groups;
-  const side = LEAGUE_GROUP_DIVISION[conference?.league];
+  const side = LEAGUE_GROUP_DIVISION[league];
   if (!side) return groups;
   if (!groups.some(g => g.division === side)) return groups;
   return groups.filter(g => g.division === side);
 }
+
+/**
+ * The groups worth offering once a stage is chosen. Groups that say which
+ * stage they are in (`stage`) keep only that stage's; otherwise a stage that
+ * names a division side ("AD · Cup", or a `division` field) keeps that side's
+ * groups when the groups are namespaced. Anything else is left alone, for the
+ * same reason as above.
+ */
+export function groupsForStage(groups, stage) {
+  if (!Array.isArray(groups) || !stage) return groups;
+  if (groups.some(g => g.stage != null)) {
+    return groups.filter(g => g.stage === stage.key);
+  }
+  const side = stage.division ?? splitGroup(stage.label).division;
+  if (!side || !groups.some(g => g.division === side)) return groups;
+  return groups.filter(g => g.division === side);
+}
+
+/**
+ * The groups the Group control offers for the whole selection: a conference
+ * narrows to its side (a league toggle does the same when no conference is
+ * chosen), then a stage to its own groups.
+ */
+export function offeredGroupsFor({
+  groups,
+  conference = null,
+  league = null,
+  stage = null,
+}) {
+  // Groups are group-stage pools: another stage has none to offer.
+  if (stage && stage.key !== GROUP_STAGE_KEY && Array.isArray(groups)) {
+    return [];
+  }
+  const side = conference
+    ? groupsForConference(groups, conference)
+    : groupsForLeague(groups, league);
+  return groupsForStage(side, stage);
+}
+
+// The stage (round) key whose matches the Group control's groups are.
+export const GROUP_STAGE_KEY = 'group_stage';
 
 /**
  * A conference's name, with its league added when another conference has

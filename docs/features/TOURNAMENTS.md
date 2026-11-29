@@ -19,9 +19,11 @@ are fetched — and whether the tournament is too big to fetch at once — lives
 | `TournamentIndex.vue` | The season index: one card per tournament (SB-1767) |
 | `utils/tournamentRoute.js` | Pure: reads and builds `/tournaments` and `/tournaments/<id>` |
 | `composables/useTournamentMatches.js` | Fetches a tournament's matches; the scale switch, server-side filters and paging |
-| `TournamentFilters.vue` | Age Group, Conference and Group controls of a large tournament; a bottom sheet on phones (SB-1865) |
+| `TournamentFilters.vue` | Age Group, Conference, Stage and Group controls of a large tournament; a bottom sheet on phones (SB-1865, SB-1870) |
 | `TournamentDayStrip.vue` | The day strip of a large tournament: one chip per day, prev / next (SB-1865) |
-| `utils/tournamentDays.js` | Pure: default day, the `?day=&age=&conf=&group=` query, venue time zone, time slots |
+| `TournamentLeagueToggle.vue` | All · Homegrown · Academy segmented control, always in the sticky bar (SB-1870) |
+| `TournamentTeamSearch.vue` | "Find a club or team" combobox over `/teams`; full-screen on phones (SB-1870) |
+| `utils/tournamentDays.js` | Pure: default day, the view query, league / stage group narrowing, venue time zone, time slots |
 | `TournamentHeroCard.vue` | Status ribbon, identity, "your next match", quick stats |
 | `TournamentMatchRow.vue` | One match card — every list row on the page: crests, names, per-team score, status pill |
 | `ui/TournamentChip.vue` | Age / round / group chips |
@@ -83,6 +85,8 @@ There is no router, so the two paths are hand-parsed by
 | `/tournaments/<id>` | that tournament, from any season |
 | `/tournaments/<not-a-number>` | the index |
 | `/tournaments/<id>?day=&age=&conf=&group=` | that tournament on that day, age group, conference and group (large tournaments, SB-1865) |
+| `…&league=homegrown\|academy&stage=<key>` | narrowed to one league and / or one stage (SB-1870) |
+| `/tournaments/<id>?age=&team=<id>` | one team's whole schedule, every day, at that age (SB-1870) |
 
 **The view is in the query** for a large tournament (`readTournamentQuery` /
 `tournamentQueryString` in `utils/tournamentDays.js`). The view it actually
@@ -463,10 +467,33 @@ answer is dropped unless the tournament it fetched is still the selected one.
 either mode (null in small mode means "All Ages"). Anything that needs to know
 which age group the visitor is looking at reads that one computed.
 
+### League, stage and team search (SB-1870)
+
+The sticky bar holds the day strip, the **league toggle** (All · Homegrown ·
+Academy, with the `leagues` facet's match counts; All shows the age's count
+for the day) and, on phones, a Filters button and a search button. Choosing a
+league narrows the Conference list to that league, drops a conference of the
+other league, and narrows Group to its side (HD / AD). Unplaced teams appear
+only under All, and the unplaced note says so.
+
+**Stage** is a chip row in the filter panel from the `stages` facet, plus "All
+stages". Matches with no stage are never a chip: `unstaged_count > 0` shows
+"N matches don't have a stage yet". Groups belong to the group stage: choosing
+any other stage clears the group and hides the Group control, and a group is
+always sent with `round=group_stage`, so stage and group never contradict.
+
+**Team search** debounces 250 ms, asks `/teams?q=` from 2 characters, and is
+an ARIA combobox (↑ ↓ Enter Esc). Picking a team opens *team mode*: `team_id`
+on `/matches`, no day or other filter, at the age on screen when the team
+plays it else its first age, grouped under day headers. The chip "Showing
+<team> · <age> ✕" puts the replaced view back; a team opened from a link is
+named from its matches. Any facet the API does not send hides its control.
+
 ### Endpoints
 
-Both require login (SB-1768), and both hide test fixtures from anyone who is not an admin or
-test user — the same rule as the detail endpoint. An unknown tournament is
+All four — `/matches`, `/filters`, `/teams` and the detail endpoint
+`/api/tournaments/{id}` — require login (SB-1768), and all four hide test
+fixtures from anyone who is not an admin or test user. An unknown tournament is
 `404`; a tournament with no matches is `200` with empty lists.
 
 **`GET /api/tournaments/{id}/matches`** — one page, in day → kickoff → id
@@ -479,6 +506,9 @@ order, so pages neither overlap nor skip.
 | `round` | only this round key |
 | `on_date` | `YYYY-MM-DD`; only matches whose `match_date` is that day (SB-1865) |
 | `conference_id` | a conference's division id; only matches where **either** team is in it (SB-1753) |
+| `league` | `Homegrown` or `Academy`, any case; only matches where **either** team is in any of that league's conferences (SB-1870) |
+| `team_id` | only this team's matches, home or away, on every day unless `on_date` is given (SB-1870) |
+| `stage` | only this `tournament_round`; `none` for the matches with no round yet (SB-1870) |
 | `limit` | page size, default 200, capped at 500 |
 | `offset` | rows to skip, default 0 |
 
@@ -501,10 +531,13 @@ filter and the test partition are part of the key.
 
 **A filter that cannot match returns nothing, never everything.** An
 `age_group_id` that is not an id, a `round` that is not a round key, an
-`on_date` that is not a real day, or a `conference_id` that is not an id is
+`on_date` that is not a real day, a `conference_id` or `team_id` that is not
+an id, a `league` other than Homegrown or Academy, or a `stage` that is not a
+round key's shape (`ROUND_KEY_PATTERN`, mirrored as `STAGE_KEY_PATTERN`) is
 `200` with no matches — the caller asked for something specific. So is a
-`conference_id` that is not a conference (a Flex division, say) or a
-conference with no teams.
+`conference_id` that is not a conference (a Flex division, say), a
+conference with no teams, a `conference_id` of the other league than
+`league`, and a league no team here is placed in.
 
 **Conference membership** comes from `team_mappings`: a team is in a
 conference at an age group when a row ties it to that division at that age.
@@ -516,12 +549,33 @@ and filters the paged query with
 still the database's count. A team with no conference is in no conference's
 list, and still in every list without `conference_id`.
 
+**League membership** (SB-1870) is the same rule over every conference of the
+league: a side is in Homegrown when `team_mappings` places it, at its age
+group, in any Homegrown conference. A team in no conference — and a team mapped
+only to Flex — is in neither league and shows only with no `league`. A
+`conference_id` of the same league is simply the conference filter. Unlike the
+conference filter, the league is **not** sent as an `or=` list: across a whole
+event that names a thousand team ids and PostgREST answers `414 URI too long`.
+Instead the DAO reads the ids, day, kickoff and both sides of the matches the
+other filters select (past the row cap), keeps those with a side in the league
+(`league_match_ids`), slices the page in day → kickoff → id order, and fetches
+only that page's ids. `total` is the length of that list. The ordered id list
+is cached for 60s per filter set (`tournaments:league_ids:…`, no limit or offset
+in the key), so "load more" slices it instead of re-reading the event, and the
+league's placed sides are worked out once per list.
+
+`team_id` and `stage` are plain column filters: `or(home_team_id.eq.N,
+away_team_id.eq.N)` (a second `or=` is ANDed with a conference's by PostgREST)
+and `tournament_round = key`, or `tournament_round IS NULL` for `none`. A stage
+is validated for shape, not membership, so a round the feed grows can be
+picked; a real round key of `none` would be shadowed, and none exists.
+
 **`GET /api/tournaments/{id}/filters`** — what the matches can be filtered by.
 
 | Parameter | Meaning |
 |-----------|---------|
 | `age_group_id` | list the groups of this age group (omit for every age group's) |
-| `on_date` | `YYYY-MM-DD`; also count each age group's matches that day, and count `conferences` / `unplaced` over that day's teams |
+| `on_date` | `YYYY-MM-DD`; also count each age group's matches that day, and count `conferences` / `unplaced` / `leagues` / `stages` over that day |
 
 ```json
 {
@@ -542,6 +596,12 @@ list, and still in every list without `conference_id`.
     { "id": 420, "name": "Northeast", "league": "Academy", "team_count": 5 }
   ],
   "unplaced": { "count": 27, "total": 306 },
+  "leagues": [
+    { "league": "Homegrown", "match_count": 189, "team_count": 111 },
+    { "league": "Academy", "match_count": 221, "team_count": 168 }
+  ],
+  "stages": [{ "key": "showcase", "label": "Showcase", "count": 361 }],
+  "unstaged_count": 72,
   "today": "2026-12-10"
 }
 ```
@@ -561,18 +621,70 @@ The day and conference facets (SB-1753, SB-1865) are scoped to `age_group_id`
   `team_mappings` places in it.
 - **`unplaced`** — of `total` such teams, `count` are in no conference (a team
   mapped only to Flex is unplaced). They appear under "All conferences".
+- **`leagues`** (SB-1870) — Homegrown then Academy, each only when at least one
+  side here is placed in it: a tournament with no conference teams lists `[]`
+  and the page shows no toggle.
+  `match_count` is the matches where either side is in that league, the rule
+  `league=` filters by, so a count and its list agree; a Homegrown v Academy
+  match counts in both. `team_count` is the sides placed in it. When any lookup
+  they need failed, both leagues are listed with `null` counts.
+- **`stages`** (SB-1870) — one per distinct `tournament_round` present, in
+  tournament order (`ROUND_SEQUENCE`, which restates `VALID_ROUNDS`; an unknown
+  key last), label as tie-break. `tournament_round_order` is a position within
+  a round, so it does not order stages. `key` is what `stage=` takes, `count` its matches. `label` is the key
+  humanized (`round_of_16` → "Round of 16"), except a `group_stage` whose groups
+  all share one competition namespace (`GA Cup Qualifier · NEXT Pro`) is named
+  by it ("GA Cup Qualifier"); `HD` / `AD` are divisions, not competitions. A
+  match with no round is **never** a stage: it is counted in
+  **`unstaged_count`** and reached with `stage=none`. `0` there is a real count
+  of rows held. Both `null` when the match lookup failed.
 - **`today`** — the venue's date, for opening on today during the event.
   Tournaments carry no timezone column; it is `America/Phoenix`
   (`VENUE_TIMEZONE` in `tournament_filters.py`, Mesa AZ, no DST) until they do.
 
 Each degrades on its own, to unknown rather than zero: if the match lookup
-fails, `days` and `unplaced` are `null` and every `team_count` is `null`; if
+fails, `days`, `unplaced`, `stages` and `unstaged_count` are `null` and every
+`team_count` and league count is `null`; if
 the conference lookup fails, `conferences` and `unplaced` are `null`; if the
-`team_mappings` lookup fails, `team_count` and `unplaced` are `null`. A failure
+`team_mappings` lookup fails, `team_count`, `unplaced` and the league counts are
+`null`. A failure
 is logged and the rest of the response still answers `200`. These fields are
 computed in the DAO from the matches and `team_mappings` (read past the row
 cap in pages), not by `tournament_filter_facets`, so they need no migration and
 are present when `facets_available` is `false`.
+
+**`GET /api/tournaments/{id}/teams?q=<text>&limit=20`** (SB-1870) — the team
+search behind the page's typeahead. Teams that appear in this tournament's
+matches whose team **or club** name contains `q`, ignoring case, ordered by
+name. `q` shorter than two characters (after trimming) is `[]`; `limit` is
+capped at 50.
+
+```json
+[
+  {
+    "team_id": 12, "name": "IFA", "club_id": 7,
+    "club_name": "Intercontinental Football Academy",
+    "logo_url": "https://…/ifa.png",
+    "age_groups": [{ "id": 3, "name": "U15" }],
+    "league": "Homegrown",
+    "league_known": true
+  }
+]
+```
+
+`age_groups` are the match age groups the team's matches are listed under in
+this tournament — for a team playing up, the match's age, not its own, because
+that is what `age_group_id` filters on. `league` is the one league its
+`team_mappings` place it in at those ages; `null` when it is in no conference
+or in both leagues. `league_known` is `false` when the placements could not be
+read (logged — the teams still answer): `league: null` then means unknown, not
+"no conference". `logo_url` is
+the club crest as stored; the `_sm` variant is derived on the client like
+every other crest. The match is a literal substring test in Python, so `%` and
+`_` match themselves. The index — every team in the tournament with its club
+and ages — is built from the matches once per tournament and cached 60s; the
+query is not part of the key, so typing creates no cache keys. Client:
+`MissingTableClient.search_tournament_teams`.
 
 `groups` are the distinct `tournament_group` values of **`group_stage`**
 matches, so a stage label on another round (`HD · Showcase`) is not a group.
@@ -837,6 +949,8 @@ showing them.
 | `backend/tests/unit/test_tournament_matches_paging.py` | Paged DAO query, degraded facets, both endpoints' status codes |
 | `backend/tests/integration/test_tournament_matches_paging.py` | 1,030 real matches: exact totals, pages that neither overlap nor skip, `HD · A` vs `AD · A`, the test partition. Facet tests skip until the migration is applied locally |
 | `backend/tests/integration/test_tournament_conference_day.py` | Day and conference filters (SB-1753, SB-1865): either-team membership per age group, empty conference and Flex are zero, an unplaced team counted and still listed, day counts agree with day lists |
+| `backend/tests/unit/test_tournament_league_stage_team.py` | League, team and stage filters and the team search (SB-1870): parsing, league membership and page order, league/stage facets incl. unknown-not-zero, team index and literal wildcards, DAO query chain, endpoints |
+| `backend/tests/integration/test_tournament_league_stage_team.py` | The same against a real database: either-team league, an unplaced team only without a league, league/conference mismatch is zero, a team across days, `stage` incl. `none`, stages and `unstaged_count` agree with their lists, team search by team and club name, short query, wildcards |
 
 The default fixture is a **signed-out viewer looking at a scheduled fixture with
 no user data**, per CLAUDE.md. The "my club" cases are the special case, because

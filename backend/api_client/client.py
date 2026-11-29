@@ -1570,6 +1570,21 @@ class MissingTableClient:
         )
         return response.json()
 
+    def search_tournament_teams(self, tournament_id: int, q: str, *, limit: int | None = None) -> list[dict[str, Any]]:
+        """Teams in a tournament whose team or club name contains ``q`` (requires login, SB-1870).
+
+        Each is ``{team_id, name, club_id, club_name, logo_url, age_groups,
+        league}``; ``league`` is None when the team is in no conference, or in
+        both leagues'. A ``q`` under two characters returns ``[]``.
+        """
+        params = {"q": q, "limit": limit}
+        response = self._request(
+            "GET",
+            f"/api/tournaments/{tournament_id}/teams",
+            params={k: v for k, v in params.items() if v is not None},
+        )
+        return response.json()
+
     def create_tournament_match(self, tournament_id: int, match: TournamentMatchCreate) -> dict[str, Any]:
         """Add a match to a tournament (admin only)."""
         response = self._request(

@@ -41,6 +41,50 @@ FACET_GROUP = "group"
 # division too, but not a home conference, and is left out.
 CONFERENCE_LEAGUES = ("Homegrown", "Academy")
 
+# ``stage=none``: the matches with no ``tournament_round`` yet (SB-1870). A
+# real round key of "none" would be shadowed by it; none exists.
+STAGE_NONE = "none"
+
+# The shape of a round key. Mirrors ROUND_KEY_PATTERN and ROUND_KEY_MAX_LENGTH
+# in celery_tasks/tournament_filing.py, which cannot be imported here without
+# loading the Celery app; test_tournament_league_stage_team pins the two equal.
+STAGE_KEY_PATTERN = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+STAGE_KEY_MAX_LENGTH = 40
+
+# Round keys whose stored group is namespaced by a competition (SB-1752):
+# "GA Cup Qualifier · NEXT Pro". Its namespace names the stage better than
+# the key does, unless it is only a division token.
+_GROUP_STAGE = "group_stage"
+_DIVISION_TOKENS = frozenset({"HD", "AD"})
+# The order stages are listed in: VALID_ROUNDS as written in tournament_dao.py
+# (a set there, so its order is restated here; a test pins the two equal).
+# A key outside it sorts after, by label. tournament_round_order is a position
+# within one round, not between rounds, so it cannot order stages.
+ROUND_SEQUENCE = (
+    "group_stage",
+    "round_of_32",
+    "round_of_16",
+    "quarterfinal",
+    "semifinal",
+    "final",
+    "third_place",
+    "wildcard",
+    "silver_semifinal",
+    "bronze_semifinal",
+    "silver_final",
+    "bronze_final",
+    "showcase",
+    "consolation",
+    "placement_final",
+)
+# Words a humanized round key keeps lower-case: "Round of 16".
+_LOWER_WORDS = frozenset({"of"})
+
+# The team search (SB-1870): shorter queries match nearly everything.
+TEAM_SEARCH_MIN_QUERY = 2
+TEAM_SEARCH_DEFAULT_LIMIT = 20
+TEAM_SEARCH_MAX_LIMIT = 50
+
 # The clock that decides which tournament day is "today" (SB-1865).
 # TODO(SB-1865): tournaments carry no timezone column; every large event so
 # far is MLS NEXT Fest in Mesa, AZ, which keeps no DST. Read it from the
@@ -80,6 +124,9 @@ class MatchFilters:
     round: str | None = None
     on_date: str | None = None
     conference_id: int | None = None
+    league: str | None = None
+    team_id: int | None = None
+    stage: str | None = None
     satisfiable: bool = True
 
 
@@ -107,13 +154,17 @@ def resolve_match_filters(
     valid_rounds: set[str] | frozenset[str],
     on_date: str | None = None,
     conference_id: str | int | None = None,
+    league: str | None = None,
+    team_id: str | int | None = None,
+    stage: str | None = None,
 ) -> MatchFilters:
     """Decide which filters apply to a matches request.
 
     ``group`` is compared with the stored ``tournament_group`` exactly, so it
     is passed through untouched; only a blank value counts as not given. An
-    ``on_date`` that is not a real day, or a ``conference_id`` that is not an
-    id, cannot match.
+    ``on_date`` that is not a real day, a ``conference_id`` or ``team_id``
+    that is not an id, a ``league`` that is not Homegrown or Academy, or a
+    ``stage`` that is not a round key, cannot match.
     """
     age_id, age_ok = parse_age_group_id(age_group_id)
     round_key = None if _blank(round) else str(round).strip()
@@ -122,14 +173,51 @@ def resolve_match_filters(
     day_ok = day is not None or _blank(on_date)
     # A division id is a positive Postgres integer, the same rule as an age group's.
     conf_id, conf_ok = parse_age_group_id(conference_id)
+    league_name, league_ok = parse_league(league)
+    # A team id is a positive Postgres integer too.
+    team, team_ok = parse_age_group_id(team_id)
+    stage_key, stage_ok = parse_stage(stage)
     return MatchFilters(
         age_group_id=age_id,
         group=None if _blank(group) else group,
         round=round_key if round_ok else None,
         on_date=day,
         conference_id=conf_id,
-        satisfiable=age_ok and round_ok and day_ok and conf_ok,
+        league=league_name,
+        team_id=team,
+        stage=stage_key,
+        satisfiable=age_ok and round_ok and day_ok and conf_ok and league_ok and team_ok and stage_ok,
     )
+
+
+def parse_league(value: str | None) -> tuple[str | None, bool]:
+    """A ``league`` query value as ``(name, valid)``, compared without case.
+
+    Absent or blank is ``(None, True)``. One of ``CONFERENCE_LEAGUES`` comes
+    back spelled as stored; anything else is ``(None, False)``.
+    """
+    if _blank(value):
+        return None, True
+    text = str(value).strip().casefold()
+    for name in CONFERENCE_LEAGUES:
+        if name.casefold() == text:
+            return name, True
+    return None, False
+
+
+def parse_stage(value: str | None) -> tuple[str | None, bool]:
+    """A ``stage`` query value as ``(key, valid)``.
+
+    Absent or blank is ``(None, True)``; ``STAGE_NONE`` asks for the matches
+    with no round. Any other value must have a round key's shape — it need
+    not be a known round, so a stage the feed grows can still be picked.
+    """
+    if _blank(value):
+        return None, True
+    text = str(value).strip()
+    if len(text) > STAGE_KEY_MAX_LENGTH or not STAGE_KEY_PATTERN.match(text):
+        return None, False
+    return text, True
 
 
 def parse_on_date(value: str | None) -> str | None:
@@ -257,11 +345,18 @@ def match_sides(rows: list[dict], *, on_date: str | None = None) -> set[tuple[in
     for row in rows:
         if on_date is not None and row.get("match_date") != on_date:
             continue
-        for side in ("home", "away"):
-            team_id = row.get(f"{side}_team_id")
-            age_id = row.get(f"{side}_age_group_id") or row.get("age_group_id")
-            if team_id is not None and age_id is not None:
-                sides.add((team_id, age_id))
+        sides |= _row_sides(row)
+    return sides
+
+
+def _row_sides(row: dict) -> set[tuple[int, int]]:
+    """The ``(team_id, age_group_id)`` of one match's two sides."""
+    sides = set()
+    for side in ("home", "away"):
+        team_id = row.get(f"{side}_team_id")
+        age_id = row.get(f"{side}_age_group_id") or row.get("age_group_id")
+        if team_id is not None and age_id is not None:
+            sides.add((team_id, age_id))
     return sides
 
 
@@ -355,6 +450,128 @@ def conference_match_filter(team_ages: list[dict]) -> str | None:
     return ",".join(clauses) or None
 
 
+def league_conference_ids(conferences: list[dict], league: str) -> set[int]:
+    """The ids of ``league``'s conferences."""
+    return {c["id"] for c in conferences if c.get("league") == league}
+
+
+def league_team_ages(
+    conferences: list[dict],
+    sides: set[tuple[int, int]],
+    placements: list[dict],
+    league: str,
+) -> list[dict]:
+    """Of ``sides``, those placed in any of ``league``'s conferences.
+
+    ``[{team_id, age_group_id}]``, ordered: the sides the ``league`` filter
+    (SB-1870) keeps a match for.
+    """
+    ids = league_conference_ids(conferences, league)
+    placed = set()
+    for division_id, teams in _placed_by_division(sides, placements).items():
+        if division_id in ids:
+            placed |= teams
+    return [{"team_id": t, "age_group_id": a} for t, a in sorted(placed)]
+
+
+def league_match_ids(rows: list[dict], placed: set[tuple[int, int]]) -> list[int]:
+    """Ids of the rows with a side in ``placed``, in page order.
+
+    Page order is the paged endpoint's: day, then kickoff, then id, with a
+    missing day or kickoff last as Postgres sorts nulls ascending.
+    """
+    hits = [row for row in rows if _row_sides(row) & placed]
+    hits.sort(
+        key=lambda r: (
+            r.get("match_date") is None,
+            r.get("match_date") or "",
+            r.get("scheduled_kickoff") is None,
+            r.get("scheduled_kickoff") or "",
+            r["id"],
+        )
+    )
+    return [row["id"] for row in hits]
+
+
+def build_league_options(
+    rows: list[dict] | None,
+    conferences: list[dict] | None,
+    placements: list[dict] | None,
+    *,
+    on_date: str | None = None,
+) -> list[dict]:
+    """``[{league, match_count, team_count}]``, one per ``CONFERENCE_LEAGUES``.
+
+    ``match_count`` is the matches (that day, with ``on_date``) where either
+    side is placed in that league, the same rule the ``league`` filter uses;
+    ``team_count`` the sides placed in it. A match between leagues counts in
+    both. A league no side here is placed in is left out, so a tournament with
+    no conference teams lists none and the page shows no toggle. When any
+    lookup failed both leagues are listed with None counts — unknown, not zero.
+    """
+    if rows is None or conferences is None or placements is None:
+        return [{"league": name, "match_count": None, "team_count": None} for name in CONFERENCE_LEAGUES]
+    sides = match_sides(rows, on_date=on_date)
+    out = []
+    for name in CONFERENCE_LEAGUES:
+        placed = {(p["team_id"], p["age_group_id"]) for p in league_team_ages(conferences, sides, placements, name)}
+        matches = sum(
+            1 for row in rows if (on_date is None or row.get("match_date") == on_date) and _row_sides(row) & placed
+        )
+        if placed:
+            out.append({"league": name, "match_count": matches, "team_count": len(placed)})
+    return out
+
+
+def humanize_round(key: str) -> str:
+    """``round_of_16`` -> ``Round of 16``, ``group_stage`` -> ``Group Stage``."""
+    words = [w for w in key.split("_") if w]
+    return " ".join(w if i and w in _LOWER_WORDS else w[:1].upper() + w[1:] for i, w in enumerate(words))
+
+
+def stage_label(key: str, groups: set[str]) -> str:
+    """How a stage is named: its competition when the groups say, else its key.
+
+    Group-stage groups are namespaced by their competition ("GA Cup
+    Qualifier · NEXT Pro"); when every group of the stage shares one that is
+    not a bare division token, it is the name. Anything else is the key,
+    humanized.
+    """
+    if key == _GROUP_STAGE:
+        names = {split_group(g)["division"] for g in groups}
+        if len(names) == 1:
+            (name,) = names
+            if name and name.upper() not in _DIVISION_TOKENS:
+                return name
+    return humanize_round(key)
+
+
+def build_stage_options(rows: list[dict], *, on_date: str | None = None) -> tuple[list[dict], int]:
+    """``([{key, label, count}], unstaged_count)`` of the matches in scope.
+
+    ``key`` is a stored ``tournament_round`` and is what ``stage=`` filters
+    on. Listed in ``ROUND_SEQUENCE`` order, then by label. A match with no round is not a stage: it is counted in
+    ``unstaged_count`` and reached with ``stage=none``, never listed.
+    """
+    counts: Counter = Counter()
+    groups: dict[str, set[str]] = {}
+    unstaged = 0
+    for row in rows:
+        if on_date is not None and row.get("match_date") != on_date:
+            continue
+        key = row.get("tournament_round")
+        if _blank(key):
+            unstaged += 1
+            continue
+        counts[key] += 1
+        if not _blank(row.get("tournament_group")):
+            groups.setdefault(key, set()).add(row["tournament_group"])
+    stages = [{"key": k, "label": stage_label(k, groups.get(k, set())), "count": counts[k]} for k in counts]
+    rank = {key: i for i, key in enumerate(ROUND_SEQUENCE)}
+    stages.sort(key=lambda s: (rank.get(s["key"], len(rank)), _natural_key(s["label"]), s["key"]))
+    return stages, unstaged
+
+
 def build_schedule_facets(
     rows: list[dict] | None,
     conferences: list[dict] | None,
@@ -369,13 +586,17 @@ def build_schedule_facets(
     ``conference_divisions`` and ``placements`` the ``team_mappings`` of
     those conferences; any of them None means that lookup failed. ``days``
     ignores ``on_date`` so the day strip does not shrink to the day picked;
-    ``team_count`` and ``unplaced`` count the teams playing that day.
+    ``team_count``, ``unplaced``, ``leagues`` and ``stages`` count that day.
     """
     sides = None if rows is None else match_sides(rows, on_date=on_date)
+    stages, unstaged = (None, None) if rows is None else build_stage_options(rows, on_date=on_date)
     return {
         "days": None if rows is None else build_day_options(rows),
         "conferences": build_conference_options(conferences, sides, placements),
         "unplaced": build_unplaced(conferences, sides, placements),
+        "leagues": build_league_options(rows, conferences, placements, on_date=on_date),
+        "stages": stages,
+        "unstaged_count": unstaged,
         "today": today or venue_today(),
     }
 
@@ -383,3 +604,86 @@ def build_schedule_facets(
 def empty_page(limit: int, offset: int) -> dict:
     """A page with nothing on it: a filter that cannot match, or no matches."""
     return {"matches": [], "total": 0, "limit": limit, "offset": offset}
+
+
+def clamp_team_search_limit(limit: int | None) -> int:
+    """Team search results: the default when absent, otherwise 1..TEAM_SEARCH_MAX_LIMIT."""
+    if limit is None:
+        return TEAM_SEARCH_DEFAULT_LIMIT
+    return max(1, min(int(limit), TEAM_SEARCH_MAX_LIMIT))
+
+
+def build_team_index(rows: list[dict], age_names: dict[int, str]) -> list[dict]:
+    """Match rows with both teams embedded -> one entry per team that plays.
+
+    Rows carry ``home_team``/``away_team`` as ``{id, name, club: {id, name,
+    logo_url}}`` and the match's ``age_group_id``. ``age_groups`` are the ages
+    the team's matches are listed under — the match's, not a side's own when it
+    plays up (SB-1444) — because that is what ``age_group_id`` filters on, so
+    every age offered finds the team's matches. Youngest first; ordered by name.
+    """
+    teams: dict[int, dict] = {}
+    for row in rows:
+        for side in ("home", "away"):
+            team = row.get(f"{side}_team") or {}
+            team_id = team.get("id")
+            if team_id is None:
+                continue
+            entry = teams.get(team_id)
+            if entry is None:
+                club = team.get("club") or {}
+                entry = teams[team_id] = {
+                    "team_id": team_id,
+                    "name": team.get("name"),
+                    "club_id": club.get("id"),
+                    "club_name": club.get("name"),
+                    "logo_url": club.get("logo_url"),
+                    "age_group_ids": set(),
+                }
+            if row.get("age_group_id") is not None:
+                entry["age_group_ids"].add(row["age_group_id"])
+    out = []
+    for entry in teams.values():
+        ages = [{"id": a, "name": age_names.get(a)} for a in entry.pop("age_group_ids")]
+        ages.sort(key=lambda a: (_natural_key(a["name"]), a["id"]))
+        out.append({**entry, "age_groups": ages})
+    out.sort(key=lambda t: (_natural_key(t["name"]), t["team_id"]))
+    return out
+
+
+def normalize_team_query(q: str | None) -> str | None:
+    """The search text, trimmed; None when shorter than TEAM_SEARCH_MIN_QUERY."""
+    if q is None:
+        return None
+    text = str(q).strip()
+    return text if len(text) >= TEAM_SEARCH_MIN_QUERY else None
+
+
+def search_team_index(index: list[dict], q: str, limit: int) -> list[dict]:
+    """Entries whose team or club name contains ``q``, ignoring case.
+
+    A literal substring test — ``%`` and ``_`` in ``q`` match themselves, as
+    an escaped ``ilike '%q%'`` would. ``index`` is already in name order.
+    """
+    needle = q.casefold()
+    hits = [
+        t
+        for t in index
+        if needle in (t.get("name") or "").casefold() or needle in (t.get("club_name") or "").casefold()
+    ]
+    return hits[:limit]
+
+
+def team_league(conferences: list[dict], placements: list[dict], team_id: int, age_ids: set[int]) -> str | None:
+    """The one league a team is placed in at these ages, else None.
+
+    None covers both "in no conference" and "in conferences of both leagues":
+    neither is a side the toggle can put it on.
+    """
+    league_of = {c["id"]: c["league"] for c in conferences}
+    leagues = {
+        league_of[p["division_id"]]
+        for p in placements
+        if p.get("team_id") == team_id and p.get("age_group_id") in age_ids and p.get("division_id") in league_of
+    }
+    return leagues.pop() if len(leagues) == 1 else None
