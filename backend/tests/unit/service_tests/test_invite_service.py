@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
-from backend.services.invite_service import InviteService
+from backend.services.invite_service import InviteService, RedeemResult
 
 
 @pytest.mark.unit
@@ -348,15 +348,15 @@ class TestValidateInviteCode:
 class TestRedeemInvitation:
     """Tests for redeem_invitation method"""
 
-    def test_returns_false_for_invalid_code(self):
-        """Should return False if code validation fails"""
+    def test_an_invalid_code_is_unavailable(self):
+        """A code that does not validate is UNAVAILABLE, not an error"""
         mock_supabase = MagicMock()
         mock_supabase.table.return_value.select.return_value.eq.return_value.execute.return_value.data = []
 
         service = InviteService(mock_supabase)
         result = service.redeem_invitation("INVALIDCODE1", "user-123")
 
-        assert result is False
+        assert result is RedeemResult.UNAVAILABLE
 
     def test_updates_status_on_successful_redemption(self):
         """Should update invitation status to 'used' on success"""
@@ -386,13 +386,13 @@ class TestRedeemInvitation:
         service = InviteService(mock_supabase)
         result = service.redeem_invitation("VALIDCODE123", "user-456")
 
-        assert result is True
+        assert result is RedeemResult.REDEEMED
         update_eq.return_value.eq.assert_called_once_with("status", "pending")
 
     def test_a_concurrent_redemption_that_updates_nothing_loses(self):
         """Two redemptions can both pass validation; only the one whose update
-        still finds a pending row wins (SB-1864). The other gets False and no
-        side effects run."""
+        still finds a pending row wins (SB-1864). The other gets UNAVAILABLE and
+        no side effects run."""
         mock_supabase = MagicMock()
         future_time = (datetime.now(UTC) + timedelta(days=5)).isoformat()
         mock_supabase.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [{
@@ -416,8 +416,47 @@ class TestRedeemInvitation:
         with patch.object(service, "_create_team_manager_assignment") as assign:
             result = service.redeem_invitation("VALIDCODE123", "user-456")
 
-        assert result is False
+        assert result is RedeemResult.UNAVAILABLE
         assign.assert_not_called()
+
+    def test_a_database_error_is_an_error_not_a_lost_race(self):
+        """A failed query says nothing about who holds the invite (SB-1864)"""
+        mock_supabase = MagicMock()
+        mock_supabase.table.return_value.select.return_value.eq.return_value.execute.side_effect = Exception("db down")
+
+        service = InviteService(mock_supabase)
+        result = service.redeem_invitation("VALIDCODE123", "user-456")
+
+        assert result is RedeemResult.ERROR
+        mock_supabase.table.return_value.update.assert_not_called()
+
+    def test_a_failed_follow_up_still_counts_as_redeemed(self):
+        """Once the guarded update flipped the row the invite is used; a side
+        effect raising must not make the caller discard the account."""
+        mock_supabase = MagicMock()
+        future_time = (datetime.now(UTC) + timedelta(days=5)).isoformat()
+        mock_supabase.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [{
+            'id': 1,
+            'invite_code': 'VALIDCODE123',
+            'status': 'pending',
+            'invite_type': 'team_manager',
+            'team_id': 5,
+            'age_group_id': 3,
+            'club_id': None,
+            'email': None,
+            'expires_at': future_time,
+            'teams': {'name': 'FC Academy'},
+            'age_groups': {'name': 'U14'},
+            'clubs': None
+        }]
+        update_eq = mock_supabase.table.return_value.update.return_value.eq
+        update_eq.return_value.eq.return_value.execute.return_value.data = [{'id': 1}]
+
+        service = InviteService(mock_supabase)
+        with patch.object(service, "_create_team_manager_assignment", side_effect=Exception("boom")):
+            result = service.redeem_invitation("VALIDCODE123", "user-456")
+
+        assert result is RedeemResult.REDEEMED
 
 
 @pytest.mark.unit

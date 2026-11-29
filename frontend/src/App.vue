@@ -49,14 +49,6 @@
       </div>
     </div>
 
-    <!-- Signed in and opened an invite link: confirm, then accept it on this
-         account (SB-1864). -->
-    <InviteAcceptDialog
-      v-if="pendingInviteCode"
-      :code="pendingInviteCode"
-      @done="finishInvite"
-    />
-
     <!-- Main Content -->
     <div class="container mx-auto px-4 pt-2 pb-8">
       <!-- Public privacy policy (SB-1310): /privacy renders for everyone,
@@ -524,10 +516,6 @@ const ResetPasswordForm = lazyView(
   () => import('./components/ResetPasswordForm.vue'),
   'ResetPasswordForm'
 );
-const InviteAcceptDialog = lazyView(
-  () => import('./components/InviteAcceptDialog.vue'),
-  'InviteAcceptDialog'
-);
 const ProfileRouter = lazyView(
   () => import('./components/ProfileRouter.vue'),
   'ProfileRouter'
@@ -583,7 +571,6 @@ export default {
     LoginForm,
     ForgotPasswordForm,
     ResetPasswordForm,
-    InviteAcceptDialog,
     ProfileRouter,
     TeamRosterRouter,
     AdminPanel,
@@ -651,20 +638,6 @@ export default {
     });
     const showLoginModal = ref(false);
     const showForgotPassword = ref(false);
-    // ?code= opened while signed in (SB-1864): InviteAcceptDialog handles it.
-    const pendingInviteCode = ref(null);
-    const finishInvite = () => {
-      pendingInviteCode.value = null;
-      // Strip the code so a refresh or a shared URL doesn't re-offer it.
-      const params = new URLSearchParams(window.location.search);
-      params.delete('code');
-      const query = params.toString();
-      window.history.replaceState(
-        {},
-        '',
-        window.location.pathname + (query ? `?${query}` : '')
-      );
-    };
     const resetToken = ref(null);
     const showInviteRequestModal = ref(false);
     const inviteRequest = ref({
@@ -973,10 +946,6 @@ export default {
       const inviteCode = urlParams.get('code');
       if (inviteCode && !authStore.isAuthenticated.value) {
         showLoginModal.value = true;
-      } else if (inviteCode) {
-        // Signed in already: signup can't take this account, so offer to
-        // accept the invite on it instead.
-        pendingInviteCode.value = inviteCode;
       }
 
       // Check for password reset token in URL
@@ -1191,8 +1160,6 @@ export default {
       availableTabs,
       showLoginModal,
       showForgotPassword,
-      pendingInviteCode,
-      finishInvite,
       resetToken,
       showInviteRequestModal,
       inviteRequest,

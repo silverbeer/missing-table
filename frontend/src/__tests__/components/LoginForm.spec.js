@@ -595,7 +595,8 @@ describe('LoginForm — password policy', () => {
 });
 
 // Signup never changes an existing account (SB-1864): a taken username in
-// invite mode points the person at signing in and reopening the invite link.
+// invite mode points the person at signing in, and at an admin for a role or
+// team change.
 describe('LoginForm — taken username on an invite signup', () => {
   beforeEach(() => {
     mockAuthStore = createMockAuthStore({
@@ -618,13 +619,16 @@ describe('LoginForm — taken username on an invite signup', () => {
     return wrapper;
   };
 
-  it('tells an existing user to sign in, then open the invite again', async () => {
+  it('tells an existing user to sign in, and to ask an admin for a role change', async () => {
     await submitInviteSignup();
 
     expect(mockAuthStore.setError).toHaveBeenCalledWith(
       expect.stringContaining(
-        'Already have an account? Sign in, then open your invite link again.'
+        'Already have an account? Sign in instead — to change your role or team, ask a club admin or MT admin.'
       )
+    );
+    expect(mockAuthStore.setError).not.toHaveBeenCalledWith(
+      expect.stringContaining('invite link again')
     );
     expect(mockAuthStore.login).not.toHaveBeenCalled();
   });

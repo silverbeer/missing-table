@@ -7,6 +7,7 @@ import hashlib
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
+from enum import Enum
 
 from dao.base_dao import clear_cache
 from supabase import Client
@@ -25,6 +26,20 @@ def invite_code_ref(code: str | None) -> str:
         return "none"
     # surrogatepass: a lone surrogate (a JSON "\ud800" escape) must not raise here.
     return hashlib.sha256(code.encode("utf-8", "surrogatepass")).hexdigest()[:8]
+
+
+class RedeemResult(Enum):
+    """How a redemption ended (SB-1864).
+
+    Only UNAVAILABLE says the invite is not this caller's: it was used, expired
+    or missing, or another redemption won the guarded update. ERROR means the
+    database failed and the invite's state is unknown, so a caller must not
+    treat it as a lost race.
+    """
+
+    REDEEMED = "redeemed"
+    UNAVAILABLE = "unavailable"
+    ERROR = "error"
 
 
 class InviteService:
@@ -455,12 +470,14 @@ class InviteService:
                 logger.error(f"Invitation {inv['id']}: could not record TestFlight removal: {e}")
         return removed
 
-    def validate_invite_code(self, code: str) -> dict | None:
+    def validate_invite_code(self, code: str, *, raise_errors: bool = False) -> dict | None:
         """
         Validate an invite code
 
         Args:
             code: The invite code to validate
+            raise_errors: Re-raise a database error instead of returning None,
+                so the caller can tell "not valid" from "could not check"
 
         Returns:
             Invitation details if valid, None otherwise
@@ -552,6 +569,8 @@ class InviteService:
 
         except Exception as e:
             logger.error(f"Error validating invite code {invite_code_ref(code)}: {e}", exc_info=True)
+            if raise_errors:
+                raise
             return None
 
     def check_claimable(self, invitation: dict) -> tuple[bool, str | None]:
@@ -609,7 +628,7 @@ class InviteService:
 
         return True, None
 
-    def redeem_invitation(self, code: str, user_id: str) -> bool:
+    def redeem_invitation(self, code: str, user_id: str) -> RedeemResult:
         """
         Redeem an invitation code
 
@@ -618,17 +637,19 @@ class InviteService:
             user_id: ID of the user redeeming the code
 
         Returns:
-            True if successful, False otherwise
+            RedeemResult.REDEEMED when this call claimed the invite,
+            UNAVAILABLE when it is not (or no longer) pending, ERROR when the
+            database failed before the claim was known
         """
         try:
             # First validate the code
-            invitation = self.validate_invite_code(code)
+            invitation = self.validate_invite_code(code, raise_errors=True)
             if not invitation:
-                return False
+                return RedeemResult.UNAVAILABLE
 
             # Update invitation status. Only a still-pending row flips, so two
             # redemptions racing past validate_invite_code cannot both win
-            # (SB-1864): the loser updates nothing and gets False.
+            # (SB-1864): the loser updates nothing and gets UNAVAILABLE.
             response = (
                 self.supabase.table("invitations")
                 .update(
@@ -642,72 +663,79 @@ class InviteService:
                 .eq("status", "pending")
                 .execute()
             )
-
-            if response.data:
-                logger.info(f"Invitation {invite_code_ref(code)} redeemed by user {user_id}")
-
-                # Create team_manager_assignments entry for team_manager invites
-                # This enables the team manager to create player/fan invites for their team
-                if invitation.get("invite_type") == "team_manager":
-                    self._create_team_manager_assignment(
-                        user_id=user_id,
-                        team_id=invitation.get("team_id"),
-                        age_group_id=invitation.get("age_group_id"),
-                        assigned_by_user_id=invitation.get("invited_by_user_id"),
-                    )
-
-                # Handle player roster linking for team_player invites
-                if invitation.get("invite_type") == "team_player":
-                    logger.info(
-                        f"Processing team_player invite: "
-                        f"player_id={invitation.get('player_id')}, "
-                        f"jersey={invitation.get('jersey_number')}, "
-                        f"team={invitation.get('team_id')}, "
-                        f"age_group={invitation.get('age_group_id')}"
-                    )
-                    if invitation.get("player_id"):
-                        # Link user to existing roster entry (also creates player_team_history)
-                        self._link_user_to_roster_entry(
-                            user_id=user_id,
-                            player_id=invitation.get("player_id"),
-                            team_id=invitation.get("team_id"),
-                            age_group_id=invitation.get("age_group_id"),
-                        )
-                    elif invitation.get("jersey_number"):
-                        # Claim the existing roster entry for this jersey
-                        # number (SB-287: no auto-create - the spot must exist,
-                        # which check_claimable verified before signup).
-                        jersey = invitation.get("jersey_number")
-                        logger.info(f"Claiming roster spot for jersey #{jersey}")
-                        claimed = self._claim_roster_entry(
-                            user_id=user_id,
-                            team_id=invitation.get("team_id"),
-                            jersey_number=jersey,
-                            age_group_id=invitation.get("age_group_id"),
-                            season_id=invitation.get("season_id"),
-                        )
-                        if not claimed:
-                            # Race: spot vanished/claimed between the signup
-                            # pre-check and redemption. The auth user exists
-                            # with its role but no roster link - loud log so
-                            # an admin can reconcile.
-                            logger.error(
-                                f"ROSTER CLAIM FAILED after signup: user {user_id}, "
-                                f"invite {invite_code_ref(code)}, jersey #{jersey}, "
-                                f"team {invitation.get('team_id')} - manual link needed"
-                            )
-                    else:
-                        logger.info("No player_id or jersey_number on invite - skipping roster")
-
-                return True
-
-            # No row updated: another redemption got there first.
-            logger.warning(f"Invitation {invite_code_ref(code)} was already used; not redeemed by user {user_id}")
-            return False
-
         except Exception as e:
             logger.error(f"Error redeeming invitation {invite_code_ref(code)}: {e}")
-            return False
+            return RedeemResult.ERROR
+
+        if not response.data:
+            # No row updated: another redemption got there first.
+            logger.warning(f"Invitation {invite_code_ref(code)} was already used; not redeemed by user {user_id}")
+            return RedeemResult.UNAVAILABLE
+
+        logger.info(f"Invitation {invite_code_ref(code)} redeemed by user {user_id}")
+
+        # The invite is this user's now; a failed side effect does not undo
+        # that, so it is logged for an admin to reconcile.
+        try:
+            # Create team_manager_assignments entry for team_manager invites
+            # This enables the team manager to create player/fan invites for their team
+            if invitation.get("invite_type") == "team_manager":
+                self._create_team_manager_assignment(
+                    user_id=user_id,
+                    team_id=invitation.get("team_id"),
+                    age_group_id=invitation.get("age_group_id"),
+                    assigned_by_user_id=invitation.get("invited_by_user_id"),
+                )
+
+            # Handle player roster linking for team_player invites
+            if invitation.get("invite_type") == "team_player":
+                logger.info(
+                    f"Processing team_player invite: "
+                    f"player_id={invitation.get('player_id')}, "
+                    f"jersey={invitation.get('jersey_number')}, "
+                    f"team={invitation.get('team_id')}, "
+                    f"age_group={invitation.get('age_group_id')}"
+                )
+                if invitation.get("player_id"):
+                    # Link user to existing roster entry (also creates player_team_history)
+                    self._link_user_to_roster_entry(
+                        user_id=user_id,
+                        player_id=invitation.get("player_id"),
+                        team_id=invitation.get("team_id"),
+                        age_group_id=invitation.get("age_group_id"),
+                    )
+                elif invitation.get("jersey_number"):
+                    # Claim the existing roster entry for this jersey
+                    # number (SB-287: no auto-create - the spot must exist,
+                    # which check_claimable verified before signup).
+                    jersey = invitation.get("jersey_number")
+                    logger.info(f"Claiming roster spot for jersey #{jersey}")
+                    claimed = self._claim_roster_entry(
+                        user_id=user_id,
+                        team_id=invitation.get("team_id"),
+                        jersey_number=jersey,
+                        age_group_id=invitation.get("age_group_id"),
+                        season_id=invitation.get("season_id"),
+                    )
+                    if not claimed:
+                        # Race: spot vanished/claimed between the signup
+                        # pre-check and redemption. The auth user exists
+                        # with its role but no roster link - loud log so
+                        # an admin can reconcile.
+                        logger.error(
+                            f"ROSTER CLAIM FAILED after signup: user {user_id}, "
+                            f"invite {invite_code_ref(code)}, jersey #{jersey}, "
+                            f"team {invitation.get('team_id')} - manual link needed"
+                        )
+                else:
+                    logger.info("No player_id or jersey_number on invite - skipping roster")
+        except Exception as e:
+            logger.error(
+                f"Invitation {invite_code_ref(code)} redeemed by user {user_id}, but its follow-up failed: {e}",
+                exc_info=True,
+            )
+
+        return RedeemResult.REDEEMED
 
     def _get_team_club_id(self, team_id: int) -> int | None:
         """Look up a team's parent club_id."""

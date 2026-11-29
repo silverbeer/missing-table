@@ -176,7 +176,7 @@ Admin (existing) ──creates invite──► Club Manager
 
 | User | Username | Role | Invited By |
 |------|----------|------|------------|
-| Admin | `tsc_b_admin` / `tsc_a_admin` | admin | (direct signup) |
+| Admin | `tsc_b_admin` / `tsc_a_admin` | admin | Admin (signs up with the club-fan invite from step 07f; admin role assigned separately) |
 | Club Manager | `tsc_b_club_mgr` / `tsc_a_club_mgr` | club_manager | Admin |
 | Team Manager | `tsc_b_team_mgr` / `tsc_a_team_mgr` | team_manager | Club Manager |
 | Player | `tsc_b_player` / `tsc_a_player` | team_player | Team Manager |
@@ -520,7 +520,7 @@ cd backend && uv run pytest tests/tsc/test_99_cleanup.py -v
 | Phase | Endpoint | Method | Description |
 |-------|----------|--------|-------------|
 | All | `/api/auth/login` | POST | Login with username/password |
-| All | `/api/auth/signup` | POST | Signup (with optional invite_code) |
+| All | `/api/auth/signup` | POST | Signup — `invite_code` required; no invite is a 400 (SB-1864) |
 | All | `/api/auth/profile` | GET | Get current user profile |
 | All | `/api/auth/profile` | PUT | Update profile |
 

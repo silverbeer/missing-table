@@ -1,6 +1,8 @@
 """Pytest configuration for contract tests."""
 
 import os
+import uuid
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -62,55 +64,112 @@ def api_client(api_base_url: str) -> MissingTableClient:
         yield client
 
 
-def mint_fan_invite(api_base_url: str) -> str:
-    """An admin-minted club-fan invite code: signup is invite-only (SB-1864)."""
-    admin_username = os.getenv("ADMIN_TEST_USERNAME", "admin")
-    admin_password = os.getenv("ADMIN_TEST_PASSWORD", "admin123")
-    with MissingTableClient(base_url=api_base_url) as admin:
-        try:
-            admin.login(username=admin_username, password=admin_password)
-        except Exception as e:
-            pytest.skip(f"Admin user not available to mint a signup invite: {e}")
-        clubs = admin.get_clubs()
-        if not clubs:
-            pytest.skip("No club to mint a signup invite for")
-        return admin.create_club_fan_invite_admin(clubs[0]["id"])["invite_code"]
+# Signup enforces the password policy (>= 12 characters, not containing the
+# username) and needs an email; a weak password is a 422 before signup runs.
+# The constant is for a local stack only; set CONTRACT_TEST_PASSWORD elsewhere.
+CONTRACT_PASSWORD = os.getenv("CONTRACT_TEST_PASSWORD") or "Kestrel-Harbor-Lantern-62"  # pragma: allowlist secret
+
+SHARED_ENV_SKIP = "signup contract tests never run against a shared environment (SB-1864)"
 
 
-@pytest.fixture
-def signup_invite_code(api_base_url: str) -> str:
-    """A fresh invite code for one signup."""
-    return mint_fan_invite(api_base_url)
+def is_local_api(base_url: str) -> bool:
+    """Is this API on the developer's own machine? Pure: parses the URL only.
+
+    Signing up creates real accounts and mints real invites, so those tests
+    run only against localhost, a loopback address or a `*.local` host.
+    """
+    host = (urlsplit(base_url).hostname or "").lower()
+    return host in {"localhost", "127.0.0.1", "::1"} or host.endswith(".local")
 
 
-@pytest.fixture
+def require_local_api(base_url: str) -> None:
+    """Skip the calling test unless the API is local (SB-1864)."""
+    if not is_local_api(base_url):
+        pytest.skip(SHARED_ENV_SKIP)
+
+
+def fresh_ip() -> str:
+    """An address from the 198.18.0.0/15 test range for a rate-limit bucket of its own.
+
+    Signup is limited per client IP and the server's counters outlive a run,
+    so a test that signs up must not depend on how often the suite ran this
+    hour (same idiom as test_invite_requests_contract.py).
+    """
+    n = uuid.uuid4().int
+    return f"198.{18 + (n & 1)}.{(n >> 1) & 0xFF}.{(n >> 9) & 0xFF}"
+
+
+@pytest.fixture(scope="session")
 def mint_signup_invite(api_base_url: str):
-    """Mint as many signup invite codes as a test needs."""
-    return lambda: mint_fan_invite(api_base_url)
+    """Mint a club-fan invite code for one signup: signup is invite-only (SB-1864).
+
+    Lazy: the admin logs in on the first mint of the session and never again,
+    so tests that don't sign up cost no admin login and no invite.
+    """
+    require_local_api(api_base_url)
+    admin = MissingTableClient(base_url=api_base_url)
+    state: dict = {}
+
+    def mint() -> str:
+        if "club_id" not in state:
+            try:
+                admin.login(
+                    username=os.getenv("ADMIN_TEST_USERNAME", "admin"),
+                    password=os.getenv("ADMIN_TEST_PASSWORD", "admin123"),
+                )
+            except Exception as e:
+                pytest.skip(f"Admin user not available to mint a signup invite: {e}")
+            clubs = admin.get_clubs()
+            if not clubs:
+                pytest.skip("No club to mint a signup invite for")
+            state["club_id"] = clubs[0]["id"]
+        return admin.create_club_fan_invite_admin(state["club_id"])["invite_code"]
+
+    yield mint
+    admin.close()
 
 
 @pytest.fixture
-def authenticated_api_client(api_base_url: str, signup_invite_code: str) -> MissingTableClient:
+def signup_client(api_base_url: str) -> MissingTableClient:
+    """An anonymous client with a rate-limit bucket of its own, for tests that sign up."""
+    require_local_api(api_base_url)
+    with MissingTableClient(base_url=api_base_url) as client:
+        client._client.headers["X-Forwarded-For"] = fresh_ip()
+        yield client
+
+
+@pytest.fixture(scope="session")
+def contract_user(api_base_url: str, mint_signup_invite) -> tuple[str, str]:
+    """One signed-up account for the session: (username, password).
+
+    Signs up once, on first use. A taken username (a re-run in the same
+    process id) is fine - the account is already there.
+    """
+    require_local_api(api_base_url)
+    username = f"contract_test_{os.getpid()}"
+    with MissingTableClient(base_url=api_base_url) as client:
+        client._client.headers["X-Forwarded-For"] = fresh_ip()
+        try:
+            client.signup(
+                username=username,
+                password=CONTRACT_PASSWORD,
+                display_name="Contract Test User",
+                email=f"{username}@example.com",
+                invite_code=mint_signup_invite(),
+            )
+        except Exception:
+            pass  # User probably exists
+    return username, CONTRACT_PASSWORD
+
+
+@pytest.fixture
+def authenticated_api_client(api_base_url: str, contract_user: tuple[str, str]) -> MissingTableClient:
     """Create an authenticated API client."""
     client = MissingTableClient(base_url=api_base_url)
-
-    # Create a test user and login
-    test_username = f"contract_test_{os.getpid()}"
-    test_password = "Test123!@#"  # pragma: allowlist secret
-
-    try:
-        # Try to signup (may fail if user exists)
-        client.signup(
-            username=test_username,
-            password=test_password,
-            display_name="Contract Test User",
-            invite_code=signup_invite_code,
-        )
-    except Exception:
-        pass  # User probably exists
+    username, password = contract_user
 
     # Always login to ensure we have tokens (signup doesn't auto-login)
-    client.login(username=test_username, password=test_password)
+    client.login(username=username, password=password)
 
     yield client
     client.close()

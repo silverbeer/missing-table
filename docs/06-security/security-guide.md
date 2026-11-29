@@ -281,26 +281,39 @@ user, the sole admin included. Supabase's "User already registered" error took
 the same path; it now gets the same 400.) Unexpected errors return a generic
 message; the exception text is logged, never sent.
 
-An existing user joins a team with `POST /api/invites/accept
-{"invite_code": ...}`, signed in. It acts only on the caller's own account:
+An existing user does not change role or team through an invite: signup only
+creates accounts, and the web app's hint on a taken username says to sign in
+and ask a club admin or MT admin for a role or team change. (A signed-in
+accept flow is tracked separately in SB-1867.) A signed-in user opening
+`?code=` sees nothing new.
 
-- An invite addressed to an email must match the profile email
-  (case-insensitive), otherwise `403` with a message naming neither address.
-- A role is never lowered. Rank: `admin` > `club_manager` > `team-manager` >
-  `team-player` > `team-fan` / `club-fan` (both spellings of each). Team, club
-  and fan age group change only when the role does; otherwise the invite just
-  adds its side effects (team manager assignment, roster link). A role not in
-  the table is never changed.
-- Redemption runs first and is the atomic claim: the `invitations` update is
-  guarded on `status = 'pending'`, so of two concurrent redemptions only one
-  updates a row. The loser gets `400` and nothing is written. At signup, the
-  loser's just-created account is deleted again.
-- Every acceptance is recorded in `admin_user_audit_log`, actor = target = the
-  user, with the role/team/club changes and `invite_accepted`.
+Other signup refusals:
 
-In the web app, a signed-in user opening `?code=` gets a "Join {team} as
-{role}?" dialog (`InviteAcceptDialog.vue`) instead of the signup form. The
-OAuth callback's "account already exists" error no longer includes the
+- An invite addressed to an email must match the signup email, compared
+  trimmed and case-insensitively; the refusal is `400 "This invite was sent to
+  a different email address"` and names no address.
+- An email another profile already holds is refused before the auth user is
+  created, with the same generic `400` as any failed creation ("Could not
+  create the account. If you already have one, sign in instead.") so the
+  response does not confirm the address has an account. If the profile write
+  itself fails (e.g. the unique `lower(email)` index wins a race), the new
+  auth user is deleted and the invite is never redeemed.
+
+Redemption is the atomic claim. `InviteService.redeem_invitation` returns a
+`RedeemResult`: the `invitations` update is guarded on `status = 'pending'`, so
+of two concurrent redemptions only one updates a row (`REDEEMED`); the other
+gets `UNAVAILABLE`. A database failure is `ERROR`, which says nothing about who
+holds the invite. What signup and the OAuth callback do with each:
+
+| Result | Password signup | OAuth signup |
+|--------|-----------------|--------------|
+| `UNAVAILABLE` (lost race) | delete the new auth user, then its profile; `400 "Invalid or expired invite code"` | restore the trigger stub (or delete the inserted profile); `400` |
+| `ERROR` | keep the account (the invite may still be pending); generic `500` | keep the profile; generic `500` |
+
+Once the claim succeeds, a failed follow-up (team manager assignment, roster
+link) is logged and the result is still `REDEEMED` - the invite is used.
+
+The OAuth callback's "account already exists" error no longer includes the
 username.
 
 ### Row Level Security (RLS)

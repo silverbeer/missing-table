@@ -105,7 +105,7 @@ from notifications.score_change import final_alert_blocker, is_new_final_score
 from notifications.tasks import notify_event_task
 from services import EmailService, InviteService
 from services.content_filter import contains_objectionable_language
-from services.invite_service import invite_code_ref
+from services.invite_service import RedeemResult, invite_code_ref
 
 # Legacy flag kept for backwards compatibility so existing envs keep working.
 DISABLE_SECURITY = os.getenv("DISABLE_SECURITY", "false").lower() == "true"
@@ -488,8 +488,7 @@ async def signup(request: Request, user_data: UserSignup):
     """User signup endpoint with username authentication.
 
     Invite-only (SB-1864): every signup needs a valid invite, and signup only
-    ever creates a new account. A person who already has one accepts an invite
-    signed in, through POST /api/invites/accept.
+    ever creates a new account.
     """
     from auth import check_username_available, username_to_internal_email
 
@@ -504,13 +503,13 @@ async def signup(request: Request, user_data: UserSignup):
         if not invite_info:
             raise HTTPException(status_code=400, detail="Invalid or expired invite code")
 
-        # If invite has email specified, verify it matches (if user provided email)
-        if invite_info.get("email") and user_data.email:
-            if invite_info["email"] != user_data.email:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"This invite code is for {invite_info['email']}. Please use that email address.",
-                )
+        # If invite has email specified, verify it matches (if user provided
+        # email). Case and stray spaces don't make it a different address, and
+        # the refusal names no address (SB-1864).
+        invited_email = (invite_info.get("email") or "").strip().lower()
+        if invited_email and user_data.email:
+            if invited_email != user_data.email.strip().lower():
+                raise HTTPException(status_code=400, detail="This invite was sent to a different email address")
 
         # Roster-claim preflight (SB-287): block BEFORE creating the auth
         # user when the invite's roster spot can't be claimed - no orphan
@@ -528,6 +527,15 @@ async def signup(request: Request, user_data: UserSignup):
         username_available = await check_username_available(db_conn_holder_obj.client, user_data.username)
         if not username_available:
             raise HTTPException(status_code=400, detail="Username is already taken")
+
+        # An email another profile holds would fail the profile write after the
+        # auth user exists. Refuse first, with the same words as any other
+        # failed creation: whether an address has an account is not this
+        # caller's to learn. UserSignup has already lowercased the address; the
+        # unique lower(email) index stays the authority (see the profile write).
+        if user_data.email and player_dao.get_user_profile_by_email(user_data.email):
+            audit_logger.warning("auth_signup_failed", reason="email_in_use")
+            raise HTTPException(status_code=400, detail=SIGNUP_NOT_CREATED)
 
         logger.info(f"Valid invite code for {invite_info['invite_type']}: {invite_code_ref(user_data.invite_code)}")
 
@@ -566,17 +574,30 @@ async def signup(request: Request, user_data: UserSignup):
                 "assigned_age_group_id": fan_age_group_for_invite(invite_info),
             }
 
-            # Insert user profile
-            player_dao.create_or_update_user_profile(profile_data)
+            # Insert user profile. No profile (e.g. the email's unique index
+            # won a race with the check above) means no account: remove the
+            # auth user and leave the invite pending.
+            if not player_dao.create_or_update_user_profile(profile_data):
+                audit_logger.warning("auth_signup_failed", reason="profile_write_failed", user_id=response.user.id)
+                _discard_unredeemed_signup(response.user.id)
+                raise HTTPException(status_code=400, detail=SIGNUP_NOT_CREATED)
 
             # Redeem the invitation. Redemption only succeeds on a still-pending
             # invite, so of two signups racing on one code only one keeps its
             # account; the other is removed again rather than left holding the
-            # invite's role.
-            if not invite_service.redeem_invitation(user_data.invite_code, response.user.id):
+            # invite's role. A database error is not a lost race: the account
+            # stays, the invite is still pending, and the log says so.
+            redeemed = invite_service.redeem_invitation(user_data.invite_code, response.user.id)
+            if redeemed is RedeemResult.UNAVAILABLE:
                 audit_logger.warning("auth_signup_failed", reason="invite_redeem_lost", user_id=response.user.id)
                 _discard_unredeemed_signup(response.user.id)
                 raise HTTPException(status_code=400, detail="Invalid or expired invite code")
+            if redeemed is not RedeemResult.REDEEMED:
+                audit_logger.error("auth_signup_error", reason="invite_redeem_error", user_id=response.user.id)
+                raise HTTPException(
+                    status_code=500,
+                    detail="Could not finish creating the account. Try signing in, or ask whoever sent the invite.",
+                )
             logger.info(f"User {response.user.id} assigned role {profile_data['role']} via invite code")
 
             audit_logger.info("auth_signup_success", user_id=response.user.id, used_invite=True)
@@ -606,16 +627,26 @@ async def signup(request: Request, user_data: UserSignup):
         raise HTTPException(status_code=400, detail="Could not create the account. Please try again.") from e
 
 
-def _discard_unredeemed_signup(user_id: str) -> None:
-    """Remove an account created moments ago whose invite another signup won.
+# One refusal for every "the account could not be made" case at signup, so the
+# response never says whether an email already has an account (SB-1864).
+SIGNUP_NOT_CREATED = "Could not create the account. If you already have one, sign in instead."
 
-    Best effort: logs, never raises - the caller is already refusing the signup.
+
+def _discard_unredeemed_signup(user_id: str) -> None:
+    """Remove an account created moments ago that signup is refusing.
+
+    Same order as the admin delete: auth user, then profile (no FK cascade),
+    each on its own so one failure doesn't leave the other behind. Best effort:
+    logs, never raises - the caller is already refusing the signup.
     """
     try:
-        auth_service_client.table("user_profiles").delete().eq("id", user_id).execute()
         auth_service_client.auth.admin.delete_user(user_id)
     except Exception:
-        logger.exception("Could not remove an account whose invite was already used", user_id=user_id)
+        logger.exception("Could not remove the auth user of a refused signup", user_id=user_id)
+    try:
+        auth_service_client.table("user_profiles").delete().eq("id", user_id).execute()
+    except Exception:
+        logger.exception("Could not remove the profile of a refused signup", user_id=user_id)
 
 
 @app.post("/api/auth/login")
@@ -1124,8 +1155,26 @@ async def oauth_callback(callback_data: OAuthCallbackData, request: Request):
             profile_data["created_at"] = datetime.utcnow().isoformat()
             db_conn_holder_obj.client.table("user_profiles").insert(profile_data).execute()
 
-        # Redeem the invite (marks as used) - do this for both update and insert
-        invite_service.redeem_invitation(callback_data.invite_code, user_id)
+        # Redeem the invite (marks as used) - do this for both update and insert.
+        # The redemption is the claim, and it needs the profile row to exist
+        # (the roster link references it), so it follows the write; losing the
+        # claim to a concurrent signup undoes the write (SB-1864).
+        redeemed = invite_service.redeem_invitation(callback_data.invite_code, user_id)
+        if redeemed is RedeemResult.UNAVAILABLE:
+            oauth_logger.warning("oauth_callback_failed", reason="invite_redeem_lost")
+            if is_trigger_stub:
+                stub_values = {field: existing_by_id.get(field) for field in profile_data}
+                db_conn_holder_obj.client.table("user_profiles").update(stub_values).eq("id", user_id).execute()
+            else:
+                db_conn_holder_obj.client.table("user_profiles").delete().eq("id", user_id).execute()
+            with contextlib.suppress(Exception):
+                await asyncio.to_thread(temp_client.auth.sign_out)
+            raise HTTPException(status_code=400, detail="Invalid or expired invite code")
+        if redeemed is not RedeemResult.REDEEMED:
+            # Not a lost race: the invite may still be pending. Leave the
+            # profile as written; the log is the reconcile trail.
+            oauth_logger.error("oauth_callback_error", reason="invite_redeem_error")
+            raise HTTPException(status_code=500, detail="OAuth authentication failed")
 
         oauth_logger.info("oauth_signup_success", username=username, role=role)
 

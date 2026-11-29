@@ -657,22 +657,6 @@ export const useAuthStore = () => {
     }
   };
 
-  // A signed-in user accepts an invite (SB-1864). Signup never touches an
-  // existing account, so this is how someone who has one joins a team. The
-  // backend never lowers a role; the refreshed profile shows what it did.
-  const acceptInvite = async inviteCode => {
-    try {
-      const data = await apiCall(`${getApiBaseUrl()}/api/invites/accept`, {
-        method: 'POST',
-        body: JSON.stringify({ invite_code: inviteCode }),
-      });
-      await fetchProfile();
-      return { success: true, data };
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
-  };
-
   const initialize = async () => {
     try {
       setLoading(true);
@@ -1170,7 +1154,6 @@ export const useAuthStore = () => {
     fetchProfile,
     updatePreferences,
     updateProfile,
-    acceptInvite,
     initialize,
     setError,
     clearError,
