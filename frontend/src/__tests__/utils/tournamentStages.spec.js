@@ -9,9 +9,9 @@ import {
   STAGE_ROUND_SECTIONS,
   buildStageSections,
   competitionSections,
+  LEGACY_SIDE_WORDS,
   competitionStageKey,
   matchStage,
-  parseGroup,
   stageSectionTitle,
 } from '@/utils/tournamentStages';
 import {
@@ -143,6 +143,77 @@ describe('matchStage — the stage the chips call a match (SB-1873, SB-1875)', (
       true,
     ],
     [
+      'group_stage',
+      'Showcase · Group 17',
+      'showcase',
+      'Showcase',
+      'Group 17',
+      true,
+    ],
+    ['group_stage', 'Showcase · ', 'showcase', 'Showcase', null, true],
+    [
+      'group_stage',
+      'Final · Group A',
+      'final_groups',
+      'Final',
+      'Group A',
+      true,
+    ],
+    ['group_stage', 'None · Group A', 'none_groups', 'None', 'Group A', true],
+    [
+      'group_stage',
+      '2026 Cup · Group A',
+      'group_stage',
+      'Group Stage',
+      'Group A',
+      false,
+    ],
+    ['group_stage', 'HD · A', 'group_stage', 'Group Stage', 'A', false],
+    ['group_stage', 'AD · 12', 'group_stage', 'Group Stage', '12', false],
+    [
+      'group_stage',
+      'Bracket A',
+      'group_stage',
+      'Group Stage',
+      'Bracket A',
+      false,
+    ],
+    ['group_stage', 'Pool A', 'group_stage', 'Group Stage', 'Pool A', false],
+    [
+      'group_stage',
+      'Group A1',
+      'group_stage',
+      'Group Stage',
+      'Group A1',
+      false,
+    ],
+    [
+      'group_stage',
+      'Flight 1',
+      'group_stage',
+      'Group Stage',
+      'Flight 1',
+      false,
+    ],
+    ['group_stage', 'group a', 'group_stage', 'Group Stage', 'group a', false],
+    [
+      'group_stage',
+      'BU13 AD - A',
+      'group_stage',
+      'Group Stage',
+      'BU13 AD - A',
+      false,
+    ],
+    [
+      'group_stage',
+      'MLS Next',
+      'group_stage',
+      'Group Stage',
+      'MLS Next',
+      false,
+    ],
+    ['group_stage', '  ', 'group_stage', 'Group Stage', null, false],
+    [
       'round_of_16',
       'GA Cup Qualifier Bracket A',
       'ga_cup_qualifier',
@@ -208,49 +279,41 @@ describe('matchStage — the stage the chips call a match (SB-1873, SB-1875)', (
       null,
       true,
     ],
-    [
-      'group_stage',
-      'Showcase · Group 17',
-      'showcase',
-      'Showcase',
-      'Group 17',
-      true,
-    ],
+    ['semifinal', 'Championship', 'championship', 'Championship', null, true],
+    ['semifinal', 'Final', 'final_groups', 'Final', null, true],
     ['showcase', 'Fest - Showcase', 'showcase', 'Showcase', null, false],
-    ['showcase', 'HD · Showcase', 'showcase', 'Showcase', null, false],
-    ['group_stage', 'Showcase · ', 'showcase', 'Showcase', null, true],
-    ['group_stage', 'HD · A', 'group_stage', 'Group Stage', 'A', false],
-    ['group_stage', 'AD · 12', 'group_stage', 'Group Stage', '12', false],
+    ['final', 'Final', 'final', 'Final', null, false],
+    ['final', 'Bracket A', 'final', 'Final', 'Bracket A', false],
     [
-      'group_stage',
-      'Bracket A',
-      'group_stage',
-      'Group Stage',
-      'Bracket A',
+      'round_of_16',
+      'HD · Bracket A',
+      'round_of_16',
+      'Round of 16',
+      'HD · Bracket A',
       false,
     ],
-    ['group_stage', 'Group C', 'group_stage', 'Group Stage', 'Group C', false],
-    ['group_stage', 'BU13 AD - A', 'bu13_ad', 'BU13 AD', 'A', true],
+    ['round_of_16', 'AD · A', 'round_of_16', 'Round of 16', 'AD · A', false],
+    ['final', 'Final · Group A', 'final', 'Final', 'Final · Group A', false],
     ['final', null, 'final', 'Final', null, false],
-    ['group_stage', '  ', 'group_stage', 'Group Stage', null, false],
+    // SB-1749 legacy side labels stay in their round.
+    ['showcase', 'HD · Showcase', 'showcase', 'Showcase', null, false],
+    ['showcase', 'AD · Showcase', 'showcase', 'Showcase', null, false],
     [
-      'group_stage',
-      '2026 Cup · Group A',
-      'group_stage',
-      'Group Stage',
-      'Group A',
+      'placement_final',
+      'HD · Group Play',
+      'placement_final',
+      'Placement Final',
+      null,
       false,
     ],
     [
-      'group_stage',
-      'Final · Group A',
-      'final_groups',
-      'Final',
-      'Group A',
-      true,
+      'consolation',
+      'HD · Group Play',
+      'consolation',
+      'Consolation',
+      null,
+      false,
     ],
-    ['final', 'Final · Group A', 'final', 'Final', 'Group A', false],
-    ['group_stage', 'None · Group A', 'none_groups', 'None', 'Group A', true],
   ])(
     'works it out for a row without it: %s / %s',
     (round, group, key, label, sub, competition) => {
@@ -269,15 +332,19 @@ describe('matchStage — the stage the chips call a match (SB-1873, SB-1875)', (
     }
   });
 
+  it('pins the legacy side words', () => {
+    expect([...LEGACY_SIDE_WORDS].sort()).toEqual([
+      'Bracket',
+      'Group',
+      'Showcase',
+    ]);
+  });
+
   it('only "Group X" / "Bracket X" are a group inside the stage', () => {
-    expect(parseGroup('HD · Group Play')).toEqual({
-      name: 'HD Group Play',
-      base: 'Group Play',
-      sub: null,
-    });
     expect(matchStage(m(1, 'final', 'Bracket Finals')).key).toBe(
       'bracket_finals'
     );
+    expect(matchStage(m(1, 'final', 'Cup Group Play')).group).toBeNull();
   });
 
   it('mirrors the backend slug rule', () => {
@@ -341,14 +408,17 @@ describe('competitionSections — by stage, round and bracket (SB-1875)', () => 
     ]);
   });
 
-  it('legacy and re-sent Showcase rows are one stage, by round', () => {
+  it('the Showcase is one section, its legacy rows left to their own', () => {
     const out = competitionSections([
-      m(1, 'showcase', 'Fest - Showcase'),
-      m(2, 'showcase', 'Fest - Showcase'),
-      m(3, 'group_stage', 'Showcase · Group 17'),
+      m(1, 'showcase', 'HD · Showcase'),
+      m(2, 'group_stage', 'Showcase · Group 17'),
+      m(3, 'showcase', 'Fest - Showcase'),
+      m(4, 'group_stage', 'Showcase · Group 2'),
     ]);
-    expect(titles(out)).toEqual(['Showcase — Group Stage', 'Showcase']);
-    expect(out.rest).toEqual([]);
+    expect(titles(out)).toEqual(['Showcase']);
+    expect(out.sections[0].matches.map(x => x.id)).toEqual([2, 4]);
+    expect(out.sections[0].showGroupChip).toBe(true);
+    expect(out.rest.map(x => x.id)).toEqual([1, 3]);
   });
 
   it('leaves round stages to the round sections', () => {

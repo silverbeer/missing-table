@@ -251,11 +251,11 @@ describe('Fest scale — a groups-plus-finals age group (U13)', () => {
 
   it('renders group stage, placement finals and consolation sections', async () => {
     const w = await mountGroups();
-    // SB-1875: "HD · Group Play" names a stage, in sections by round.
+    // "HD · Group Play" is a legacy side label: its round's own sections.
     expect(sectionTitles(w)).toEqual([
       'Group Stage',
-      'HD Group Play — Consolation',
-      'HD Group Play — Placement Final',
+      'Placement Finals — HD · Group Play',
+      'Consolation — HD · Group Play',
     ]);
   });
 
@@ -620,7 +620,10 @@ describe('Fest scale — the filters request degrades on its own', () => {
     const w = await mountFest({ pages, filters: () => new Error('boom') });
 
     expect(w.findAllComponents({ name: 'TournamentMatchRow' })).toHaveLength(6);
-    expect(sectionTitles(w)).toEqual(['Group Stage', 'HD Group Play']);
+    expect(sectionTitles(w)).toEqual([
+      'Group Stage',
+      'Placement Finals — HD · Group Play',
+    ]);
     // Age Group still works, built from the tournament's own age groups…
     expect(
       ageSelect(w)
@@ -786,13 +789,33 @@ describe('Fest scale — sections by stage (SB-1873, SB-1875)', () => {
       pages: { '7|': rows },
     });
 
-  it('legacy and re-sent Showcase rows are one stage, in sections by round', async () => {
-    const w = await mountRows([
-      ...many(2, 'showcase', 'Fest - Showcase', U15),
+  it('the list keeps its shape through a Showcase re-send', async () => {
+    // Review finding 3: the legacy side sections stay as long as their rows
+    // do; the re-sent groups are one Showcase section beside them.
+    const legacy = [
+      ...many(2, 'showcase', 'HD · Showcase', U15),
+      ...many(1, 'showcase', 'AD · Showcase', U15),
+    ];
+    const before = await mountRows(legacy);
+    expect(sectionTitles(before)).toEqual(['AD · Showcase', 'HD · Showcase']);
+    const during = await mountRows([
+      ...legacy,
       mkMatch('group_stage', 'Showcase · Group 17', U15),
+      mkMatch('group_stage', 'Showcase · Group 2', U15),
     ]);
-    expect(sectionTitles(w)).toEqual(['Showcase — Group Stage', 'Showcase']);
-    expect(w.findAllComponents({ name: 'TournamentMatchRow' })).toHaveLength(3);
+    expect(sectionTitles(during)).toEqual([
+      'Showcase',
+      'AD · Showcase',
+      'HD · Showcase',
+    ]);
+    const after = await mountRows([
+      mkMatch('group_stage', 'Showcase · Group 17', U15),
+      mkMatch('group_stage', 'Showcase · Group 2', U15),
+    ]);
+    expect(sectionTitles(after)).toEqual(['Showcase']);
+    expect(
+      after.findAllComponents({ name: 'TournamentMatchRow' })
+    ).toHaveLength(2);
   });
 
   it('a GA Cup group is under its own heading, not Group Stage', async () => {

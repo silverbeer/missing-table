@@ -9,16 +9,20 @@
 // round can hold several of them, so a section is one (round, stage label)
 // pair and is titled with the label.
 //
-// SB-1873, SB-1875: a match is in the stage its group's competition names, on
-// every round ("GA Cup Qualifier · Group A" on the group stage and "GA Cup
-// Qualifier Bracket A" on the round of 16 are both `ga_cup_qualifier`), else
-// in its round's stage — the stage the Stage chips filter on. The API sends
+// SB-1873, SB-1875: a match is in the stage its group's competition names
+// ("GA Cup Qualifier · Group A" on the group stage and "GA Cup Qualifier
+// Bracket A" on the round of 16 are both `ga_cup_qualifier`), else in its
+// round's stage — the stage the Stage chips filter on. The API sends
 // it on every match (`stage_key`, `stage_label`, `stage_group`,
 // `stage_competition`); `matchStage` reads those and, for a row without them,
 // works them out with `match_stage_of` in backend/dao/tournament_filters.py —
 // change one and change the other.
 
-import { GROUP_SEPARATOR, GROUP_WHITESPACE } from './tournamentGroups';
+import {
+  GROUP_SEPARATOR,
+  GROUP_WHITESPACE,
+  splitGroup,
+} from './tournamentGroups';
 import {
   KNOCKOUT_ROUNDS,
   ROUND_LABELS_LONG,
@@ -53,12 +57,15 @@ const STAGE_KEY_PATTERN = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const STAGE_KEY_MAX_LENGTH = 40;
 const LOWER_WORDS = new Set(['of']);
 // The same three patterns as tournament_filters.py.
-const POOL = '(?:[A-Z]|[0-9]{1,3}|[A-Z][0-9]{1,2})';
+// The same patterns and words as tournament_filters.py.
 const SUB_TOKEN =
   /^(?:(.*[^ ]) +)?((?:Group|Bracket) +(?:[A-Za-z]|[0-9]{1,3}))$/;
-const POOL_LABEL = new RegExp(`^${POOL}$`);
-const DASH_POOL = new RegExp(`^(.*[^ ]) - (${POOL})$`);
+const POOL_LABEL = /^(?:[A-Z]|[0-9]{1,3}|[A-Z][0-9]{1,2})$/;
 const EVENT_SEPARATOR = ' - ';
+// After "HD · " / "AD · " off the group stage, a remainder starting with one
+// of these is a legacy side label or a side's bracket (SB-1749), in the
+// round's own stage; any other first word is a competition of that side.
+export const LEGACY_SIDE_WORDS = new Set(['Showcase', 'Group', 'Bracket']);
 
 const isSpace = ch => GROUP_WHITESPACE.includes(ch);
 const trimSpace = text => {
@@ -69,38 +76,31 @@ const trimSpace = text => {
   return text.slice(start, end);
 };
 
-/**
- * A stored group read as `{ name, base, sub }` (`_parse_group`): the
- * competition, the name without its HD / AD side, and the group or bracket
- * inside it.
- */
-export function parseGroup(group) {
-  const none = { name: null, base: null, sub: null };
-  if (group == null) return none;
-  const text = String(group);
+/** `{ head, rest }` around the first separator, or null (`_namespace`). */
+function namespaceOf(group) {
   let lead = 0;
-  while (lead < text.length && isSpace(text[lead])) lead += 1;
-  const at = text.indexOf(GROUP_SEPARATOR, lead);
-  let division = null;
-  let rest;
-  if (at >= 0) {
-    const head = trimSpace(text.slice(lead, at));
-    rest = trimSpace(text.slice(at + GROUP_SEPARATOR.length));
-    if (head && !DIVISION_TOKENS.has(head.toUpperCase())) {
-      return { name: head, base: head, sub: rest || null };
-    }
-    division = head || null;
-  } else {
-    rest = trimSpace(text);
-  }
-  if (!rest) return none;
-  if (POOL_LABEL.test(rest)) return { ...none, sub: rest };
-  const token = SUB_TOKEN.exec(rest) || DASH_POOL.exec(rest);
-  const base = token ? token[1] || null : rest;
-  const sub = token ? token[2] : null;
-  if (!base) return { ...none, sub };
-  return { name: division ? `${division} ${base}` : base, base, sub };
+  while (lead < group.length && isSpace(group[lead])) lead += 1;
+  const at = group.indexOf(GROUP_SEPARATOR, lead);
+  if (at < 0) return null;
+  return {
+    head: trimSpace(group.slice(lead, at)) || null,
+    rest: trimSpace(group.slice(at + GROUP_SEPARATOR.length)) || null,
+  };
 }
+
+const isDivision = head =>
+  head != null && DIVISION_TOKENS.has(head.toUpperCase());
+
+const bracketOnly = text => {
+  if (POOL_LABEL.test(text)) return true;
+  const token = SUB_TOKEN.exec(text);
+  return token != null && !token[1];
+};
+
+const stripSub = text => {
+  const token = SUB_TOKEN.exec(text);
+  return token && token[1] ? [token[1], token[2]] : [text, null];
+};
 
 const slugOf = name => {
   if (!name) return null;
@@ -138,6 +138,57 @@ const humanize = key =>
     )
     .join(' ');
 
+/** `match_stage_of`: `{ key, label, group, competition }`, or null with no round. */
+export function stageOf(round, group) {
+  if (round == null || round === '') return null;
+  const own = (sub = null) => ({
+    key: round,
+    label: humanize(round),
+    group: sub,
+    competition: false,
+  });
+  if (group == null || !trimSpace(String(group))) return own();
+  const text = String(group);
+  const ns = namespaceOf(text);
+  if (round === GROUP_STAGE_ROUND) {
+    if (ns && ns.head && !isDivision(ns.head)) {
+      const key = competitionStageKey(ns.head);
+      if (key != null) {
+        return { key, label: ns.head, group: ns.rest, competition: true };
+      }
+    }
+    return own(splitGroup(text).label);
+  }
+  let name;
+  let base;
+  let sub;
+  if (ns) {
+    if (!isDivision(ns.head) || !ns.rest) return own(ns.rest ? text : null);
+    if (
+      LEGACY_SIDE_WORDS.has(ns.rest.split(' ')[0]) ||
+      POOL_LABEL.test(ns.rest)
+    ) {
+      return own(bracketOnly(ns.rest) ? text : null);
+    }
+    [base, sub] = stripSub(ns.rest);
+    name = `${ns.head} ${base}`;
+  } else {
+    const trimmed = trimSpace(text);
+    if (bracketOnly(trimmed)) return own(trimmed);
+    [base, sub] = stripSub(trimmed);
+    name = base;
+  }
+  const ownSlugs = [
+    slugOf(name),
+    slugOf(base),
+    slugOf(name.split(EVENT_SEPARATOR).pop()),
+  ];
+  if (ownSlugs.includes(round)) return own(sub);
+  const key = competitionStageKey(name);
+  if (key == null) return own(sub);
+  return { key, label: name, group: sub, competition: true };
+}
+
 /**
  * `{ key, label, group, competition }` of the stage a match is in, as the
  * Stage chips name it; all null for a match with no round.
@@ -151,32 +202,14 @@ export function matchStage(match) {
       competition: match.stage_competition ?? false,
     };
   }
-  const round = match?.tournament_round;
-  if (round == null || round === '') {
-    return { key: null, label: null, group: null, competition: null };
-  }
-  const parts = parseGroup(match.tournament_group);
-  const key = parts.name ? competitionStageKey(parts.name) : null;
-  if (key != null) {
-    const own = [
-      slugOf(parts.name),
-      slugOf(parts.base),
-      slugOf(parts.name.split(EVENT_SEPARATOR).pop()),
-    ];
-    const competition = !own.includes(round);
-    return {
-      key: competition ? key : round,
-      label: competition ? parts.name : humanize(round),
-      group: parts.sub,
-      competition,
-    };
-  }
-  return {
-    key: round,
-    label: humanize(round),
-    group: parts.sub,
-    competition: false,
-  };
+  return (
+    stageOf(match?.tournament_round, match?.tournament_group) ?? {
+      key: null,
+      label: null,
+      group: null,
+      competition: null,
+    }
+  );
 }
 
 export const roundRank = round => {
@@ -202,8 +235,11 @@ export function competitionSectionTitle(stageLabel, roundLabel, sub = null) {
 
 /**
  * The list's sections for competition stages (SB-1875), and the matches left
- * for the round sections. A stage is a competition when any of its matches is
- * named by its group. Its sections are by round in playing order — the group
+ * for the round sections: a match named by its group (`competition`) is in
+ * its stage's sections, any other is left to the round sections. The
+ * Showcase, merged with its round (SB-1873), is one section with group chips
+ * beside its legacy rows' own sections. Any other stage's sections are by
+ * round in playing order — the group
  * stage as one section with group chips, any other round one section per
  * bracket ("GA Cup Qualifier — Round of 16 · Bracket A"). A stage that
  * plays one round, not a knockout, does not name it: "Pro Player Pathway",
@@ -215,15 +251,18 @@ export function competitionSectionTitle(stageLabel, roundLabel, sub = null) {
 export function competitionSections(matches) {
   const all = (matches || []).map(m => ({ m, st: matchStage(m) }));
   const stages = new Map();
-  for (const { st } of all) {
-    if (st.key && st.competition && !stages.has(st.key)) {
-      stages.set(st.key, { key: st.key, label: st.label, rows: [] });
-    }
-  }
   const rest = [];
   for (const { m, st } of all) {
-    if (st.key && stages.has(st.key)) stages.get(st.key).rows.push(m);
-    else rest.push(m);
+    // A match in its round's own stage — the Showcase's legacy rows included
+    // — is left to the round sections.
+    if (!st.key || !st.competition) {
+      rest.push(m);
+      continue;
+    }
+    if (!stages.has(st.key)) {
+      stages.set(st.key, { key: st.key, label: st.label, rows: [] });
+    }
+    stages.get(st.key).rows.push(m);
   }
   const first = s =>
     Math.min(...s.rows.map(m => roundRank(m.tournament_round)));
@@ -240,6 +279,22 @@ export function competitionSections(matches) {
     const rounds = [...byRound.keys()].sort(
       (a, b) => roundRank(a) - roundRank(b) || natural(a, b)
     );
+    if (COMPETITION_MERGES.has(stage.key)) {
+      // The Showcase's re-sent groups are one section with group chips, so
+      // the list keeps its shape through a re-send: the legacy rows' own
+      // sections stay as they are while they remain (SB-1873).
+      sections.push({
+        key: `stage:${stage.key}`,
+        stage: stage.key,
+        rank: first(stage),
+        title: stage.label,
+        shortTitle: null,
+        matches: stage.rows,
+        showRoundChip: false,
+        showGroupChip: true,
+      });
+      continue;
+    }
     const oneRound = rounds.length === 1 && !KNOCKOUT_ROUNDS.has(rounds[0]);
     for (const round of rounds) {
       const rows = byRound.get(round);

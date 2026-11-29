@@ -250,6 +250,7 @@
                   :selected-age-group-id="viewedAgeGroupId"
                   :groups="filterGroups"
                   :selected-group="selectedGroupKey"
+                  :selected-group-stage="selectedGroupStage"
                   :conferences="filterConferences"
                   :selected-conference-id="selectedConferenceId"
                   :unplaced="filterUnplaced"
@@ -891,6 +892,7 @@ import {
 import { canEditMatch } from '../utils/matchPermissions';
 import {
   conferenceDisplayName,
+  findGroupOption,
   formatDayLong,
   groupDisplayLabel,
   groupByTimeSlot,
@@ -1532,9 +1534,12 @@ export default {
     // stage, its stored key elsewhere (SB-1873).
     const groupLabel = key =>
       groupDisplayLabel(
-        (tournamentMatches.groups.value || []).find(g => g.key === key) ?? {
+        findGroupOption(
+          tournamentMatches.groups.value,
           key,
-        },
+          tournamentMatches.selectedGroupStage.value ??
+            tournamentMatches.selectedStage.value
+        ) ?? { key },
         tournamentMatches.selectedStage.value
       );
     // The All segment's count: the age's matches on the open day (or in
@@ -1636,7 +1641,8 @@ export default {
     const onAge = id => changeView(() => tournamentMatches.setAgeGroup(id));
     const onConference = id =>
       changeView(() => tournamentMatches.setConference(id));
-    const onGroup = key => changeView(() => tournamentMatches.setGroup(key));
+    const onGroup = (key, option = null) =>
+      changeView(() => tournamentMatches.setGroup(key, option));
     const onLeague = league =>
       changeView(() => tournamentMatches.setLeague(league));
     const onStage = key => changeView(() => tournamentMatches.setStage(key));
@@ -2156,6 +2162,7 @@ export default {
       filterAgeGroups: tournamentMatches.ageGroups,
       filterGroups: tournamentMatches.groups,
       selectedGroupKey: tournamentMatches.selectedGroup,
+      selectedGroupStage: tournamentMatches.selectedGroupStage,
       filteredTotal: tournamentMatches.total,
       hasMoreMatches: tournamentMatches.hasMore,
       pageLoading: tournamentMatches.pageLoading,

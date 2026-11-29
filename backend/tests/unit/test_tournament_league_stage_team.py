@@ -503,22 +503,35 @@ class TestDaoTeamAndStage:
         assert not any(col == "tournament_round" for col, _ in q.filters)
         assert q.is_args == []
         assert q.or_args == [
-            'and(tournament_round.not.is.null,tournament_round.neq."",tournament_group.like."Showcase · %"),'
-            'and(tournament_round.eq."showcase",tournament_group.in.("Fest - Showcase")),'
-            "and(tournament_round.eq.showcase,tournament_group.is.null)"
+            'tournament_round.eq.showcase,and(tournament_round.eq.group_stage,tournament_group.like."Showcase · %")'
         ]
 
     def test_a_stage_or_is_its_own_param_beside_the_team_or(self, dao):
-        rows = [_row(6, 1, 2, round_key="group_stage", group="HD · A")]
+        rows = [_row(6, 1, 2, round_key="group_stage", group="Showcase · Group 1")]
         (q,) = _wire(dao, [{"id": 1, "home_team": {}, "away_team": {}}])
         with patch.object(type(dao), "_tournament_side_rows", return_value=rows):
             dao.get_tournament_matches(9, team_id=42, stage="group_stage")
         # Two or= params: PostgREST ANDs them.
         assert q.or_args == [
             "home_team_id.eq.42,away_team_id.eq.42",
-            'and(tournament_round.eq."group_stage",tournament_group.in.("HD · A")),'
-            "and(tournament_round.eq.group_stage,tournament_group.is.null)",
+            "and(tournament_round.eq.group_stage,or(tournament_group.is.null,"
+            'tournament_group.not.like."Showcase · %"))',
         ]
+
+    def test_the_stage_filter_is_cached_per_scope(self, dao):
+        # A second page of the same stage reuses the filter: no second read.
+        store = {}
+        rows = [_row(6, 1, 2, round_key="group_stage", group="Showcase · Group 1")]
+        with (
+            patch("dao.base_dao.cache_get", side_effect=store.get),
+            patch("dao.base_dao.cache_set", side_effect=lambda k, v, ttl: store.__setitem__(k, v)),
+            patch.object(type(dao), "_tournament_side_rows", return_value=rows) as sides,
+        ):
+            _wire(dao, [{"id": 1, "home_team": {}, "away_team": {}}], [{"id": 2, "home_team": {}, "away_team": {}}])
+            dao.get_tournament_matches(9, age_group_id=U15, stage="showcase")
+            dao.get_tournament_matches(9, age_group_id=U15, stage="showcase", offset=200)
+        assert sides.call_count == 1
+        assert any(k.startswith("mt:dao:tournaments:stage_filter:9:age3:") for k in store)
 
     def test_the_stage_filter_is_built_once_per_request(self, dao):
         # Past the last page: the page query and the head count share one filter.

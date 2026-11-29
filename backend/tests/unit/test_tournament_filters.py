@@ -202,9 +202,10 @@ class TestGroupOptions:
             }
         ]
 
-    def test_a_group_that_is_its_whole_stage_is_not_a_group(self):
-        # SB-1875: "MLS Next" names the stage; there is no group inside it.
-        assert build_group_options([_group("MLS Next", 19)]) == []
+    def test_an_un_namespaced_group_stage_group_is_a_pool(self):
+        # SB-1875 review: whatever its shape, it is a group of the group stage.
+        (opt,) = build_group_options([_group("MLS Next", 19)])
+        assert (opt["key"], opt["stage"], opt["label"]) == ("MLS Next", "group_stage", "MLS Next")
 
     def test_a_competition_group_is_in_its_competition_stage(self):
         # SB-1873: the Showcase groups are offered under the showcase stage,

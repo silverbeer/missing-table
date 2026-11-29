@@ -334,10 +334,15 @@ label:
 |-------------|----------|
 | several rounds | "GA Cup Qualifier — Group Stage", "GA Cup Qualifier — Round of 16 · Bracket A", "GA Cup Qualifier — Placement Final" |
 | one knockout round | "AD Cup — Round of 16 · Bracket A" |
-| one other round | the stage alone: "Showcase", "Pro Player Pathway", "GA Cup Showcase · Bracket A" |
+| one other round | the stage alone: "Pro Player Pathway", "GA Cup Showcase · Bracket A" |
 
-A round named like the stage is not repeated ("Showcase" for the legacy
-`Fest - Showcase` rows of the Showcase stage). On phones the heading uses the
+**The Showcase keeps its shape through a re-send.** It is merged with the
+`showcase` round (SB-1873), so its re-sent groups (`Showcase · Group N`) are
+**one "Showcase" section** with group chips, while its legacy rows on the
+round (`HD · Showcase`, `AD · Showcase`, `Fest - Showcase`) keep their own
+per-label sections for as long as they remain. A re-send only adds the
+Showcase section and empties the legacy ones; nothing is regrouped. A round
+named like the stage is not repeated. On phones the heading uses the
 short round label ("GA Cup Qualifier — R16 · Bracket A", `ROUND_LABELS_SHORT`);
 the full heading stays for screen readers.
 
@@ -346,8 +351,8 @@ sections as before:
 
 | Section | Matches | Title |
 |---------|---------|-------|
-| Group Stage | `group_stage` rows in no competition (pools: `HD · A`, `Bracket A`) | "Group Stage" |
-| Showcase | `showcase` rows in no competition (`HD · Showcase`) | the stage label |
+| Group Stage | `group_stage` rows in no competition (pools of any shape: `HD · A`, `Bracket A`, `Pool A`) | "Group Stage" |
+| Showcase | `showcase` rows in no competition (legacy `HD · Showcase`, `Fest - Showcase`) | the stage label |
 | Knockout Rounds | `KNOCKOUT_ROUNDS` | "Knockout Rounds" |
 | Placement Finals | `placement_final` | "Placement Finals — " + the stage label |
 | Consolation | `consolation` | "Consolation — " + the stage label |
@@ -359,9 +364,9 @@ label (`HD · Showcase` and `AD · Showcase` are two sections) is titled by
 `stageSectionTitle`: a label that already names the round stands alone,
 otherwise the round leads. Empty sections drop out, as before.
 
-Since the rule is general, small tournaments change too: a knockout tagged
-`Championship` is the "Championship" stage ("Championship — Semifinal"), and
-`BU13 AD - A` is pool A of the "BU13 AD" stage.
+Off the group stage the rule is general, so small tournaments change too: a
+knockout tagged `Championship` is the "Championship" stage ("Championship —
+Semifinal"). Group-stage pools never become stages, whatever their shape.
 
 ## Group format
 
@@ -503,18 +508,47 @@ only under All, and the unplaced note says so.
 stages". Matches with no stage are never a chip: `unstaged_count > 0` shows
 "N matches don't have a stage yet".
 
-**Stages come from the group's competition (SB-1873, SB-1875).** On **every
-round**, a match whose `tournament_group` names a competition is in *that
-competition's* stage; otherwise it is in its round's stage. One pure function,
+**Stages come from the group's competition (SB-1873, SB-1875).** A match whose
+stored `tournament_group` names a competition is in *that competition's*
+stage; otherwise it is in its round's stage. One pure function,
 `match_stage_of` in `tournament_filters.py`, decides it for the `stages`
 facet, the `stage=` filter, the Group control and every match the tournament
 endpoints return (`stage_key`, `stage_label`, `stage_group`,
-`stage_competition`); `matchStage` in `utils/tournamentStages.js` mirrors it
-for a row without those fields — change one and change the other. There are
-no age-independent stage descriptions: "GA Cup Qualifier" is whatever the
-feed sends at that age.
+`stage_competition`); `stageOf` / `matchStage` in `utils/tournamentStages.js`
+mirror it for a row without those fields — change one and change the other.
+There are no age-independent stage descriptions: "GA Cup Qualifier" is
+whatever the feed sends at that age.
 
-How a stored group reads (`_parse_group`), with the strings match-scraper sends:
+The stored group means different things by round, because the ingest writer
+(`stored_group` in `celery_tasks/tournament_filing.py`) builds it differently:
+on the group stage it is `<competition or side> · <group>`; on any other round
+it is the feed's competition (`HD Group Play` stored as `HD · Group Play`,
+`GA Cup Qualifier Bracket A`), or with none the raw group (`Bracket A`). So:
+
+**On the group stage** (SB-1873, unchanged): a group is a competition only when
+it is namespaced by one — `X · …` where X is not an HD / AD side and makes a
+key. Every other group-stage group is a **pool** of `group_stage`, whatever its
+shape (`HD · A`, `Bracket A`, `Pool A`, `Group A1`, `Flight 1`, `group a`,
+`BU13 AD - A`, `MLS Next`), and is offered as a pool in the Group control.
+
+**On any other round** (SB-1875):
+
+- an **un-namespaced name** is a competition — unless it is just a pool or
+  bracket (`A`, `Bracket A`, `Group 3`), or the round's own label (`Final` on
+  `final`, `Fest - Showcase` on `showcase`: the name, or the part after an
+  event's ` - `, is the round). A trailing `Group X` or `Bracket X` (that word,
+  capitalised, then one letter or a 1–3 digit number) is the bracket inside
+  the stage, not part of its name;
+- an **HD / AD side** is a competition of that side when the remainder starts
+  with a word other than the legacy ones (`LEGACY_SIDE_WORDS`: `Showcase`,
+  `Group`, `Bracket`): `AD · Cup Bracket A` is "AD Cup", `AD · Cup Showcase`
+  "AD Cup Showcase". A remainder starting with a legacy word, or a bare pool
+  label, keeps the round's stage: the SB-1749 side labels `HD · Showcase`,
+  `AD · Showcase`, `HD · Group Play`, `AD · Group Play` stay in their round,
+  and a side's bracket (`HD · Bracket A`, `AD · A`) is a bracket of the round
+  that keeps its side as its Group label;
+- any other namespace (the writer stores none off the group stage) keeps the
+  round's stage.
 
 | Group (round) | Stage | Group / bracket inside it |
 |---------------|-------|---------------------------|
@@ -526,40 +560,25 @@ How a stored group reads (`_parse_group`), with the strings match-scraper sends:
 | `GA Cup Showcase Bracket A` (showcase) | `ga_cup_showcase` | Bracket A |
 | `Best of East/West`, `Pro Player Pathway`, `Showcase H2H` (showcase) | `best_of_east_west`, `pro_player_pathway`, `showcase_h2h` | — |
 | `Showcase Consolation` (consolation) | `showcase_consolation` | — |
+| `Championship` (semifinal) | `championship` | — |
 | `Showcase · Group 17` (group_stage) | `showcase` "Showcase" | Group 17 |
-| `Fest - Showcase`, `HD · Showcase` (showcase) | `showcase` (the round's own label) | — |
-| `HD · A`, `Bracket A`, `Group C` (group_stage) | `group_stage` (a pool) | A, Bracket A, Group C |
+| `Fest - Showcase`, `HD · Showcase`, `AD · Showcase` (showcase) | `showcase` (the round's own / legacy label) | — |
+| `HD · Group Play` (placement_final, consolation) | the round (legacy side label) | — |
+| `HD · Bracket A` (round_of_16) | `round_of_16` | HD · Bracket A |
+| `HD · A`, `Bracket A`, `Pool A`, `BU13 AD - A` (group_stage) | `group_stage` (a pool) | A, Bracket A, Pool A, BU13 AD - A |
 | no group | the round | — |
 
-The rules, in order:
-
-1. **A namespace** — text before the first ` · ` that is not `HD` / `AD` —
-   is the competition, and everything after it the group inside
-   (`Showcase · Group 17`). Only leading whitespace is trimmed before the
-   split, so a blank label (`Showcase · `) is still Showcase, as the filter's
-   `LIKE 'Showcase · %'` says.
-2. **A division token joins the name after it**: `AD · Cup Bracket A` is
-   "AD Cup". When what follows is just a pool label (`A`, `12`, `B2`), it is a
-   side's pool in the round's stage, as before (`HD · A`).
-3. **A trailing `Group X` or `Bracket X`** (that word, capitalised, then one
-   letter or a 1–3 digit number) is the group inside the stage, not part of
-   its name; so is a trailing ` - A` (`BU13 AD - A`). Nothing else is a
-   suffix — "AD Cup Showcase" and "Showcase H2H" are names, and "HD · Group
-   Play" is the stage "HD Group Play".
-4. **A name that is the round's own label** — its key is the round, with or
-   without its side or an event prefix before ` - ` (`Showcase`,
-   `HD · Showcase`, `Fest - Showcase` on `showcase`) — is the round's stage.
-5. **Only the Showcase merges with a round of its name** (`_COMPETITION_MERGES`):
-   `Showcase · Group 17` on the group stage joins the `showcase` stage. Any
-   other competition whose key would be a round key, or `none`, gets `_groups`
-   ("Final · Group A" on the group stage is `final_groups`, never the knockout
-   `final`). `Showcase H2H` and `Showcase Consolation` are their own stages.
-
-The key is the name casefolded, each run of other characters one `_`, held to
+**Only the Showcase merges with a round of its name** (`_COMPETITION_MERGES`):
+`Showcase · Group 17` on the group stage joins the `showcase` stage. Any other
+competition whose key would be a round key, or `none`, gets `_groups` ("Final ·
+Group A" on the group stage is `final_groups`, "Final" on a semifinal too);
+`Showcase H2H` and `Showcase Consolation` are their own stages. The key is the
+name casefolded, each run of other characters one `_`, held to
 `STAGE_KEY_PATTERN`; a name that makes no key (one starting with a digit) is
-the round's stage. The round is used **exactly as stored** (not trimmed),
-because `stage=` compares it with `eq`; a match whose round is null or empty
-has no stage.
+the round's stage. Only leading whitespace is trimmed before the ` · ` split,
+so a blank label (`Showcase · `) is still Showcase, as the filter's LIKE says.
+The round is used **exactly as stored** (not trimmed), because `stage=`
+compares it with `eq`; a match whose round is null or empty has no stage.
 
 **Chip order (SB-1875).** The `stages` facet lists stages by the earliest
 round they play (`ROUND_SEQUENCE`): competitions with a group stage first
@@ -571,32 +590,45 @@ then by label.
 
 Accepted consequences:
 
-- **The filter can lag new values by up to 60 seconds.** The filter is built
-  from the cached side rows (`TOURNAMENT_PAGE_CACHE_TTL`). A new group under a
-  namespace already seen (`Showcase · Group 76`) is covered at once by its
-  LIKE; any other new value (a new bracket, a new pool) is in its stage's
-  list once the cache turns over.
+- **The filter can lag new values by up to 60 seconds.** It is built from the
+  cached side rows and cached itself per scope (`TOURNAMENT_PAGE_CACHE_TTL`). A
+  new pool, and a new group under a group-stage namespace already seen
+  (`Showcase · Group 76`), are covered at once; a new competition value off the
+  group stage (a new bracket) shows under its round's stage until the cache
+  turns over.
 - **An old `stage=group_stage` link for GA Cup now selects only pools.** GA
   Cup Qualifier is its own stage, `ga_cup_qualifier`; the old link still
   opens, with the GA Cup matches under that chip instead.
 
 **Groups belong to their stage.** Each option in `groups` carries the `stage`
 it is in and the `round` its matches are on. Choosing a stage offers only its
-groups **and brackets** with short labels — Showcase offers Group 1 … 75 in
-natural order, GA Cup Qualifier its Group A … and its Bracket A … D, AD Cup its
-Bracket A, B — and a stage with none clears the group and hides the Group
-control. Inside its own competition's stage an option is shown by its short
-label (`groupDisplayLabel`: "Group 17", "Bracket A"); with no stage chosen, or
-for a division side, the stored key is shown. A group is sent with **its
-option's round** (`round=round_of_16` for an AD Cup bracket), or with none
-when its matches span several rounds or the options are not known yet (a
-link opened before the facets arrive) — so stage, group and round never
-contradict. An option with no `round` field (an older API) is sent with
+groups, pools **and brackets** — Showcase offers Group 1 … 75 in natural order,
+GA Cup Qualifier its Group A … and Bracket A … D, AD Cup its Bracket A, B, the
+round of 16 a side's `HD · Bracket A` — and a stage with none clears the group
+and hides the Group control. Inside its own stage an option is shown by its
+`label` (`groupDisplayLabel`: "Group 17", "Bracket A"; a side's bracket keeps
+its side, "HD · Bracket A"); in the group stage, and with no stage chosen, the
+stored key is shown, which keeps `HD · A` and `AD · A` apart.
+
+**An option is one (stage, group).** One stored group can be an option of two
+stages (`Final · Group A` on the group stage and on the final), so the select's
+value is the group, or `stage|group` (`groupOptionId`) when two options share
+it, and the picked option travels with the change (`setGroup(key, option)`,
+`selectedGroupStage`). A group is sent with **its option's round**
+(`round=round_of_16` for an AD Cup bracket), or none when its matches span
+several rounds — so stage, group and round never contradict. A group from a
+link, whose options are not known yet, is sent with `round=group_stage` (the
+SB-1873 behaviour), and once the options arrive a different round asks for the
+page again. An option with no `round` field (an older API) is sent with
 `round=group_stage`; groups with no `stage` are offered only under
-`group_stage`. A league or conference narrows only the group stage's own
-groups to its side (HD / AD); a competition's groups stay offered, so picking
-a league does not clear a selected Showcase group. The empty-list message
-names the group the same way as the control.
+`group_stage`.
+
+A league or conference narrows **sided** groups — any whose division is HD or
+AD: pools, a side's brackets, a side's competition — to its side; a group
+namespaced by a competition (`Showcase · Group 17`) is played by both leagues'
+teams and stays offered, so picking a league does not clear a selected
+Showcase group. The empty-list message names the group the same way as the
+control.
 
 **Team search** debounces 250 ms, asks `/teams?q=` from 2 characters, and is
 an ARIA combobox (↑ ↓ Enter Esc). Picking a team opens *team mode*: `team_id`
@@ -683,28 +715,32 @@ league's placed sides are worked out once per list.
 `team_id` is a plain column filter: `or(home_team_id.eq.N,
 away_team_id.eq.N)` (a second `or=` is ANDed with a conference's by PostgREST).
 `stage` is built by `stage_query_filter` once per request and passed to every
-query of it (page, head count, league ids). Every stage but `none` reads the
-scope's stored groups — the cached side rows the `stages` facet counts, for
-the same age group (`stage_needs_groups`) — because since SB-1875 any round
-can hold a competition's matches, which that round's own stage must leave out.
-The filter is one `or=` of three kinds of clause:
+query of it (page, head count, league ids). It is cached per scope and stage
+(`tournaments:stage_filter:…`, 60 s), so a cached page does not cost a read of
+the scope's groups; on a miss it reads the cached side rows the `stages` facet
+counts, for the same age group (every stage but `none`, `stage_needs_groups`).
+
+The filter is one `or=` that **names competitions only, never pools**, so its
+length is bounded by the competitions in scope, not by the event's size (a
+whole-Fest scope of ~2,200 rows stays under 600 characters, pinned in a test):
 
 | Clause | When | Example |
 |--------|------|---------|
-| namespace LIKE | a namespace whose groups are this stage on every round | `and(tournament_round.not.is.null,tournament_round.neq."",tournament_group.like."Showcase · %")` |
-| exact groups, per round | every other stored group of the stage | `and(tournament_round.eq."round_of_16",tournament_group.in.("GA Cup Qualifier Bracket A",…))` |
-| the round with no group | always | `and(tournament_round.eq.ga_cup_qualifier,tournament_group.is.null)` |
+| the stage's own round, less the competitions on it | always | `and(tournament_round.eq.round_of_16,or(tournament_group.is.null,tournament_group.not.in.("AD · Cup Bracket A",…)))`; for `group_stage`, `not.like."GA Cup Qualifier · %"` per namespace; with no competition on the round, `tournament_round.eq.<key>` |
+| a group-stage namespace of the stage | a competition with group-stage groups | `and(tournament_round.eq.group_stage,tournament_group.like."Showcase · %")` |
+| exact groups, per round | the stage's competition groups off the group stage | `and(tournament_round.eq."round_of_16",tournament_group.in.("GA Cup Qualifier Bracket A",…))` |
 
 `stage=none` is `tournament_round.is.null,tournament_round.eq.""`.
 
-Every value in the filter except the key is a **stored** one — never the
-request's text: the request only picks a key, written as a round of the
-validated shape, and a key no stored group makes takes only its own round's
-group-less matches. Values are double-quoted for PostgREST (`\ "` escaped);
-a LIKE prefix is also LIKE-escaped (`\ % _`). A division prefix (`AD · `) is
-never a LIKE, since it starts both pools and the AD Cup; nor is a namespace
-whose stage depends on the round (`Final · `), nor one containing `*`, which
-PostgREST reads as `%` with no escape — those are matched exactly. The stage
+A namespace LIKE is restricted to the group stage, where every value under it
+is the same stage, so it holds for any stored round — including one outside
+`ROUND_SEQUENCE` (`playoff`), where a namespace whose event suffix is that round
+would otherwise be another stage. Every value in the filter except the key is a
+**stored** one — never the request's text: the request only picks a key,
+written as a round of the validated shape; a key no stored group makes is its
+round alone. Values are double-quoted for PostgREST (`\ "` escaped); a LIKE
+prefix is also LIKE-escaped (`\ % _`); a namespace containing `*`, which
+PostgREST reads as `%` with no escape, is matched exactly instead. The stage
 `or=` is its own parameter, ANDed with a conference's or a team's. A stage is
 validated for shape, not membership, so a round the feed grows can be picked;
 a real round key of `none` would be shadowed, and none exists.
@@ -825,21 +861,22 @@ and ages — is built from the matches once per tournament and cached 60s; the
 query is not part of the key, so typing creates no cache keys. Client:
 `MissingTableClient.search_tournament_teams`.
 
-`groups` (SB-1875) are the groups and brackets inside each stage, on every
-round, built in Python from the same side rows as `stages`
+`groups` (SB-1875) are the groups, pools and brackets inside each stage, on
+every round, built in Python from the same side rows as `stages`
 (`build_stage_group_options`) — no migration: the `tournament_filter_facets`
 function still counts group-stage groups only, and its groups stand only when
-the side rows could not be read. One option per stored group that names a
-group or bracket inside its stage; a group that is the whole stage ("Pro Player
-Pathway", "GA Cup Qualifier" on the placement final) is not an option.
-`{key, division, label, stage, round, matches}`: `key` is the stored value and
-is what `group=` takes; `label` the short name inside the stage ("Group A",
-"Bracket A", "A"); `division` the `split_group` division (the HD / AD side);
-`stage` its stage; `round` the one round its matches are on, or `null` when
-they span several. The page shows the key (`HD · A`), which keeps the two
-divisions' "Group A" apart, except inside a competition's own stage, where it
-shows the label. Ordered by round, then division, then label naturally, so
-Group 2 comes before Group 10. Counts are of every day, like the function's.
+the side rows could not be read. When the facets are unavailable
+(`facets_available` false), `groups` stays `null` with the counts. One option
+per (stage, stored group) whose group names a group, pool or bracket inside
+its stage; a group that is the whole stage ("Pro Player Pathway", "GA Cup
+Qualifier" on the placement final, a legacy `HD · Group Play`) is not an
+option. `{key, division, label, stage, round, matches}`: `key` is the stored
+value and is what `group=` takes; `label` the name inside the stage ("Group A",
+"Bracket A", "A", a side's "HD · Bracket A"); `division` the `split_group`
+division (the HD / AD side); `stage` its stage; `round` the one round its
+matches are on, or `null` when they span several. Ordered by round, then
+division, then label naturally, so Group 2 comes before Group 10. Counts are of
+every day, like the function's.
 
 Three states, and they are not interchangeable:
 
@@ -1139,7 +1176,7 @@ showing them.
 | `backend/tests/integration/test_tournament_matches_paging.py` | 1,030 real matches: exact totals, pages that neither overlap nor skip, `HD · A` vs `AD · A`, the test partition. Facet tests skip until the migration is applied locally |
 | `backend/tests/integration/test_tournament_conference_day.py` | Day and conference filters (SB-1753, SB-1865): either-team membership per age group, empty conference and Flex are zero, an unplaced team counted and still listed, day counts agree with day lists |
 | `backend/tests/unit/test_tournament_league_stage_team.py` | League, team and stage filters and the team search (SB-1870): parsing, league membership and page order, league/stage facets incl. unknown-not-zero, team index and literal wildcards, DAO query chain incl. the stage `or=` built once per request, endpoints |
-| `backend/tests/unit/test_tournament_fest_stages.py` | Stages from the group's competition on every round (SB-1873, SB-1875), with the exact match-scraper strings: derivation, slugs and the round-name rule, chip order, every facet stage's filter selecting exactly its count, LIKE vs exact clauses and escaping, the Group control's groups and brackets |
+| `backend/tests/unit/test_tournament_fest_stages.py` | Stages from the group's competition on every round (SB-1873, SB-1875), with the exact match-scraper strings: derivation (group-stage pools of any shape, the pinned SB-1749 legacy side labels), slugs and the round-name rule, chip order, every facet stage's filter selecting exactly its count incl. a round outside `ROUND_SEQUENCE`, the filter's length bounded for a ~2,200-row Fest scope, escaping, the Group control's groups and brackets one per (stage, group) |
 | `backend/tests/integration/test_tournament_league_stage_team.py` | The same against a real database: either-team league, an unplaced team only without a league, league/conference mismatch is zero, a team across days, `stage` incl. `none`, a competition stage merging legacy and re-sent Showcase rows (SB-1873) and a competition across rounds plus a bracket picked with its round (SB-1875), per-match `stage_key`, stages and `unstaged_count` agree with their lists, team search by team and club name, short query, wildcards |
 
 The default fixture is a **signed-out viewer looking at a scheduled fixture with

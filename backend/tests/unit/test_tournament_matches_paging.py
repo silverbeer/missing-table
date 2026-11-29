@@ -433,6 +433,21 @@ class TestGetTournamentFilters:
         assert out["age_groups"][0]["matches"] == 1437
         assert [g["key"] for g in out["groups"]] == ["AD · A", "HD · A"]
 
+    def test_unavailable_facets_keep_the_groups_unknown(self, dao):
+        # No counts from the function: the groups stay None with them, even
+        # when the match rows were read.
+        self._rpc(dao, APIError({"code": "PGRST202", "message": "Could not find the function"}))
+        sides = [{"tournament_round": "group_stage", "tournament_group": "HD · A"}]
+        with (
+            patch.object(type(dao), "get_tournament_age_groups", return_value=[{"id": 5, "name": "U13"}]),
+            patch.object(type(dao), "_tournament_side_rows", return_value=sides),
+            patch.object(type(dao), "_conferences", return_value=[]),
+        ):
+            out = dao.get_tournament_filters(6, age_group_id=5)
+        assert out["facets_available"] is False
+        assert out["groups"] is None
+        assert out["stages"] == [{"key": "group_stage", "label": "Group Stage", "count": 1}]
+
     def test_groups_from_the_match_rows_cover_every_round(self, dao):
         # SB-1875: brackets on knockout rounds are groups too.
         self._rpc(dao, [{"facet": "group", "tournament_group": "HD · A", "matches": 6}])

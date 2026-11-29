@@ -46,6 +46,7 @@ import { getApiBaseUrl } from '../config/api';
 import { localDateKey } from '../utils/tournamentStatus';
 import {
   dateKeyInZone,
+  findGroupOption,
   isDateKey,
   offeredGroupsFor,
   pickDefaultDay,
@@ -99,6 +100,10 @@ export function useTournamentMatches() {
   const groups = ref(null);
   const selectedAgeGroupId = ref(null);
   const selectedGroup = ref(null);
+  // The stage of the Group option picked (SB-1875): one stored group can be
+  // an option of two stages, each with its own round. Null when the group
+  // came from a link or a reconcile, and the selected stage decides.
+  const selectedGroupStage = ref(null);
   // [{ date, count }] ascending; null = the API does not list days, so the
   // list is not narrowed to one.
   const days = ref(null);
@@ -259,16 +264,21 @@ export function useTournamentMatches() {
     if (isDateKey(data?.today)) serverToday.value = data.today;
   };
 
-  // The round a selected group is sent with: its option's (null: none), the
-  // group stage for an option that does not say, and none while the groups
-  // are not known (a link opened before the facets arrive).
+  // The round a selected group is sent with: its option's (null: none). An
+  // option that does not say (an older API), and a group whose options are
+  // not known yet (a link opened before the facets arrive), get the group
+  // stage's — and once they are known, a different round re-asks the page.
   const groupRound = key => {
-    const options = (groups.value || []).filter(g => g.key === key);
-    const option =
-      options.find(g => g.stage === selectedStage.value) ?? options[0];
-    if (!option) return null;
-    return 'round' in option ? option.round : GROUP_FILTER_ROUND;
+    const option = findGroupOption(
+      groups.value,
+      key,
+      selectedGroupStage.value ?? selectedStage.value
+    );
+    if (!option || !('round' in option)) return GROUP_FILTER_ROUND;
+    return option.round;
   };
+  const roundOfSelection = () =>
+    selectedGroup.value != null ? groupRound(selectedGroup.value) : null;
 
   // The groups the Group control offers: a chosen conference or league
   // narrows them to its side (SB-1753), a chosen stage to its own.
@@ -423,6 +433,7 @@ export function useTournamentMatches() {
     selectedDay.value = pickDefaultDay(days.value, today(), wanted.day);
     selectedConferenceId.value = wanted.conferenceId ?? null;
     selectedGroup.value = wanted.group ?? null;
+    selectedGroupStage.value = null;
     selectedLeague.value = wanted.league ?? null;
     selectedStage.value = wanted.stage ?? null;
     viewBeforeTeam = null;
@@ -436,6 +447,7 @@ export function useTournamentMatches() {
       if (age != null) selectedAgeGroupId.value = age;
     }
 
+    const roundAsked = roundOfSelection();
     const [scoped, page] = await Promise.all([
       fetchFilters(id, selectedAgeGroupId.value, selectedDay.value),
       fetchPage(id, 0),
@@ -443,7 +455,7 @@ export function useTournamentMatches() {
     if (seq !== loadSeq) return;
     applyFilters(scoped);
     const dayAsked = selectedDay.value;
-    const stale = reconcile();
+    const stale = reconcile() || roundOfSelection() !== roundAsked;
     isLarge.value = true;
     pageError.value = null;
     pageLoading.value = false;
@@ -554,8 +566,11 @@ export function useTournamentMatches() {
   // selection, the page is asked for again with what is left.
   const reloadBoth = async () => {
     const dayAsked = selectedDay.value;
+    const roundAsked = roundOfSelection();
     const [, applied] = await Promise.all([reloadPage(), reloadFilters()]);
-    if (applied && reconcile()) await settle(dayAsked);
+    if (applied && (reconcile() || roundOfSelection() !== roundAsked)) {
+      await settle(dayAsked);
+    }
   };
 
   const setAgeGroup = async ageGroupId => {
@@ -567,10 +582,19 @@ export function useTournamentMatches() {
     await reloadBoth();
   };
 
-  const setGroup = async groupKey => {
+  // `option`: the Group option picked, when known — its stage tells two
+  // options of one stored group apart (SB-1875).
+  const setGroup = async (groupKey, option = null) => {
     const next = groupKey || null;
-    if (!isLarge.value || next === selectedGroup.value) return;
+    const stage = next ? (option?.stage ?? null) : null;
+    if (
+      !isLarge.value ||
+      (next === selectedGroup.value && stage === selectedGroupStage.value)
+    ) {
+      return;
+    }
     selectedGroup.value = next;
+    selectedGroupStage.value = stage;
     await reloadPage();
   };
 
@@ -706,6 +730,7 @@ export function useTournamentMatches() {
     selectedDay.value = day || pickDefaultDay(days.value, today(), null);
     selectedConferenceId.value = conferenceId;
     selectedGroup.value = group;
+    selectedGroupStage.value = null;
     selectedLeague.value = league;
     selectedStage.value = stage;
     await reloadBoth();
@@ -768,6 +793,7 @@ export function useTournamentMatches() {
     selectedAgeGroupId.value = age;
     if (day) selectedDay.value = day;
     selectedConferenceId.value = conferenceId;
+    if (group !== selectedGroup.value) selectedGroupStage.value = null;
     selectedGroup.value = group;
     selectedLeague.value = league;
     selectedStage.value = stage;
@@ -846,6 +872,7 @@ export function useTournamentMatches() {
     groups,
     selectedAgeGroupId,
     selectedGroup,
+    selectedGroupStage,
     days,
     conferences,
     unplaced,

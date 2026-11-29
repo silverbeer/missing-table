@@ -372,3 +372,38 @@ describe('groups under competition stages (SB-1873)', () => {
     expect(groupDisplayLabel(bracket, null)).toBe('GA Cup Qualifier Bracket A');
   });
 });
+
+describe('sided groups off the group stage (SB-1875 review)', () => {
+  const ROUND = [
+    {
+      key: 'HD · Bracket A',
+      division: 'HD',
+      label: 'HD · Bracket A',
+      stage: 'round_of_16',
+    },
+    {
+      key: 'AD · Bracket A',
+      division: 'AD',
+      label: 'AD · Bracket A',
+      stage: 'round_of_16',
+    },
+    {
+      key: 'Showcase · Group 1',
+      division: 'Showcase',
+      label: 'Group 1',
+      stage: 'showcase',
+    },
+  ];
+
+  it("a league narrows a side's brackets to its side, keeps a competition's groups", () => {
+    expect(groupsForLeague(ROUND, 'Academy').map(g => g.key)).toEqual([
+      'AD · Bracket A',
+      'Showcase · Group 1',
+    ]);
+  });
+
+  it("a side's bracket keeps its side inside its stage", () => {
+    expect(groupDisplayLabel(ROUND[0], 'round_of_16')).toBe('HD · Bracket A');
+    expect(groupDisplayLabel(ROUND[1], 'round_of_16')).toBe('AD · Bracket A');
+  });
+});
