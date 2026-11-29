@@ -189,6 +189,30 @@
       </div>
     </component>
 
+    <!-- Where it is played, when the feed says (SB-1874). Absent renders
+         nothing: no placeholder, no "TBD". -->
+    <p
+      v-if="locationLabel"
+      class="mt-1.5 flex items-center gap-1 min-w-0 text-xs text-fg-muted"
+      :title="locationLabel"
+      data-testid="match-location"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        class="w-3.5 h-3.5 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+        <circle cx="12" cy="9.5" r="2.5" />
+      </svg>
+      <span class="truncate min-w-0">{{ locationLabel }}</span>
+    </p>
+
     <!-- Shootouts exist only because regulation ended level, so the inputs
          only exist then — and only in a bracket round, where a draw has to be
          broken. -->
@@ -409,6 +433,10 @@ const venueLabel = computed(() => {
   const m = props.match;
   return m.field_name || m.field || m.venue_name || m.venue || '';
 });
+
+// The pitch, as the feed sends it (matches.location, SB-1874). Whitespace
+// alone is no location.
+const locationLabel = computed(() => (props.match.location || '').trim());
 
 // A scoreline is shown only under a status that can have one: stored
 // placeholder zeros on an unplayed fixture are not a 0-0 (SB-886).

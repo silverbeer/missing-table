@@ -395,6 +395,48 @@ class TestCachedReadsCatchUp:
             assert match_count() == 1
 
 
+class TestLocation:
+    """The feed's pitch, through the real insert, update and view (SB-1874)."""
+
+    FIELD_20 = "Arizona Athletic Grounds - Field 20"
+
+    @pytest.fixture(autouse=True)
+    def _needs_the_column(self, fest):
+        try:
+            fest["admin"].table("matches_with_test").select("location").limit(1).execute()
+        except Exception:
+            pytest.skip("matches.location not migrated locally (20261129120000_match_location.sql)")
+
+    def test_it_is_stored_and_read_back_through_the_view(self, fest):
+        _ingest(_message(fest, location=f"  {self.FIELD_20} "))
+
+        assert _rows(fest)[0]["location"] == self.FIELD_20
+        api = TournamentDAO(process_match_data._connection)
+        with patch("dao.base_dao.get_redis_client", return_value=None):
+            detail = api.get_tournament_by_id(fest["tournament_id"], include_test=True)["matches"]
+            paged = api.get_tournament_matches(fest["tournament_id"], include_test=True)["matches"]
+        assert [m["location"] for m in detail] == [self.FIELD_20]
+        assert [m["location"] for m in paged] == [self.FIELD_20]
+
+    def test_a_rescrape_fills_it_in_and_a_blank_one_keeps_it(self, fest):
+        message = _message(fest)
+        _ingest(message)
+        assert _rows(fest)[0]["location"] is None
+
+        assert _ingest({**message, "location": self.FIELD_20})["status"] == "updated"
+        assert _rows(fest)[0]["location"] == self.FIELD_20
+
+        assert _ingest({**message, "location": ""})["status"] == "skipped"
+        assert _rows(fest)[0]["location"] == self.FIELD_20
+
+    def test_a_match_without_one_reads_as_none(self, fest):
+        _ingest(_message(fest))
+        api = TournamentDAO(process_match_data._connection)
+        with patch("dao.base_dao.get_redis_client", return_value=None):
+            match = api.get_tournament_by_id(fest["tournament_id"], include_test=True)["matches"][0]
+        assert match["location"] is None
+
+
 class TestUnknownTournament:
     def test_it_writes_one_failure_row_and_no_match(self, fest):
         admin = fest["admin"]

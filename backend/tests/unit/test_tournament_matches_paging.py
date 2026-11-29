@@ -160,6 +160,15 @@ class TestGetTournamentMatches:
         assert match["home_score"] is None
         assert match["away_score"] is None
 
+    def test_rows_carry_the_location_and_none_when_absent(self, dao):
+        # SB-1874: the Fest feed's pitch; most matches have none.
+        with_pitch = {**_scraped_match(1), "location": "Arizona Athletic Grounds - Field 20"}
+        without = {**_scraped_match(2), "location": None}
+        _wire(dao, [_response([with_pitch, without], count=2)])
+        first, second = dao.get_tournament_matches(6)["matches"]
+        assert first["location"] == "Arizona Athletic Grounds - Field 20"
+        assert second["location"] is None
+
     def test_no_matches_is_an_empty_page(self, dao):
         _wire(dao, [_response([], count=0)])
         assert dao.get_tournament_matches(6, limit=50, offset=0) == {

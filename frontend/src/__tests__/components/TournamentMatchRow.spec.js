@@ -568,3 +568,37 @@ describe('TournamentMatchRow — reachable by keyboard and screen reader (SB-186
     expect(wrapper.emitted('select')).toBeUndefined();
   });
 });
+
+describe('TournamentMatchRow — where it is played (SB-1874)', () => {
+  it('shows nothing for a match the feed gave no location', () => {
+    const wrapper = mountRow();
+    expect(wrapper.find('[data-testid="match-location"]').exists()).toBe(false);
+    expect(text(wrapper)).not.toContain('TBD');
+  });
+
+  it.each([null, '', '   '])('treats %j as no location', location => {
+    const wrapper = mountRow({ match: mkMatch({ location }) });
+    expect(wrapper.find('[data-testid="match-location"]').exists()).toBe(false);
+  });
+
+  it('shows the location, with the full text as a title for when it truncates', () => {
+    const location = 'Arizona Athletic Grounds - Field 20';
+    const wrapper = mountRow({ match: mkMatch({ location }) });
+    const line = wrapper.find('[data-testid="match-location"]');
+    expect(line.exists()).toBe(true);
+    expect(line.text()).toBe(location);
+    expect(line.attributes('title')).toBe(location);
+    expect(line.find('.truncate').exists()).toBe(true);
+  });
+
+  it('still shows the location while the score is being edited', async () => {
+    const wrapper = mountRow({
+      match: mkMatch({ location: 'Field 3' }),
+      canEdit: true,
+    });
+    await wrapper.find('[data-testid="edit-score-button"]').trigger('click');
+    expect(wrapper.find('[data-testid="match-location"]').text()).toBe(
+      'Field 3'
+    );
+  });
+});

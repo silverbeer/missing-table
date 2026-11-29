@@ -634,8 +634,10 @@ is resolved on that side or not at all — see
 name of a league MT has (`Homegrown`, `Academy`, `Flex`); anything else drops
 the match as an unknown league. `home_penalty_score` /
 `away_penalty_score`, `source`, `age_group`, `season` and the kickoff fields
-behave as they always have. The full contract is
-[`match-message-schema.json`](match-message-schema.json).
+behave as they always have. `location` — the Fest feed's venue and pitch,
+`Arizona Athletic Grounds - Field 20` — is stored on the match and shown on its
+card (SB-1874); a rescrape without one leaves the stored pitch alone. The full
+contract is [`match-message-schema.json`](match-message-schema.json).
 
 #### Which team a name means
 
@@ -1114,7 +1116,7 @@ async def update_scores():
 | `home_score` | integer | No | Home score (null for scheduled) |
 | `away_score` | integer | No | Away score (null for scheduled) |
 | `external_match_id` | string | No | External ID for deduplication |
-| `location` | string | No | Match location/venue |
+| `location` | string | No | Match location/venue — stored in `matches.location` (SB-1874), trimmed and capped at 200 characters. Written on create and whenever a rescrape sends a different one; a missing or blank value never clears a stored one |
 
 ### Match Status Values
 
