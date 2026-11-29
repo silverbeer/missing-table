@@ -12,18 +12,26 @@
  *
  * Backend endpoints (large mode):
  *   GET /api/tournaments/{id}/matches?age_group_id=&group=&round=&on_date=
- *        &conference_id=&limit=&offset=
+ *        &conference_id=&league=&stage=&team_id=&limit=&offset=
  *        → { matches, total, limit, offset }
  *   GET /api/tournaments/{id}/filters?age_group_id=&on_date=
  *        → { facets_available, age_groups: [{ id, name, matches, matches_on_date }],
  *            groups: [{ key, division, label, matches }] | null,
  *            days: [{ date, count }], conferences: [{ id, name, league,
- *            team_count }], unplaced: { count, total } | null, today }
+ *            team_count }], unplaced: { count, total } | null, today,
+ *            leagues: [{ league, match_count, team_count }],
+ *            stages: [{ key, label, count }], unstaged_count }
  *
  * Day and conference (SB-1865): a large tournament is read one day at a time
  * once the server lists its days, and can be narrowed to one conference. An
  * API without `days` / `conferences` leaves both off — the list is then the
  * whole age group, exactly as before.
+ *
+ * League, stage and team (SB-1870): a league (Homegrown / Academy) and a
+ * stage narrow the day's list like a conference does, and are offered only
+ * when the server lists them. A team, picked from the search, replaces the
+ * view with that team's whole schedule — every day, its age group — until it
+ * is cleared, which puts the view it replaced back.
  *
  * The filters are decoration on the list: when that request fails, or the
  * server cannot count (`matches: null`, `groups: null`), the list still loads
@@ -38,8 +46,8 @@ import { getApiBaseUrl } from '../config/api';
 import { localDateKey } from '../utils/tournamentStatus';
 import {
   dateKeyInZone,
-  groupsForConference,
   isDateKey,
+  offeredGroupsFor,
   pickDefaultDay,
   venueTimeZone,
 } from '../utils/tournamentDays';
@@ -112,6 +120,24 @@ export function useTournamentMatches() {
   );
   const selectedDay = ref(null);
   const selectedConferenceId = ref(null);
+  // [{ league, match_count, team_count }]; null = the API does not offer the
+  // league toggle.
+  const leagues = ref(null);
+  // [{ key, label, count }]; null = no stage control. `unstagedCount`: how
+  // many matches have no stage yet — null when not known, never shown as 0.
+  const stages = ref(null);
+  const unstagedCount = ref(null);
+  const selectedLeague = ref(null);
+  const selectedStage = ref(null);
+  // The team whose schedule is open (a row from /teams), or null. While set,
+  // the list is that team's and ignores the day and the other filters.
+  const selectedTeam = ref(null);
+  const teamMode = computed(() => selectedTeam.value != null);
+  // The view a team replaced, put back when the team is cleared; null when
+  // the page was opened on a team (there is nothing to go back to).
+  let viewBeforeTeam = null;
+  // Teams picked this visit, so back / forward to one still knows its name.
+  const knownTeams = new Map();
   // Exact number of matches the current filters select; null until known.
   const total = ref(null);
   const pageLoading = ref(false);
@@ -140,18 +166,29 @@ export function useTournamentMatches() {
       isLarge.value && total.value != null && loadedCount.value < total.value
   );
 
-  const fetchPage = (id, offset) => {
+  // `allAges`: a team whose ages are not known yet is asked for in every age
+  // first, so its own ages can be read off its matches.
+  const fetchPage = (id, offset, { allAges = false } = {}) => {
     const params = new URLSearchParams();
-    if (selectedAgeGroupId.value != null) {
+    if (selectedAgeGroupId.value != null && !allAges) {
       params.set('age_group_id', selectedAgeGroupId.value);
     }
-    if (selectedGroup.value != null) {
-      params.set('group', selectedGroup.value);
-      params.set('round', GROUP_FILTER_ROUND);
-    }
-    if (selectedDay.value) params.set('on_date', selectedDay.value);
-    if (selectedConferenceId.value != null) {
-      params.set('conference_id', selectedConferenceId.value);
+    if (selectedTeam.value) {
+      // A team's whole tournament: no day, no other narrowing.
+      params.set('team_id', selectedTeam.value.team_id);
+    } else {
+      if (selectedGroup.value != null) {
+        // A group is a group-stage pool; a stage other than the group stage
+        // clears it (setStage), so the two never contradict.
+        params.set('group', selectedGroup.value);
+        params.set('round', GROUP_FILTER_ROUND);
+      }
+      if (selectedDay.value) params.set('on_date', selectedDay.value);
+      if (selectedConferenceId.value != null) {
+        params.set('conference_id', selectedConferenceId.value);
+      }
+      if (selectedLeague.value) params.set('league', selectedLeague.value);
+      if (selectedStage.value) params.set('stage', selectedStage.value);
     }
     params.set('limit', TOURNAMENT_PAGE_SIZE);
     params.set('offset', offset);
@@ -206,16 +243,48 @@ export function useTournamentMatches() {
       data?.unplaced && typeof data.unplaced.count === 'number'
         ? data.unplaced
         : null;
+    leagues.value = Array.isArray(data?.leagues)
+      ? data.leagues.filter(l => typeof l?.league === 'string')
+      : null;
+    stages.value = Array.isArray(data?.stages)
+      ? data.stages.filter(st => typeof st?.key === 'string' && st.key)
+      : null;
+    unstagedCount.value =
+      typeof data?.unstaged_count === 'number' ? data.unstaged_count : null;
     if (isDateKey(data?.today)) serverToday.value = data.today;
   };
 
-  // The groups the Group control offers: a chosen conference narrows them
-  // to its side (SB-1753).
+  // The groups the Group control offers: a chosen conference or league
+  // narrows them to its side (SB-1753), a chosen stage to its own.
   const offeredGroups = () =>
-    groupsForConference(
-      groups.value,
-      (conferences.value || []).find(c => c.id === selectedConferenceId.value)
+    offeredGroupsFor({
+      groups: groups.value,
+      conference: (conferences.value || []).find(
+        c => c.id === selectedConferenceId.value
+      ),
+      league: selectedLeague.value,
+      stage: (stages.value || []).find(st => st.key === selectedStage.value),
+    });
+
+  // A conference in the other league than the one chosen is not offered.
+  const conferenceFitsLeague = () => {
+    if (selectedConferenceId.value == null || !selectedLeague.value) {
+      return true;
+    }
+    const c = (conferences.value || []).find(
+      x => x.id === selectedConferenceId.value
     );
+    return !c?.league || c.league === selectedLeague.value;
+  };
+
+  const dropUnofferedGroup = () => {
+    if (
+      selectedGroup.value != null &&
+      !(offeredGroups() || []).some(g => g.key === selectedGroup.value)
+    ) {
+      selectedGroup.value = null;
+    }
+  };
 
   // After the facets change, drop any selection they no longer offer: a day
   // this age does not play, a conference or group it does not have. Returns
@@ -228,10 +297,27 @@ export function useTournamentMatches() {
       changed = true;
     }
     if (
+      selectedLeague.value &&
+      !(leagues.value || []).some(l => l.league === selectedLeague.value)
+    ) {
+      selectedLeague.value = null;
+      changed = true;
+    }
+    if (
       selectedConferenceId.value != null &&
-      !(conferences.value || []).some(c => c.id === selectedConferenceId.value)
+      (!(conferences.value || []).some(
+        c => c.id === selectedConferenceId.value
+      ) ||
+        !conferenceFitsLeague())
     ) {
       selectedConferenceId.value = null;
+      changed = true;
+    }
+    if (
+      selectedStage.value &&
+      !(stages.value || []).some(st => st.key === selectedStage.value)
+    ) {
+      selectedStage.value = null;
       changed = true;
     }
     if (
@@ -254,8 +340,9 @@ export function useTournamentMatches() {
    * (name, dates, age groups), since the detail endpoint is never called.
    * Throws when the matches cannot be loaded.
    *
-   * `wanted`: { day, ageGroupId, conferenceId, group } from a link. Each is
-   * honoured when the tournament offers it, and quietly dropped when not.
+   * `wanted`: { day, ageGroupId, conferenceId, group, league, stage, teamId }
+   * from a link. Each is honoured when the tournament offers it, and quietly
+   * dropped when not.
    */
   const load = async (summary, wanted = {}) => {
     wantedId = summary.id;
@@ -286,8 +373,15 @@ export function useTournamentMatches() {
       days.value = null;
       conferences.value = null;
       unplaced.value = null;
+      leagues.value = null;
+      stages.value = null;
+      unstagedCount.value = null;
       selectedDay.value = null;
       selectedConferenceId.value = null;
+      selectedLeague.value = null;
+      selectedStage.value = null;
+      selectedTeam.value = null;
+      viewBeforeTeam = null;
       total.value = null;
       pageError.value = null;
       pageLoading.value = false;
@@ -313,6 +407,18 @@ export function useTournamentMatches() {
     selectedDay.value = pickDefaultDay(days.value, today(), wanted.day);
     selectedConferenceId.value = wanted.conferenceId ?? null;
     selectedGroup.value = wanted.group ?? null;
+    selectedLeague.value = wanted.league ?? null;
+    selectedStage.value = wanted.stage ?? null;
+    viewBeforeTeam = null;
+    selectedTeam.value = wanted.teamId != null ? teamStub(wanted.teamId) : null;
+    if (selectedTeam.value) {
+      const age = await resolveTeamAge(
+        id,
+        wanted.ageGroupId ?? selectedAgeGroupId.value
+      );
+      if (seq !== loadSeq) return;
+      if (age != null) selectedAgeGroupId.value = age;
+    }
 
     const [scoped, page] = await Promise.all([
       fetchFilters(id, selectedAgeGroupId.value, selectedDay.value),
@@ -327,7 +433,41 @@ export function useTournamentMatches() {
     pageLoading.value = false;
     total.value = page?.total ?? null;
     tournament.value = { ...summary, matches: page?.matches ?? [] };
-    if (stale) await settle(dayAsked);
+    nameTeamFromMatches();
+    // A team's list does not depend on the day or the filters reconciled.
+    if (stale && !selectedTeam.value) await settle(dayAsked);
+  };
+
+  // What is known of a team before its row is: its id, and a name once its
+  // matches say it.
+  const teamStub = teamId =>
+    knownTeams.get(teamId) ?? {
+      team_id: teamId,
+      name: null,
+      club_name: null,
+      logo_url: null,
+      age_groups: [],
+      league: null,
+    };
+
+  // A team opened from a link has no name until its matches arrive.
+  const nameTeamFromMatches = (matches = tournament.value?.matches) => {
+    const team = selectedTeam.value;
+    if (!team || team.name) return;
+    for (const m of matches ?? []) {
+      for (const side of ['home', 'away']) {
+        if (m[`${side}_team`]?.id === team.team_id) {
+          const club = m[`${side}_team_club`];
+          selectedTeam.value = {
+            ...team,
+            name: m[`${side}_team`].name ?? null,
+            club_name: club?.name ?? null,
+            logo_url: club?.logo_url ?? null,
+          };
+          return;
+        }
+      }
+    }
   };
 
   // First page for the current filters, replacing what is on screen.
@@ -345,6 +485,7 @@ export function useTournamentMatches() {
       if (seq !== pageSeq) return;
       total.value = page?.total ?? null;
       setMatches(page?.matches ?? []);
+      nameTeamFromMatches();
     } catch (err) {
       if (seq !== pageSeq) return;
       console.error('Error fetching tournament matches:', err);
@@ -430,13 +571,128 @@ export function useTournamentMatches() {
     if (!isLarge.value || next === selectedConferenceId.value) return;
     selectedConferenceId.value = next;
     // A group on the other side of the new conference goes with it.
-    if (
-      selectedGroup.value != null &&
-      !(offeredGroups() || []).some(g => g.key === selectedGroup.value)
-    ) {
-      selectedGroup.value = null;
-    }
+    dropUnofferedGroup();
     await reloadPage();
+  };
+
+  // Homegrown / Academy, or null for both. A conference or group of the other
+  // league goes with the change.
+  const setLeague = async league => {
+    const next = league || null;
+    if (!isLarge.value || next === selectedLeague.value) return;
+    selectedLeague.value = next;
+    if (!conferenceFitsLeague()) selectedConferenceId.value = null;
+    dropUnofferedGroup();
+    await reloadPage();
+  };
+
+  /**
+   * The age a team is shown at. A team whose ages are not known (a link, or
+   * a row without them) is first asked for in every age; the ages its matches
+   * are listed under are its ages. Resolves null when the answer is no longer
+   * wanted. Never the page's default age for a team that does not play it.
+   */
+  const resolveTeamAge = async (id, preferred) => {
+    const team = selectedTeam.value;
+    if (!team) return null;
+    if ((team.age_groups || []).length === 0) {
+      const page = await fetchPage(id, 0, { allAges: true });
+      if (selectedTeam.value?.team_id !== team.team_id) return null;
+      const ages = new Map();
+      for (const m of page?.matches ?? []) {
+        if (m.age_group?.id != null && !ages.has(m.age_group.id)) {
+          ages.set(m.age_group.id, {
+            id: m.age_group.id,
+            name: m.age_group.name,
+          });
+        }
+      }
+      selectedTeam.value = {
+        ...selectedTeam.value,
+        age_groups: [...ages.values()],
+      };
+      nameTeamFromMatches(page?.matches);
+      knownTeams.set(team.team_id, selectedTeam.value);
+    }
+    return ageForTeam(selectedTeam.value, preferred);
+  };
+
+  const setStage = async stageKey => {
+    const next = stageKey || null;
+    if (!isLarge.value || next === selectedStage.value) return;
+    selectedStage.value = next;
+    dropUnofferedGroup();
+    await reloadPage();
+  };
+
+  // The selection a team replaces, in `applyView`'s shape.
+  const currentView = () => ({
+    day: selectedDay.value,
+    ageGroupId: selectedAgeGroupId.value,
+    conferenceId: selectedConferenceId.value,
+    group: selectedGroup.value,
+    league: selectedLeague.value,
+    stage: selectedStage.value,
+  });
+
+  // The age a team is shown at: the one on screen when the team plays it,
+  // else the team's first.
+  const ageForTeam = (team, preferred = selectedAgeGroupId.value) => {
+    const ids = (team?.age_groups || []).map(ag => ag.id);
+    if (ids.length === 0 || ids.includes(preferred)) return preferred;
+    return ids[0];
+  };
+
+  /**
+   * Open one team's whole tournament schedule. `team` is a row from
+   * `GET /api/tournaments/{id}/teams`.
+   */
+  const selectTeam = async team => {
+    if (!isLarge.value || team?.team_id == null) return;
+    if (!selectedTeam.value) viewBeforeTeam = currentView();
+    knownTeams.set(team.team_id, team);
+    selectedTeam.value = team;
+    const age = await resolveTeamAge(
+      tournament.value?.id,
+      selectedAgeGroupId.value
+    );
+    if (selectedTeam.value?.team_id !== team.team_id) return;
+    if (age != null) selectedAgeGroupId.value = age;
+    await reloadPage();
+  };
+
+  /** Back to the view the team replaced, or the default view. */
+  const clearTeam = async () => {
+    if (!isLarge.value || !selectedTeam.value) return;
+    const back = viewBeforeTeam ?? {
+      day: null,
+      ageGroupId: selectedAgeGroupId.value,
+    };
+    viewBeforeTeam = null;
+    selectedTeam.value = null;
+    await restoreView(back);
+  };
+
+  // Put a whole selection in place and ask for its page and facets.
+  const restoreView = async ({
+    day = null,
+    ageGroupId = null,
+    conferenceId = null,
+    group = null,
+    league = null,
+    stage = null,
+  }) => {
+    const age = ageGroups.value.some(ag => ag.id === ageGroupId)
+      ? ageGroupId
+      : selectedAgeGroupId.value;
+    if (age !== selectedAgeGroupId.value) groups.value = null;
+    selectedAgeGroupId.value = age;
+    selectedDay.value = day || pickDefaultDay(days.value, today(), null);
+    selectedConferenceId.value = conferenceId;
+    selectedGroup.value = group;
+    selectedLeague.value = league;
+    selectedStage.value = stage;
+    await reloadBoth();
   };
 
   /**
@@ -448,8 +704,37 @@ export function useTournamentMatches() {
     ageGroupId = null,
     conferenceId = null,
     group = null,
+    league = null,
+    stage = null,
+    teamId = null,
   } = {}) => {
     if (!isLarge.value) return;
+    if (teamId != null) {
+      const same = selectedTeam.value?.team_id === teamId;
+      if (same && ageGroupId === selectedAgeGroupId.value) return;
+      if (!selectedTeam.value) viewBeforeTeam = currentView();
+      if (!same) selectedTeam.value = teamStub(teamId);
+      const age = ageGroups.value.some(ag => ag.id === ageGroupId)
+        ? ageGroupId
+        : await resolveTeamAge(tournament.value?.id, selectedAgeGroupId.value);
+      if (selectedTeam.value?.team_id !== teamId) return;
+      if (age != null) selectedAgeGroupId.value = age;
+      await reloadPage();
+      return;
+    }
+    if (selectedTeam.value) {
+      selectedTeam.value = null;
+      viewBeforeTeam = null;
+      await restoreView({
+        day,
+        ageGroupId,
+        conferenceId,
+        group,
+        league,
+        stage,
+      });
+      return;
+    }
     const age = ageGroups.value.some(ag => ag.id === ageGroupId)
       ? ageGroupId
       : selectedAgeGroupId.value;
@@ -458,7 +743,9 @@ export function useTournamentMatches() {
       !ageChanged &&
       (day ?? selectedDay.value) === selectedDay.value &&
       conferenceId === selectedConferenceId.value &&
-      group === selectedGroup.value
+      group === selectedGroup.value &&
+      league === selectedLeague.value &&
+      stage === selectedStage.value
     ) {
       return;
     }
@@ -466,6 +753,8 @@ export function useTournamentMatches() {
     if (day) selectedDay.value = day;
     selectedConferenceId.value = conferenceId;
     selectedGroup.value = group;
+    selectedLeague.value = league;
+    selectedStage.value = stage;
     if (ageChanged) groups.value = null;
     await reloadBoth();
   };
@@ -547,6 +836,13 @@ export function useTournamentMatches() {
     venueToday,
     selectedDay,
     selectedConferenceId,
+    leagues,
+    stages,
+    unstagedCount,
+    selectedLeague,
+    selectedStage,
+    selectedTeam,
+    teamMode,
     total,
     loadedCount,
     hasMore,
@@ -560,6 +856,10 @@ export function useTournamentMatches() {
     setGroup,
     setDay,
     setConference,
+    setLeague,
+    setStage,
+    selectTeam,
+    clearTeam,
     applyView,
     loadMore,
   };

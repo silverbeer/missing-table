@@ -31,6 +31,7 @@ ROUTES = [
     ("/api/tournaments/1/matches", {}),
     ("/api/tournaments/1/filters", {}),
     ("/api/tournaments/1/motd", {}),
+    ("/api/tournaments/1/teams", {"q": "ifa"}),
     ("/api/qop-rankings", {"division_id": 1, "age_group_id": 1}),
 ]
 
@@ -127,6 +128,7 @@ TOURNAMENT_ROUTES = [
     "/api/tournaments/1/matches",
     "/api/tournaments/1/filters",
     "/api/tournaments/1/motd",
+    "/api/tournaments/1/teams",
 ]
 
 
@@ -136,6 +138,7 @@ def _hidden_tournament(app_module, row):
     dao.get_tournament_by_id.return_value = {"id": 1, "name": "Cup", "age_groups": [], "matches": []}
     dao.get_tournament_matches.return_value = {"matches": [], "total": 0, "limit": 200, "offset": 0}
     dao.get_tournament_filters.return_value = {"facets_available": True, "age_groups": [], "groups": []}
+    dao.search_tournament_teams.return_value = []
     app_module.motd_dao.list_for_tournament.return_value = []
 
 
@@ -173,7 +176,7 @@ class TestHiddenTournament:
         assert r.json() == {"detail": "Tournament not found"}
 
     @pytest.mark.parametrize("tournament_id", [0, -1, 2_147_483_648, 99_999_999_999])
-    @pytest.mark.parametrize("suffix", ["", "/matches", "/filters", "/motd"])
+    @pytest.mark.parametrize("suffix", ["", "/matches", "/filters", "/motd", "/teams"])
     def test_an_id_outside_int4_is_404_without_a_query(self, app_module, suffix, tournament_id):
         _hidden_tournament(app_module, None)
         _sign_in(app_module, ADMIN)

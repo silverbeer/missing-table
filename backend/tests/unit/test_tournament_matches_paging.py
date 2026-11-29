@@ -538,6 +538,9 @@ class TestMatchesEndpoint:
             "include_test": False,
             "on_date": None,
             "conference_id": None,
+            "league": None,
+            "team_id": None,
+            "stage": None,
         }
 
     def test_filters_are_passed_to_the_dao(self, client):

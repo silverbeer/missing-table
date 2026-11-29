@@ -1,8 +1,9 @@
 <template>
-  <!-- Filters for a large tournament (SB-1749, SB-1865). On a phone they
-       fold into one "Filters" button plus the active choices as chips, and
-       open as a bottom sheet; from `sm` up they sit inline. The controls
-       themselves are the same elements either way. -->
+  <!-- Filters for a large tournament (SB-1749, SB-1865, SB-1870). On a
+       phone they fold into one "Filters" button plus the active choices as
+       chips, and open as a bottom sheet; from `sm` up they sit inline. The
+       controls themselves are the same elements either way. The league
+       toggle and the team search live beside this, not in it. -->
   <div class="min-w-0">
     <!-- Phone toolbar -->
     <div class="flex sm:hidden items-center gap-2 min-w-0">
@@ -145,7 +146,8 @@
         </div>
 
         <!-- Hidden when this age has no groups ([]) and when the groups are not
-             known (null). Neither case renders an empty control or a zero. -->
+             known (null). Neither case renders an empty control or a zero.
+             Narrowed to the chosen conference / league side and stage. -->
         <div v-if="hasGroups" class="sm:w-44">
           <label for="tournament-group" :class="labelClass">Group</label>
           <select
@@ -164,9 +166,58 @@
         </div>
       </div>
 
+      <!-- Stage (SB-1870): the stages the server lists, with counts. Matches
+           with no stage yet are only under All stages — said in a note,
+           never offered as a stage of their own. -->
+      <div
+        v-if="hasStages"
+        class="mt-3"
+        role="group"
+        aria-labelledby="tournament-stage-label"
+        data-testid="tournament-stage-filter"
+      >
+        <span id="tournament-stage-label" :class="labelClass">Stage</span>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="opt in stageOptions"
+            :key="opt.key ?? 'all'"
+            type="button"
+            :disabled="disabled"
+            :aria-pressed="opt.key === selectedStage ? 'true' : 'false'"
+            data-testid="stage-chip"
+            :data-stage="opt.key ?? ''"
+            :class="[
+              'inline-flex items-center gap-1.5 h-11 sm:h-9 px-3.5 rounded-full border text-sm font-medium transition-colors',
+              'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60',
+              opt.key === selectedStage
+                ? 'bg-brand-600 border-brand-600 text-white'
+                : 'bg-card border-line text-fg hover:border-brand-400',
+            ]"
+            @click="emit('update:stage', opt.key)"
+          >
+            <span>{{ opt.label }}</span>
+            <span
+              v-if="opt.count != null"
+              :class="[
+                'text-xs tabular-nums',
+                opt.key === selectedStage ? 'text-brand-100' : 'text-fg-muted',
+              ]"
+              >{{ opt.count }}</span
+            >
+          </button>
+        </div>
+        <p
+          v-if="unstagedCount > 0"
+          class="mt-1.5 text-xs text-fg-muted"
+          data-testid="tournament-unstaged-note"
+        >
+          {{ unstagedNote }}
+        </p>
+      </div>
+
       <!-- Teams the feed could not place in a conference only show under All
-           conferences. Said when it matters; never as "0", and not at all
-           when the count is unknown. -->
+           conferences (and so under no single league). Said when it matters;
+           never as "0", and not at all when the count is unknown. -->
       <p
         v-if="showUnplaced"
         class="mt-2 text-xs text-fg-muted"
@@ -174,7 +225,12 @@
       >
         {{ unplaced.count }} of {{ unplaced.total }}
         {{ unplaced.total === 1 ? 'team has' : 'teams have' }} no known
-        conference; they appear under All conferences.
+        conference;
+        {{
+          selectedConferenceId != null
+            ? 'they appear under All conferences.'
+            : 'they appear only under All.'
+        }}
       </p>
     </div>
   </div>
@@ -184,7 +240,7 @@
 import { computed, nextTick, ref } from 'vue';
 import {
   conferenceDisplayName,
-  groupsForConference,
+  offeredGroupsFor,
 } from '../utils/tournamentDays';
 
 const props = defineProps({
@@ -200,6 +256,14 @@ const props = defineProps({
   selectedConferenceId: { type: Number, default: null },
   // { count, total } teams with no known conference, or null (unknown).
   unplaced: { type: Object, default: null },
+  // 'Homegrown' | 'Academy' | null — chosen with the league toggle; narrows
+  // the conferences and groups offered here.
+  selectedLeague: { type: String, default: null },
+  // [{ key, label, count }]. null / [] hide the Stage control.
+  stages: { type: Array, default: null },
+  selectedStage: { type: String, default: null },
+  // Matches with no stage yet, or null (unknown — no note).
+  unstagedCount: { type: Number, default: null },
   // A day is open: age counts are that day's.
   dayMode: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
@@ -209,6 +273,7 @@ const emit = defineEmits([
   'update:ageGroup',
   'update:group',
   'update:conference',
+  'update:stage',
 ]);
 
 const labelClass =
@@ -221,9 +286,18 @@ const selectedConference = computed(
     (props.conferences || []).find(c => c.id === props.selectedConferenceId) ??
     null
 );
-// A conference narrows the groups to its own side (HD / AD) — SB-1753.
+const selectedStageRow = computed(
+  () => (props.stages || []).find(st => st.key === props.selectedStage) ?? null
+);
+// A conference (or league) narrows the groups to its own side (HD / AD) —
+// SB-1753 — and a stage to its own.
 const visibleGroups = computed(() =>
-  groupsForConference(props.groups, selectedConference.value)
+  offeredGroupsFor({
+    groups: props.groups,
+    conference: selectedConference.value,
+    league: props.selectedLeague,
+    stage: selectedStageRow.value,
+  })
 );
 const hasGroups = computed(
   () => Array.isArray(visibleGroups.value) && visibleGroups.value.length > 0
@@ -231,9 +305,12 @@ const hasGroups = computed(
 // A conference counted at no teams here is not offered — except the one a
 // link already selected, so the view does not silently change. An uncounted
 // one (`team_count` null: the lookup failed) is still offered, with no count.
+// A chosen league keeps only its own conferences.
 const visibleConferences = computed(() =>
   (props.conferences || []).filter(
-    c => c.team_count !== 0 || c.id === props.selectedConferenceId
+    c =>
+      (c.team_count !== 0 || c.id === props.selectedConferenceId) &&
+      (!props.selectedLeague || !c.league || c.league === props.selectedLeague)
   )
 );
 const hasConferences = computed(
@@ -272,9 +349,29 @@ const optionLabel = (name, matches) =>
 
 const ageCount = ag => (props.dayMode ? ag.matches_on_date : ag.matches);
 
+const hasStages = computed(
+  () => Array.isArray(props.stages) && props.stages.length > 0
+);
+const unstagedNote = computed(() => {
+  const n = props.unstagedCount;
+  const one = n === 1;
+  const where = props.selectedStage
+    ? `; ${one ? "it's" : "they're"} under All stages`
+    : '';
+  return `${n} ${one ? "match doesn't" : "matches don't"} have a stage yet${where}.`;
+});
+const stageOptions = computed(() => [
+  { key: null, label: 'All stages', count: null },
+  ...(props.stages || []).map(st => ({
+    key: st.key,
+    label: st.label || st.key,
+    count: typeof st.count === 'number' ? st.count : null,
+  })),
+]);
+
 const showUnplaced = computed(
   () =>
-    props.selectedConferenceId != null &&
+    (props.selectedConferenceId != null || !!props.selectedLeague) &&
     props.unplaced != null &&
     typeof props.unplaced.count === 'number' &&
     props.unplaced.count > 0
@@ -297,6 +394,14 @@ const clearableChips = computed(() => {
         clear: () => emit('update:conference', null),
       });
     }
+  }
+  if (selectedStageRow.value) {
+    out.push({
+      key: 'stage',
+      kind: 'stage',
+      text: selectedStageRow.value.label || selectedStageRow.value.key,
+      clear: () => emit('update:stage', null),
+    });
   }
   if (props.selectedGroup) {
     out.push({
