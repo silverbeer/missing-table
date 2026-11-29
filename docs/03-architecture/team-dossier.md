@@ -40,13 +40,14 @@ a rate across two conferences would compare them). Null when there are none.
 
 ## Key wins
 
-Played wins at the age, in any competition, over:
+**League and Flex** wins at the age (never a Friendly, Tournament or Showcase:
+SB-1887) over an opponent in the top third of its **own** table: position <=
+ceil(N/3), N >= 3. `kind` is always `top_third`.
 
-| kind | |
-|---|---|
-| `top_third` | an opponent in the top third of its **own** table: position <= ceil(N/3), N >= 3 |
-| `pro_academy_upset` | a pro academy (`clubs.pro_academy`), by a club that is not one |
-| `pro_academy` | a pro academy, by another pro academy |
+A pro academy is **not** a key win by itself (SB-1887): academies often field a
+younger squad in Flex, so a scoreline against one overstates the win. It counts
+when the academy is top third of its own table, like any opponent, and
+`opponent_pro_academy` says so.
 
 The opponent's table is, in order: the division the match counted in, if the
 opponent is registered there; else its registration in the match's competition
@@ -142,11 +143,13 @@ dossiers side by side for the preview's **Scouting** tab.
   call. A badge is a board where the team ranks at or above
   `min(10, ranked_count // 3)` — the top 10 and the top third, so never "8th of
   8" — with `of` the board's `ranked_count`. A 0 on a count board (points,
-  goals for, unbeaten, wins over pro academies) is no badge. At most 3, best rank
+  goals for, unbeaten) is no badge. Wins over pro academies is never a badge
+  (SB-1887, see Key wins); it stays on the stat boards. At most 3, best rank
   first. Fact id `t<team>:a<age>:board:<league_id>:<key>`. Text reads "2nd in U15
   Homegrown goals for per game, of 134 teams" (the board title keeps its case but
   the first letter). `badges_note` is the boards' coverage note — a stat board,
-  not a ranking. `badges` null means the boards could not be read; [] means the
+  not a ranking. The Scouting tab shows it only as a tooltip on a one-line
+  caption: nobody reads a paragraph there (SB-1887). `badges` null means the boards could not be read; [] means the
   team is on none, or its league has no boards (the boards refused it as
   invalid arguments).
 - **`shares_conference`** — whether the dossiers share a division id; null when

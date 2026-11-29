@@ -122,19 +122,34 @@ class TestKeyWins:
         r = dossier(1)
         assert [w.opponent.id for w in r.key_wins] == [6]  # 2nd of 6; Team 5 is 4th
 
-    def test_a_non_pro_beating_a_pro_academy_is_an_upset(self):
-        r = dossier(HG_ONLY)
-        (w,) = r.key_wins
-        assert (w.match_id, w.opponent.id, w.kind, w.score) == (610, PRO_A, "pro_academy_upset", "3-2")
-        assert w.opponent_pro_academy and not w.top_third
-        assert w.competition == "Tournament"
-        assert "not a pro academy" in next(f.text for f in r.facts if f.id == w.fact_id)
+    def test_a_friendly_or_tournament_win_is_never_key(self):
+        # Team 6 is top third of Northeast: the same win in League would count (SB-1887).
+        extra = [
+            off_table(1, 6, "2026-10-29", hs=4, as_=0, mtype="Friendly", mid=650),
+            off_table(1, 6, "2026-10-30", hs=4, as_=0, mtype="Tournament", mid=651),
+        ]
+        r = dossier(1, deps=dossier_deps([*dossier_matches(), *extra]))
+        assert [w.opponent.id for w in r.key_wins] == [6]  # the League win only
+        assert {650, 651}.isdisjoint(w.match_id for w in r.key_wins)
+        assert all(w.competition in ("League", "Flex") for w in r.key_wins)
 
-    def test_a_pro_academy_beating_another_is_not_an_upset(self):
-        r = dossier(PRO_B)
+    def test_a_win_over_a_pro_academy_is_not_key_by_itself(self):
+        # PRO_A is bottom of Empire: beating it in Flex is no headline (SB-1887).
+        flex = off_table(HG_ONLY, PRO_A, "2026-10-29", hs=5, as_=1, mtype="Flex", mid=660)
+        r = dossier(HG_ONLY, deps=dossier_deps([*dossier_matches(), flex]))
+        assert r.key_wins == []
+        assert not any(":win:" in f.id for f in r.facts)
+
+    def test_a_top_third_pro_academy_is_a_key_win_like_any_other(self):
+        # Team 5 plays in Empire too, so the table has three: PRO_B tops it.
+        extra = [
+            played(PRO_B, 5, "2026-10-20", EMPIRE, 1, 0),
+            off_table(HG_ONLY, PRO_B, "2026-10-29", hs=2, as_=1, mtype="Flex", mid=661),
+        ]
+        r = dossier(HG_ONLY, deps=dossier_deps([*dossier_matches(), *extra]))
         (w,) = r.key_wins
-        assert (w.opponent.id, w.kind) == (PRO_A, "pro_academy")
-        assert r.team.pro_academy
+        assert (w.match_id, w.kind, w.top_third, w.opponent_pro_academy) == (661, "top_third", True, True)
+        assert "pro academy" not in next(f.text for f in r.facts if f.id == w.fact_id)
 
     def test_an_opponent_with_no_table_is_not_a_top_third_win(self):
         d = dossier_deps([*dossier_matches(), off_table(1, OTHER_ONLY, "2026-10-30", hs=5, as_=0, mid=620)])
@@ -148,7 +163,7 @@ class TestKeyWins:
             played(HG_ONLY, 6, "2026-10-29", NORTHEAST, 3, 0, status="forfeit", mid=631),
         ]
         r = dossier(HG_ONLY, deps=dossier_deps([*dossier_matches(), *extra]))
-        assert [w.match_id for w in r.key_wins] == [610]
+        assert r.key_wins == []  # 631 beat top-third Team 6 in League, but by forfeit
         newest = r.form[0]
         assert (newest.match_id, newest.result, newest.forfeit) == (631, "W", True)
         assert not r.form[1].forfeit
@@ -159,17 +174,19 @@ class TestKeyWins:
 
     def test_opponent_tables_are_capped(self, monkeypatch):
         monkeypatch.setattr(dossier_module, "MAX_OPPONENT_TABLES", 0)
-        r = dossier(HG_ONLY)
+        flex = off_table(HG_ONLY, PRO_B, "2026-10-29", hs=2, as_=1, mtype="Flex", mid=661)
+        r = dossier(HG_ONLY, deps=dossier_deps([*dossier_matches(), flex]))
         assert r.coverage.opponent_tables_skipped == 1
-        # The pro academy needs no table: the win is still reported.
-        assert [w.kind for w in r.key_wins] == ["pro_academy_upset"]
-        assert r.key_wins[0].opponent_position is None
+        assert r.key_wins == []  # no table read, so no top-third claim
 
     def test_skipped_tables_are_counted_once_each(self, monkeypatch):
         monkeypatch.setattr(dossier_module, "MAX_OPPONENT_TABLES", 0)
-        rematch = off_table(HG_ONLY, PRO_A, "2026-10-30", hs=1, as_=0, mid=640)
-        r = dossier(HG_ONLY, deps=dossier_deps([*dossier_matches(), rematch]))
-        assert len(r.key_wins) == 2  # two wins over the same pro academy, one table
+        rematches = [
+            off_table(HG_ONLY, PRO_A, "2026-10-29", hs=1, as_=0, mtype="Flex", mid=640),
+            off_table(HG_ONLY, PRO_A, "2026-10-30", hs=1, as_=0, mtype="Flex", mid=641),
+        ]
+        r = dossier(HG_ONLY, deps=dossier_deps([*dossier_matches(), *rematches]))
+        assert r.key_wins == []
         assert r.coverage.opponent_tables_skipped == 1
 
 

@@ -312,9 +312,9 @@ def register_tools(server: MCPServer, deps: DepsProvider, ingest: IngestProvider
         """One team at one age group this season, measured inside its own tables: per
         competition (Homegrown conference, Flex conference and Pro Player Pathway kept
         separate) its position of N, W-D-L, goals, points per game and strength
-        percentile within that table; clean sheets; key wins (over teams in the top
-        third of their own table, and over pro academies: "pro_academy_upset" is a
-        non-pro club beating one), strongest first; last 5 League/Flex results, newest
+        percentile within that table; clean sheets; key wins (League or Flex wins over
+        teams in the top third of their own table; never a Friendly, and a pro
+        academy is no key win by itself), strongest first; last 5 League/Flex results, newest
         first; streaks. Give team_id and age_group_id (from search_teams), or
         for_match_id to use the team's age in that match: "context" then says whether
         it is playing up ("playing_up_inferred" when the match does not record it;

@@ -68,7 +68,10 @@ BADGE_RANK = 10
 MAX_BADGES = 3
 # Boards where 0 is nothing to show: "1st with 0 wins over pro academies" is no badge.
 # (Fewest goals against is not here: 0 is the best there.)
-ZERO_IS_NOTHING = frozenset({"pts", "ppg", "gf", "gf_pg", "unbeaten", "pro_wins"})
+ZERO_IS_NOTHING = frozenset({"pts", "ppg", "gf", "gf_pg", "unbeaten"})
+# Boards never shown as a badge (SB-1887): pro academies often field a younger squad
+# in Flex, so a win over one is no scouting headline. The board itself stays on /leaders.
+NOT_A_BADGE = frozenset({"pro_wins"})
 UNAVAILABLE = "The matchup is unavailable right now."
 
 Stakes = Literal["none", "group", "elimination"]
@@ -206,6 +209,8 @@ def badges_from(
     """Every board of one league where the team is in the top third and the top BADGE_RANK, in board order."""
     out: list[Badge] = []
     for board in boards:
+        if board.key in NOT_A_BADGE:
+            continue
         row = next((r for r in board.rows if r.team.id == team_id and r.rank is not None), None)
         if row is None or row.rank > badge_cutoff(board.ranked_count):
             continue

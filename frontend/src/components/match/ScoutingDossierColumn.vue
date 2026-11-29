@@ -129,12 +129,6 @@
           >
             <span class="font-mono font-semibold">{{ win.score }}</span>
             <span class="truncate">v {{ win.opponent.name }}</span>
-            <span
-              v-if="win.kind === 'pro_academy_upset'"
-              class="rounded px-1 text-[10px] bg-accent-100 text-accent-700 dark:bg-accent-900/50 dark:text-accent-300"
-              data-testid="scouting-upset"
-              >Pro academy upset</span
-            >
             <span v-if="win.opponent_position != null" class="text-fg-muted"
               >({{ ordinal(win.opponent_position) }} of
               {{ fmt(win.opponent_table_size) }} in
@@ -183,12 +177,14 @@
             {{ badgeText(badge) }}
           </li>
         </ul>
+        <!-- The full coverage note is a tooltip: nobody reads a paragraph here (SB-1887). -->
         <p
           v-if="side.badges_note"
-          class="mt-1 text-[11px] text-fg-muted"
+          class="mt-1 text-[11px] text-fg-muted cursor-help"
+          :title="side.badges_note"
           data-testid="scouting-badges-note"
         >
-          {{ side.badges_note }}
+          Stat boards across all conferences
         </p>
       </div>
       <p

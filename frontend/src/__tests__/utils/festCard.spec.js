@@ -183,8 +183,8 @@ describe('headline', () => {
 
   it('prefers form over a badge, and away form over a home badge', () => {
     const badge = {
-      board: 'pro_wins',
-      title: 'Wins over pro academies',
+      board: 'gf_pg',
+      title: 'Goals for per game',
       rank: 5,
     };
     const h = headline(

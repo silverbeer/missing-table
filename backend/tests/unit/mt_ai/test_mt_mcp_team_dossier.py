@@ -69,7 +69,7 @@ class TestApi:
         r = api.get(f"/api/teams/{HG_ONLY}/dossier", params={"age_group_id": U15})
         assert r.status_code == 200
         body = r.json()
-        assert body["key_wins"][0]["kind"] == "pro_academy_upset"
+        assert body["key_wins"] == []  # its only win over a pro academy was a Tournament match (SB-1887)
         assert "low_sample" in body["flags"]
 
     def test_a_team_with_no_results_is_200_with_nulls(self, api):
