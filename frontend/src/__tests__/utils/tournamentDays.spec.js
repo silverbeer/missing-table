@@ -10,6 +10,7 @@ import {
   dayChipParts,
   formatKickoff,
   groupByTimeSlot,
+  groupDisplayLabel,
   groupsForLeague,
   groupsForStage,
   leagueBadge,
@@ -230,5 +231,104 @@ describe('league and stage (SB-1870)', () => {
       league: 'Academy',
     });
     expect(out.map(g => g.key)).toEqual(['HD · A']);
+  });
+});
+
+describe('groups under competition stages (SB-1873)', () => {
+  const STAGED = [
+    {
+      key: 'GA Cup Qualifier · Group A',
+      division: 'GA Cup Qualifier',
+      label: 'Group A',
+      stage: 'ga_cup_qualifier',
+    },
+    { key: 'HD · A', division: 'HD', label: 'A', stage: 'group_stage' },
+    {
+      key: 'Showcase · Group 2',
+      division: 'Showcase',
+      label: 'Group 2',
+      stage: 'showcase',
+    },
+    {
+      key: 'Showcase · Group 10',
+      division: 'Showcase',
+      label: 'Group 10',
+      stage: 'showcase',
+    },
+  ];
+  const keys = out => out.map(g => g.key);
+
+  it('the showcase stage offers its own groups, in the order sent', () => {
+    expect(
+      keys(
+        offeredGroupsFor({
+          groups: STAGED,
+          stage: { key: 'showcase', label: 'Showcase' },
+        })
+      )
+    ).toEqual(['Showcase · Group 2', 'Showcase · Group 10']);
+  });
+
+  it('a competition stage offers its groups, the group stage only its own', () => {
+    expect(
+      keys(
+        offeredGroupsFor({
+          groups: STAGED,
+          stage: { key: 'ga_cup_qualifier', label: 'GA Cup Qualifier' },
+        })
+      )
+    ).toEqual(['GA Cup Qualifier · Group A']);
+    expect(
+      keys(
+        offeredGroupsFor({
+          groups: STAGED,
+          stage: { key: 'group_stage', label: 'Group Stage' },
+        })
+      )
+    ).toEqual(['HD · A']);
+  });
+
+  it('a knockout stage offers no groups', () => {
+    expect(
+      offeredGroupsFor({
+        groups: STAGED,
+        stage: { key: 'final', label: 'Final' },
+      })
+    ).toEqual([]);
+  });
+
+  it('no stage offers every group', () => {
+    expect(offeredGroupsFor({ groups: STAGED })).toBe(STAGED);
+  });
+
+  it('groups that do not say their stage are still group-stage pools only', () => {
+    const legacy = [{ key: 'HD · A', division: 'HD', label: 'A' }];
+    expect(
+      offeredGroupsFor({
+        groups: legacy,
+        stage: { key: 'showcase', label: 'Showcase' },
+      })
+    ).toEqual([]);
+    expect(
+      offeredGroupsFor({
+        groups: legacy,
+        stage: { key: 'group_stage', label: 'Group Stage' },
+      })
+    ).toEqual(legacy);
+  });
+
+  it('names a group without its competition only inside that competition’s stage', () => {
+    const [ga, hd, showcase] = STAGED;
+    expect(groupDisplayLabel(showcase, 'showcase')).toBe('Group 2');
+    expect(groupDisplayLabel(ga, 'ga_cup_qualifier')).toBe('Group A');
+    expect(groupDisplayLabel(showcase, null)).toBe('Showcase · Group 2');
+    expect(groupDisplayLabel(showcase, 'ga_cup_qualifier')).toBe(
+      'Showcase · Group 2'
+    );
+    // A division side is not the stage's name: it keeps its side.
+    expect(groupDisplayLabel(hd, 'group_stage')).toBe('HD · A');
+    expect(groupDisplayLabel({ key: 'Bracket A' }, 'showcase')).toBe(
+      'Bracket A'
+    );
   });
 });

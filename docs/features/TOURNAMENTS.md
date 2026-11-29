@@ -478,9 +478,39 @@ only under All, and the unplaced note says so.
 
 **Stage** is a chip row in the filter panel from the `stages` facet, plus "All
 stages". Matches with no stage are never a chip: `unstaged_count > 0` shows
-"N matches don't have a stage yet". Groups belong to the group stage: choosing
-any other stage clears the group and hides the Group control, and a group is
-always sent with `round=group_stage`, so stage and group never contradict.
+"N matches don't have a stage yet".
+
+**Stages come from the group's competition (SB-1873).** A group-stage match
+whose `tournament_group` is namespaced by a competition is in *that
+competition's* stage, not in "Group Stage": `Showcase · Group 17` is stage
+`showcase` ("Showcase"), `GA Cup Qualifier · Group A` is `ga_cup_qualifier`
+("GA Cup Qualifier"). The competition is the division half of `split_group`,
+the same split `compose_group` joins the scraper's competition and group with;
+the key is it casefolded, each run of other characters one `_`, held to
+`STAGE_KEY_PATTERN` (a name that cannot make a key, e.g. one starting with a
+digit, stays `group_stage`). A group-stage match with no group, a legacy
+un-namespaced group, or a division side (`HD · A`, `AD · A` —
+`_DIVISION_TOKENS`) is `group_stage`. Every other round is its round key.
+One pure function, `match_stage_key` in `tournament_filters.py`, decides this
+for both the `stages` facet and the `stage=` filter, so a count and its list
+cannot drift.
+
+So the Fest Showcase reads the same **before, during and after** the scraper
+re-sends it: the legacy `tournament_round=showcase` rows and the re-sent
+`group_stage` / `Showcase · Group N` rows are one `showcase` stage with one
+merged count, and `stage=showcase` selects both.
+
+**Groups belong to their stage.** Each group in `groups` carries the `stage`
+it is in (`showcase` for `Showcase · Group 17`, `group_stage` for `HD · A`).
+Choosing a stage offers only its groups — Showcase offers Group 1 … 75 in
+natural order, GA Cup Qualifier its own — and a stage with none (a knockout)
+clears the group and hides the Group control. Inside its own competition's
+stage a group is shown without the competition ("Group 17",
+`groupDisplayLabel`); with no stage chosen, or for a division side, the stored
+key is shown. Every group is a `group_stage` row, so it is always sent with
+`round=group_stage` beside `stage=`, and stage and group never contradict. An
+API whose groups carry no `stage` gets the old rule: groups only under
+`group_stage`.
 
 **Team search** debounces 250 ms, asks `/teams?q=` from 2 characters, and is
 an ARIA combobox (↑ ↓ Enter Esc). Picking a team opens *team mode*: `team_id`
@@ -508,7 +538,7 @@ order, so pages neither overlap nor skip.
 | `conference_id` | a conference's division id; only matches where **either** team is in it (SB-1753) |
 | `league` | `Homegrown` or `Academy`, any case; only matches where **either** team is in any of that league's conferences (SB-1870) |
 | `team_id` | only this team's matches, home or away, on every day unless `on_date` is given (SB-1870) |
-| `stage` | only this `tournament_round`; `none` for the matches with no round yet (SB-1870) |
+| `stage` | only this stage (SB-1870): a round key, or for group-stage matches the competition its group names (SB-1873, see [League, stage and team search](#league-stage-and-team-search-sb-1870)); `none` for the matches with no round yet |
 | `limit` | page size, default 200, capped at 500 |
 | `offset` | rows to skip, default 0 |
 
@@ -564,11 +594,28 @@ is cached for 60s per filter set (`tournaments:league_ids:…`, no limit or offs
 in the key), so "load more" slices it instead of re-reading the event, and the
 league's placed sides are worked out once per list.
 
-`team_id` and `stage` are plain column filters: `or(home_team_id.eq.N,
-away_team_id.eq.N)` (a second `or=` is ANDed with a conference's by PostgREST)
-and `tournament_round = key`, or `tournament_round IS NULL` for `none`. A stage
-is validated for shape, not membership, so a round the feed grows can be
-picked; a real round key of `none` would be shadowed, and none exists.
+`team_id` is a plain column filter: `or(home_team_id.eq.N,
+away_team_id.eq.N)` (a second `or=` is ANDed with a conference's by PostgREST).
+`stage` is built by `stage_query_filter` from the scope's stored groups (the
+cached side rows the `stages` facet counts, read for the same age group):
+
+| `stage=` | Filter |
+|----------|--------|
+| `none` | `tournament_round IS NULL` |
+| `showcase` (a key some competition makes) | `or(tournament_round.eq.showcase, and(tournament_round.eq.group_stage, or(tournament_group.like."Showcase · %")))` |
+| `group_stage` | `tournament_round = group_stage` and `or(tournament_group.is.null, and(tournament_group.not.like."<each competition> · %", …))` |
+| any other key | `tournament_round = key` |
+
+The `like` prefixes are the **stored** text of each competition's groups up to
+the separator — never the request's text: the request only picks a key, and a
+key no stored group makes is a plain round filter that matches nothing if no
+such round exists. A prefix is LIKE-escaped (`\ % _`) and double-quoted for
+PostgREST (`\ "`); PostgREST reads `*` in a LIKE pattern as `%` with no escape,
+so a competition whose name has one is matched by its stored groups exactly
+(`eq` / `neq`). The stage `or=` is its own parameter, ANDed with a conference's
+or a team's. A stage is validated for shape, not membership, so a round the
+feed grows can be picked; a real round key of `none` would be shadowed, and
+none exists.
 
 **`GET /api/tournaments/{id}/filters`** — what the matches can be filtered by.
 
@@ -628,13 +675,19 @@ The day and conference facets (SB-1753, SB-1865) are scoped to `age_group_id`
   `league=` filters by, so a count and its list agree; a Homegrown v Academy
   match counts in both. `team_count` is the sides placed in it. When any lookup
   they need failed, both leagues are listed with `null` counts.
-- **`stages`** (SB-1870) — one per distinct `tournament_round` present, in
-  tournament order (`ROUND_SEQUENCE`, which restates `VALID_ROUNDS`; an unknown
-  key last), label as tie-break. `tournament_round_order` is a position within
-  a round, so it does not order stages. `key` is what `stage=` takes, `count` its matches. `label` is the key
-  humanized (`round_of_16` → "Round of 16"), except a `group_stage` whose groups
-  all share one competition namespace (`GA Cup Qualifier · NEXT Pro`) is named
-  by it ("GA Cup Qualifier"); `HD` / `AD` are divisions, not competitions. A
+- **`stages`** (SB-1870, SB-1873) — one per distinct `match_stage_key`
+  present: the round, or for a group-stage match the competition its group
+  names. In tournament order (`ROUND_SEQUENCE`, which restates `VALID_ROUNDS`):
+  a key that is a round keeps its round's place — `showcase` stays after the
+  knockouts, where it was before the re-send, so the chips do not move — a
+  competition key that is no round (`ga_cup_qualifier`) sits at `group_stage`'s
+  place, before the knockouts, and any other unknown key is last; label is the
+  tie-break. `tournament_round_order` is a position within a round, so it does
+  not order stages. `key` is what `stage=` takes, `count` its matches.
+  `label` is the competition as stored ("GA Cup Qualifier"; names differing
+  only in case share a key and the first in natural order is shown), else the
+  key humanized (`round_of_16` → "Round of 16"); `HD` / `AD` are divisions,
+  not competitions. A
   match with no round is **never** a stage: it is counted in
   **`unstaged_count`** and reached with `stage=none`. `0` there is a real count
   of rows held. Both `null` when the match lookup failed.
@@ -689,8 +742,13 @@ query is not part of the key, so typing creates no cache keys. Client:
 `groups` are the distinct `tournament_group` values of **`group_stage`**
 matches, so a stage label on another round (`HD · Showcase`) is not a group.
 `key` is the stored value and is what `group=` takes; `division` and `label`
-are its two halves (see [Group format](#group-format)). The page shows the key
-(`HD · A`), which is what keeps the two divisions' "Group A" apart.
+are its two halves (see [Group format](#group-format)). `stage` (SB-1873) is
+the stage the group's matches are in — `match_stage_key` of the group stage —
+which is how the page offers each group under its own stage. The page shows
+the key (`HD · A`), which is what keeps the two divisions' "Group A" apart,
+except inside a competition's own stage, where "Showcase · Group 17" is
+"Group 17". Groups are ordered by division, then label naturally, so Group 2
+comes before Group 10.
 
 Three states, and they are not interchangeable:
 
@@ -949,8 +1007,8 @@ showing them.
 | `backend/tests/unit/test_tournament_matches_paging.py` | Paged DAO query, degraded facets, both endpoints' status codes |
 | `backend/tests/integration/test_tournament_matches_paging.py` | 1,030 real matches: exact totals, pages that neither overlap nor skip, `HD · A` vs `AD · A`, the test partition. Facet tests skip until the migration is applied locally |
 | `backend/tests/integration/test_tournament_conference_day.py` | Day and conference filters (SB-1753, SB-1865): either-team membership per age group, empty conference and Flex are zero, an unplaced team counted and still listed, day counts agree with day lists |
-| `backend/tests/unit/test_tournament_league_stage_team.py` | League, team and stage filters and the team search (SB-1870): parsing, league membership and page order, league/stage facets incl. unknown-not-zero, team index and literal wildcards, DAO query chain, endpoints |
-| `backend/tests/integration/test_tournament_league_stage_team.py` | The same against a real database: either-team league, an unplaced team only without a league, league/conference mismatch is zero, a team across days, `stage` incl. `none`, stages and `unstaged_count` agree with their lists, team search by team and club name, short query, wildcards |
+| `backend/tests/unit/test_tournament_league_stage_team.py` | League, team and stage filters and the team search (SB-1870): parsing, league membership and page order, league/stage facets incl. unknown-not-zero, stage key from a group's competition and the legacy + re-sent Showcase merging into one stage, stage filter construction and escaping (SB-1873), team index and literal wildcards, DAO query chain, endpoints |
+| `backend/tests/integration/test_tournament_league_stage_team.py` | The same against a real database: either-team league, an unplaced team only without a league, league/conference mismatch is zero, a team across days, `stage` incl. `none` and a competition stage merging legacy and re-sent Showcase rows (SB-1873), stages and `unstaged_count` agree with their lists, team search by team and club name, short query, wildcards |
 
 The default fixture is a **signed-out viewer looking at a scheduled fixture with
 no user data**, per CLAUDE.md. The "my club" cases are the special case, because

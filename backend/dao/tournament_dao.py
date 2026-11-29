@@ -27,6 +27,7 @@ from dao.tournament_filters import (
     match_sides,
     normalize_team_query,
     search_team_index,
+    stage_query_filter,
     team_league,
     unavailable_filters_payload,
 )
@@ -375,8 +376,9 @@ class TournamentDAO(BaseDAO):
         SB-1870: ``league`` keeps the matches where either team is placed in
         any of that league's conferences; with a ``conference_id`` of the other
         league it is an empty page. ``team_id`` keeps that team's matches, home
-        or away. ``stage`` keeps one ``tournament_round``, ``STAGE_NONE`` the
-        matches with none. Raises on a database error.
+        or away. ``stage`` keeps one stage (``match_stage_key``: a round, or
+        for a group-stage match the competition its group names, SB-1873),
+        ``STAGE_NONE`` the matches with no round. Raises on a database error.
         """
         if conference_id is not None:
             if not self._conference_team_ages_or_none(conference_id):
@@ -456,10 +458,19 @@ class TournamentDAO(BaseDAO):
         if team_id is not None:
             # A second or= is ANDed with the first by PostgREST.
             query = query.or_(f"home_team_id.eq.{team_id},away_team_id.eq.{team_id}")
-        if stage == STAGE_NONE:
-            query = query.is_("tournament_round", "null")
-        elif stage is not None:
-            query = query.eq("tournament_round", stage)
+        if stage is not None:
+            # The stage a match is in can come from its group (SB-1873), so the
+            # filter is worked out from the scope's stored groups — the same
+            # rows and the same rule the Stage facet counts with.
+            rows = [] if stage == STAGE_NONE else self._tournament_side_rows(tournament_id, age_group_id, include_test)
+            stage_filter = stage_query_filter(stage, rows)
+            if stage_filter.round_is_null:
+                query = query.is_("tournament_round", "null")
+            if stage_filter.round is not None:
+                query = query.eq("tournament_round", stage_filter.round)
+            if stage_filter.either is not None:
+                # ANDed with any conference or team or= above, as those are with each other.
+                query = query.or_(stage_filter.either)
         return query
 
     def _league_team_ages(

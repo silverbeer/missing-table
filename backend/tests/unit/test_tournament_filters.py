@@ -167,8 +167,8 @@ class TestGroupOptions:
     def test_namespaced_groups_split_and_stay_apart(self):
         out = build_group_options([_group("HD · A", 6), _group("AD · A", 5)])
         assert out == [
-            {"key": "AD · A", "division": "AD", "label": "A", "matches": 5},
-            {"key": "HD · A", "division": "HD", "label": "A", "matches": 6},
+            {"key": "AD · A", "division": "AD", "label": "A", "stage": "group_stage", "matches": 5},
+            {"key": "HD · A", "division": "HD", "label": "A", "stage": "group_stage", "matches": 6},
         ]
 
     def test_ordered_by_division_then_label_naturally(self):
@@ -178,7 +178,18 @@ class TestGroupOptions:
 
     def test_a_legacy_group_has_no_division(self):
         assert build_group_options([_group("Bracket A", 3)]) == [
-            {"key": "Bracket A", "division": None, "label": "Bracket A", "matches": 3}
+            {"key": "Bracket A", "division": None, "label": "Bracket A", "stage": "group_stage", "matches": 3}
+        ]
+
+    def test_a_competition_group_is_in_its_competition_stage(self):
+        # SB-1873: the Showcase groups are offered under the showcase stage,
+        # in natural order, and labelled without the competition.
+        keys = ["Showcase · Group 10", "Showcase · Group 2", "GA Cup Qualifier · Group A"]
+        out = build_group_options([_group(k, 4) for k in keys])
+        assert [(o["key"], o["stage"], o["label"]) for o in out] == [
+            ("GA Cup Qualifier · Group A", "ga_cup_qualifier", "Group A"),
+            ("Showcase · Group 2", "showcase", "Group 2"),
+            ("Showcase · Group 10", "showcase", "Group 10"),
         ]
 
     def test_key_is_the_stored_value_exactly(self):

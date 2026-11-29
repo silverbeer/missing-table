@@ -10,6 +10,7 @@ conference at all. A team in no conference is the normal case, not an error.
 
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -27,16 +28,20 @@ from dao.tournament_filters import (
     build_stage_options,
     build_team_index,
     clamp_team_search_limit,
+    competition_stage_key,
+    group_competition,
     humanize_round,
     league_conference_ids,
     league_match_ids,
     league_team_ages,
+    match_stage_key,
     normalize_team_query,
     parse_league,
     parse_stage,
     resolve_match_filters,
     search_team_index,
     stage_label,
+    stage_query_filter,
     team_league,
 )
 
@@ -232,18 +237,15 @@ class TestStages:
     def test_humanize(self, key, label):
         assert humanize_round(key) == label
 
-    def test_a_namespaced_group_stage_is_named_by_its_competition(self):
-        groups = {"GA Cup Qualifier · NEXT Pro", "GA Cup Qualifier · Pathway"}
-        assert stage_label("group_stage", groups) == "GA Cup Qualifier"
+    def test_a_stage_is_named_by_its_competition(self):
+        assert stage_label("ga_cup_qualifier", {"GA Cup Qualifier"}) == "GA Cup Qualifier"
 
-    def test_a_division_token_is_not_a_competition(self):
-        assert stage_label("group_stage", {"HD · A", "HD · B"}) == "Group Stage"
+    def test_competitions_differing_in_case_show_one_name(self):
+        assert stage_label("showcase", {"showcase", "Showcase"}) == "Showcase"
 
-    def test_mixed_competitions_fall_back_to_the_key(self):
-        assert stage_label("group_stage", {"HD · A", "GA Cup Qualifier · X"}) == "Group Stage"
-
-    def test_other_rounds_are_named_by_their_key(self):
-        assert stage_label("showcase", {"Fest - Showcase"}) == "Showcase"
+    def test_no_competition_is_the_key_humanized(self):
+        assert stage_label("group_stage", set()) == "Group Stage"
+        assert stage_label("showcase", set()) == "Showcase"
 
     def test_stages_are_in_tournament_order_not_by_label(self):
         rows = [
@@ -288,6 +290,174 @@ class TestStages:
         assert out["stages"] is None
         assert out["unstaged_count"] is None
         assert all(o["match_count"] is None for o in out["leagues"])
+
+
+class TestStageDerivation:
+    """SB-1873: a group-stage match is in the stage its group's competition names."""
+
+    @pytest.mark.parametrize(
+        ("round_key", "group", "expected"),
+        [
+            ("group_stage", "Showcase · Group 17", "showcase"),
+            ("group_stage", "GA Cup Qualifier · Group A", "ga_cup_qualifier"),
+            ("group_stage", "HD · A", "group_stage"),  # a division side, not a competition
+            ("group_stage", "ad · B", "group_stage"),
+            ("group_stage", "Bracket A", "group_stage"),  # legacy, no namespace
+            ("group_stage", None, "group_stage"),
+            ("group_stage", "  ", "group_stage"),
+            ("group_stage", "2026 Cup · Group A", "group_stage"),  # no key can start with a digit
+            ("group_stage", "!!! · Group A", "group_stage"),
+            ("showcase", "Fest - Showcase", "showcase"),  # legacy showcase round
+            ("final", "GA Cup Qualifier · Group A", "final"),  # other rounds keep the round
+            (None, "Showcase · Group 1", None),
+            ("", None, None),
+        ],
+    )
+    def test_stage_key(self, round_key, group, expected):
+        assert match_stage_key(round_key, group) == expected
+
+    def test_competition_is_the_split_group_division(self):
+        assert group_competition("  Showcase · Group 17 ") == "Showcase"
+        assert group_competition("HD · A") is None
+        assert group_competition("Group 17") is None
+
+    @pytest.mark.parametrize(
+        ("name", "expected"),
+        [
+            ("Showcase", "showcase"),
+            ("GA Cup Qualifier", "ga_cup_qualifier"),
+            ("U-17 Cup / Pro", "u_17_cup_pro"),
+            ("Fest Showcase", "fest_showcase"),
+            ("Ünïcode Cup", "n_code_cup"),
+            ("1st Cup", None),
+            ("---", None),
+        ],
+    )
+    def test_competition_slug(self, name, expected):
+        slug = competition_stage_key(name)
+        assert slug == expected
+        if slug is not None:
+            assert STAGE_KEY_PATTERN.match(slug) and len(slug) <= STAGE_KEY_MAX_LENGTH
+            assert parse_stage(slug) == (slug, True)
+
+    def test_a_long_competition_is_held_to_a_valid_key(self):
+        slug = competition_stage_key("Very " * 20 + "Long Cup")
+        assert len(slug) <= STAGE_KEY_MAX_LENGTH and STAGE_KEY_PATTERN.match(slug)
+
+
+# The Showcase mid re-send: legacy rows, new group-stage rows, and GA Cup beside them.
+RESEND_ROWS = [
+    _row(1, 1, 2, round_key="showcase", group="Fest - Showcase"),
+    _row(2, 1, 3, round_key="showcase", group="Fest - Showcase"),
+    _row(3, 2, 3, round_key="group_stage", group="Showcase · Group 17"),
+    _row(4, 2, 4, round_key="group_stage", group="Showcase · Group 2"),
+    _row(5, 3, 4, round_key="group_stage", group="GA Cup Qualifier · Group A"),
+    _row(6, 3, 4, round_key="group_stage", group="HD · A"),
+    _row(7, 1, 4, round_key="semifinal", group=None),
+    _row(8, 1, 4, round_key=None, group=None),
+]
+
+
+class TestStageFacetMerging:
+    def test_legacy_and_new_showcase_are_one_stage(self):
+        stages, unstaged = build_stage_options(RESEND_ROWS)
+        assert stages == [
+            {"key": "ga_cup_qualifier", "label": "GA Cup Qualifier", "count": 1},
+            {"key": "group_stage", "label": "Group Stage", "count": 1},
+            {"key": "semifinal", "label": "Semifinal", "count": 1},
+            {"key": "showcase", "label": "Showcase", "count": 4},
+        ]
+        assert unstaged == 1
+
+    def test_before_and_after_the_resend_the_key_is_the_same(self):
+        before, _ = build_stage_options(RESEND_ROWS[:2])
+        after, _ = build_stage_options(RESEND_ROWS[2:4])
+        assert [s["key"] for s in before] == [s["key"] for s in after] == ["showcase"]
+        assert before[0]["label"] == after[0]["label"] == "Showcase"
+
+    def test_a_competition_that_is_no_round_sits_with_the_group_stage(self):
+        rows = [
+            _row(1, 1, 2, round_key="final"),
+            _row(2, 1, 2, round_key="group_stage", group="Zeta Cup · Group A"),
+            _row(3, 1, 2, round_key="group_stage", group="HD · A"),
+            _row(4, 1, 2, round_key="zz_new_round"),
+        ]
+        stages, _ = build_stage_options(rows)
+        assert [s["key"] for s in stages] == ["group_stage", "zeta_cup", "final", "zz_new_round"]
+
+    def test_every_facet_stage_filters_to_its_count(self):
+        # The facet and the filter share one rule: evaluate the filter here.
+        stages, _ = build_stage_options(RESEND_ROWS)
+        for stage in stages:
+            f = stage_query_filter(stage["key"], RESEND_ROWS)
+            assert sum(_matches(f, r) for r in RESEND_ROWS) == stage["count"], stage["key"]
+
+
+def _matches(f, row):
+    """Evaluate a StageFilter on a row — the clause shapes stage_query_filter emits."""
+    rnd, grp = row["tournament_round"], row["tournament_group"]
+    if f.round_is_null:
+        return rnd is None
+    if f.round is not None and rnd != f.round:
+        return False
+    if f.either is None:
+        return True
+    prefixes = [p.replace("\\_", "_") for p in re.findall(r'like\."(.*?) %"', f.either)]
+    in_any = grp is not None and any(grp.startswith(p + " ") for p in prefixes)
+    if f.either.startswith("tournament_group.is.null"):
+        return grp is None or not in_any
+    stage = re.match(r"tournament_round\.eq\.(\w+),", f.either).group(1)
+    return rnd == stage or (rnd == "group_stage" and in_any)
+
+
+class TestStageQueryFilter:
+    def test_showcase_is_the_round_or_its_groups(self):
+        f = stage_query_filter("showcase", RESEND_ROWS)
+        assert (f.round, f.round_is_null) == (None, False)
+        assert f.either == (
+            'tournament_round.eq.showcase,and(tournament_round.eq.group_stage,or(tournament_group.like."Showcase · %"))'
+        )
+
+    def test_group_stage_excludes_every_competition(self):
+        f = stage_query_filter("group_stage", RESEND_ROWS)
+        assert f.round == "group_stage"
+        assert f.either == (
+            "tournament_group.is.null,and("
+            'tournament_group.not.like."GA Cup Qualifier · %",'
+            'tournament_group.not.like."Showcase · %")'
+        )
+
+    def test_without_competitions_a_stage_is_its_round(self):
+        assert stage_query_filter("showcase", ROWS) == stage_query_filter("showcase", [])
+        f = stage_query_filter("group_stage", [_row(1, 1, 2, round_key="group_stage", group="HD · A")])
+        assert (f.round, f.either) == ("group_stage", None)
+
+    def test_none_is_no_round(self):
+        f = stage_query_filter(STAGE_NONE, RESEND_ROWS)
+        assert (f.round, f.round_is_null, f.either) == (None, True, None)
+
+    def test_an_unknown_key_is_a_round_that_matches_nothing(self):
+        # Never user text in an or=: only the validated key, as a round.
+        f = stage_query_filter("nope", RESEND_ROWS)
+        assert (f.round, f.either) == ("nope", None)
+
+    def test_stored_names_are_escaped_for_like_and_postgrest(self):
+        rows = [_row(1, 1, 2, round_key="group_stage", group='A_b%"c\\d · Group 1')]
+        (key,) = {match_stage_key("group_stage", r["tournament_group"]) for r in rows}
+        f = stage_query_filter(key, rows)
+        assert 'tournament_group.like."A\\\\_b\\\\%\\"c\\\\\\\\d · %"' in f.either
+
+    def test_a_star_is_matched_exactly_not_as_a_wildcard(self):
+        # PostgREST reads * in a LIKE pattern as %.
+        rows = [_row(1, 1, 2, round_key="group_stage", group="Cup* · Group 1")]
+        f = stage_query_filter("cup", rows)
+        assert 'tournament_group.eq."Cup* · Group 1"' in f.either
+        assert "like" not in f.either
+
+    def test_the_prefix_is_the_stored_text(self):
+        # Leading whitespace is kept: LIKE compares the stored value.
+        rows = [_row(1, 1, 2, round_key="group_stage", group=" Showcase · Group 1")]
+        assert 'like." Showcase · %"' in stage_query_filter("showcase", rows).either
 
 
 # ---------------------------------------------------------------------------
@@ -499,13 +669,39 @@ class TestDaoTeamAndStage:
 
     def test_stage_is_the_round(self, dao):
         (q,) = _wire(dao, [{"id": 1, "home_team": {}, "away_team": {}}])
-        dao.get_tournament_matches(9, stage="showcase")
+        with patch.object(type(dao), "_tournament_side_rows", return_value=ROWS):
+            dao.get_tournament_matches(9, stage="showcase")
         assert ("tournament_round", "showcase") in q.filters
         assert q.is_args == []
+        assert q.or_args == []
+
+    def test_a_competition_stage_takes_its_group_stage_groups(self, dao):
+        rows = [*ROWS, _row(6, 1, 2, round_key="group_stage", group="Showcase · Group 17")]
+        (q,) = _wire(dao, [{"id": 1, "home_team": {}, "away_team": {}}])
+        with patch.object(type(dao), "_tournament_side_rows", return_value=rows) as sides:
+            dao.get_tournament_matches(9, age_group_id=U15, stage="showcase")
+        sides.assert_called_once_with(9, U15, False)
+        assert not any(col == "tournament_round" for col, _ in q.filters)
+        assert q.or_args == [
+            'tournament_round.eq.showcase,and(tournament_round.eq.group_stage,or(tournament_group.like."Showcase · %"))'
+        ]
+
+    def test_a_stage_or_is_its_own_param_beside_the_team_or(self, dao):
+        rows = [_row(6, 1, 2, round_key="group_stage", group="Showcase · Group 17")]
+        (q,) = _wire(dao, [{"id": 1, "home_team": {}, "away_team": {}}])
+        with patch.object(type(dao), "_tournament_side_rows", return_value=rows):
+            dao.get_tournament_matches(9, team_id=42, stage="group_stage")
+        # Two or= params: PostgREST ANDs them.
+        assert q.or_args == [
+            "home_team_id.eq.42,away_team_id.eq.42",
+            'tournament_group.is.null,tournament_group.not.like."Showcase · %"',
+        ]
+        assert ("tournament_round", "group_stage") in q.filters
 
     def test_stage_none_is_no_round(self, dao):
         (q,) = _wire(dao, [{"id": 1, "home_team": {}, "away_team": {}}])
-        dao.get_tournament_matches(9, stage=STAGE_NONE)
+        with patch.object(type(dao), "_tournament_side_rows", side_effect=AssertionError("not needed")):
+            dao.get_tournament_matches(9, stage=STAGE_NONE)
         assert q.is_args == [("tournament_round", "null")]
         assert not any(col == "tournament_round" for col, _ in q.filters)
 
