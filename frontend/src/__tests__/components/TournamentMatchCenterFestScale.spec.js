@@ -762,3 +762,43 @@ describe('Small tournament — unchanged', () => {
     expect(requests('/matches')).toHaveLength(0);
   });
 });
+
+describe('Fest scale — sections by stage, mid re-send (SB-1873)', () => {
+  const mountResend = rows =>
+    mountFest({
+      filters: () => ({
+        facets_available: true,
+        age_groups: [
+          AGE_FACETS[0],
+          { id: 7, name: 'U15', matches: 380, matches_on_date: 40 },
+        ],
+        groups: [],
+      }),
+      pages: { '7|': rows },
+    });
+
+  it('two legacy rows and one re-sent row are a single Showcase section', async () => {
+    const w = await mountResend([
+      ...many(2, 'showcase', 'Fest - Showcase', U15),
+      mkMatch('group_stage', 'Showcase · Group 17', U15),
+    ]);
+    expect(sectionTitles(w)).toEqual(['Showcase']);
+    expect(w.findAllComponents({ name: 'TournamentMatchRow' })).toHaveLength(3);
+  });
+
+  it('a GA Cup group is under its own heading, not Group Stage', async () => {
+    const w = await mountResend([
+      mkMatch('group_stage', 'GA Cup Qualifier · Group A', U15),
+      mkMatch('group_stage', 'HD · A', U15),
+      mkMatch('group_stage', 'Showcase · Group 2', U15, {
+        stage_key: 'showcase',
+        stage_label: 'Showcase',
+      }),
+    ]);
+    expect(sectionTitles(w)).toEqual([
+      'Group Stage',
+      'GA Cup Qualifier',
+      'Showcase',
+    ]);
+  });
+});

@@ -693,3 +693,37 @@ describe('an API without the new facets', () => {
     expect(w.find('[data-testid="team-search-input"]').exists()).toBe(true);
   });
 });
+
+describe('empty state names a Showcase group as the Group control does (SB-1873)', () => {
+  it('says "Group 17", not the stored key, inside the Showcase stage', async () => {
+    const w = await mountAt(
+      '/tournaments/9?day=2026-12-02&age=3&stage=showcase&group=Showcase%20%C2%B7%20Group%2017',
+      {
+        matchesFor: () => [],
+        filters: () => ({
+          facets_available: true,
+          age_groups: [
+            { id: 3, name: 'U15', matches: 400, matches_on_date: 40 },
+          ],
+          groups: [
+            {
+              key: 'Showcase · Group 17',
+              division: 'Showcase',
+              label: 'Group 17',
+              stage: 'showcase',
+              matches: 4,
+            },
+          ],
+          days: DAYS,
+          conferences: CONFERENCES,
+          unplaced: null,
+          leagues: LEAGUES,
+          stages: STAGES,
+        }),
+      }
+    );
+    expect(w.find('[data-testid="tournament-page-empty"]').text()).toBe(
+      'No U15 Showcase Group 17 matches on Wednesday, December 2.'
+    );
+  });
+});

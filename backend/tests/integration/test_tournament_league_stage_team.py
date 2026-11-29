@@ -258,6 +258,16 @@ def test_stage_filter(fest):
     # The stage or= is ANDed with the team or=.
     assert _ids(fest, stage="showcase", team_id=fest["teams"][2]) == _m(fest, 1, 2, 6)
     assert _ids(fest, stage="showcase", league="Homegrown") == _m(fest, 1)
+    # Every row says the stage its chip filters on (SB-1873).
+    page = fest["dao"].get_tournament_matches(fest["tid"], limit=200)
+    stages = {m["id"]: (m["stage_key"], m["stage_label"]) for m in page["matches"]}
+    assert stages[_m(fest, 6)[0]] == ("showcase", "Showcase")
+    assert stages[_m(fest, 5)[0]] == ("ga_cup_qualifier", "GA Cup Qualifier")
+    assert stages[_m(fest, 7)[0]] == ("group_stage", "Group Stage")
+    assert stages[_m(fest, 3)[0]] == (None, None)
+    # Past the last page the head count uses the same stage filter.
+    past = fest["dao"].get_tournament_matches(fest["tid"], stage="showcase", limit=1, offset=50)
+    assert (past["matches"], past["total"]) == ([], 3)
     assert _ids(fest, stage="none") == _m(fest, 3, 4)
     assert _ids(fest, stage="none", league="Academy") == _m(fest, 3)
     assert _ids(fest, stage="final") == []

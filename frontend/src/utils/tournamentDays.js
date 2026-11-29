@@ -355,13 +355,19 @@ export function groupsForConference(groups, conference) {
   return groupsForLeague(groups, conference?.league);
 }
 
-/** The same narrowing for a league on its own (the league toggle). */
+/**
+ * The same narrowing for a league on its own (the league toggle). Only the
+ * group stage's own groups have a side: a group that says it is in a
+ * competition's stage ("Showcase · Group 17", SB-1873) is played by both
+ * leagues' teams, so it is always kept.
+ */
 export function groupsForLeague(groups, league) {
   if (!Array.isArray(groups)) return groups;
   const side = LEAGUE_GROUP_DIVISION[league];
   if (!side) return groups;
-  if (!groups.some(g => g.division === side)) return groups;
-  return groups.filter(g => g.division === side);
+  const sided = g => g.stage == null || g.stage === GROUP_STAGE_KEY;
+  if (!groups.some(g => sided(g) && g.division === side)) return groups;
+  return groups.filter(g => !sided(g) || g.division === side);
 }
 
 /**

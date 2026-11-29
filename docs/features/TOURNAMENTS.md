@@ -323,8 +323,9 @@ tournament, large or small. The list's sections, in order:
 
 | Section | Matches | Title |
 |---------|---------|-------|
-| Group Stage | `group_stage` | "Group Stage" |
-| Showcase | `showcase` | the stage label |
+| Group Stage | `group_stage` rows whose stage is `group_stage` | "Group Stage" |
+| one per competition stage (SB-1873) | `group_stage` rows of that competition | the stage label, e.g. "GA Cup Qualifier" |
+| Showcase | `showcase`, and re-sent `Showcase · Group N` rows (SB-1873) | the stage label |
 | Knockout Rounds | `KNOCKOUT_ROUNDS` | "Knockout Rounds" |
 | Placement Finals | `placement_final` | "Placement Finals — " + the stage label |
 | Consolation | `consolation` | "Consolation — " + the stage label |
@@ -484,21 +485,53 @@ stages". Matches with no stage are never a chip: `unstaged_count > 0` shows
 whose `tournament_group` is namespaced by a competition is in *that
 competition's* stage, not in "Group Stage": `Showcase · Group 17` is stage
 `showcase` ("Showcase"), `GA Cup Qualifier · Group A` is `ga_cup_qualifier`
-("GA Cup Qualifier"). The competition is the division half of `split_group`,
-the same split `compose_group` joins the scraper's competition and group with;
-the key is it casefolded, each run of other characters one `_`, held to
-`STAGE_KEY_PATTERN` (a name that cannot make a key, e.g. one starting with a
-digit, stays `group_stage`). A group-stage match with no group, a legacy
-un-namespaced group, or a division side (`HD · A`, `AD · A` —
-`_DIVISION_TOKENS`) is `group_stage`. Every other round is its round key.
-One pure function, `match_stage_key` in `tournament_filters.py`, decides this
-for both the `stages` facet and the `stage=` filter, so a count and its list
-cannot drift.
+("GA Cup Qualifier"). The competition is the text before the first
+separator — the split `split_group` makes and `compose_group` joins the
+scraper's competition and group with — with only leading whitespace trimmed
+before the split, so a blank label (`Showcase · `) is still Showcase, exactly
+as the filter's `LIKE 'Showcase · %'` says. The key is the competition
+casefolded, each run of other characters one `_`, held to `STAGE_KEY_PATTERN`
+(a name that cannot make a key, e.g. one starting with a digit, stays
+`group_stage`). **Only the Showcase merges with a round of its name**
+(`_COMPETITION_MERGES`): a competition whose key would be any other round key,
+or `none`, gets `_groups` — "Final · Group A" is `final_groups`, never the
+knockout `final`, and "Group Stage · A" is `group_stage_groups`. A group-stage
+match with no group, a legacy un-namespaced group, or a division side (`HD · A`,
+`AD · A` — `_DIVISION_TOKENS`) is `group_stage`. Every other round is its
+round key **exactly as stored** (not trimmed), because `stage=` compares it
+with `eq`. One pure function, `match_stage_key` in `tournament_filters.py`,
+decides this for both the `stages` facet and the `stage=` filter, so a count
+and its list cannot drift. Every match the tournament endpoints return
+carries it as `stage_key` and `stage_label` (`match_stage`).
 
 So the Fest Showcase reads the same **before, during and after** the scraper
 re-sends it: the legacy `tournament_round=showcase` rows and the re-sent
 `group_stage` / `Showcase · Group N` rows are one `showcase` stage with one
 merged count, and `stage=showcase` selects both.
+
+Two consequences, accepted:
+
+- **During the re-send the filter can lag by up to 60 seconds.** The LIKE
+  prefixes come from the cached side rows (`TOURNAMENT_PAGE_CACHE_TTL`). A
+  competition whose first group arrives inside that window is not yet
+  excluded from `stage=group_stage` (and not yet in its own stage's filter)
+  until the cache turns over; a new group of a competition already seen is
+  covered at once, since the prefix matches it.
+- **An old `stage=group_stage` link for GA Cup now selects only un-namespaced
+  groups.** GA Cup Qualifier is its own stage, `ga_cup_qualifier`; the old
+  link still opens, with the GA Cup matches under that chip instead.
+
+**The list's headings use the same stage.** `TournamentMatchCenter` splits
+group-stage rows by `stage_key` (`groupStageSections` in
+`utils/tournamentStages.js`): "Group Stage" for groups that name no
+competition, then one section per competition stage titled by its label
+("GA Cup Qualifier"). The Showcase stage is drawn with the Showcase round
+(`buildShowcaseSections`): legacy rows alone keep one section per stage label,
+as before; once any Showcase match is a re-sent group-stage row, the whole
+stage is **one "Showcase" section** with group chips, so the list reads the
+same during and after the re-send. A row without `stage_key` (a page cached
+before the deploy) has it worked out by `matchStage`, which mirrors
+`match_stage_key` — change one and change the other.
 
 **Groups belong to their stage.** Each group in `groups` carries the `stage`
 it is in (`showcase` for `Showcase · Group 17`, `group_stage` for `HD · A`).
@@ -510,7 +543,11 @@ stage a group is shown without the competition ("Group 17",
 key is shown. Every group is a `group_stage` row, so it is always sent with
 `round=group_stage` beside `stage=`, and stage and group never contradict. An
 API whose groups carry no `stage` gets the old rule: groups only under
-`group_stage`.
+`group_stage`. A league or conference narrows only the group stage's own
+groups to its side (HD / AD); a competition's groups (`Showcase · Group 17`)
+are played by both leagues' teams and stay offered, so picking a league does
+not clear a selected Showcase group. The empty-list message names the group
+the same way as the control.
 
 **Team search** debounces 250 ms, asks `/teams?q=` from 2 characters, and is
 an ARIA combobox (↑ ↓ Enter Esc). Picking a team opens *team mode*: `team_id`
@@ -596,8 +633,12 @@ league's placed sides are worked out once per list.
 
 `team_id` is a plain column filter: `or(home_team_id.eq.N,
 away_team_id.eq.N)` (a second `or=` is ANDed with a conference's by PostgREST).
-`stage` is built by `stage_query_filter` from the scope's stored groups (the
-cached side rows the `stages` facet counts, read for the same age group):
+`stage` is built by `stage_query_filter` once per request and passed to every
+query of it (page, head count, league ids). It reads the scope's stored groups
+— the cached side rows the `stages` facet counts, for the same age group —
+only when the stage can come from one (`stage_needs_groups`: `group_stage`,
+`showcase`, or a key that is no round); any other round and `none` are plain
+column filters:
 
 | `stage=` | Filter |
 |----------|--------|

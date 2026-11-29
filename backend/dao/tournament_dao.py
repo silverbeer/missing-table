@@ -13,8 +13,8 @@ from postgrest.exceptions import APIError
 from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, dao_cache, invalidates_cache
 from dao.tournament_filters import (
     DEFAULT_LIMIT,
-    STAGE_NONE,
     TEAM_SEARCH_DEFAULT_LIMIT,
+    StageFilter,
     build_filters_payload,
     build_schedule_facets,
     build_team_index,
@@ -25,8 +25,10 @@ from dao.tournament_filters import (
     league_match_ids,
     league_team_ages,
     match_sides,
+    match_stage,
     normalize_team_query,
     search_team_index,
+    stage_needs_groups,
     stage_query_filter,
     team_league,
     unavailable_filters_payload,
@@ -294,7 +296,8 @@ class TournamentDAO(BaseDAO):
 
     @staticmethod
     def _flatten_clubs(matches: list[dict]) -> list[dict]:
-        """Lift each team's nested club to `home_team_club` / `away_team_club`.
+        """Lift each team's nested club to `home_team_club` / `away_team_club`,
+        and add `stage_key` / `stage_label` (``match_stage``).
 
         Matches the shape used by `/api/matches` and consumed by
         MatchDetailView / MatchesView, so the frontend club-logo code paths
@@ -305,6 +308,9 @@ class TournamentDAO(BaseDAO):
             away = m.get("away_team") or {}
             m["home_team_club"] = home.pop("club", None)
             m["away_team_club"] = away.pop("club", None)
+            # The stage the Stage chips call this match (SB-1873), so the page
+            # heads its sections by the same key.
+            m.update(match_stage(m))
         return matches
 
     # -------------------------------------------------------------------------
@@ -388,6 +394,14 @@ class TournamentDAO(BaseDAO):
                     return empty_page(limit, offset)
                 # The conference is one of the league's: its filter is the narrower.
                 league = None
+        # Worked out once per request, and only read from the stored groups
+        # when the stage can come from one (SB-1873).
+        stage_filter = None
+        if stage is not None:
+            rows = []
+            if stage_needs_groups(stage):
+                rows = self._tournament_side_rows(tournament_id, age_group_id, include_test)
+            stage_filter = stage_query_filter(stage, rows)
         filters = {
             "tournament_id": tournament_id,
             "age_group_id": age_group_id,
@@ -397,16 +411,18 @@ class TournamentDAO(BaseDAO):
             "on_date": on_date,
             "conference_id": conference_id,
             "team_id": team_id,
-            "stage": stage,
+            "stage_filter": stage_filter,
         }
         if league is not None:
-            return self._league_page(self._league_match_ids(league=league, **filters), limit, offset, tournament_id)
+            ids = self._league_match_ids(league=league, stage=stage, **filters)
+            return self._league_page(ids, limit, offset, tournament_id)
         # Only the pages the site itself asks for are cached: the default page
         # size at a multiple of it. Any other limit or offset is served
         # uncached, so sweeping them cannot fill the cache with keys.
-        canonical = limit == DEFAULT_LIMIT and offset % DEFAULT_LIMIT == 0
-        fetch = self._tournament_matches_page if canonical else self._fetch_tournament_matches_page
-        page = fetch(limit=limit, offset=offset, **filters)
+        if limit == DEFAULT_LIMIT and offset % DEFAULT_LIMIT == 0:
+            page = self._tournament_matches_page(limit=limit, offset=offset, stage=stage, **filters)
+        else:
+            page = self._fetch_tournament_matches_page(limit=limit, offset=offset, **filters)
         if page is not None:
             return page
         if offset == 0:
@@ -429,7 +445,7 @@ class TournamentDAO(BaseDAO):
         on_date: str | None = None,
         conference_id: int | None = None,
         team_id: int | None = None,
-        stage: str | None = None,
+        stage_filter: StageFilter | None = None,
     ):
         """Apply the paged endpoint's filters, all but ``league``, to a matches query.
 
@@ -458,12 +474,9 @@ class TournamentDAO(BaseDAO):
         if team_id is not None:
             # A second or= is ANDed with the first by PostgREST.
             query = query.or_(f"home_team_id.eq.{team_id},away_team_id.eq.{team_id}")
-        if stage is not None:
-            # The stage a match is in can come from its group (SB-1873), so the
-            # filter is worked out from the scope's stored groups — the same
-            # rows and the same rule the Stage facet counts with.
-            rows = [] if stage == STAGE_NONE else self._tournament_side_rows(tournament_id, age_group_id, include_test)
-            stage_filter = stage_query_filter(stage, rows)
+        if stage_filter is not None:
+            # Built by get_tournament_matches from the same rows and rule the
+            # Stage facet counts with (SB-1873).
             if stage_filter.round_is_null:
                 query = query.is_("tournament_round", "null")
             if stage_filter.round is not None:
@@ -509,9 +522,11 @@ class TournamentDAO(BaseDAO):
         conference_id: int | None,
         team_id: int | None,
         stage: str | None,
+        stage_filter: StageFilter | None = None,
     ) -> list[int]:
         """Ids of the matches the filters select with either side in ``league``, in page order.
 
+        ``stage`` is the cache key's; ``stage_filter`` is what the query uses.
         The league's placed sides are worked out once here. When none play in
         this scope the answer is ``[]`` without reading the matches.
         """
@@ -530,7 +545,7 @@ class TournamentDAO(BaseDAO):
             "on_date": on_date,
             "conference_id": conference_id,
             "team_id": team_id,
-            "stage": stage,
+            "stage_filter": stage_filter,
         }
         rows = self._read_all(
             lambda: self._filter_tournament_matches(
@@ -583,8 +598,12 @@ class TournamentDAO(BaseDAO):
         conference_id: int | None,
         team_id: int | None = None,
         stage: str | None = None,
+        stage_filter: StageFilter | None = None,
     ) -> dict | None:
-        """The cached page, for canonical requests only. None when it has no rows."""
+        """The cached page, for canonical requests only. None when it has no rows.
+
+        ``stage`` is the cache key's; ``stage_filter`` is what the query uses.
+        """
         return self._fetch_tournament_matches_page(
             tournament_id=tournament_id,
             age_group_id=age_group_id,
@@ -596,7 +615,7 @@ class TournamentDAO(BaseDAO):
             on_date=on_date,
             conference_id=conference_id,
             team_id=team_id,
-            stage=stage,
+            stage_filter=stage_filter,
         )
 
     def _fetch_tournament_matches_page(
@@ -611,7 +630,7 @@ class TournamentDAO(BaseDAO):
         on_date: str | None = None,
         conference_id: int | None = None,
         team_id: int | None = None,
-        stage: str | None = None,
+        stage_filter: StageFilter | None = None,
     ) -> dict | None:
         """One page from the database. None when there are no rows on it.
 
@@ -631,7 +650,7 @@ class TournamentDAO(BaseDAO):
                     on_date=on_date,
                     conference_id=conference_id,
                     team_id=team_id,
-                    stage=stage,
+                    stage_filter=stage_filter,
                 )
                 .order("match_date", desc=False)
                 .order("scheduled_kickoff", desc=False)

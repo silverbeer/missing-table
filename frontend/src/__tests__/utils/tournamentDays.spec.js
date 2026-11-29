@@ -317,6 +317,37 @@ describe('groups under competition stages (SB-1873)', () => {
     ).toEqual(legacy);
   });
 
+  it('a league narrows only the group stage’s sides, never a competition’s groups', () => {
+    const withSides = [
+      ...STAGED,
+      { key: 'AD · A', division: 'AD', label: 'A', stage: 'group_stage' },
+    ];
+    expect(keys(groupsForLeague(withSides, 'Homegrown'))).toEqual([
+      'GA Cup Qualifier · Group A',
+      'HD · A',
+      'Showcase · Group 2',
+      'Showcase · Group 10',
+    ]);
+    expect(
+      keys(
+        offeredGroupsFor({
+          groups: withSides,
+          league: 'Academy',
+          stage: { key: 'showcase', label: 'Showcase' },
+        })
+      )
+    ).toEqual(['Showcase · Group 2', 'Showcase · Group 10']);
+    expect(
+      keys(
+        offeredGroupsFor({
+          groups: withSides,
+          conference: { id: 1, league: 'Homegrown' },
+          stage: { key: 'group_stage', label: 'Group Stage' },
+        })
+      )
+    ).toEqual(['HD · A']);
+  });
+
   it('names a group without its competition only inside that competition’s stage', () => {
     const [ga, hd, showcase] = STAGED;
     expect(groupDisplayLabel(showcase, 'showcase')).toBe('Group 2');
