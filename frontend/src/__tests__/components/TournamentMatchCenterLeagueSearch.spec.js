@@ -342,23 +342,54 @@ describe('stage filter', () => {
     expect(lastMatchesQuery().stage).toBeUndefined();
   });
 
-  it('a group is always sent with the group-stage round', async () => {
-    await mountAt('/tournaments/9?day=2026-12-02&age=3&group=HD%20%C2%B7%20A', {
+  it("a group is sent with its option's round (SB-1875)", async () => {
+    const w = await mountAt('/tournaments/9?day=2026-12-02&age=3', {
       matchesFor: byQuery,
       filters: () => ({
         facets_available: true,
         age_groups: [{ id: 3, name: 'U15', matches: 400, matches_on_date: 40 }],
-        groups: [{ key: 'HD · A', division: 'HD', label: 'A', matches: 6 }],
+        groups: [
+          // An older API's option: no round, so the group stage's.
+          { key: 'HD · A', division: 'HD', label: 'A', matches: 6 },
+          {
+            key: 'AD · Cup Bracket A',
+            division: 'AD',
+            label: 'Bracket A',
+            stage: 'ad_cup',
+            round: 'round_of_16',
+            matches: 2,
+          },
+        ],
         days: DAYS,
         conferences: CONFERENCES,
         unplaced: null,
         leagues: LEAGUES,
         stages: [
           { key: 'group_stage', label: 'Group stage', count: 9 },
-          ...STAGES,
+          { key: 'ad_cup', label: 'AD Cup', count: 2 },
         ],
       }),
     });
+    await w
+      .find('[data-testid="stage-chip"][data-stage="ad_cup"]')
+      .trigger('click');
+    await flushPromises();
+    const select = w.find('[data-testid="tournament-group-select"]');
+    expect(select.findAll('option').map(o => o.text())).toEqual([
+      'All groups',
+      'Bracket A (2)',
+    ]);
+    await select.setValue('AD · Cup Bracket A');
+    await flushPromises();
+    expect(lastMatchesQuery()).toMatchObject({
+      stage: 'ad_cup',
+      group: 'AD · Cup Bracket A',
+      round: 'round_of_16',
+    });
+    await w.find('[data-testid="stage-chip"][data-stage=""]').trigger('click');
+    await flushPromises();
+    await w.find('[data-testid="tournament-group-select"]').setValue('HD · A');
+    await flushPromises();
     expect(lastMatchesQuery()).toMatchObject({
       group: 'HD · A',
       round: 'group_stage',

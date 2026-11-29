@@ -1001,3 +1001,76 @@ describe('large tournament — groups under a competition stage (SB-1873)', () =
     expect(calls('/matches').map(query).at(-1).group).toBeUndefined();
   });
 });
+
+describe('large tournament — a bracket is sent with its round (SB-1875)', () => {
+  const GROUPS = [
+    {
+      key: 'GA Cup Qualifier · Group A',
+      division: 'GA Cup Qualifier',
+      label: 'Group A',
+      stage: 'ga_cup_qualifier',
+      round: 'group_stage',
+      matches: 3,
+    },
+    {
+      key: 'GA Cup Qualifier Bracket A',
+      division: null,
+      label: 'Bracket A',
+      stage: 'ga_cup_qualifier',
+      round: null, // on the round of 16 and the quarterfinal
+      matches: 2,
+    },
+    {
+      key: 'AD · Cup Bracket A',
+      division: 'AD',
+      label: 'Bracket A',
+      stage: 'ad_cup',
+      round: 'round_of_16',
+      matches: 2,
+    },
+  ];
+
+  async function loaded() {
+    serve({
+      filters: { ...FILTERS_ALL, groups: GROUPS },
+      pages: { '5|': range(1, 10) },
+    });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE);
+    apiRequest.mockClear();
+    return tm;
+  }
+  const last = () => calls('/matches').map(query).at(-1);
+
+  it('a knockout bracket goes with its round', async () => {
+    const tm = await loaded();
+    await tm.setGroup('AD · Cup Bracket A');
+    expect(last()).toMatchObject({
+      group: 'AD · Cup Bracket A',
+      round: 'round_of_16',
+    });
+  });
+
+  it('a group-stage group goes with the group stage', async () => {
+    const tm = await loaded();
+    await tm.setGroup('GA Cup Qualifier · Group A');
+    expect(last().round).toBe('group_stage');
+  });
+
+  it('a bracket on several rounds goes with none', async () => {
+    const tm = await loaded();
+    await tm.setGroup('GA Cup Qualifier Bracket A');
+    expect(last().group).toBe('GA Cup Qualifier Bracket A');
+    expect(last().round).toBeUndefined();
+  });
+
+  it('a group from a link, before the groups are known, goes with none', async () => {
+    serve({ filters: { ...FILTERS_ALL, groups: GROUPS }, pages: {} });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE, { group: 'AD · Cup Bracket A' });
+    const first = calls('/matches').map(query)[0];
+    expect(first.group).toBe('AD · Cup Bracket A');
+    expect(first.round).toBeUndefined();
+    expect(tm.selectedGroup.value).toBe('AD · Cup Bracket A');
+  });
+});

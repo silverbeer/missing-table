@@ -426,10 +426,30 @@ class TestGetTournamentFilters:
                 {"facet": "group", "tournament_group": "AD · A", "matches": 6},
             ],
         )
-        out = dao.get_tournament_filters(6, age_group_id=5)
+        # Without the match rows (that lookup failed) the function's groups stand.
+        with patch.object(type(dao), "_tournament_side_rows", side_effect=RuntimeError("timeout")):
+            out = dao.get_tournament_filters(6, age_group_id=5)
         assert out["facets_available"] is True
         assert out["age_groups"][0]["matches"] == 1437
         assert [g["key"] for g in out["groups"]] == ["AD · A", "HD · A"]
+
+    def test_groups_from_the_match_rows_cover_every_round(self, dao):
+        # SB-1875: brackets on knockout rounds are groups too.
+        self._rpc(dao, [{"facet": "group", "tournament_group": "HD · A", "matches": 6}])
+        sides = [
+            {"tournament_round": "group_stage", "tournament_group": "HD · A"},
+            {"tournament_round": "round_of_16", "tournament_group": "AD · Cup Bracket A"},
+            {"tournament_round": "round_of_16", "tournament_group": "AD · Cup Bracket A"},
+        ]
+        with (
+            patch.object(type(dao), "_tournament_side_rows", return_value=sides),
+            patch.object(type(dao), "_conferences", return_value=[]),
+        ):
+            out = dao.get_tournament_filters(6, age_group_id=5)
+        assert [(g["key"], g["stage"], g["round"], g["matches"]) for g in out["groups"]] == [
+            ("HD · A", "group_stage", "group_stage", 1),
+            ("AD · Cup Bracket A", "ad_cup", "round_of_16", 2),
+        ]
 
     def test_showcase_only_age_group_has_no_groups(self, dao):
         self._rpc(dao, [{"facet": "age_group", "age_group_id": 7, "age_group_name": "U15", "matches": 380}])

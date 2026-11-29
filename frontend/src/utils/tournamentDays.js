@@ -424,8 +424,8 @@ export const GROUP_STAGE_KEY = 'group_stage';
 /**
  * How a group is named in the Group control. Inside its own competition's
  * stage the competition is already said by the stage, so "Showcase · Group 17"
- * is "Group 17"; anywhere else, and for a division side ("HD · A"), it is the
- * stored key.
+ * is "Group 17" and "GA Cup Qualifier Bracket A" is "Bracket A" (SB-1875);
+ * anywhere else, and for a division side ("HD · A"), it is the stored key.
  */
 export function groupDisplayLabel(group, stageKey = null) {
   if (!group) return '';
@@ -433,7 +433,6 @@ export function groupDisplayLabel(group, stageKey = null) {
     stageKey &&
     group.stage === stageKey &&
     stageKey !== GROUP_STAGE_KEY &&
-    group.division &&
     group.label
   ) {
     return group.label;

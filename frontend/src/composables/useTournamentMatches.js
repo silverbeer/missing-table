@@ -16,7 +16,7 @@
  *        → { matches, total, limit, offset }
  *   GET /api/tournaments/{id}/filters?age_group_id=&on_date=
  *        → { facets_available, age_groups: [{ id, name, matches, matches_on_date }],
- *            groups: [{ key, division, label, stage, matches }] | null,
+ *            groups: [{ key, division, label, stage, round, matches }] | null,
  *            days: [{ date, count }], conferences: [{ id, name, league,
  *            team_count }], unplaced: { count, total } | null, today,
  *            leagues: [{ league, match_count, team_count }],
@@ -60,12 +60,11 @@ export const LARGE_TOURNAMENT_MATCH_THRESHOLD = 300;
 // only pages of that size, at a multiple of it, are cached by the server.
 export const TOURNAMENT_PAGE_SIZE = 200;
 
-// A group is a group-stage pool, and the Group control's counts are counts of
-// group-stage matches. The API treats `group` and `round` as independent, so
-// a Group filter is sent with this round to make the list what was counted.
-// A group whose competition is its stage ("Showcase · Group 17" under
-// `showcase`, SB-1873) is still a group-stage row, so the round and the
-// stage agree: the server selects the stage by round or by competition.
+// The API treats `group` and `round` as independent, so a Group filter is
+// sent with the round its option counted. Since SB-1875 each option says its
+// `round` (a bracket's is a knockout round; null when its matches span
+// several, and then no round is sent). An option without `round` — an older
+// API, which listed group-stage groups only — is sent with this one.
 export const GROUP_FILTER_ROUND = 'group_stage';
 
 /** True when the tournament's exact `match_count` puts it past the switch. */
@@ -181,11 +180,13 @@ export function useTournamentMatches() {
       params.set('team_id', selectedTeam.value.team_id);
     } else {
       if (selectedGroup.value != null) {
-        // A group is a group-stage pool, offered only under its own stage;
-        // a stage it is not in clears it (setStage), so the two never
-        // contradict.
+        // A group is offered only under its own stage; a stage it is not in
+        // clears it (setStage), so the two never contradict. It goes with
+        // its round (SB-1875: a bracket's is a knockout round), so the list
+        // is what the option counted.
         params.set('group', selectedGroup.value);
-        params.set('round', GROUP_FILTER_ROUND);
+        const round = groupRound(selectedGroup.value);
+        if (round) params.set('round', round);
       }
       if (selectedDay.value) params.set('on_date', selectedDay.value);
       if (selectedConferenceId.value != null) {
@@ -256,6 +257,17 @@ export function useTournamentMatches() {
     unstagedCount.value =
       typeof data?.unstaged_count === 'number' ? data.unstaged_count : null;
     if (isDateKey(data?.today)) serverToday.value = data.today;
+  };
+
+  // The round a selected group is sent with: its option's (null: none), the
+  // group stage for an option that does not say, and none while the groups
+  // are not known (a link opened before the facets arrive).
+  const groupRound = key => {
+    const options = (groups.value || []).filter(g => g.key === key);
+    const option =
+      options.find(g => g.stage === selectedStage.value) ?? options[0];
+    if (!option) return null;
+    return 'round' in option ? option.round : GROUP_FILTER_ROUND;
   };
 
   // The groups the Group control offers: a chosen conference or league

@@ -359,6 +359,7 @@ def test_groups_are_namespaced_by_division(facets):
         "division": "HD",
         "label": "A",
         "stage": "group_stage",
+        "round": "group_stage",
         "matches": HD_A,
     }
     assert groups["AD · A"] == {
@@ -366,6 +367,7 @@ def test_groups_are_namespaced_by_division(facets):
         "division": "AD",
         "label": "A",
         "stage": "group_stage",
+        "round": "group_stage",
         "matches": AD_A,
     }
     assert groups["HD · B"]["matches"] == FILLER

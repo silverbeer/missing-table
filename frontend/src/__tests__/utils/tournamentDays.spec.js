@@ -361,5 +361,14 @@ describe('groups under competition stages (SB-1873)', () => {
     expect(groupDisplayLabel({ key: 'Bracket A' }, 'showcase')).toBe(
       'Bracket A'
     );
+    // SB-1875: a bracket with no namespace is still named by its short label.
+    const bracket = {
+      key: 'GA Cup Qualifier Bracket A',
+      division: null,
+      label: 'Bracket A',
+      stage: 'ga_cup_qualifier',
+    };
+    expect(groupDisplayLabel(bracket, 'ga_cup_qualifier')).toBe('Bracket A');
+    expect(groupDisplayLabel(bracket, null)).toBe('GA Cup Qualifier Bracket A');
   });
 });

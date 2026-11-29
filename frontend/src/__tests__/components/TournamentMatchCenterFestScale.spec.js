@@ -139,7 +139,13 @@ async function mountFest({
 }
 
 const sectionTitles = w =>
-  w.findAll('[data-testid="tournament-section"]').map(s => s.find('h3').text());
+  w.findAll('[data-testid="tournament-section-title"]').map(s => s.text());
+// The phone headings (SB-1875): the short title where there is one.
+const shortTitles = w =>
+  w.findAll('[data-testid="tournament-section"] h3').map(h => {
+    const spans = h.findAll('span');
+    return spans[spans.length - 1].text();
+  });
 const buttonTexts = w => w.findAll('button').map(b => b.text());
 const groupSelect = w => w.find('[data-testid="tournament-group-select"]');
 const ageSelect = w => w.find('[data-testid="tournament-age-group-select"]');
@@ -195,8 +201,9 @@ describe('Fest scale — a showcase-only age group (U15)', () => {
     expect(sectionTitles(w)).toEqual([
       'AD · Showcase',
       'HD · Showcase',
-      'Knockout Rounds',
-      'Consolation — GA Cup Qualifier',
+      // SB-1875: GA Cup Qualifier is a stage, its sections by round.
+      'GA Cup Qualifier — Quarterfinal',
+      'GA Cup Qualifier — Consolation',
     ]);
     // Nothing falls into the catch-all bucket.
     expect(sectionTitles(w)).not.toContain('Matches');
@@ -244,10 +251,11 @@ describe('Fest scale — a groups-plus-finals age group (U13)', () => {
 
   it('renders group stage, placement finals and consolation sections', async () => {
     const w = await mountGroups();
+    // SB-1875: "HD · Group Play" names a stage, in sections by round.
     expect(sectionTitles(w)).toEqual([
       'Group Stage',
-      'Placement Finals — HD · Group Play',
-      'Consolation — HD · Group Play',
+      'HD Group Play — Consolation',
+      'HD Group Play — Placement Final',
     ]);
   });
 
@@ -612,10 +620,7 @@ describe('Fest scale — the filters request degrades on its own', () => {
     const w = await mountFest({ pages, filters: () => new Error('boom') });
 
     expect(w.findAllComponents({ name: 'TournamentMatchRow' })).toHaveLength(6);
-    expect(sectionTitles(w)).toEqual([
-      'Group Stage',
-      'Placement Finals — HD · Group Play',
-    ]);
+    expect(sectionTitles(w)).toEqual(['Group Stage', 'HD Group Play']);
     // Age Group still works, built from the tournament's own age groups…
     expect(
       ageSelect(w)
@@ -738,7 +743,11 @@ describe('Small tournament — unchanged', () => {
       filters: () => new Error('must not be called'),
     });
 
-    expect(sectionTitles(w)).toEqual(['Group Stage', 'Knockout Rounds']);
+    // SB-1875: "Championship" on the semifinal is a stage of its own.
+    expect(sectionTitles(w)).toEqual([
+      'Group Stage',
+      'Championship — Semifinal',
+    ]);
     expect(buttonTexts(w)).toEqual(
       expect.arrayContaining(['List', 'Bracket', 'Standings'])
     );
@@ -763,8 +772,8 @@ describe('Small tournament — unchanged', () => {
   });
 });
 
-describe('Fest scale — sections by stage, mid re-send (SB-1873)', () => {
-  const mountResend = rows =>
+describe('Fest scale — sections by stage (SB-1873, SB-1875)', () => {
+  const mountRows = rows =>
     mountFest({
       filters: () => ({
         facets_available: true,
@@ -777,28 +786,69 @@ describe('Fest scale — sections by stage, mid re-send (SB-1873)', () => {
       pages: { '7|': rows },
     });
 
-  it('two legacy rows and one re-sent row are a single Showcase section', async () => {
-    const w = await mountResend([
+  it('legacy and re-sent Showcase rows are one stage, in sections by round', async () => {
+    const w = await mountRows([
       ...many(2, 'showcase', 'Fest - Showcase', U15),
       mkMatch('group_stage', 'Showcase · Group 17', U15),
     ]);
-    expect(sectionTitles(w)).toEqual(['Showcase']);
+    expect(sectionTitles(w)).toEqual(['Showcase — Group Stage', 'Showcase']);
     expect(w.findAllComponents({ name: 'TournamentMatchRow' })).toHaveLength(3);
   });
 
   it('a GA Cup group is under its own heading, not Group Stage', async () => {
-    const w = await mountResend([
+    const w = await mountRows([
       mkMatch('group_stage', 'GA Cup Qualifier · Group A', U15),
       mkMatch('group_stage', 'HD · A', U15),
       mkMatch('group_stage', 'Showcase · Group 2', U15, {
         stage_key: 'showcase',
         stage_label: 'Showcase',
+        stage_group: 'Group 2',
+        stage_competition: true,
       }),
     ]);
     expect(sectionTitles(w)).toEqual([
-      'Group Stage',
       'GA Cup Qualifier',
       'Showcase',
+      'Group Stage',
     ]);
+  });
+
+  it('every Fest stage the scraper sends, by stage, round and bracket', async () => {
+    const w = await mountRows([
+      mkMatch('round_of_16', 'GA Cup Qualifier Bracket B', U15),
+      mkMatch('round_of_16', 'GA Cup Qualifier Bracket A', U15),
+      mkMatch('group_stage', 'GA Cup Qualifier · Group A', U15),
+      mkMatch('placement_final', 'GA Cup Qualifier', U15),
+      mkMatch('group_stage', 'Showcase · Group 10', U15),
+      mkMatch('group_stage', 'Showcase · Group 2', U15),
+      mkMatch('round_of_16', 'AD · Cup Bracket A', U15),
+      mkMatch('showcase', 'AD · Cup Showcase', U15),
+      mkMatch('showcase', 'GA Cup Showcase Bracket A', U15),
+      mkMatch('showcase', 'Best of East/West', U15),
+      mkMatch('showcase', 'Showcase H2H', U15),
+      mkMatch('consolation', 'Showcase Consolation', U15),
+      mkMatch('showcase', 'Pro Player Pathway', U15),
+      mkMatch(null, null, U15),
+    ]);
+    expect(sectionTitles(w)).toEqual([
+      'GA Cup Qualifier — Group Stage',
+      'GA Cup Qualifier — Round of 16 · Bracket A',
+      'GA Cup Qualifier — Round of 16 · Bracket B',
+      'GA Cup Qualifier — Placement Final',
+      // One round, not a knockout: the stage alone.
+      'Showcase',
+      // A knockout round is always said.
+      'AD Cup — Round of 16 · Bracket A',
+      'AD Cup Showcase',
+      'Best of East/West',
+      'GA Cup Showcase · Bracket A',
+      'Pro Player Pathway',
+      'Showcase H2H',
+      'Showcase Consolation',
+      'Matches',
+    ]);
+    // Phones get the short round label.
+    expect(shortTitles(w)).toContain('GA Cup Qualifier — R16 · Bracket A');
+    expect(shortTitles(w)).toContain('AD Cup — R16 · Bracket A');
   });
 });

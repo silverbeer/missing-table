@@ -428,8 +428,8 @@ class TournamentDAO(BaseDAO):
                     return empty_page(limit, offset)
                 # The conference is one of the league's: its filter is the narrower.
                 league = None
-        # Worked out once per request, and only read from the stored groups
-        # when the stage can come from one (SB-1873).
+        # Worked out once per request from the scope's stored groups, which
+        # every stage but "none" needs (SB-1873, SB-1875).
         stage_filter = None
         if stage is not None:
             rows = []
@@ -510,14 +510,9 @@ class TournamentDAO(BaseDAO):
             query = query.or_(f"home_team_id.eq.{team_id},away_team_id.eq.{team_id}")
         if stage_filter is not None:
             # Built by get_tournament_matches from the same rows and rule the
-            # Stage facet counts with (SB-1873).
-            if stage_filter.round_is_null:
-                query = query.is_("tournament_round", "null")
-            if stage_filter.round is not None:
-                query = query.eq("tournament_round", stage_filter.round)
-            if stage_filter.either is not None:
-                # ANDed with any conference or team or= above, as those are with each other.
-                query = query.or_(stage_filter.either)
+            # Stage facet counts with (SB-1873, SB-1875); ANDed with any
+            # conference or team or= above, as those are with each other.
+            query = query.or_(stage_filter.either)
         return query
 
     def _league_team_ages(

@@ -159,7 +159,11 @@
             @change="onGroupChange"
           >
             <option value="">All groups</option>
-            <option v-for="g in visibleGroups" :key="g.key" :value="g.key">
+            <option
+              v-for="g in visibleGroups"
+              :key="`${g.stage ?? ''}|${g.key}`"
+              :value="g.key"
+            >
               {{ optionLabel(groupDisplayLabel(g, selectedStage), g.matches) }}
             </option>
           </select>

@@ -21,6 +21,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from dao.tournament_groups import GROUP_SEPARATOR, GROUP_WHITESPACE, split_group
@@ -262,40 +263,23 @@ def build_age_group_options(rows: list[dict], *, on_date: str | None = None) -> 
 
 
 def build_group_options(rows: list[dict]) -> list[dict]:
-    """Group facet rows -> ``[{key, division, label, stage, matches}]``.
+    """Group facet rows -> the Group control's options, as ``build_stage_group_options``.
 
-    ``key`` is the stored ``tournament_group`` and is what the matches endpoint
-    filters on; division and label are its two halves for display. ``stage``
-    is the stage the group's matches are in (SB-1873): the facet counts
-    group-stage matches only, so it is ``match_stage_key`` of the group stage
-    — ``showcase`` for ``"Showcase · Group 17"``, ``group_stage`` for
-    ``"HD · A"``. Ordered by division, then label, so ``AD · A`` and
-    ``HD · A`` sit in their own runs and ``Group 2`` comes before ``Group 10``.
+    The facet SQL function counts group-stage groups only, so these are the
+    group stage's; ``get_tournament_filters`` replaces them with every
+    round's groups (``build_schedule_facets``) whenever the match rows were
+    read, and these stand only when they were not.
     """
-    options = []
-    for row in rows:
-        key = row.get("tournament_group")
-        if row.get("facet") != FACET_GROUP or _blank(key):
-            continue
-        parts = split_group(key)
-        options.append(
-            {
-                "key": key,
-                "division": parts["division"],
-                "label": parts["label"],
-                "stage": match_stage_key(_GROUP_STAGE, key),
-                "matches": int(row.get("matches") or 0),
-            }
-        )
-    options.sort(
-        key=lambda o: (
-            o["division"] is None,
-            _natural_key(o["division"]),
-            _natural_key(o["label"]),
-            o["key"],
-        )
-    )
-    return options
+    as_rows = [
+        {
+            "tournament_round": _GROUP_STAGE,
+            "tournament_group": row.get("tournament_group"),
+            "matches": row.get("matches"),
+        }
+        for row in rows
+        if row.get("facet") == FACET_GROUP and not _blank(row.get("tournament_group"))
+    ]
+    return build_stage_group_options(as_rows)
 
 
 def build_filters_payload(rows: list[dict], *, on_date: str | None = None) -> dict:
@@ -534,110 +518,213 @@ def humanize_round(key: str) -> str:
     return " ".join(w if i and w in _LOWER_WORDS else w[:1].upper() + w[1:] for i, w in enumerate(words))
 
 
-def _competition_split(group: str | None) -> tuple[str, str] | None:
-    """``(prefix, competition)`` of a group-stage group, else None.
+# ---------------------------------------------------------------------------
+# Stages (SB-1870, SB-1873, SB-1875)
+#
+# A stage is the competition a match is played in, read off its stored
+# ``tournament_group`` on every round, else its round. ``match_stage_of`` is
+# the one rule: the ``stages`` facet counts by it, ``stage_query_filter``
+# selects by it, every match carries it, and the Group control is built from
+# it. ``frontend/src/utils/tournamentStages.js`` mirrors it; change one and
+# change the other.
+# ---------------------------------------------------------------------------
 
-    The competition is the text before the first separator, the same split
-    ``split_group`` makes and ``compose_group`` joins (SB-1873). ``prefix`` is
-    the stored text up to and including that separator: every stored value
-    that starts with it has the same competition, which is what the
-    ``stage=`` filter's LIKE relies on. Only leading whitespace is trimmed
-    before the split, so ``"Showcase · "`` (a blank label) is still Showcase,
-    as ``LIKE 'Showcase · %'`` says. A bare division token (``"HD · A"``) is a
-    side, not a competition, and a legacy un-namespaced group has none.
-    """
-    if group is None:
-        return None
-    text = str(group)
-    lead = len(text) - len(text.lstrip(GROUP_WHITESPACE))
-    at = text.find(GROUP_SEPARATOR, lead)
-    if at < 0:
-        return None
-    name = text[lead:at].strip(GROUP_WHITESPACE)
-    if not name or name.upper() in _DIVISION_TOKENS:
-        return None
-    return text[: at + len(GROUP_SEPARATOR)], name
+# A trailing "Group A" / "Bracket 3" is the group or bracket inside the stage,
+# not part of its name. Only these two words, capitalised as the feed sends
+# them, and only a single letter or a 1-3 digit number after them.
+_SUB_TOKEN = re.compile(r"^(?:(?P<name>.*[^ ]) +)?(?P<sub>(?:Group|Bracket) +(?:[A-Za-z]|[0-9]{1,3}))$")
+# A bare pool label: "A", "12", "B2" — what follows "HD · " in a side's pool.
+_POOL = r"(?:[A-Z]|[0-9]{1,3}|[A-Z][0-9]{1,2})"
+_POOL_LABEL = re.compile(rf"^{_POOL}$")
+# A pool after a dash: "BU13 AD - A" is pool A of "BU13 AD".
+_DASH_POOL = re.compile(rf"^(?P<name>.*[^ ]) - (?P<sub>{_POOL})$")
+# The round's own label, prefixed by the event: "Fest - Showcase".
+_EVENT_SEPARATOR = " - "
 
-
-def group_competition(group: str | None) -> str | None:
-    """The competition a group-stage group is namespaced by, else None.
-
-    ``"Showcase · Group 17"`` -> ``"Showcase"``; see ``_competition_split``.
-    """
-    split = _competition_split(group)
-    return split[1] if split else None
-
-
-# A competition is merged with a round of the same name only for the Showcase,
+# A competition is merged with a round of its name only for the Showcase,
 # whose legacy rows are that round (SB-1873). Any other round name, and
 # STAGE_NONE, is kept apart by this suffix.
 _COMPETITION_MERGES = frozenset({"showcase"})
 _COMPETITION_SUFFIX = "_groups"
 
 
-def competition_stage_key(name: str) -> str | None:
-    """A competition name as a stage key: casefolded, each run of other
-    characters one ``_``, held to ``STAGE_KEY_MAX_LENGTH``. None when what is
-    left is not a key (empty, or starting with a digit).
+@dataclass(frozen=True)
+class _GroupParts:
+    """A stored group read as a stage name and the group inside it.
 
-    A slug that is ``STAGE_NONE`` or a round key other than ``showcase`` gets
-    ``_COMPETITION_SUFFIX`` — "Final · Group A" is ``final_groups``, never the
-    knockout ``final`` — so a competition stage is never a round's stage by
-    accident and never the no-round stage.
+    ``name`` is the competition ("AD Cup", "Showcase") or None; ``base`` is
+    the name without its division side ("Cup" for "AD · Cup Bracket A");
+    ``sub`` is the group or bracket ("Bracket A", "Group 17", "A") or None;
+    ``prefix`` is the stored text up to and including the separator when the
+    name is a namespace ("Showcase · "), else None.
     """
+
+    name: str | None = None
+    base: str | None = None
+    sub: str | None = None
+    prefix: str | None = None
+
+
+# Pure and called once per match row: cached across requests.
+@lru_cache(maxsize=8192)
+def _parse_group(group: str | None) -> _GroupParts:
+    """Read a stored ``tournament_group``; never raises.
+
+    - ``"Showcase · Group 17"`` -> name Showcase, sub "Group 17": a
+      namespace (the split ``split_group`` makes and ``compose_group``
+      joins). Only leading whitespace is trimmed before the split, so a blank
+      label ``"Showcase · "`` is still Showcase, as ``LIKE 'Showcase · %'``
+      says.
+    - ``"AD · Cup Bracket A"`` -> name "AD Cup", sub "Bracket A": a division
+      token joins the name that follows it.
+    - ``"HD · A"`` -> no name, sub "A": a side's pool.
+    - ``"GA Cup Qualifier Bracket A"`` -> name "GA Cup Qualifier", sub
+      "Bracket A"; ``"Pro Player Pathway"`` -> that name, no sub;
+      ``"BU13 AD - A"`` -> name "BU13 AD", sub "A";
+      ``"Bracket A"`` / ``"A"`` -> no name, that sub.
+    """
+    if group is None:
+        return _GroupParts()
+    text = str(group)
+    lead = len(text) - len(text.lstrip(GROUP_WHITESPACE))
+    at = text.find(GROUP_SEPARATOR, lead)
+    division = None
+    if at >= 0:
+        head = text[lead:at].strip(GROUP_WHITESPACE)
+        rest = text[at + len(GROUP_SEPARATOR) :].strip(GROUP_WHITESPACE)
+        if head and head.upper() not in _DIVISION_TOKENS:
+            return _GroupParts(name=head, base=head, sub=rest or None, prefix=text[: at + len(GROUP_SEPARATOR)])
+        division = head or None
+    else:
+        rest = text.strip(GROUP_WHITESPACE)
+    if not rest:
+        return _GroupParts()
+    if _POOL_LABEL.match(rest):
+        return _GroupParts(sub=rest)
+    token = _SUB_TOKEN.match(rest) or _DASH_POOL.match(rest)
+    base, sub = (token["name"], token["sub"]) if token else (rest, None)
+    if not base:
+        return _GroupParts(sub=sub)
+    return _GroupParts(name=f"{division} {base}" if division else base, base=base, sub=sub)
+
+
+def _slug(name: str | None) -> str | None:
+    """A name casefolded, each run of other characters one ``_``, held to
+    ``STAGE_KEY_MAX_LENGTH``; None when that is not a key."""
+    if not name:
+        return None
     slug = re.sub(r"[^a-z0-9]+", "_", name.casefold()).strip("_")
     slug = slug[:STAGE_KEY_MAX_LENGTH].rstrip("_")
-    if not STAGE_KEY_PATTERN.match(slug):
+    return slug if STAGE_KEY_PATTERN.match(slug) else None
+
+
+def competition_stage_key(name: str) -> str | None:
+    """A competition name as a stage key: ``_slug``, and a slug that is
+    ``STAGE_NONE`` or a round key other than ``showcase`` gets
+    ``_COMPETITION_SUFFIX`` — "Final · Group A" is ``final_groups``, never
+    the knockout ``final``. None when the name makes no key (empty, or
+    starting with a digit)."""
+    slug = _slug(name)
+    if slug is None:
         return None
     if slug == STAGE_NONE or (slug in ROUND_SEQUENCE and slug not in _COMPETITION_MERGES):
         slug = slug[: STAGE_KEY_MAX_LENGTH - len(_COMPETITION_SUFFIX)].rstrip("_") + _COMPETITION_SUFFIX
     return slug
 
 
-def match_stage_key(round_key: str | None, group: str | None) -> str | None:
-    """The stage a match is listed under; None when it has no round (SB-1873).
+def _name_key(parts: _GroupParts, round_key: str) -> tuple[str, bool] | None:
+    """``(stage key, is a competition)`` a group's name gives on ``round_key``.
 
-    A group-stage match whose group names a competition is in that
-    competition's stage — ``"Showcase · Group 17"`` is ``showcase``, the same
-    stage as the legacy ``tournament_round="showcase"`` rows, so the two
-    count as one. Any other group-stage match is ``group_stage``; any other
-    round is its round, exactly as stored, since ``stage=`` compares it with
-    ``eq``. ``build_stage_options`` lists by this and ``stage_query_filter``
-    selects by it, so the two cannot disagree.
+    A name that is the round's own label — "Showcase" on ``showcase``, its
+    side's "HD · Showcase", the event's "Fest - Showcase" — is the round's
+    stage, not a competition. None when the name makes no key.
     """
-    if _blank(round_key):
+    key = competition_stage_key(parts.name)
+    if key is None:
         return None
-    if round_key != _GROUP_STAGE:
-        return round_key
-    name = group_competition(group)
-    return (name and competition_stage_key(name)) or _GROUP_STAGE
+    own = {_slug(parts.name), _slug(parts.base), _slug(parts.name.rsplit(_EVENT_SEPARATOR, 1)[-1])}
+    if round_key in own:
+        return round_key, False
+    return key, True
+
+
+@dataclass(frozen=True)
+class MatchStage:
+    """The stage a match is in: ``key`` (what ``stage=`` takes), ``label``,
+    ``group`` (the group or bracket inside it, or None) and ``competition``
+    (named by its group rather than its round)."""
+
+    key: str
+    label: str
+    group: str | None
+    competition: bool
+
+
+# Pure and called once per match row: cached across requests.
+@lru_cache(maxsize=8192)
+def match_stage_of(round_key: str | None, group: str | None) -> MatchStage | None:
+    """The stage of a match with this stored round and group; None with no round.
+
+    The competition the group names, on every round (SB-1875): "GA Cup
+    Qualifier · Group A" on ``group_stage`` and "GA Cup Qualifier Bracket A"
+    on ``round_of_16`` are both ``ga_cup_qualifier``. With no competition —
+    no group, a pool ("HD · A", "Bracket A"), the round's own label — it is
+    the round, exactly as stored, since ``stage=`` compares it with ``eq``.
+    """
+    if round_key is None or round_key == "":
+        return None
+    parts = _parse_group(group)
+    named = _name_key(parts, round_key) if parts.name else None
+    if named is not None:
+        key, competition = named
+        return MatchStage(key, parts.name if competition else humanize_round(key), parts.sub, competition)
+    return MatchStage(round_key, humanize_round(round_key), parts.sub, False)
+
+
+def match_stage_key(round_key: str | None, group: str | None) -> str | None:
+    """The key of ``match_stage_of``, or None for a match with no round."""
+    stage = match_stage_of(round_key, group)
+    return stage.key if stage else None
 
 
 def match_stage(row: dict) -> dict:
-    """``{stage_key, stage_label}`` of one match row, as the ``stages`` facet names it.
+    """``{stage_key, stage_label, stage_group, stage_competition}`` of one match row.
 
-    Both None for a match with no round. Carried on every match the
+    All None for a match with no round. Carried on every match the
     tournament endpoints return, so the page heads its sections by the same
     stage the Stage chips filter on.
     """
-    key = match_stage_key(row.get("tournament_round"), row.get("tournament_group"))
-    if key is None:
-        return {"stage_key": None, "stage_label": None}
-    name = group_competition(row.get("tournament_group")) if row.get("tournament_round") == _GROUP_STAGE else None
-    return {"stage_key": key, "stage_label": stage_label(key, {name} if name and key != _GROUP_STAGE else set())}
+    stage = match_stage_of(row.get("tournament_round"), row.get("tournament_group"))
+    if stage is None:
+        return {"stage_key": None, "stage_label": None, "stage_group": None, "stage_competition": None}
+    return {
+        "stage_key": stage.key,
+        "stage_label": stage.label,
+        "stage_group": stage.group,
+        "stage_competition": stage.competition,
+    }
 
 
 def stage_needs_groups(stage: str | None) -> bool:
     """Whether ``stage_query_filter`` needs the scope's stored groups for ``stage``.
 
-    ``group_stage`` excludes the competitions, ``showcase`` adds its
-    competition's groups, and a key that is no round may be a competition.
-    Any other round, and ``STAGE_NONE``, is a plain column filter:
-    ``competition_stage_key`` never makes one of them.
+    Every stage but ``STAGE_NONE`` does since SB-1875: any round can hold a
+    competition's matches, which its own stage must leave out.
     """
-    if stage is None or stage == STAGE_NONE:
+    return stage is not None and stage != STAGE_NONE
+
+
+# Pure and called once per match row: cached across requests.
+@lru_cache(maxsize=8192)
+def _round_free_prefix(parts: _GroupParts) -> bool:
+    """Whether every stored group under ``parts.prefix`` is in one stage on
+    every round, so a LIKE on the prefix selects exactly that stage."""
+    if parts.prefix is None or "*" in parts.prefix:
+        # PostgREST reads * in a LIKE pattern as % with no escape.
         return False
-    return stage == _GROUP_STAGE or stage in _COMPETITION_MERGES or stage not in ROUND_SEQUENCE
+    keys = {_name_key(parts, r) for r in (*ROUND_SEQUENCE, "")}
+    keys = {k[0] if k else None for k in keys}
+    return len(keys) == 1 and None not in keys
 
 
 def _postgrest_quote(value: str) -> str:
@@ -645,124 +732,173 @@ def _postgrest_quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _group_clauses(prefixes: dict[str, set[str]], *, negate: bool) -> list[str]:
-    """``tournament_group`` clauses selecting (or, ``negate``, excluding) the
-    groups under these competition prefixes.
-
-    A prefix is a LIKE pattern with ``\\ % _`` escaped. PostgREST reads ``*``
-    in a LIKE pattern as ``%`` with no escape, so a prefix containing one is
-    matched by its stored groups exactly instead.
-    """
-    like, eq = ("not.like", "neq") if negate else ("like", "eq")
-    clauses = []
-    for prefix in sorted(prefixes):
-        if "*" in prefix:
-            clauses += [f"tournament_group.{eq}.{_postgrest_quote(g)}" for g in sorted(prefixes[prefix])]
-            continue
-        pattern = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        clauses.append(f"tournament_group.{like}.{_postgrest_quote(pattern)}")
-    return clauses
+def _like_prefix(prefix: str) -> str:
+    """A LIKE pattern for values starting with ``prefix``: ``\\ % _`` escaped."""
+    return prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
 @dataclass(frozen=True)
 class StageFilter:
-    """How ``stage=`` narrows a matches query: ``round`` an exact
-    ``tournament_round`` (or None), ``round_is_null`` for ``STAGE_NONE``, and
-    ``either`` a PostgREST ``or`` filter (or None)."""
+    """How ``stage=`` narrows a matches query: ``either``, one PostgREST
+    ``or`` filter. ``likes`` and ``pairs`` are what it was built from — the
+    namespace prefixes matched on any staged round, and the exact
+    ``(round, groups)`` — and ``null_round`` the round whose group-less
+    matches it takes (None for ``STAGE_NONE``)."""
 
-    round: str | None = None
-    round_is_null: bool = False
-    either: str | None = None
+    either: str
+    likes: tuple[str, ...] = ()
+    pairs: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    null_round: str | None = None
+
+
+_NO_ROUND = 'tournament_round.is.null,tournament_round.eq.""'
 
 
 def stage_query_filter(stage: str, rows: list[dict]) -> StageFilter:
-    """The query filter that selects exactly the matches ``match_stage_key`` puts in ``stage``.
+    """The query filter that selects exactly the matches ``match_stage_of`` puts in ``stage``.
 
-    ``stage`` is a key ``parse_stage`` accepted; it is only ever compared, never
-    written into the filter except as a round key of the validated shape.
-    ``rows`` are the scope's ``{tournament_round, tournament_group}`` rows:
-    the competition prefixes in the filter come from the stored groups, so
-    user text never reaches the ``or``.
+    ``stage`` is a key ``parse_stage`` accepted; it is written into the
+    filter only as a round key of the validated shape. ``rows`` are the
+    scope's ``{tournament_round, tournament_group}`` rows; every other value
+    in the filter is a stored one, quoted, so user text never reaches the
+    ``or``. Three kinds of clause, ORed:
 
-    ``showcase`` -> the ``showcase`` round, or group-stage groups under
-    ``"Showcase · "``. ``group_stage`` -> group-stage matches under no
-    competition (no group, or a division-token group). With no competition in
-    scope both are a plain round filter.
+    - a namespace prefix whose groups are this stage on every round
+      (``"Showcase · "``) is a LIKE, so a group that arrives later is in it;
+    - every other stored group of the stage, exactly, with its round;
+    - the stage's own round with no group at all.
     """
     if stage == STAGE_NONE:
-        return StageFilter(round_is_null=True)
-    by_key: dict[str, dict[str, set[str]]] = {}
+        return StageFilter(either=_NO_ROUND)
+    likes: set[str] = set()
+    pairs: dict[str, set[str]] = {}
     for row in rows:
-        group = row.get("tournament_group")
-        if row.get("tournament_round") != _GROUP_STAGE:
+        round_key, group = row.get("tournament_round"), row.get("tournament_group")
+        if group is None or match_stage_key(round_key, group) != stage:
             continue
-        key = match_stage_key(_GROUP_STAGE, group)
-        if key == _GROUP_STAGE:
-            continue
-        by_key.setdefault(key, {}).setdefault(_competition_split(group)[0], set()).add(group)
-    if stage == _GROUP_STAGE:
-        others: dict[str, set[str]] = {}
-        for prefixes in by_key.values():
-            for prefix, groups in prefixes.items():
-                others.setdefault(prefix, set()).update(groups)
-        if not others:
-            return StageFilter(round=_GROUP_STAGE)
-        excluded = _group_clauses(others, negate=True)
-        rest = excluded[0] if len(excluded) == 1 else f"and({','.join(excluded)})"
-        return StageFilter(round=_GROUP_STAGE, either=f"tournament_group.is.null,{rest}")
-    if stage not in by_key:
-        return StageFilter(round=stage)
-    included = ",".join(_group_clauses(by_key[stage], negate=False))
-    return StageFilter(either=f"tournament_round.eq.{stage},and(tournament_round.eq.{_GROUP_STAGE},or({included}))")
+        parts = _parse_group(group)
+        if _round_free_prefix(parts):
+            likes.add(parts.prefix)
+        else:
+            pairs.setdefault(round_key, set()).add(group)
+    clauses = [
+        'and(tournament_round.not.is.null,tournament_round.neq."",'
+        f"tournament_group.like.{_postgrest_quote(_like_prefix(p))})"
+        for p in sorted(likes)
+    ]
+    for round_key in sorted(pairs):
+        values = ",".join(_postgrest_quote(g) for g in sorted(pairs[round_key]))
+        clauses.append(f"and(tournament_round.eq.{_postgrest_quote(round_key)},tournament_group.in.({values}))")
+    clauses.append(f"and(tournament_round.eq.{stage},tournament_group.is.null)")
+    return StageFilter(
+        either=",".join(clauses),
+        likes=tuple(sorted(likes)),
+        pairs=tuple((r, tuple(sorted(pairs[r]))) for r in sorted(pairs)),
+        null_round=stage,
+    )
 
 
 def stage_label(key: str, competitions: set[str]) -> str:
     """How a stage is named: its competition when its groups name one, else its key.
 
-    ``competitions`` are the names ``group_competition`` found for the
-    stage's matches. Names differing only in case share a key; the first in
-    natural order is shown. Anything else is the key, humanized.
+    Names differing only in case share a key; the first in natural order is
+    shown. Anything else is the key, humanized.
     """
     if competitions:
         return min(competitions, key=lambda n: (_natural_key(n), n))
     return humanize_round(key)
 
 
+def _round_rank(round_key: str | None) -> int:
+    try:
+        return ROUND_SEQUENCE.index(round_key)
+    except ValueError:
+        return len(ROUND_SEQUENCE)
+
+
 def build_stage_options(rows: list[dict], *, on_date: str | None = None) -> tuple[list[dict], int]:
     """``([{key, label, count}], unstaged_count)`` of the matches in scope.
 
-    ``key`` is ``match_stage_key`` and is what ``stage=`` filters on, so a
-    legacy ``showcase`` round and ``"Showcase · Group N"`` group-stage matches
-    are one ``showcase`` stage (SB-1873). Listed in ``ROUND_SEQUENCE`` order,
-    then by label: a key that is a round keeps its round's place (``showcase``
-    stays where it was); any other competition stage sits with
-    ``group_stage``, before the knockouts. A match with no round is not a
-    stage: it is counted in ``unstaged_count`` and reached with
-    ``stage=none``, never listed.
+    ``key`` is ``match_stage_key`` and is what ``stage=`` filters on. Ordered
+    by the earliest round a stage plays (``ROUND_SEQUENCE``), so competitions
+    with a group stage come first (GA Cup Qualifier, Showcase), a knockout
+    competition sits at its first round (AD Cup at the round of 16), and a
+    stage that is just a round keeps that round's place; at the same round a
+    competition comes before a bare round, then by label (SB-1875). A match
+    with no round is not a stage: it is counted in ``unstaged_count`` and
+    reached with ``stage=none``, never listed.
     """
     counts: Counter = Counter()
-    competitions: dict[str, set[str]] = {}
+    names: dict[str, set[str]] = {}
+    first: dict[str, int] = {}
     unstaged = 0
     for row in rows:
         if on_date is not None and row.get("match_date") != on_date:
             continue
-        key = match_stage_key(row.get("tournament_round"), row.get("tournament_group"))
-        if key is None:
+        stage = match_stage_of(row.get("tournament_round"), row.get("tournament_group"))
+        if stage is None:
             unstaged += 1
             continue
-        counts[key] += 1
-        if key != _GROUP_STAGE and row["tournament_round"] == _GROUP_STAGE:
-            competitions.setdefault(key, set()).add(group_competition(row["tournament_group"]))
-    stages = [{"key": k, "label": stage_label(k, competitions.get(k, set())), "count": counts[k]} for k in counts]
-    rank = {key: i for i, key in enumerate(ROUND_SEQUENCE)}
-
-    def place(key: str) -> int:
-        if key in rank:
-            return rank[key]
-        return rank[_GROUP_STAGE] if competitions.get(key) else len(rank)
-
-    stages.sort(key=lambda s: (place(s["key"]), _natural_key(s["label"]), s["key"]))
+        counts[stage.key] += 1
+        names.setdefault(stage.key, set())
+        if stage.competition:
+            names[stage.key].add(stage.label)
+        first[stage.key] = min(first.get(stage.key, len(ROUND_SEQUENCE)), _round_rank(row["tournament_round"]))
+    stages = [{"key": k, "label": stage_label(k, names[k]), "count": counts[k]} for k in counts]
+    stages.sort(key=lambda s: (first[s["key"]], not names[s["key"]], _natural_key(s["label"]), s["key"]))
     return stages, unstaged
+
+
+def build_stage_group_options(rows: list[dict]) -> list[dict]:
+    """The Group control's options from match rows: ``[{key, division, label, stage, round, matches}]``.
+
+    One per stored group that names a group or bracket inside its stage
+    (SB-1875) — "Group A" of the group stage and "Bracket A" of the round of
+    16 alike; a group that is its whole stage ("Pro Player Pathway") is not
+    one. ``key`` is the stored group and is what ``group=`` takes; ``label``
+    the short name inside the stage; ``division`` the ``split_group``
+    division (the HD / AD side); ``round`` the one round its matches are on,
+    sent with it so stage and group agree, or None when they span several.
+    Ordered by round, then division, then label naturally.
+    """
+    acc: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        group = row.get("tournament_group")
+        if _blank(group):
+            continue
+        stage = match_stage_of(row.get("tournament_round"), group)
+        if stage is None or stage.group is None:
+            continue
+        entry = acc.setdefault((stage.key, group), {"label": stage.group, "rounds": set(), "matches": 0})
+        entry["rounds"].add(row["tournament_round"])
+        # A facet row carries its count; a match row is one match.
+        entry["matches"] += int(row.get("matches", 1) or 0)
+    options = []
+    for (stage_key, group), entry in acc.items():
+        rounds = entry["rounds"]
+        options.append(
+            {
+                "key": group,
+                "division": split_group(group)["division"],
+                "label": entry["label"],
+                "stage": stage_key,
+                "round": next(iter(rounds)) if len(rounds) == 1 else None,
+                "matches": entry["matches"],
+                "_rank": min(_round_rank(r) for r in rounds),
+            }
+        )
+    options.sort(
+        key=lambda o: (
+            o["_rank"],
+            o["division"] is None,
+            _natural_key(o["division"]),
+            _natural_key(o["label"]),
+            o["key"],
+        )
+    )
+    for o in options:
+        del o["_rank"]
+    return options
 
 
 def build_schedule_facets(
@@ -779,11 +915,16 @@ def build_schedule_facets(
     ``conference_divisions`` and ``placements`` the ``team_mappings`` of
     those conferences; any of them None means that lookup failed. ``days``
     ignores ``on_date`` so the day strip does not shrink to the day picked;
-    ``team_count``, ``unplaced``, ``leagues`` and ``stages`` count that day.
+    ``team_count``, ``unplaced``, ``leagues`` and ``stages`` count that day;
+    ``groups`` does not, like the facet function's.
     """
     sides = None if rows is None else match_sides(rows, on_date=on_date)
     stages, unstaged = (None, None) if rows is None else build_stage_options(rows, on_date=on_date)
+    # Every round's groups and brackets (SB-1875). Left out when the rows were
+    # not read, so the facet function's group-stage groups stand.
+    groups = {} if rows is None else {"groups": build_stage_group_options(rows)}
     return {
+        **groups,
         "days": None if rows is None else build_day_options(rows),
         "conferences": build_conference_options(conferences, sides, placements),
         "unplaced": build_unplaced(conferences, sides, placements),

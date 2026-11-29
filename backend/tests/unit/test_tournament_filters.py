@@ -167,8 +167,22 @@ class TestGroupOptions:
     def test_namespaced_groups_split_and_stay_apart(self):
         out = build_group_options([_group("HD · A", 6), _group("AD · A", 5)])
         assert out == [
-            {"key": "AD · A", "division": "AD", "label": "A", "stage": "group_stage", "matches": 5},
-            {"key": "HD · A", "division": "HD", "label": "A", "stage": "group_stage", "matches": 6},
+            {
+                "key": "AD · A",
+                "division": "AD",
+                "label": "A",
+                "stage": "group_stage",
+                "round": "group_stage",
+                "matches": 5,
+            },
+            {
+                "key": "HD · A",
+                "division": "HD",
+                "label": "A",
+                "stage": "group_stage",
+                "round": "group_stage",
+                "matches": 6,
+            },
         ]
 
     def test_ordered_by_division_then_label_naturally(self):
@@ -178,8 +192,19 @@ class TestGroupOptions:
 
     def test_a_legacy_group_has_no_division(self):
         assert build_group_options([_group("Bracket A", 3)]) == [
-            {"key": "Bracket A", "division": None, "label": "Bracket A", "stage": "group_stage", "matches": 3}
+            {
+                "key": "Bracket A",
+                "division": None,
+                "label": "Bracket A",
+                "stage": "group_stage",
+                "round": "group_stage",
+                "matches": 3,
+            }
         ]
+
+    def test_a_group_that_is_its_whole_stage_is_not_a_group(self):
+        # SB-1875: "MLS Next" names the stage; there is no group inside it.
+        assert build_group_options([_group("MLS Next", 19)]) == []
 
     def test_a_competition_group_is_in_its_competition_stage(self):
         # SB-1873: the Showcase groups are offered under the showcase stage,
