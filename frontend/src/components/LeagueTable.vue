@@ -342,7 +342,11 @@
             <td
               class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 md:py-4 whitespace-nowrap text-center"
             >
-              <div class="flex items-center justify-center gap-1">
+              <div
+                class="flex items-center justify-center gap-1"
+                :role="team.form?.length ? 'img' : undefined"
+                :aria-label="formStripLabel(team.form || [])"
+              >
                 <span
                   v-for="(result, rIdx) in team.form || []"
                   :key="rIdx"
@@ -399,6 +403,7 @@ import ClubLogo from './shared/ClubLogo.vue';
 import FilterPanel from './ui/FilterPanel.vue';
 import { filterSummary } from '../utils/filterSummary';
 import { teamDivisionFor } from '../utils/teamDivisions';
+import { formStripLabel } from '../utils/formStrip';
 import {
   STAT_COLUMNS,
   compareByColumn,
@@ -1215,6 +1220,7 @@ export default {
     );
 
     return {
+      formStripLabel,
       filterSummaryText,
       tableData,
       sortedTableData,

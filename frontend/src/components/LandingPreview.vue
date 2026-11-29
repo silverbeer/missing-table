@@ -119,7 +119,11 @@
               <td
                 class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 whitespace-nowrap text-center"
               >
-                <div class="flex items-center justify-center gap-1">
+                <div
+                  class="flex items-center justify-center gap-1"
+                  role="img"
+                  :aria-label="formStripLabel(team.form)"
+                >
                   <span
                     v-for="(result, rIdx) in team.form"
                     :key="rIdx"
@@ -147,6 +151,8 @@
 </template>
 
 <script setup>
+import { formStripLabel } from '../utils/formStrip';
+
 // Static sample data — landing page preview only, never fetched
 const sampleStandings = [
   {

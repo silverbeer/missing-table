@@ -468,7 +468,15 @@
                 >
                   Last 5 Matches
                 </h4>
-                <div class="flex space-x-2 justify-center sm:justify-start">
+                <div
+                  class="flex space-x-2 justify-center sm:justify-start"
+                  :role="seasonStats.lastFive.length > 0 ? 'img' : undefined"
+                  :aria-label="
+                    seasonStats.lastFive.length > 0
+                      ? formStripLabel(seasonStats.lastFive)
+                      : undefined
+                  "
+                >
                   <template v-if="seasonStats.lastFive.length > 0">
                     <span
                       v-for="(result, index) in seasonStats.lastFive"
@@ -718,6 +726,7 @@ import {
   knownId,
 } from '@/composables/useFilterMemory';
 import { withMonthDividers } from '@/utils/matchRow';
+import { formStripLabel } from '@/utils/formStrip';
 import {
   teamDivisionFor,
   teamDivisions,
@@ -2616,6 +2625,7 @@ export default {
     });
 
     return {
+      formStripLabel,
       teams,
       matches,
       sortedGames,
