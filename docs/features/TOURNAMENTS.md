@@ -19,7 +19,7 @@ are fetched — and whether the tournament is too big to fetch at once — lives
 | `TournamentIndex.vue` | The season index: one card per tournament (SB-1767) |
 | `utils/tournamentRoute.js` | Pure: reads and builds `/tournaments` and `/tournaments/<id>` |
 | `composables/useTournamentMatches.js` | Fetches a tournament's matches; the scale switch, server-side filters and paging |
-| `TournamentFilters.vue` | Age Group, Conference, Stage and Group controls of a large tournament; a bottom sheet on phones (SB-1865, SB-1870) |
+| `TournamentFilters.vue` | Age Group, Group, Stage and Conference controls of a large tournament, in that order; a bottom sheet on phones (SB-1865, SB-1870, SB-1880) |
 | `TournamentDayStrip.vue` | The day strip of a large tournament: one chip per day, prev / next (SB-1865) |
 | `TournamentLeagueToggle.vue` | All · Homegrown · Academy segmented control, always in the sticky bar (SB-1870) |
 | `TournamentTeamSearch.vue` | "Find a club or team" combobox over `/teams`; full-screen on phones (SB-1870) |
@@ -482,6 +482,11 @@ entirely when `unplaced` is `null`.
 **An empty day is said in words** — "No U15 Northeast (Academy) matches on
 Tuesday, December 8." — with a button to drop the conference or group. The
 loading skeleton shows only while a request is in flight.
+
+**Control order (SB-1880):** Age Group and Group share the first row, Stage
+chips follow, and Conference comes last with the hint "Search matches for
+teams in your conference." (tied to the select by `aria-describedby`); the
+unplaced-teams note sits under it.
 
 **On a phone** (under `sm`) the filters fold into a "Filters" button plus the
 active choices as chips (tap a conference or group chip to clear it); the
@@ -1187,7 +1192,7 @@ showing them.
 | `__tests__/components/TournamentDeepLink.spec.js` | App level: signed in lands on the tournament; signed out (on load or by back / forward) shows only the login prompt and makes no `/api/tournaments` request; sign-in (password and Google) returns to it; leaving the tab or signing out resets the URL and stops requests; the return path is cleared by a normal load and a failed Google sign-in |
 | `backend/tests/unit/test_tournament_match_counts.py` | Exact per-tournament counts; a failed or missing count is `None`, a real empty tournament `0` |
 | `__tests__/components/TournamentMatchCenterFestScale.spec.js` | Large tournaments: showcase-only and groups-plus-finals age groups, request parameters, degraded filters, small tournament unchanged |
-| `__tests__/components/TournamentFilters.spec.js` | Age Group / Group controls; the three states of `groups` |
+| `__tests__/components/TournamentFilters.spec.js` | Age Group / Group controls; the three states of `groups`; control order and Conference hint (SB-1880) |
 | `__tests__/components/AdminTournaments.truncation.spec.js` | Exact count and the truncation note in the admin panel |
 | `__tests__/components/AdminTournaments.announcement.spec.js` | The announcement field: counter, sent trimmed on create and update, empty clears |
 | `__tests__/composables/useTournamentAnnouncements.spec.js` | Tab dot: unseen, seen, changed text, inactive tournament, failed fetch, one fetch per load |

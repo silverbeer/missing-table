@@ -118,33 +118,6 @@
           </select>
         </div>
 
-        <!-- Hidden when the conferences are not known (null) or there are
-             none ([]): an empty control promises a choice that is not there. -->
-        <div v-if="hasConferences" class="sm:w-60">
-          <label for="tournament-conference" :class="labelClass"
-            >Conference</label
-          >
-          <select
-            id="tournament-conference"
-            :value="selectedConferenceId ?? ''"
-            :disabled="disabled"
-            data-testid="tournament-conference-select"
-            :class="selectClass"
-            @change="onConferenceChange"
-          >
-            <option value="">All conferences</option>
-            <optgroup
-              v-for="league in conferenceLeagues"
-              :key="league.name"
-              :label="league.name"
-            >
-              <option v-for="c in league.items" :key="c.id" :value="c.id">
-                {{ conferenceLabel(c) }}
-              </option>
-            </optgroup>
-          </select>
-        </div>
-
         <!-- Hidden when this age has no groups ([]) and when the groups are not
              known (null). Neither case renders an empty control or a zero.
              Narrowed to the chosen conference / league side and stage. -->
@@ -219,12 +192,53 @@
         </p>
       </div>
 
+      <!-- Conference last (SB-1880): Age Group, Group and Stage pick the
+           matches; Conference is a "teams in my conference" search on top.
+           Hidden when the conferences are not known (null) or there are
+           none ([]): an empty control promises a choice that is not there. -->
+      <div
+        v-if="hasConferences"
+        class="mt-3 sm:w-60"
+        data-testid="tournament-conference-filter"
+      >
+        <label for="tournament-conference" :class="labelClass"
+          >Conference</label
+        >
+        <select
+          id="tournament-conference"
+          :value="selectedConferenceId ?? ''"
+          :disabled="disabled"
+          aria-describedby="tournament-conference-hint"
+          data-testid="tournament-conference-select"
+          :class="selectClass"
+          @change="onConferenceChange"
+        >
+          <option value="">All conferences</option>
+          <optgroup
+            v-for="league in conferenceLeagues"
+            :key="league.name"
+            :label="league.name"
+          >
+            <option v-for="c in league.items" :key="c.id" :value="c.id">
+              {{ conferenceLabel(c) }}
+            </option>
+          </optgroup>
+        </select>
+        <p
+          id="tournament-conference-hint"
+          class="mt-1 text-xs text-fg-muted"
+          data-testid="tournament-conference-hint"
+        >
+          Search matches for teams in your conference.
+        </p>
+      </div>
+
       <!-- Teams the feed could not place in a conference only show under All
            conferences (and so under no single league). Said when it matters;
            never as "0", and not at all when the count is unknown. -->
       <p
         v-if="showUnplaced"
-        class="mt-2 text-xs text-fg-muted"
+        class="mt-1 text-xs text-fg-muted"
         data-testid="tournament-unplaced-note"
       >
         {{ unplaced.count }} of {{ unplaced.total }}

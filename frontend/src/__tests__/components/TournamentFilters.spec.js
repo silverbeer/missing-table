@@ -158,6 +158,54 @@ describe('TournamentFilters — Conference', () => {
   });
 });
 
+describe('TournamentFilters — control order (SB-1880)', () => {
+  const STAGES = [
+    { key: 'ga_cup_qualifier', label: 'GA Cup Qualifier', count: 14 },
+  ];
+
+  it('puts Group beside Age Group, and Conference after Stage, last', () => {
+    const w = mountWith({
+      groups: GROUPS,
+      conferences: CONFERENCES,
+      stages: STAGES,
+    });
+    const order = [
+      'tournament-age-group-select',
+      'tournament-group-select',
+      'tournament-stage-filter',
+      'tournament-conference-select',
+    ];
+    const html = w.html();
+    const positions = order.map(id => html.indexOf(`data-testid="${id}"`));
+    expect(positions.every(p => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    // Age Group and Group share one row; Conference is not in it.
+    const row = w.find('[data-testid="tournament-filters"]');
+    expect(row.find('[data-testid="tournament-group-select"]').exists()).toBe(
+      true
+    );
+    expect(
+      row.find('[data-testid="tournament-conference-select"]').exists()
+    ).toBe(false);
+  });
+
+  it('says what the Conference filter is for, tied to the control', () => {
+    const w = mountWith({ groups: [], conferences: CONFERENCES });
+    const hint = w.find('[data-testid="tournament-conference-hint"]');
+    expect(hint.text()).toBe('Search matches for teams in your conference.');
+    expect(confSelect(w).attributes('aria-describedby')).toBe(
+      hint.attributes('id')
+    );
+  });
+
+  it('shows no hint when there is no Conference control', () => {
+    const w = mountWith({ groups: [], conferences: null });
+    expect(w.find('[data-testid="tournament-conference-hint"]').exists()).toBe(
+      false
+    );
+  });
+});
+
 describe('TournamentFilters — unplaced teams note', () => {
   const withUnplaced = (unplaced, selectedConferenceId = 21) =>
     mountWith({
