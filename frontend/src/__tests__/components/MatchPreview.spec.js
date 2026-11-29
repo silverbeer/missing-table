@@ -158,6 +158,32 @@ describe('MatchPreview — form scorelines are oriented to their team', () => {
   });
 });
 
+describe('MatchPreview — form rows show the whole opponent name (SB-1881)', () => {
+  it('puts the full name on its own line, never truncated', async () => {
+    const longName = 'Downtown United Soccer Club Academy';
+    const wrapper = await mountPreview(
+      preview({
+        home_team_recent: [{ ...homeLoss, away_team_name: longName }],
+      })
+    );
+    const opp = wrapper.find(
+      '[data-testid="home-recent-match"] [data-testid="form-opponent"]'
+    );
+    expect(opp.text()).toBe(longName);
+    expect(opp.classes()).not.toContain('truncate');
+  });
+
+  it('stacks the two teams on a phone and splits them from sm up', async () => {
+    const wrapper = await mountPreview(
+      preview({ home_team_recent: [homeLoss] })
+    );
+    const grid = wrapper.find('[data-testid="tab-panel-form"] > .grid');
+    expect(grid.classes()).toEqual(
+      expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-2'])
+    );
+  });
+});
+
 describe('MatchPreview — tabs only exist when they hold something', () => {
   it('hides Common Opponents and Head-to-Head when both are empty', async () => {
     // They used to render a literal 0 badge, so two of three tabs advertised

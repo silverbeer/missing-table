@@ -1160,6 +1160,13 @@ used to show a literal `0` badge, so two of three tabs advertised their
 emptiness and invited a click that led nowhere. If the active tab disappears on
 a reload, the panel falls back to Recent Form.
 
+**Recent Form rows are two lines** (SB-1881): the opponent's full name, then
+score, H/A, competition and date. A single line truncated every name to
+"Metropolit…". The two teams stack on a phone and sit side by side from `sm`.
+The match modal is `max-w-6xl` on desktop (tournament page and deep links), so
+the preview gets the screen instead of a 896px box; hero team names clamp at
+three lines, not two.
+
 **Each team gets its own empty state** — "No matches on record", with the
 reason — sized to its column. Most clubs have no tracked results; that is the
 default state, not an error.
