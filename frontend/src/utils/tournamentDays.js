@@ -355,13 +355,19 @@ export function groupsForConference(groups, conference) {
   return groupsForLeague(groups, conference?.league);
 }
 
-/** The same narrowing for a league on its own (the league toggle). */
+/**
+ * The same narrowing for a league on its own (the league toggle). Only the
+ * group stage's own groups have a side: a group that says it is in a
+ * competition's stage ("Showcase · Group 17", SB-1873) is played by both
+ * leagues' teams, so it is always kept.
+ */
 export function groupsForLeague(groups, league) {
   if (!Array.isArray(groups)) return groups;
   const side = LEAGUE_GROUP_DIVISION[league];
   if (!side) return groups;
-  if (!groups.some(g => g.division === side)) return groups;
-  return groups.filter(g => g.division === side);
+  const sided = g => g.stage == null || g.stage === GROUP_STAGE_KEY;
+  if (!groups.some(g => sided(g) && g.division === side)) return groups;
+  return groups.filter(g => !sided(g) || g.division === side);
 }
 
 /**
@@ -385,6 +391,11 @@ export function groupsForStage(groups, stage) {
  * The groups the Group control offers for the whole selection: a conference
  * narrows to its side (a league toggle does the same when no conference is
  * chosen), then a stage to its own groups.
+ *
+ * Groups that say their stage (SB-1873: "Showcase · Group 17" is in
+ * `showcase`, "GA Cup Qualifier · Group A" in `ga_cup_qualifier`) are offered
+ * under it, whatever the stage's key. Groups that do not are group-stage
+ * pools, so another stage has none of them to offer.
  */
 export function offeredGroupsFor({
   groups,
@@ -392,8 +403,13 @@ export function offeredGroupsFor({
   league = null,
   stage = null,
 }) {
-  // Groups are group-stage pools: another stage has none to offer.
-  if (stage && stage.key !== GROUP_STAGE_KEY && Array.isArray(groups)) {
+  const staged = Array.isArray(groups) && groups.some(g => g.stage != null);
+  if (
+    stage &&
+    !staged &&
+    stage.key !== GROUP_STAGE_KEY &&
+    Array.isArray(groups)
+  ) {
     return [];
   }
   const side = conference
@@ -402,8 +418,28 @@ export function offeredGroupsFor({
   return groupsForStage(side, stage);
 }
 
-// The stage (round) key whose matches the Group control's groups are.
+// The stage (round) key of group-stage groups that name no competition.
 export const GROUP_STAGE_KEY = 'group_stage';
+
+/**
+ * How a group is named in the Group control. Inside its own competition's
+ * stage the competition is already said by the stage, so "Showcase · Group 17"
+ * is "Group 17"; anywhere else, and for a division side ("HD · A"), it is the
+ * stored key.
+ */
+export function groupDisplayLabel(group, stageKey = null) {
+  if (!group) return '';
+  if (
+    stageKey &&
+    group.stage === stageKey &&
+    stageKey !== GROUP_STAGE_KEY &&
+    group.division &&
+    group.label
+  ) {
+    return group.label;
+  }
+  return group.key;
+}
 
 /**
  * A conference's name, with its league added when another conference has

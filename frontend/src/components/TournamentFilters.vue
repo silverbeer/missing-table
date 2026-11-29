@@ -160,7 +160,7 @@
           >
             <option value="">All groups</option>
             <option v-for="g in visibleGroups" :key="g.key" :value="g.key">
-              {{ optionLabel(g.key, g.matches) }}
+              {{ optionLabel(groupDisplayLabel(g, selectedStage), g.matches) }}
             </option>
           </select>
         </div>
@@ -240,6 +240,7 @@
 import { computed, nextTick, ref } from 'vue';
 import {
   conferenceDisplayName,
+  groupDisplayLabel,
   offeredGroupsFor,
 } from '../utils/tournamentDays';
 
@@ -407,7 +408,12 @@ const clearableChips = computed(() => {
     out.push({
       key: 'group',
       kind: 'group',
-      text: props.selectedGroup,
+      text: groupDisplayLabel(
+        (props.groups || []).find(g => g.key === props.selectedGroup) ?? {
+          key: props.selectedGroup,
+        },
+        props.selectedStage
+      ),
       clear: () => emit('update:group', null),
     });
   }

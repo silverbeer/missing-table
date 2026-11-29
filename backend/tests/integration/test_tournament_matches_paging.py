@@ -354,8 +354,20 @@ def test_groups_are_namespaced_by_division(facets):
     groups = {g["key"]: g for g in out["groups"]}
     # Stage labels on other rounds ("HD · Group Play") are not groups.
     assert set(groups) == {"HD · A", "AD · A", "HD · B"}
-    assert groups["HD · A"] == {"key": "HD · A", "division": "HD", "label": "A", "matches": HD_A}
-    assert groups["AD · A"] == {"key": "AD · A", "division": "AD", "label": "A", "matches": AD_A}
+    assert groups["HD · A"] == {
+        "key": "HD · A",
+        "division": "HD",
+        "label": "A",
+        "stage": "group_stage",
+        "matches": HD_A,
+    }
+    assert groups["AD · A"] == {
+        "key": "AD · A",
+        "division": "AD",
+        "label": "A",
+        "stage": "group_stage",
+        "matches": AD_A,
+    }
     assert groups["HD · B"]["matches"] == FILLER
 
 

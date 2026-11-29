@@ -458,3 +458,75 @@ describe('TournamentFilters — Stage (SB-1870)', () => {
     ).toEqual(['All groups', 'HD · A (6)']);
   });
 });
+
+describe('TournamentFilters — groups under a competition stage (SB-1873)', () => {
+  const STAGES = [
+    { key: 'ga_cup_qualifier', label: 'GA Cup Qualifier', count: 30 },
+    { key: 'showcase', label: 'Showcase', count: 120 },
+  ];
+  const STAGED = [
+    {
+      key: 'GA Cup Qualifier · Group A',
+      division: 'GA Cup Qualifier',
+      label: 'Group A',
+      stage: 'ga_cup_qualifier',
+      matches: 3,
+    },
+    {
+      key: 'Showcase · Group 2',
+      division: 'Showcase',
+      label: 'Group 2',
+      stage: 'showcase',
+      matches: 4,
+    },
+    {
+      key: 'Showcase · Group 10',
+      division: 'Showcase',
+      label: 'Group 10',
+      stage: 'showcase',
+      matches: 5,
+    },
+  ];
+  const options = w =>
+    groupSelect(w)
+      .findAll('option')
+      .map(o => o.text());
+
+  it('the showcase stage offers Showcase groups, named without the competition', () => {
+    const w = mountWith({
+      groups: STAGED,
+      stages: STAGES,
+      selectedStage: 'showcase',
+    });
+    expect(options(w)).toEqual(['All groups', 'Group 2 (4)', 'Group 10 (5)']);
+    expect(
+      groupSelect(w)
+        .findAll('option')
+        .map(o => o.attributes('value'))
+    ).toEqual(['', 'Showcase · Group 2', 'Showcase · Group 10']);
+  });
+
+  it('without a stage every group keeps its competition', () => {
+    const w = mountWith({ groups: STAGED, stages: STAGES });
+    expect(options(w)).toEqual([
+      'All groups',
+      'GA Cup Qualifier · Group A (3)',
+      'Showcase · Group 2 (4)',
+      'Showcase · Group 10 (5)',
+    ]);
+  });
+
+  it('the group chip names the group as the control does', () => {
+    const w = mountWith({
+      groups: STAGED,
+      stages: STAGES,
+      selectedStage: 'showcase',
+      selectedGroup: 'Showcase · Group 10',
+    });
+    const chip = w.find(
+      '[data-testid="active-filter-chip"][data-kind="group"]'
+    );
+    expect(chip.text()).toContain('Group 10');
+    expect(chip.text()).not.toContain('Showcase ·');
+  });
+});

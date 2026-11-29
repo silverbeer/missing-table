@@ -880,6 +880,7 @@ import { canEditMatch } from '../utils/matchPermissions';
 import {
   conferenceDisplayName,
   formatDayLong,
+  groupDisplayLabel,
   groupByTimeSlot,
   readTournamentQuery,
   tournamentQueryString,
@@ -895,7 +896,9 @@ import {
 import {
   STAGE_ROUNDS,
   STAGE_ROUND_SECTIONS,
+  buildShowcaseSections,
   buildStageSections,
+  groupStageSections,
 } from '../utils/tournamentStages';
 
 // Past this many matches the list is long enough that a team filter earns its
@@ -1333,7 +1336,7 @@ export default {
             tournamentMatches.conferences.value
           ),
           selectedStageRow.value?.label,
-          group,
+          group ? groupLabel(group) : null,
         ]
           .filter(Boolean)
           .join(' ');
@@ -1349,7 +1352,9 @@ export default {
             )
           : tournamentMatches.selectedLeague.value,
         selectedStageRow.value?.label,
-        tournamentMatches.selectedGroup.value,
+        tournamentMatches.selectedGroup.value
+          ? groupLabel(tournamentMatches.selectedGroup.value)
+          : null,
       ].filter(Boolean);
       if (narrowedBy.length > (age?.name ? 1 : 0)) {
         return `No ${narrowedBy.join(' ')} matches.`;
@@ -1426,12 +1431,14 @@ export default {
       return (a.id || 0) - (b.id || 0);
     };
 
-    const groupStageMatches = computed(() =>
-      filteredMatches.value
-        .filter(m => m.tournament_round === 'group_stage')
-        .slice()
-        .sort(byKickoffAsc)
+    // Group-stage rows split by the stage the Stage chips call them
+    // (SB-1873): "Group Stage" for groups that name no competition, one
+    // section per competition ("GA Cup Qualifier") otherwise. Showcase groups
+    // are drawn with the Showcase round (stageSections).
+    const groupStageSplit = computed(() =>
+      groupStageSections(filteredMatches.value.slice().sort(byKickoffAsc))
     );
+    const groupStageMatches = computed(() => groupStageSplit.value.plain);
 
     // Knockout: round first (R32 → R16 → QF → SF → 3rd → Final), then
     // chronological within the round. This keeps the visual flow of the
@@ -1451,15 +1458,26 @@ export default {
 
     // Showcase, placement finals and consolation: one section per stage
     // label within each round (SB-1749).
-    const stageSections = round =>
-      buildStageSections(
-        filteredMatches.value.slice().sort(byKickoffAsc),
-        STAGE_ROUND_SECTIONS.find(s => s.round === round)
-      ).map(section => ({
-        ...section,
+    // The Showcase stage also takes the re-sent "Showcase · Group N" rows
+    // (SB-1873), as one section with their group chips.
+    const stageSections = round => {
+      const sorted = filteredMatches.value.slice().sort(byKickoffAsc);
+      const section = STAGE_ROUND_SECTIONS.find(s => s.round === round);
+      if (round === 'showcase') {
+        return buildShowcaseSections(sorted, section).map(
+          ({ groups, ...rest }) => ({
+            ...rest,
+            showRoundChip: false,
+            showGroupChip: groups,
+          })
+        );
+      }
+      return buildStageSections(sorted, section).map(rest => ({
+        ...rest,
         showRoundChip: false,
         showGroupChip: false,
       }));
+    };
 
     const untaggedMatches = computed(() =>
       filteredMatches.value
@@ -1508,6 +1526,15 @@ export default {
           st => st.key === tournamentMatches.selectedStage.value
         ) ?? null
     );
+    // A group as the Group control names it: "Group 17" inside the Showcase
+    // stage, its stored key elsewhere (SB-1873).
+    const groupLabel = key =>
+      groupDisplayLabel(
+        (tournamentMatches.groups.value || []).find(g => g.key === key) ?? {
+          key,
+        },
+        tournamentMatches.selectedStage.value
+      );
     // The All segment's count: the age's matches on the open day (or in
     // all), when the server counted them.
     const leagueAllCount = computed(() => {
@@ -1727,6 +1754,13 @@ export default {
           showRoundChip: false,
           showGroupChip: true,
         },
+        ...groupStageSplit.value.competitions.map(c => ({
+          key: `competition:${c.key}`,
+          title: c.label || c.key,
+          matches: c.matches,
+          showRoundChip: false,
+          showGroupChip: true,
+        })),
         ...stageSections('showcase'),
         {
           key: 'knockout',

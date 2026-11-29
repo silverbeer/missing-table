@@ -904,3 +904,100 @@ describe('large tournament — a refresh whose filters request fails', () => {
     console.error.mockRestore();
   });
 });
+
+describe('large tournament — groups under a competition stage (SB-1873)', () => {
+  const STAGED = [
+    {
+      key: 'GA Cup Qualifier · Group A',
+      division: 'GA Cup Qualifier',
+      label: 'Group A',
+      stage: 'ga_cup_qualifier',
+      matches: 3,
+    },
+    {
+      key: 'Showcase · Group 17',
+      division: 'Showcase',
+      label: 'Group 17',
+      stage: 'showcase',
+      matches: 4,
+    },
+  ];
+  const FILTERS = {
+    ...FILTERS_ALL,
+    groups: STAGED,
+    stages: [
+      { key: 'ga_cup_qualifier', label: 'GA Cup Qualifier', count: 3 },
+      { key: 'showcase', label: 'Showcase', count: 2081 },
+    ],
+  };
+
+  async function loaded() {
+    serve({ filters: FILTERS, pages: { '5|': range(1, 10) } });
+    const tm = useTournamentMatches();
+    await tm.load(LARGE);
+    apiRequest.mockClear();
+    return tm;
+  }
+
+  it('a Showcase group is sent with the showcase stage and the group-stage round', async () => {
+    const tm = await loaded();
+    await tm.setStage('showcase');
+    await tm.setGroup('Showcase · Group 17');
+    const last = calls('/matches').map(query).at(-1);
+    expect(last).toMatchObject({
+      stage: 'showcase',
+      group: 'Showcase · Group 17',
+      round: GROUP_FILTER_ROUND,
+    });
+  });
+
+  it('choosing a league keeps a selected Showcase group', async () => {
+    const tm = await loaded();
+    tm.leagues.value = [
+      { league: 'Homegrown', match_count: 2, team_count: 2 },
+      { league: 'Academy', match_count: 2, team_count: 2 },
+    ];
+    tm.groups.value = [
+      ...STAGED,
+      {
+        key: 'HD · A',
+        division: 'HD',
+        label: 'A',
+        stage: 'group_stage',
+        matches: 2,
+      },
+      {
+        key: 'AD · A',
+        division: 'AD',
+        label: 'A',
+        stage: 'group_stage',
+        matches: 2,
+      },
+    ];
+    await tm.setStage('showcase');
+    await tm.setGroup('Showcase · Group 17');
+    await tm.setLeague('Academy');
+    expect(tm.selectedGroup.value).toBe('Showcase · Group 17');
+    expect(calls('/matches').map(query).at(-1)).toMatchObject({
+      league: 'Academy',
+      group: 'Showcase · Group 17',
+    });
+    // A group-stage side of the other league still goes.
+    await tm.setStage(null);
+    await tm.setGroup('HD · A');
+    await tm.setLeague('Homegrown');
+    expect(tm.selectedGroup.value).toBe('HD · A');
+    await tm.setLeague('Academy');
+    expect(tm.selectedGroup.value).toBe(null);
+  });
+
+  it('a group stays through its own stage and goes with another', async () => {
+    const tm = await loaded();
+    await tm.setGroup('Showcase · Group 17');
+    await tm.setStage('showcase');
+    expect(tm.selectedGroup.value).toBe('Showcase · Group 17');
+    await tm.setStage('ga_cup_qualifier');
+    expect(tm.selectedGroup.value).toBe(null);
+    expect(calls('/matches').map(query).at(-1).group).toBeUndefined();
+  });
+});

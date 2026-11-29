@@ -13,6 +13,8 @@ no rosters — whose teams cover each placement state:
     m3  day 2  T4 v T2  no round yet
     m4  day 2  T3 v T4  no round yet
     m5  day 3  T1 v T2  group_stage, "GA Cup Qualifier · Pathway"
+    m6  day 3  T3 v T4  group_stage, "Showcase · Group 1"  (the SB-1873 re-send)
+    m7  day 3  T3 v T4  group_stage, "HD · A"  (a division side: plain group stage)
 
 The divisions, clubs and teams are created here, so the test owns every count
 it asserts. The cache is bypassed: a live dev backend shares the local Redis.
@@ -150,6 +152,8 @@ def fest():
                     match(DAY_2, t4, t2, None),
                     match(DAY_2, t3, t4, None),
                     match(DAY_3, t1, t2, "group_stage", "GA Cup Qualifier · Pathway"),
+                    match(DAY_3, t3, t4, "group_stage", "Showcase · Group 1"),
+                    match(DAY_3, t3, t4, "group_stage", "HD · A"),
                 ]
             )
             .execute()
@@ -205,10 +209,10 @@ def test_either_team_in_the_league(fest):
 
 
 def test_a_team_in_no_league_shows_only_without_a_league(fest):
-    # m2 and m4 are T3 v T4, neither placed anywhere.
-    assert _ids(fest) == _m(fest, 1, 2, 3, 4, 5)
+    # m2, m4, m6 and m7 are T3 v T4, neither placed anywhere.
+    assert _ids(fest) == _m(fest, 1, 2, 3, 4, 5, 6, 7)
     for league in ("Homegrown", "Academy"):
-        assert not set(_m(fest, 2, 4)) & set(_ids(fest, league=league))
+        assert not set(_m(fest, 2, 4, 6, 7)) & set(_ids(fest, league=league))
 
 
 def test_league_and_day_combine(fest):
@@ -224,10 +228,10 @@ def test_a_conference_of_the_other_league_is_zero(fest):
 def test_team_across_days(fest):
     t3 = fest["teams"][2]
     page = fest["dao"].get_tournament_matches(fest["tid"], team_id=t3, limit=200)
-    assert [m["id"] for m in page["matches"]] == _m(fest, 1, 2, 4)
-    assert {m["match_date"] for m in page["matches"]} == {DAY_1, DAY_2}
+    assert [m["id"] for m in page["matches"]] == _m(fest, 1, 2, 4, 6, 7)
+    assert {m["match_date"] for m in page["matches"]} == {DAY_1, DAY_2, DAY_3}
     assert _ids(fest, team_id=t3, on_date=DAY_1) == _m(fest, 1, 2)
-    assert _ids(fest, team_id=t3, age_group_id=fest["age"]) == _m(fest, 1, 2, 4)
+    assert _ids(fest, team_id=t3, age_group_id=fest["age"]) == _m(fest, 1, 2, 4, 6, 7)
 
 
 def test_team_and_league_combine(fest):
@@ -247,8 +251,23 @@ def test_team_and_conference_intersect(fest):
 
 
 def test_stage_filter(fest):
-    assert _ids(fest, stage="showcase") == _m(fest, 1, 2)
-    assert _ids(fest, stage="group_stage") == _m(fest, 5)
+    # Legacy showcase rounds and the re-sent "Showcase · Group N" are one stage.
+    assert _ids(fest, stage="showcase") == _m(fest, 1, 2, 6)
+    assert _ids(fest, stage="ga_cup_qualifier") == _m(fest, 5)
+    assert _ids(fest, stage="group_stage") == _m(fest, 7)
+    # The stage or= is ANDed with the team or=.
+    assert _ids(fest, stage="showcase", team_id=fest["teams"][2]) == _m(fest, 1, 2, 6)
+    assert _ids(fest, stage="showcase", league="Homegrown") == _m(fest, 1)
+    # Every row says the stage its chip filters on (SB-1873).
+    page = fest["dao"].get_tournament_matches(fest["tid"], limit=200)
+    stages = {m["id"]: (m["stage_key"], m["stage_label"]) for m in page["matches"]}
+    assert stages[_m(fest, 6)[0]] == ("showcase", "Showcase")
+    assert stages[_m(fest, 5)[0]] == ("ga_cup_qualifier", "GA Cup Qualifier")
+    assert stages[_m(fest, 7)[0]] == ("group_stage", "Group Stage")
+    assert stages[_m(fest, 3)[0]] == (None, None)
+    # Past the last page the head count uses the same stage filter.
+    past = fest["dao"].get_tournament_matches(fest["tid"], stage="showcase", limit=1, offset=50)
+    assert (past["matches"], past["total"]) == ([], 3)
     assert _ids(fest, stage="none") == _m(fest, 3, 4)
     assert _ids(fest, stage="none", league="Academy") == _m(fest, 3)
     assert _ids(fest, stage="final") == []
@@ -257,8 +276,9 @@ def test_stage_filter(fest):
 def test_stages_and_unstaged_count(fest):
     out = fest["dao"].get_tournament_filters(fest["tid"], age_group_id=fest["age"])
     assert out["stages"] == [
-        {"key": "group_stage", "label": "GA Cup Qualifier", "count": 1},
-        {"key": "showcase", "label": "Showcase", "count": 2},
+        {"key": "ga_cup_qualifier", "label": "GA Cup Qualifier", "count": 1},
+        {"key": "group_stage", "label": "Group Stage", "count": 1},
+        {"key": "showcase", "label": "Showcase", "count": 3},
     ]
     assert out["unstaged_count"] == 2
     # Each stage count agrees with its own list.

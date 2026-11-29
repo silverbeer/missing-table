@@ -9246,7 +9246,9 @@ async def get_tournament_matches(
     conference_id: str | None = Query(None, description="Only matches with a team in this conference (division id)"),
     league: str | None = Query(None, description="Only matches with a team in this league: Homegrown or Academy"),
     team_id: str | None = Query(None, description="Only this team's matches, home or away"),
-    stage: str | None = Query(None, description="Only this tournament_round; 'none' for matches with no round"),
+    stage: str | None = Query(
+        None, description="Only this stage: a round key, or the competition a group names; 'none' for no round"
+    ),
     limit: int = Query(tournament_filters.DEFAULT_LIMIT, description="Page size (max 500)"),
     offset: int = Query(0, description="Matches to skip"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
