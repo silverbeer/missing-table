@@ -7,6 +7,8 @@
 
 export const TOURNAMENT_ROUNDS = {
   group_stage: { short: 'Group Stage', long: 'Group Stage' },
+  // Fest U15 GA Cup Qualifier (SB-1879): placement games between groups.
+  crossover: { short: 'Crossover', long: 'Crossover' },
   round_of_32: { short: 'R32', long: 'Round of 32' },
   round_of_16: { short: 'R16', long: 'Round of 16' },
   quarterfinal: { short: 'QF', long: 'Quarterfinal' },

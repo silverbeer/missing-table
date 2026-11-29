@@ -63,6 +63,7 @@ _DIVISION_TOKENS = frozenset({"HD", "AD"})
 # within one round, not between rounds, so it cannot order stages.
 ROUND_SEQUENCE = (
     "group_stage",
+    "crossover",
     "round_of_32",
     "round_of_16",
     "quarterfinal",

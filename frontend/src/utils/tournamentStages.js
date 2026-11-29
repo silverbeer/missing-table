@@ -34,6 +34,7 @@ export const GROUP_STAGE_ROUND = 'group_stage';
 // Every round key in playing order, as ROUND_SEQUENCE in tournament_filters.py.
 export const ROUND_SEQUENCE = [
   'group_stage',
+  'crossover',
   'round_of_32',
   'round_of_16',
   'quarterfinal',
