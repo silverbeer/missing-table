@@ -145,17 +145,22 @@
       </div>
 
       <!-- Last 5 -->
-      <div v-if="dossier.form?.length" class="mb-3">
+      <div v-if="form.length" class="mb-3">
         <h4
           class="text-[11px] font-semibold uppercase tracking-wide text-fg-muted mb-1"
         >
-          Last {{ dossier.form.length }}
+          Last {{ form.length }}
         </h4>
-        <div class="flex gap-1" data-testid="scouting-form">
+        <div
+          class="flex gap-1"
+          role="img"
+          :aria-label="formLabel"
+          data-testid="scouting-form"
+        >
           <span
-            v-for="f in dossier.form"
+            v-for="f in form"
             :key="f.match_id"
-            :title="`${f.score} v ${f.opponent.name}`"
+            :title="formChipTitle(f)"
             :class="[
               'w-5 h-5 rounded-sm text-[11px] font-bold flex items-center justify-center',
               resultClass(f.result),
@@ -200,6 +205,11 @@
 <script setup>
 import { computed } from 'vue';
 import ClubLogo from '../shared/ClubLogo.vue';
+import {
+  formChipTitle,
+  formStripLabel,
+  oldestFirst,
+} from '../../utils/formStrip';
 
 const props = defineProps({
   /** One MatchupSide from GET /api/matches/{id}/matchup. */
@@ -227,6 +237,10 @@ const dossier = computed(() => props.side?.dossier || null);
 const flags = computed(() => dossier.value?.flags || []);
 const noResults = computed(() => flags.value.includes('no_results'));
 const noConference = computed(() => flags.value.includes('no_conference'));
+// The API sends form newest first; the strip reads oldest to newest, latest
+// on the right, like the league table's Form column (SB-1869).
+const form = computed(() => oldestFirst(dossier.value?.form));
+const formLabel = computed(() => formStripLabel(form.value.map(f => f.result)));
 const ageName = computed(() => dossier.value?.age_group?.name || 'this age');
 
 const labels = computed(() => {

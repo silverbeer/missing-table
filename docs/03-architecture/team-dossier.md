@@ -66,6 +66,12 @@ and score (the team's goals first). Friendlies and tournaments are not form. The
 streak is `streak_text` from the Match of the Week scorer (3+ wins, unbeaten,
 losses), over the whole season.
 
+The API order stays newest first (MT AI facts read it that way), but every W/D/L
+strip in the UI — the preview's scouting column included — renders oldest to
+newest, latest on the right, matching the league table's Form column (SB-1869).
+`frontend/src/utils/formStrip.js` holds the reversal and the strip's
+`aria-label`.
+
 ## Playing up
 
 With `for_match_id`, the match must be in the current season (else 400), and
