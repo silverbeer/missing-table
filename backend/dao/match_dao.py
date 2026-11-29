@@ -68,6 +68,17 @@ TOURNAMENTS_CACHE_PATTERN = "mt:dao:tournaments:*"
 STANDINGS_QUALIFYING = "qualifying"
 STANDINGS_ALL = "all"
 
+# PostgREST's "could not find the column in the schema cache": a column the
+# code writes has not been migrated into this database yet. Code deploys on
+# merge and migrations are applied afterwards, so for matches.location
+# (SB-1874) the ingest writes the match without it rather than losing it.
+_COLUMN_NOT_FOUND = "PGRST204"
+
+
+def _location_not_migrated(error: APIError) -> bool:
+    """Whether a write failed only because matches.location does not exist yet."""
+    return error.code == _COLUMN_NOT_FOUND and "location" in str(error.message or "")
+
 
 def qualifying_match_type_ids(match_types: list[dict]) -> list[int] | None:
     """The competitions flagged counts_for_qualification (League, Flex). None = all.
@@ -338,6 +349,10 @@ class MatchDAO(BaseDAO):
                     "created_at": match["created_at"],
                     "updated_at": match["updated_at"],
                 }
+                # Only when the column exists: the ingest reads an absent key
+                # as "not migrated here" and leaves location alone (SB-1874).
+                if "location" in match:
+                    flat_match["location"] = match["location"]
                 return flat_match
             return None
 
@@ -433,6 +448,10 @@ class MatchDAO(BaseDAO):
                     "created_at": match["created_at"],
                     "updated_at": match["updated_at"],
                 }
+                # Only when the column exists: the ingest reads an absent key
+                # as "not migrated here" and leaves location alone (SB-1874).
+                if "location" in match:
+                    flat_match["location"] = match["location"]
                 return flat_match
             return None
 
@@ -502,6 +521,7 @@ class MatchDAO(BaseDAO):
         tournament_group: str | None = None,
         tournament_round: str | None = None,
         tournament_round_order: int | None = None,
+        location: str | None = None,
     ) -> int | None:
         """Create a new match with pre-resolved IDs.
 
@@ -534,6 +554,8 @@ class MatchDAO(BaseDAO):
                 dao.tournament_groups.compose_group — never a raw feed label.
             tournament_round: Round key (e.g. "group_stage").
             tournament_round_order: Position within the round.
+            location: Venue and pitch as the feed sends it (SB-1874). Dropped,
+                with a warning, on a database the column has not reached yet.
 
         Returns:
             Created match ID, or None on failure
@@ -583,8 +605,17 @@ class MatchDAO(BaseDAO):
                     data["tournament_round"] = tournament_round
                 if tournament_round_order is not None:
                     data["tournament_round_order"] = tournament_round_order
+            if location:
+                data["location"] = location
 
-            response = self.client.table("matches").insert(data).execute()
+            try:
+                response = self.client.table("matches").insert(data).execute()
+            except APIError as e:
+                if "location" not in data or not _location_not_migrated(e):
+                    raise
+                logger.warning("matches.location is not migrated here; creating the match without it")
+                data.pop("location")
+                response = self.client.table("matches").insert(data).execute()
 
             if response.data and len(response.data) > 0:
                 return response.data[0]["id"]
@@ -1520,6 +1551,7 @@ class MatchDAO(BaseDAO):
                     "tournament_logo_url": tournament.get("logo_url") if tournament else None,
                     "tournament_group": match.get("tournament_group"),
                     "tournament_round": match.get("tournament_round"),
+                    "location": match.get("location"),  # venue and pitch, from the feed (SB-1874)
                     "sport_type": sport_type,
                     "match_status": match.get("match_status"),
                     "scoring_mode": match.get("scoring_mode", "manual"),

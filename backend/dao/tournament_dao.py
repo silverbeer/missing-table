@@ -89,6 +89,7 @@ TOURNAMENT_MATCH_SELECT = """
                     tournament_group,
                     tournament_round,
                     tournament_round_order,
+                    location,
                     age_group:age_groups!matches_age_group_id_fkey(id, name),
                     home_team:teams!matches_home_team_id_fkey(id, name, club:clubs(id, name, logo_url)),
                     away_team:teams!matches_away_team_id_fkey(id, name, club:clubs(id, name, logo_url))

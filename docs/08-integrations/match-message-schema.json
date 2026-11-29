@@ -116,8 +116,8 @@
     },
     "location": {
       "type": ["string", "null"],
-      "description": "Match location/venue",
-      "example": "Toyota Park"
+      "description": "Match location/venue, stored in matches.location (SB-1874): trimmed, capped at 200 characters, and never cleared by a missing or blank value on a later message.",
+      "example": "Arizona Athletic Grounds - Field 20"
     },
     "notes": {
       "type": ["string", "null"],

@@ -25,7 +25,7 @@ are fetched — and whether the tournament is too big to fetch at once — lives
 | `TournamentTeamSearch.vue` | "Find a club or team" combobox over `/teams`; full-screen on phones (SB-1870) |
 | `utils/tournamentDays.js` | Pure: default day, the view query, league / stage group narrowing, venue time zone, time slots |
 | `TournamentHeroCard.vue` | Status ribbon, identity, "your next match", quick stats |
-| `TournamentMatchRow.vue` | One match card — every list row on the page: crests, names, per-team score, status pill |
+| `TournamentMatchRow.vue` | One match card — every list row on the page: crests, names, per-team score, status pill, pitch (`location`, when the feed sent one) |
 | `ui/TournamentChip.vue` | Age / round / group chips |
 | `ui/MatchStatusLabel.vue` | Scheduled / Live / Final / Cancelled |
 | `TournamentBracket.vue` | Knockout bracket view |
@@ -908,6 +908,26 @@ This covers tournament pages only. League standings and single-match detail
 are still cached for 24 hours, and still stale after a worker write until an
 API-side write or a deploy clears them.
 
+**Where a match is played is stored on the match** (SB-1874). The Fest feed
+sends a `location` per match — venue and pitch, e.g. `Arizona Athletic Grounds
+- Field 20` — and the worker writes it to `matches.location` (trimmed, capped
+at 200 characters) on create, and on a rescrape whenever it differs. A message
+with no location, or a blank one, never clears a stored value; a locked score
+does not hold it, since the pitch is not part of the result. It is returned on
+every row of `GET /api/tournaments/{id}` and `/matches`, and on
+`GET /api/matches/{id}`, as a string or `null`. The match card shows it as a
+muted map-pin line under the teams, truncated with the full text as a title;
+`null` renders nothing — no placeholder, no "TBD". This is the match's pitch;
+`tournaments.location` is still the event's city, used for its time zone.
+
+The migration is `20261129120000_match_location.sql`, which also rebuilds
+`matches_with_test` (its `m.*` froze at creation). **Apply it to prod right
+after the merge**: until it lands the tournament match reads select a column
+the database does not have and fail. The worker is safe either way — it reads
+a row without a `location` key as "not migrated here" and writes none, and
+`create_match` retries an insert without it if PostgREST reports the column
+missing.
+
 The message fields, the stored-group rule and what drops a match are in
 [match-scraper.md](../08-integrations/match-scraper.md#tournament-matches).
 
@@ -1028,7 +1048,8 @@ showing them.
 | `__tests__/utils/tournamentRounds.spec.js` | Round labels and the shared knockout / bracket / shootout sets |
 | `__tests__/utils/tournamentGroups.spec.js` | Group format: namespaced, legacy, absent |
 | `__tests__/components/ScorePill.spec.js` | The absent-is-not-zero guard, including the 42 real draws |
-| `__tests__/components/TournamentMatchRow.spec.js` | Row states, club highlight, chips |
+| `__tests__/components/TournamentMatchRow.spec.js` | Row states, club highlight, chips, location line present / absent / blank (SB-1874) |
+| `backend/tests/unit/dao/test_match_location.py` | `location` on create (and the unmigrated retry), on the ingest lookups, the tournament select and match detail (SB-1874) |
 | `__tests__/components/TournamentHeroCard.spec.js` | Ribbon, announcement strip, schedule link, next-match strip, stats |
 | `__tests__/components/TournamentMatchCenter.spec.js` | Wiring and filters |
 | `__tests__/utils/tournamentRoute.spec.js` | `/tournaments` and `/tournaments/<id>` parsing and building |

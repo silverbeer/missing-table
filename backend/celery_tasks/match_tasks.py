@@ -42,6 +42,11 @@ logger = get_logger(__name__)
 # The zone a zone-less match_time is read in when nothing better is known.
 DEFAULT_KICKOFF_TZ = "America/New_York"
 
+# The longest match location stored (SB-1874). The feed's are a venue and a
+# pitch ("Arizona Athletic Grounds - Field 20"), far shorter; a longer one is
+# cut rather than costing the match.
+MAX_LOCATION_LENGTH = 200
+
 
 # How long a worker trusts that a tournament it has seen still exists. Short
 # enough that a deleted tournament becomes a recorded failure rather than a
@@ -452,6 +457,29 @@ class DatabaseTask(Task):
         return home_pens, away_pens
 
     @staticmethod
+    def _read_location(match_data: dict[str, Any]) -> str | None:
+        """The message's location, trimmed and capped, or None when it has none (SB-1874)."""
+        raw = match_data.get("location")
+        if not isinstance(raw, str):
+            return None
+        return raw.strip()[:MAX_LOCATION_LENGTH].rstrip() or None
+
+    @classmethod
+    def _incoming_location(cls, existing_match: dict[str, Any], new_data: dict[str, Any]) -> str | None:
+        """The location to write over the row's, or None to leave it alone (SB-1874).
+
+        A message without one never clears a stored location. A row read with
+        no location key comes from a database the column has not reached yet
+        (migrations are applied after the deploy), so nothing is written.
+        """
+        if "location" not in existing_match:
+            return None
+        location = cls._read_location(new_data)
+        if location and location != existing_match.get("location"):
+            return location
+        return None
+
+    @staticmethod
     def _feed_kickoff(match_data: dict[str, Any]) -> str | None:
         """The feed's own kickoff instant, as a UTC ISO 8601 string (SB-1203).
 
@@ -779,6 +807,7 @@ class DatabaseTask(Task):
         - Scores were updated (different values)
         - Competition or division changed (SB-847)
         - Tournament filing changed (SB-1747)
+        - The feed sends a location other than the row's (SB-1874)
 
         Status transition examples:
         - scheduled → tbd: Match played, awaiting score
@@ -807,6 +836,13 @@ class DatabaseTask(Task):
             if tournament_updates:
                 logger.debug(f"tournament filing changed: {tournament_updates}")
                 return True
+
+        # Where it is played is not part of the result, so a locked row takes
+        # it too (SB-1874).
+        new_location = self._incoming_location(existing_match, new_data)
+        if new_location:
+            logger.debug(f"location changed: {existing_match.get('location')} → {new_location}")
+            return True
 
         # A locked row's result is not the feed's to change (SB-1787): the
         # home/away, status, score and shootout checks below are skipped.
@@ -895,7 +931,7 @@ class DatabaseTask(Task):
         changed or the write failed. The caller compares them with the row
         before to decide whether a final-score alert is due (SB-1619).
 
-        Updates scores, status, match_date, scheduled_kickoff,
+        Updates scores, status, match_date, scheduled_kickoff, location,
         home_team_id/away_team_id when a home/away swap is detected, and
         match_type_id/division_id and the tournament columns when the feed
         re-files the match (SB-847, SB-1747). ``adopted`` marks a hand-entered
@@ -933,6 +969,12 @@ class DatabaseTask(Task):
                 if tournament_updates:
                     update_data.update(tournament_updates)
                     logger.info(f"Match {match_id} tournament filing corrected: {tournament_updates}")
+
+            # Fill or change the location; a message without one leaves it
+            # (SB-1874).
+            new_location = self._incoming_location(existing_match, new_data)
+            if new_location:
+                update_data["location"] = new_location
 
             # A locked row keeps its result: home/away, scores, shootout and
             # status are not written (SB-1787).
@@ -1060,7 +1102,8 @@ def process_match_data(self: DatabaseTask, match_data: dict[str, Any]) -> dict[s
             - external_match_id: str (the source match id a rescrape upserts
               on; required on a tournament message)
             - source: str (provenance; defaults to "match-scraper")
-            - location: str
+            - location: str (venue and pitch, stored on the match, SB-1874;
+              a blank one never clears a stored value)
             - match_time: str ("HH:MM", the venue's local time)
             - scheduled_kickoff: str (ISO 8601 with offset, the feed's UTC
               kickoff; preferred over match_time when present)
@@ -1453,6 +1496,7 @@ def process_match_data(self: DatabaseTask, match_data: dict[str, Any]) -> dict[s
                 scheduled_kickoff=scheduled_kickoff,
                 home_penalty_score=home_pens,
                 away_penalty_score=away_pens,
+                location=self._read_location(match_data),
                 **(filing.columns() if filing else {}),
             )
             if match_id:
