@@ -165,6 +165,23 @@ class TestReadsReturnTheLocation:
 
         assert dao.get_match_by_id(900, include_test=True)["location"] is None
 
+    def test_match_detail_carries_the_tournament_location(self):
+        # The Fest share card shows kickoff in venue time, read off it (SB-1883).
+        dao = _make_dao()
+        select = dao.client.table.return_value.select.return_value
+        tournament = {"id": 9, "name": "2026 MLS NEXT Fest", "logo_url": None, "location": "Mesa, Arizona"}
+        select.eq.return_value.execute.return_value = MagicMock(data=[_raw_row(tournament=tournament)])
+
+        assert dao.get_match_by_id(900, include_test=True)["tournament_location"] == "Mesa, Arizona"
+        assert "location" in dao.client.table.return_value.select.call_args.args[0].split("tournaments(")[1]
+
+    def test_match_detail_outside_a_tournament_has_no_tournament_location(self):
+        dao = _make_dao()
+        select = dao.client.table.return_value.select.return_value
+        select.eq.return_value.execute.return_value = MagicMock(data=[_raw_row()])
+
+        assert dao.get_match_by_id(900, include_test=True)["tournament_location"] is None
+
 
 # ── tournament reads before the migration (SB-1874) ──────────────────
 

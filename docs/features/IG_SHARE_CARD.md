@@ -28,6 +28,7 @@ persisted on the match for future reuse (e.g. SB-33 goal-scorers overlay).
 | **Brand Split** | Strong missingtable.com branding (panel + photo) | — |
 | **Tournament Round** | Quarterfinal / Semifinal / Final matches — round name is the hero | Default when `match.tournament_round` is set |
 | **Stadium** | No good photo available — full scoreboard-style card | — |
+| **Fest Story** | MLS NEXT Fest matches only — 1080×1920 Instagram Story (see below) | Default for a Fest match (unless it is the MOTW pick) |
 
 The Tournament Round option is only surfaced in the picker when the match has `tournament_round` populated (e.g. `"round_of_8"`, `"quarterfinal"`, `"final"`).
 
@@ -69,6 +70,72 @@ templates; the derivation lives in `useIgShareData`.
 If R2 is unavailable (503: not configured, or a transient error), the
 card still downloads — only the persistence step fails. The UI surfaces
 a clear message ("Card will download but the photo will not be saved").
+
+### Fest Story (SB-1883)
+
+A **1080×1920 (9:16)** Instagram Story card, offered only when
+`tournament_name` matches `/mls next fest/i` (`isFestTournament`), and the
+template the modal opens on for those matches. Palette "Mesa Dusk":
+purple ground, sunset bands, mesas and a saguaro, gold bar along the
+bottom ("TRACK EVERY FEST SCORE · MISSINGTABLE.COM" + MT logo). Fonts:
+Anton (dates, URL), Barlow Condensed italic 900 (team names), Inter.
+
+**Layout.** Top: reversed MLS NEXT Fest lockup, age-group pill.
+
+- **No photo** — eyebrow, giant date (`DEC 10`), `THU · 8:00PM`, group ·
+  field line, an optional headline banner, both crests in front of a desert
+  sun, then a column per team: name, conference, and a stat panel —
+  table place, W-D-L, goals, last five results.
+- **With photo** — photo across the top 1160px under a skyline cut, then
+  eyebrow, crests with conference under each, `IFA vs AC River`,
+  `THU DEC 10 · 8:00PM`, group · field. No stat panel or banner.
+
+Result mode renders the same preview layout: there is no Fest result design.
+
+**Data.** Match detail (`tournament_group`, `location`, and
+`tournament_location`, the tournament's venue such as "Mesa, Arizona",
+added to `GET /api/matches/{id}` for this card) plus the matchup endpoint
+`GET /api/matches/{id}/matchup`, fetched once when the modal opens for a
+Fest match. Each side's dossier gives the **league** conference (not Flex):
+name, table position, W-D-L, goals for; and `form`. Each side's `badges`
+are its national stat boards.
+
+**Absent data.** Every piece is optional. While the matchup is loading, or
+when it fails, the stat panels and banner are simply not drawn — the card
+is complete without them and no error is shown. A side with no league
+results shows no table/record/goals cells, and a side with nothing at all
+shows no panel. Nothing unknown is rendered as `0`.
+
+**Headline banner** — at most one per card, by priority across both teams
+(home wins a tie at the same level):
+
+1. Unbeaten in the last 4+ results, counted back from the newest —
+   "IFA · On form / Unbeaten in last 5 — 4 wins, 1 draw".
+2. A national stat board ranked top 10 — "IFA · #5 nationally / Wins over
+   pro academies".
+3. Top three of their conference — "1st in Northeast / Top of the Northeast
+   table", else "2nd of 20 in Northeast".
+
+The **MT Power Rating is never used** on this card.
+
+**Last five** reads **oldest → newest, left to right**: the API's `form` is
+newest first and is reversed. The newest (rightmost) tile is outlined, and
+the caption says so. W gold, D lilac, L maroon.
+
+**Venue time.** Kickoff is shown in the venue's time zone
+(`venueTimeZone({ location: tournament_location })`), not the viewer's —
+an 8pm kickoff in Mesa reads `8:00PM` in Boston too. Viewer local only when
+the venue is unknown. No space before AM/PM.
+
+**Eyebrow.** "MLS NEXT Homegrown Matchup" / "MLS NEXT Academy Matchup"
+when both teams are in that league, else "MLS NEXT Fest Matchup".
+
+**Export.** Captured at 1080×1920; the preview is the same card scaled to
+fit the modal. The other templates stay 1080×1080.
+
+Logic: `frontend/src/utils/festCard.js` (pure, unit-tested). Template:
+`frontend/src/components/ig/IgFest.vue`. Assets:
+`frontend/src/assets/ig/`.
 
 ## Files
 

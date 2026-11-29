@@ -464,3 +464,116 @@ describe('IgShareModal — accent picker (SB-659)', () => {
     });
   });
 });
+
+describe('IgShareModal — Fest Story (SB-1883)', () => {
+  const festMatch = () =>
+    createMockMatch({
+      tournament_name: '2026 MLS NEXT Fest',
+      tournament_round: 'group_stage',
+      tournament_location: 'Mesa, Arizona',
+    });
+
+  beforeEach(async () => {
+    mockAuthStore = createMockAuthStore();
+    const html2canvas = (await import('html2canvas')).default;
+    html2canvas.mockClear();
+  });
+
+  it('is not offered for a match outside the Fest', () => {
+    const wrapper = mountModal({
+      match: createMockMatch({
+        tournament_name: '2026 MLS NEXT Cup',
+        tournament_round: 'quarterfinal',
+      }),
+    });
+    expect(wrapper.find('[data-testid="ig-template-fest"]').exists()).toBe(
+      false
+    );
+    expect(mockAuthStore.apiRequest).not.toHaveBeenCalled();
+  });
+
+  it('is offered, and opens first, for a Fest match', () => {
+    const wrapper = mountModal({ match: festMatch() });
+    const option = wrapper.find('[data-testid="ig-template-fest"]');
+    expect(option.exists()).toBe(true);
+    expect(option.attributes('aria-checked')).toBe('true');
+    expect(wrapper.find('[data-testid="ig-hint"]').text()).toContain(
+      '1080×1920'
+    );
+  });
+
+  it('leaves the MOTW card first when the Fest match is the pick', () => {
+    const wrapper = mountModal({ match: festMatch(), isMotw: true });
+    expect(
+      wrapper
+        .find('[data-testid="ig-template-motw"]')
+        .attributes('aria-checked')
+    ).toBe('true');
+  });
+
+  it('fetches the matchup once and hands it to the card', async () => {
+    const matchup = {
+      home: { dossier: { conferences: [], form: [], error: null }, badges: [] },
+      away: { dossier: { conferences: [], form: [], error: null }, badges: [] },
+    };
+    mockAuthStore.apiRequest = vi.fn(() => Promise.resolve(matchup));
+    const wrapper = mountModal({ match: festMatch() });
+    await flushPromises();
+
+    expect(mockAuthStore.apiRequest).toHaveBeenCalledTimes(1);
+    expect(mockAuthStore.apiRequest.mock.calls[0][0]).toBe(
+      'http://localhost:8000/api/matches/1/matchup'
+    );
+    const card = wrapper.findComponent({ name: 'IgFest' });
+    expect(card.props('matchup')).toEqual(matchup);
+  });
+
+  it('renders the card without stats when the matchup request fails', async () => {
+    mockAuthStore.apiRequest = vi.fn(() => Promise.reject(new Error('500')));
+    const wrapper = mountModal({ match: festMatch() });
+    await flushPromises();
+
+    expect(wrapper.find('[data-template="fest"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ig-upload-error"]').exists()).toBe(
+      false
+    );
+    expect(wrapper.findComponent({ name: 'IgFest' }).props('matchup')).toBe(
+      null
+    );
+  });
+
+  it('captures the Fest Story at 1080×1920', async () => {
+    const html2canvas = (await import('html2canvas')).default;
+    const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await flushPromises();
+
+    expect(html2canvas).toHaveBeenCalledTimes(1);
+    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+      width: 1080,
+      height: 1920,
+      windowWidth: 1080,
+      windowHeight: 1920,
+    });
+  });
+
+  it('keeps square capture for the other templates', async () => {
+    const html2canvas = (await import('html2canvas')).default;
+    const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
+    await flushPromises();
+    await wrapper.find('[data-testid="ig-template-stadium"]').trigger('click');
+
+    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await flushPromises();
+
+    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+      width: 1080,
+      height: 1080,
+    });
+    expect(wrapper.find('[data-testid="ig-hint"]').text()).toContain(
+      '1080×1080'
+    );
+  });
+});

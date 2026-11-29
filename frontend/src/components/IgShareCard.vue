@@ -15,6 +15,7 @@
     :accent-preference="accentPreference"
     :blurb="blurb"
     :week-number="weekNumber"
+    :matchup="template === 'fest' ? matchup : null"
   />
 </template>
 
@@ -25,6 +26,7 @@ import IgSplit from './ig/IgSplit.vue';
 import IgTournamentRound from './ig/IgTournamentRound.vue';
 import IgStadium from './ig/IgStadium.vue';
 import IgMotw from './ig/IgMotw.vue';
+import IgFest from './ig/IgFest.vue';
 
 const TEMPLATE_COMPONENTS = {
   overlay: IgOverlay,
@@ -34,13 +36,22 @@ const TEMPLATE_COMPONENTS = {
   // SB-1010. Listed last so it is the rightmost option in the picker, and
   // only auto-selected when the share was launched from the MOTW strip.
   motw: IgMotw,
+  // SB-1883. 1080×1920 Story, offered only for MLS NEXT Fest matches.
+  fest: IgFest,
 };
 
 export const SHARE_CARD_TEMPLATES = Object.keys(TEMPLATE_COMPONENTS);
 
 export default {
   name: 'IgShareCard',
-  components: { IgOverlay, IgSplit, IgTournamentRound, IgStadium, IgMotw },
+  components: {
+    IgOverlay,
+    IgSplit,
+    IgTournamentRound,
+    IgStadium,
+    IgMotw,
+    IgFest,
+  },
   props: {
     match: { type: Object, required: true },
     photoSrc: { type: String, default: null },
@@ -68,6 +79,9 @@ export default {
     // template to know about the feature.
     blurb: { type: String, default: null },
     weekNumber: { type: Number, default: null },
+    // SB-1883: GET /api/matches/{id}/matchup, for the fest template's stat
+    // panels. Null while loading or when it failed.
+    matchup: { type: Object, default: null },
   },
   setup(props) {
     const inner = ref(null);

@@ -1,6 +1,7 @@
 <template>
-  <!-- SB-32: Instagram share modal. Generates a 1080×1080 PNG via html2canvas
-       from <IgShareCard>, uploads the source photo to R2 for persistence. -->
+  <!-- SB-32: Instagram share modal. Generates a 1080×1080 PNG (1080×1920 for
+       the Fest Story, SB-1883) via html2canvas from <IgShareCard>, uploads the
+       source photo to R2 for persistence. -->
   <div
     v-if="open"
     class="ig-modal-backdrop"
@@ -160,8 +161,14 @@
         </p>
 
         <!-- Scaled preview (visible) -->
-        <div class="ig-preview-frame">
-          <div class="ig-preview-scaler">
+        <div
+          class="ig-preview-frame"
+          :class="{ 'ig-preview-frame--story': isStory }"
+        >
+          <div
+            class="ig-preview-scaler"
+            :class="{ 'ig-preview-scaler--story': isStory }"
+          >
             <IgShareCard
               :match="match"
               :photo-src="localPhotoUrl"
@@ -171,6 +178,7 @@
               :blurb="blurb"
               :week-number="weekNumber"
               :accent-preference="accentPreference"
+              :matchup="matchup"
               data-testid="ig-preview-card"
             />
           </div>
@@ -203,9 +211,15 @@
           </button>
         </div>
 
-        <p class="ig-hint">
-          The card is generated at 1080×1080 — Instagram's square size. Paste it
-          into a new post.
+        <p class="ig-hint" data-testid="ig-hint">
+          <template v-if="isStory">
+            The card is generated at 1080×1920 — Instagram Story size. Add it to
+            your Story.
+          </template>
+          <template v-else>
+            The card is generated at 1080×1080 — Instagram's square size. Paste
+            it into a new post.
+          </template>
         </p>
       </div>
     </div>
@@ -213,7 +227,11 @@
     <!-- Offscreen full-size card used for html2canvas capture.
          Kept in the DOM so html2canvas can read computed styles, but
          translated offscreen so it doesn't affect layout. -->
-    <div class="ig-capture-host" aria-hidden="true">
+    <div
+      class="ig-capture-host"
+      :style="{ height: `${cardSize.height}px` }"
+      aria-hidden="true"
+    >
       <IgShareCard
         ref="captureCard"
         :match="match"
@@ -224,6 +242,7 @@
         :blurb="blurb"
         :week-number="weekNumber"
         :accent-preference="accentPreference"
+        :matchup="matchup"
         data-testid="ig-capture-card"
       />
     </div>
@@ -237,6 +256,7 @@ import IgShareCard from './IgShareCard.vue';
 import { isUsableAccent, MT_ACCENT } from '@/composables/useIgShareData';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
+import { isFestTournament } from '@/utils/festCard';
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png'];
@@ -270,7 +290,20 @@ const TEMPLATES = [
     sub: 'MT weekly pick',
     motwOnly: true,
   },
+  {
+    value: 'fest',
+    label: 'Fest Story',
+    sub: '9:16 · Story',
+    festOnly: true,
+  },
 ];
+
+// Every template is Instagram's square post size except the Fest Story,
+// which is a 9:16 Story (SB-1883).
+const CARD_SIZES = {
+  fest: { width: 1080, height: 1920 },
+};
+const SQUARE = { width: 1080, height: 1080 };
 
 const formatBytes = bytes => {
   if (bytes < 1024) return `${bytes} B`;
@@ -329,6 +362,29 @@ export default {
     const accentPreference = ref('auto');
 
     const hasTournamentRound = computed(() => !!props.match?.tournament_round);
+    const isFest = computed(() => isFestTournament(props.match));
+
+    const cardSize = computed(() => CARD_SIZES[template.value] || SQUARE);
+    const isStory = computed(() => cardSize.value.height !== SQUARE.height);
+
+    // SB-1883: the Fest Story's stat panels. Fetched once per open; a
+    // failure leaves it null and the card renders without them.
+    const matchup = ref(null);
+    let matchupRequest = 0;
+    const loadMatchup = async () => {
+      const id = props.match?.id;
+      const request = ++matchupRequest;
+      matchup.value = null;
+      if (!id) return;
+      try {
+        const data = await authStore.apiRequest(
+          `${getApiBaseUrl()}/api/matches/${id}/matchup`
+        );
+        if (request === matchupRequest) matchup.value = data || null;
+      } catch {
+        if (request === matchupRequest) matchup.value = null;
+      }
+    };
 
     // SB-659: accent options, with the unusable ones disabled and a reason
     // attached. A club whose color is the seeded gray or too dark to see on
@@ -403,7 +459,8 @@ export default {
       TEMPLATES.filter(
         t =>
           (!t.tournamentOnly || hasTournamentRound.value) &&
-          (!t.motwOnly || props.isMotw)
+          (!t.motwOnly || props.isMotw) &&
+          (!t.festOnly || isFest.value)
       )
     );
 
@@ -420,8 +477,11 @@ export default {
         // whoever pressed share on the MOTW strip wants the MOTW frame, and
         // it is the one template no other match can use. Tournament Round is
         // the next highest-impact default.
+        // A Fest match opens on the Fest Story, which only Fest matches get.
         if (props.isMotw) {
           template.value = 'motw';
+        } else if (isFest.value) {
+          template.value = 'fest';
         } else if (hasTournamentRound.value) {
           template.value = 'tournament-round';
         } else {
@@ -437,6 +497,7 @@ export default {
           : null;
         accentPreference.value =
           sideOption && !sideOption.disabled ? side : 'auto';
+        if (isFest.value) loadMatchup();
       },
       { immediate: true }
     );
@@ -521,6 +582,9 @@ export default {
       if (document.fonts) {
         try {
           await document.fonts.load('400 116px Anton');
+          if (template.value === 'fest') {
+            await document.fonts.load('italic 900 74px "Barlow Condensed"');
+          }
           await document.fonts.ready;
         } catch {
           // A font that fails to load shouldn't block the download; the
@@ -528,16 +592,17 @@ export default {
         }
       }
 
+      const { width, height } = cardSize.value;
       const canvas = await html2canvas(el, {
         backgroundColor: '#0b0b0d',
-        scale: 1, // Already rendered at 1080x1080.
+        scale: 1, // Already rendered at full size.
         useCORS: true,
         allowTaint: false,
         logging: false,
-        width: 1080,
-        height: 1080,
-        windowWidth: 1080,
-        windowHeight: 1080,
+        width,
+        height,
+        windowWidth: width,
+        windowHeight: height,
       });
 
       return await new Promise(resolve => {
@@ -608,6 +673,9 @@ export default {
       mode,
       template,
       availableTemplates,
+      cardSize,
+      isStory,
+      matchup,
       accentPreference,
       accentOptions,
       unavailableAccentReason,
@@ -738,10 +806,24 @@ export default {
   background: rgb(var(--color-surface-alt));
 }
 
-.ig-template-active {
+/* The selected tile is dark with light text in both themes. Qualified with
+   the base class (and :hover) so the hover rule above cannot repaint it
+   light underneath its light text — which a tap leaves stuck on touch
+   screens, making the chosen template unreadable (SB-1883). */
+.ig-template-option.ig-template-active,
+.ig-template-option.ig-template-active:hover {
   background: rgb(var(--color-fg));
   border-color: rgb(var(--color-fg));
   color: rgb(var(--color-card));
+}
+
+/* In dark mode --color-fg is light, so use the darkest surface instead and
+   let the border carry the selection. */
+:global(.dark .ig-template-option.ig-template-active),
+:global(.dark .ig-template-option.ig-template-active:hover) {
+  background: rgb(var(--color-surface));
+  border-color: rgb(var(--color-fg));
+  color: rgb(var(--color-fg));
 }
 
 .ig-template-label {
@@ -757,6 +839,10 @@ export default {
 .ig-template-active .ig-template-sub {
   color: rgb(var(--color-card));
   opacity: 0.8;
+}
+
+:global(.dark .ig-template-active .ig-template-sub) {
+  color: rgb(var(--color-fg));
 }
 
 /* SB-659: accent picker */
@@ -912,6 +998,32 @@ export default {
 @media (min-width: 600px) {
   .ig-preview-scaler {
     transform: scale(0.48);
+  }
+}
+
+/* SB-1883: the Fest Story is 1080×1920. The frame is sized to the scaled
+   card (1080·s × 1920·s) and centred, so the 9:16 preview fits the modal
+   rather than being cropped to a square. */
+.ig-preview-frame--story {
+  aspect-ratio: auto;
+  width: 281px; /* 1080 × 0.26 */
+  height: 500px; /* 1920 × 0.26 */
+  align-self: center;
+}
+
+.ig-preview-scaler--story {
+  height: 1920px;
+  transform: scale(0.26);
+}
+
+@media (min-width: 600px) {
+  .ig-preview-frame--story {
+    width: 324px; /* 1080 × 0.3 */
+    height: 576px; /* 1920 × 0.3 */
+  }
+
+  .ig-preview-scaler--story {
+    transform: scale(0.3);
   }
 }
 
