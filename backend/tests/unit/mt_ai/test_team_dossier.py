@@ -242,6 +242,46 @@ class TestPlayingUp:
         assert "playing_down" in r.flags and "playing_up" not in r.flags
         assert not any("playing_up" in f.id for f in r.facts)
 
+    def _academy_world(self, *, pro: bool):
+        """Team 40 plays its league at U16 only, and meets team 1 in a scraped U15 bracket."""
+        from dossier_fakes import DOSSIER_CLUBS, DOSSIER_TEAMS, club
+        from motw_fakes import deps, reg
+        from motw_fakes import team as motw_team
+
+        teams = [*DOSSIER_TEAMS, motw_team(40, reg(U16, NORTHEAST))]
+        clubs = [*DOSSIER_CLUBS, club(40, pro=pro)]
+        matches = [
+            *dossier_matches(),
+            played(40, 6, "2026-10-03", NORTHEAST, 2, 0, age=U16),
+            played(7, 40, "2026-10-10", NORTHEAST, 1, 1, age=U16),
+            off_table(40, 1, "2026-12-09", age=U15, mid=660),  # the Fest match, no side ages
+        ]
+        return deps(matches, teams=teams, clubs=clubs)
+
+    def test_a_pro_academy_plays_its_league_a_year_up(self):
+        """SB-1900: no U15 registration, so its U15 side's tables are at U16."""
+        r = dossier(40, None, deps=self._academy_world(pro=True), for_match_id=660)
+        assert r.error is None
+        assert r.age_group.id == U16
+        assert [c.division.id for c in r.conferences] == [NORTHEAST]
+        assert r.conferences[0].played == 2
+        assert r.context.league_age_up
+        assert not r.context.playing_down and not r.context.playing_up
+        assert "league_age_up" in r.flags and "playing_down" not in r.flags
+        assert "no_results" not in r.flags and "no_conference" not in r.flags
+        assert "plays its league at U16" in next(f.text for f in r.facts if f.id.endswith(":league_age_up"))
+
+    def test_a_club_that_is_not_an_academy_is_not_moved_up(self):
+        r = dossier(40, None, deps=self._academy_world(pro=False), for_match_id=660)
+        assert r.age_group.id == U15
+        assert not r.context.league_age_up
+        assert {"no_conference", "no_results"} <= set(r.flags)
+
+    def test_an_academy_registered_at_the_bracket_stays_there(self):
+        r = dossier(PRO_A, None, for_match_id=610)
+        assert r.age_group.id == U15
+        assert not r.context.league_age_up
+
     def test_a_given_age_that_contradicts_the_recorded_side_is_invalid(self):
         assert dossier(5, U16, for_match_id=601).error.kind == "invalid_args"
 
