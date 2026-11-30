@@ -68,9 +68,10 @@
           <section data-testid="role-results">
             <h3>Results and manager entries</h3>
             <p>
-              The official result always comes from MLS NEXT. What a manager
-              records (who scored, who assisted, the lineup) is shown alongside
-              it and never changes the official score.
+              The schedule and match results come into Missing Table
+              automatically. What a manager records (who scored, who assisted,
+              the lineup) is shown alongside the result and never changes the
+              score.
             </p>
           </section>
 
