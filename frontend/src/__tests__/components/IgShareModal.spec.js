@@ -865,3 +865,113 @@ describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
     );
   });
 });
+
+describe("IgShareModal — Team's Path (SB-1918)", () => {
+  const gaCupMatch = () =>
+    createMockMatch({
+      tournament_id: 1,
+      tournament_name: '2026 Generation adidas Cup',
+      tournament_round: 'round_of_16',
+      tournament_group: 'Premier Playoff',
+      tournament_location: 'Bradenton, FL',
+      age_group_name: 'U15',
+    });
+  const blue = { id: 1, name: 'Blue Stars U14' };
+  const red = { id: 2, name: 'Red Hawks U14' };
+  const row = (id, round, group, score) => ({
+    id,
+    match_date: '2026-03-28',
+    scheduled_kickoff: `2026-03-${20 + id}T15:00:00Z`,
+    match_status: score ? 'completed' : 'scheduled',
+    home_score: score ? score[0] : null,
+    away_score: score ? score[1] : null,
+    home_penalty_score: null,
+    away_penalty_score: null,
+    tournament_round: round,
+    tournament_group: group,
+    location: null,
+    home_team: blue,
+    away_team: red,
+    home_team_club: null,
+    away_team_club: null,
+  });
+
+  beforeEach(async () => {
+    mockAuthStore = createMockAuthStore();
+    (await import('html2canvas')).default.mockClear();
+  });
+
+  const open = async apiRequest => {
+    mockAuthStore.apiRequest = apiRequest;
+    const wrapper = mountModal({ match: gaCupMatch(), canPersistPhoto: false });
+    await flushPromises();
+    await wrapper
+      .find('[data-testid="ig-template-team-path"]')
+      .trigger('click');
+    await flushPromises();
+    return wrapper;
+  };
+
+  it('is offered on a knockout tournament match, not on a league match', () => {
+    expect(
+      mountModal({ match: gaCupMatch() })
+        .find('[data-testid="ig-template-team-path"]')
+        .exists()
+    ).toBe(true);
+    expect(
+      mountModal({ match: createMockMatch() })
+        .find('[data-testid="ig-template-team-path"]')
+        .exists()
+    ).toBe(false);
+  });
+
+  it('loads the team matches and draws its path', async () => {
+    const fn = vi.fn(() =>
+      Promise.resolve({
+        matches: [
+          row(1, 'group_stage', 'Group C', [2, 0]),
+          row(2, 'round_of_16', 'Premier Playoff', [0, 1]),
+        ],
+      })
+    );
+    const wrapper = await open(fn);
+    const q = new URL(fn.mock.calls.at(-1)[0]).searchParams;
+    expect(q.get('team_id')).toBe('1');
+    expect(q.get('age_group_id')).toBe('3');
+    const card = wrapper.find('.ig-capture-host [data-template="team-path"]');
+    expect(card.attributes('data-outcome')).toBe('out');
+    expect(card.find('[data-testid="tp-banner"]').text()).toBe(
+      'OUT IN THE ROUND OF 16'
+    );
+    expect(card.text()).toContain('2026 Generation adidas Cup');
+  });
+
+  it('says so when the team has no matches in the tournament', async () => {
+    const wrapper = await open(vi.fn(() => Promise.resolve({ matches: [] })));
+    expect(wrapper.find('[data-testid="ig-schedule-status"]').text()).toContain(
+      'No matches found'
+    );
+    expect(
+      wrapper.find('[data-testid="ig-download-button"]').attributes('disabled')
+    ).toBeDefined();
+  });
+
+  it('captures the post at 1080×1350 and the Story at 1080×1920', async () => {
+    const html2canvas = (await import('html2canvas')).default;
+    const wrapper = await open(
+      vi.fn(() =>
+        Promise.resolve({ matches: [row(2, 'round_of_16', 'P', [2, 0])] })
+      )
+    );
+    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await flushPromises();
+    expect(html2canvas.mock.calls[0][1]).toMatchObject({ height: 1350 });
+    await wrapper
+      .find('[data-testid="ig-template-team-path-story"]')
+      .trigger('click');
+    await flushPromises();
+    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await flushPromises();
+    expect(html2canvas.mock.calls[1][1]).toMatchObject({ height: 1920 });
+  });
+});
