@@ -99,18 +99,13 @@
         >
           <p class="text-sm">No results tracked for either team this season.</p>
         </div>
-        <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <ScoutingDossierColumn
-            :side="matchup.home"
-            :teamName="homeTeamName"
-            role="home"
-          />
-          <ScoutingDossierColumn
-            :side="matchup.away"
-            :teamName="awayTeamName"
-            role="away"
-          />
-        </div>
+        <ScoutingHeadToHead
+          v-else
+          :home="matchup.home"
+          :away="matchup.away"
+          :homeTeamName="homeTeamName"
+          :awayTeamName="awayTeamName"
+        />
       </div>
 
       <!-- The preview's own tabs, while it loads or after it failed -->
@@ -570,7 +565,7 @@
 import { ref, computed, watch, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
-import ScoutingDossierColumn from './match/ScoutingDossierColumn.vue';
+import ScoutingHeadToHead from './match/ScoutingHeadToHead.vue';
 
 // ─── Template helpers ─────────────────────────────────────────────────────────
 

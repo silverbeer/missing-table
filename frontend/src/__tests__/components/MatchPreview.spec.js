@@ -440,10 +440,17 @@ describe('MatchPreview — Scouting tab (SB-1782)', () => {
   it('shows both dossiers: standing, record, per-game rates and badges', async () => {
     const wrapper = await mountScouting({ matchupData: matchupOf() });
     const home = wrapper.find('[data-testid="scouting-home"]');
-
-    expect(text(home)).toContain('4th of 12');
-    expect(text(home)).toContain('5-1-2');
-    expect(text(home)).toContain('GF 2.3 · GA 1.0 per game');
+    // The main tables sit side by side, row by row (SB-1906).
+    const homeValue = key =>
+      text(
+        wrapper.find(
+          `[data-testid="scouting-compare-row-${key}"] [data-testid="scouting-compare-home-value"]`
+        )
+      );
+    expect(homeValue('position')).toBe('4th of 12');
+    expect(homeValue('record')).toBe('5-1-2');
+    expect(homeValue('gf')).toBe('2.3');
+    expect(homeValue('ga')).toBe('1.0');
     expect(text(home.find('[data-testid="scouting-badge"]'))).toBe(
       '2nd in U15 Homegrown goals for per game, of 134 teams'
     );
@@ -490,14 +497,20 @@ describe('MatchPreview — Scouting tab (SB-1782)', () => {
     expect(away.find('[data-testid="scouting-side-empty"]').text()).toContain(
       'No results tracked this season'
     );
-    expect(away.find('[data-testid="scouting-line-empty"]').exists()).toBe(
-      true
-    );
+    // Its row values are absent, never 0 (SB-1906).
+    const awayValues = wrapper
+      .findAll('[data-testid="scouting-compare-away-value"]')
+      .map(v => v.text());
+    expect(awayValues).toEqual(['—', '—', '—', '—']);
     expect(away.text()).not.toMatch(/\b0\b/);
     // The other side is untouched.
-    expect(text(wrapper.find('[data-testid="scouting-home"]'))).toContain(
-      '4th of 12'
-    );
+    expect(
+      text(
+        wrapper.find(
+          '[data-testid="scouting-compare-row-position"] [data-testid="scouting-compare-home-value"]'
+        )
+      )
+    ).toBe('4th of 12');
   });
 
   it('both sides with no data is one honest empty state', async () => {
@@ -620,7 +633,7 @@ describe('MatchPreview — Scouting tab (SB-1782)', () => {
     expect(
       wrapper
         .find(
-          '[data-testid="scouting-home"] [data-testid="scouting-team-name"]'
+          '[data-testid="scouting-compare-home"] [data-testid="scouting-team-name"]'
         )
         .text()
     ).toBe('Match B home');

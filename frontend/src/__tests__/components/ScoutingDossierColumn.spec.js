@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import ScoutingDossierColumn from '@/components/match/ScoutingDossierColumn.vue';
+import ScoutingFormStrip from '@/components/match/ScoutingFormStrip.vue';
 
 const entry = (id, result, date, opponent, score) => ({
   match_id: id,
@@ -50,9 +51,13 @@ const mountColumn = s =>
     global: { stubs: { ClubLogo: true } },
   });
 
-describe('ScoutingDossierColumn Last 5 strip (SB-1869)', () => {
+// The strip moved into the head-to-head rows (SB-1906); same component rules.
+const mountStrip = s =>
+  mount(ScoutingFormStrip, { props: { form: s.dossier.form } });
+
+describe('ScoutingFormStrip — the Last 5 strip (SB-1869)', () => {
   it('renders oldest to newest, latest result on the right', () => {
-    const wrapper = mountColumn(side());
+    const wrapper = mountStrip(side());
     const chips = wrapper
       .findAll('[data-testid="scouting-form-result"]')
       .map(c => c.text());
@@ -60,14 +65,14 @@ describe('ScoutingDossierColumn Last 5 strip (SB-1869)', () => {
   });
 
   it('labels the strip with its reading direction', () => {
-    const strip = mountColumn(side()).find('[data-testid="scouting-form"]');
+    const strip = mountStrip(side()).find('[data-testid="scouting-form"]');
     expect(strip.attributes('aria-label')).toBe(
       'Last 5 results, oldest to newest: Win, Win, Win, Win, Draw'
     );
   });
 
   it('titles each chip with result, score, opponent and date', () => {
-    const chips = mountColumn(side()).findAll(
+    const chips = mountStrip(side()).findAll(
       '[data-testid="scouting-form-result"]'
     );
     expect(chips[0].attributes('title')).toBe('Win 1-0 v Boston Bolts, Oct 25');
@@ -76,7 +81,7 @@ describe('ScoutingDossierColumn Last 5 strip (SB-1869)', () => {
 
   it('does not reorder the API data it was given', () => {
     const s = side();
-    mountColumn(s);
+    mountStrip(s);
     expect(s.dossier.form.map(f => f.result)).toEqual([
       'D',
       'W',
@@ -87,7 +92,7 @@ describe('ScoutingDossierColumn Last 5 strip (SB-1869)', () => {
   });
 
   it('shows no strip when the team has no results', () => {
-    const wrapper = mountColumn(side([]));
+    const wrapper = mountStrip(side([]));
     expect(wrapper.find('[data-testid="scouting-form"]').exists()).toBe(false);
   });
 });
