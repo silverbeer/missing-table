@@ -662,7 +662,11 @@ an ARIA combobox (↑ ↓ Enter Esc). Picking a team opens *team mode*: `team_id
 on `/matches`, no day or other filter, at the age on screen when the team
 plays it else its first age, grouped under day headers. The chip "Showing
 <team> · <age> ✕" puts the replaced view back; a team opened from a link is
-named from its matches. Any facet the API does not send hides its control.
+named from its matches. A team with several ages (SB-1892) gets age buttons
+beside the chip, youngest first, that switch the team's age (`age=` in the URL)
+without leaving team mode; in the search results each of its age chips opens
+the team straight at that age. A one-age team shows neither. Any facet the API
+does not send hides its control.
 
 ### Endpoints
 

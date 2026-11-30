@@ -166,16 +166,27 @@
                 >
               </span>
               <span class="shrink-0 flex items-center gap-1">
+                <!-- Several ages: each opens the team at that age (SB-1892). -->
+                <template v-if="(team.age_groups || []).length > 1">
+                  <button
+                    v-for="ag in team.age_groups"
+                    :key="ag.id"
+                    type="button"
+                    tabindex="-1"
+                    :aria-label="`${team.name} ${ag.name}`"
+                    class="rounded focus:outline-none hover:ring-2 hover:ring-brand-400"
+                    data-testid="team-search-age"
+                    @click.stop="choose(team, ag.id)"
+                  >
+                    <TournamentChip variant="age">{{ ag.name }}</TournamentChip>
+                  </button>
+                </template>
                 <TournamentChip
-                  v-for="ag in (team.age_groups || []).slice(0, 3)"
+                  v-for="ag in team.age_groups || []"
+                  v-else
                   :key="ag.id"
                   variant="age"
                   >{{ ag.name }}</TournamentChip
-                >
-                <span
-                  v-if="(team.age_groups || []).length > 3"
-                  class="text-xs text-fg-muted"
-                  >+{{ team.age_groups.length - 3 }}</span
                 >
                 <!-- The league lookup failed: unknown, which is not the
                      same as a team placed in no conference (no badge). -->
@@ -349,8 +360,9 @@ const reset = () => {
   active.value = -1;
 };
 
-const choose = team => {
-  emit('select', team);
+// `ageGroupId`: the age chip the visitor picked, if any (SB-1892).
+const choose = (team, ageGroupId = null) => {
+  emit('select', team, ageGroupId);
   reset();
   if (overlayOpen.value) {
     overlayOpen.value = false;
