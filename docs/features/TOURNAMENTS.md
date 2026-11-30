@@ -1181,8 +1181,8 @@ a reload, the panel falls back to Recent Form.
 score, H/A, competition and date. A single line truncated every name to
 "Metropolit…". The two teams stack on a phone and sit side by side from `sm`.
 The match modal is `max-w-6xl` on desktop (tournament page and deep links), so
-the preview gets the screen instead of a 896px box; hero team names clamp at
-three lines, not two.
+the preview gets the screen instead of a 896px box; hero team names are never
+clamped (SB-1906).
 
 **Each team gets its own empty state** — "No matches on record", with the
 reason — sized to its column. Most clubs have no tracked results; that is the
@@ -1196,6 +1196,32 @@ same weight as `Season`. `hasResult` requires a scorable status *and* non-null
 scores, so stored zeros on a scheduled match (SB-886) cannot resurrect the
 scoreboard. Date and Kickoff drop out of the grid whenever the hero is already
 showing them.
+
+### Layout and theme (SB-1906)
+
+The match page is laid out for the width it gets, and in theme tokens
+(`bg-card`, `bg-surface-alt`, `text-fg`, `text-fg-muted`, `border-line`), so
+light mode is one surface system instead of navy blocks inside a white modal.
+
+- **Top bar**: back on the left; Instagram and Copy Scoreboard on the right
+  (plus the SB-1800 live-scoring hint). Right padding keeps them clear of the
+  modal's pinned close button until the card is narrower than the window.
+- **Hero**, full width (`scoreboard`, what Copy Scoreboard captures, now with
+  its own background, light or dark): crest and full name per side, crest
+  beside the name from `sm`, above it on a phone. The centre holds status, then
+  score or kickoff. **A tournament kickoff is in venue time**, as the schedule
+  lists it (`utils/matchHero.js` → `heroKickoff`), with the zone ("MST") and
+  the viewer's own clock ("5:15 PM your time") when it reads differently: the
+  list said 3:15 PM and the page said 5:15 PM for the same match. Countdown is
+  one pill under it.
+- **Meta line** (`match-meta`): Venue (`matches.location`), Tournament, Group,
+  Round, Type, Age Group, Season, League, Division as one wrapping row of
+  label/value pairs. It replaced the "Match Details" box. A fact the match does
+  not have is left out, never shown blank or "Unknown".
+- **Body**: the preview (and the Match of the Week note) takes the wide column;
+  the Starting Lineup card sits in a right column from `lg` for whoever can set
+  lineups, and everyone else gets the preview at full width. The lineup pitch
+  (`LineupManager`) stays dark in both themes, as in live scoring.
 
 ## Tests
 
