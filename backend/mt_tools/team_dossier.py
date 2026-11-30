@@ -47,7 +47,10 @@ Given a match, the bracket age is the match's. A recorded side age
 bracket is playing up, older is `playing_down` (no playing-up claim). Scraped
 tournament matches never record side ages, so a team with no registration at the
 bracket age and exactly one at a lower age is inferred to be playing up from it
-(`playing_up_inferred`). An `age_group_id` given with the match only picks the
+(`playing_up_inferred`). A pro academy has no registration at its own age:
+its sides play their league a year up, so with none at the bracket its nearest
+registration above is the side's age (`league_age_up`, not `playing_down`:
+SB-1900). An `age_group_id` given with the match only picks the
 tables: it must agree with a recorded side age (else invalid_args), and playing
 up derived from it is inferred. The match must be in the current season. The
 dossier describes the team at its season age: that is where its tables are.
@@ -118,6 +121,9 @@ class DossierContext(BaseModel):
     playing_up: bool = False  # the side is younger than the bracket
     playing_up_inferred: bool = False  # ...and the match did not record its age
     playing_down: bool = False  # the side is older: no playing-up claim
+    # A pro academy's side at this bracket plays its league a year up (SB-1900):
+    # the tables are at season_age_group, and the squad is not an older one.
+    league_age_up: bool = False
 
 
 class ConferenceLine(BaseModel):
@@ -277,12 +283,16 @@ def age_number(name: str | None) -> int | None:
     return int(digits) if digits else None
 
 
-def detect_playing_up(match: dict, team_id: int, mappings: Iterable[dict]) -> tuple[int, int, bool]:
+def detect_playing_up(
+    match: dict, team_id: int, mappings: Iterable[dict], *, pro_academy: bool = False
+) -> tuple[int, int, bool]:
     """(the team's season age, the match's bracket age, whether the match recorded the side's age).
 
     `mappings` are the team's visible registrations. A recorded side age is
     returned as is, younger or older: `age_direction` says which. Unrecorded, the
     season age is inferred: no registration at the bracket and exactly one below.
+    A pro academy with no registration at the bracket plays its league a year up
+    (SB-1900): its nearest registration above the bracket is that side's age.
     """
     bracket = match["age_group_id"]
     home_age, away_age = effective_side_age_groups(match)
@@ -293,6 +303,12 @@ def detect_playing_up(match: dict, team_id: int, mappings: Iterable[dict]) -> tu
     if bracket in ages:
         return bracket, bracket, False
     bracket_n = age_number(match.get("age_group_name"))
+    if pro_academy and bracket_n:
+        above = sorted(
+            (n, a) for a, name in ages.items() if a is not None and (n := age_number(name)) and n > bracket_n
+        )
+        if above:
+            return above[0][1], bracket, False
     lower = {a for a, name in ages.items() if a is not None and bracket_n and (n := age_number(name)) and n < bracket_n}
     if len(lower) == 1:
         return lower.pop(), bracket, False
@@ -564,6 +580,18 @@ def dossier_facts(
         facts.append(
             MotwFact(team_id=team_id, id=f"{prefix}:context:m{context.match_id}:playing_up", kind="storyline", text=how)
         )
+    if context and context.league_age_up:
+        facts.append(
+            MotwFact(
+                team_id=team_id,
+                id=f"{prefix}:context:m{context.match_id}:league_age_up",
+                kind="storyline",
+                text=(
+                    f"{name} are a pro academy: their {context.bracket_age_group.name} side plays its league "
+                    f"at {context.season_age_group.name}, so these are their {context.season_age_group.name} tables."
+                ),
+            )
+        )
     return facts, streak_id
 
 
@@ -687,7 +715,8 @@ def get_team_dossier(
                 raise _InvalidArgsError(f"Match {for_match_id} is not in the current season.")
             if team_id not in (match.get("home_team_id"), match.get("away_team_id")):
                 raise _InvalidArgsError(f"Team {team_id} does not play in match {for_match_id}.")
-            season_age, bracket, recorded = detect_playing_up(match, team_id, mappings)
+            team_is_pro = bool((index.clubs.get(team.get("club_id") or 0) or {}).get("pro_academy"))
+            season_age, bracket, recorded = detect_playing_up(match, team_id, mappings, pro_academy=team_is_pro)
             if age_group_id is not None:
                 # The given age only picks the tables; it may not contradict the match.
                 if recorded and age_group_id != season_age:
@@ -698,6 +727,9 @@ def get_team_dossier(
             bracket_ref = ages.get(bracket) or AgeGroupRef(id=bracket, name=str(match.get("age_group_name") or bracket))
             season_ref = ages.get(season_age) or AgeGroupRef(id=season_age, name=str(season_age))
             direction = age_direction(season_ref.name, bracket_ref.name)
+            # Older tables for a pro academy with no registration at the bracket:
+            # its league age, not an older squad (SB-1900).
+            league_up = team_is_pro and direction == "down" and not recorded and age_group_id is None
             context = DossierContext(
                 match_id=for_match_id,
                 bracket_age_group=bracket_ref,
@@ -705,7 +737,8 @@ def get_team_dossier(
                 playing_up=direction == "up",
                 # Inferred whenever the match did not record the side's age.
                 playing_up_inferred=direction == "up" and not recorded,
-                playing_down=direction == "down",
+                playing_down=direction == "down" and not league_up,
+                league_age_up=league_up,
             )
             age = season_ref
         else:
@@ -797,6 +830,8 @@ def get_team_dossier(
             flags.append("playing_up_inferred")
     if context and context.playing_down:
         flags.append("playing_down")
+    if context and context.league_age_up:
+        flags.append("league_age_up")
 
     club = index.clubs.get(team.get("club_id") or 0) or {}
     logger.info(

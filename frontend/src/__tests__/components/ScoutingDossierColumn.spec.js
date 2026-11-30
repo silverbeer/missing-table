@@ -91,3 +91,25 @@ describe('ScoutingDossierColumn Last 5 strip (SB-1869)', () => {
     expect(wrapper.find('[data-testid="scouting-form"]').exists()).toBe(false);
   });
 });
+
+describe('ScoutingDossierColumn — a pro academy a year up (SB-1900)', () => {
+  const academy = () => {
+    const s = side();
+    s.dossier.flags = ['league_age_up'];
+    s.dossier.age_group = { id: 16, name: 'U16' };
+    s.dossier.context = {
+      match_id: 9,
+      bracket_age_group: { id: 15, name: 'U15' },
+      season_age_group: { id: 16, name: 'U16' },
+      league_age_up: true,
+    };
+    return s;
+  };
+
+  it('says the league is at U16, not "Older age group"', () => {
+    const labels = mountColumn(academy())
+      .findAll('[data-testid="scouting-label"]')
+      .map(l => l.text());
+    expect(labels).toEqual(['Pro academy · league at U16']);
+  });
+});

@@ -249,6 +249,13 @@ const labels = computed(() => {
     out.push(label);
   }
   if (flags.value.includes('playing_down')) out.push('Older age group');
+  // A pro academy plays its league a year up (SB-1900): these are its tables.
+  if (flags.value.includes('league_age_up')) {
+    const at = context?.season_age_group?.name;
+    out.push(
+      at ? `Pro academy · league at ${at}` : 'Pro academy · league a year up'
+    );
+  }
   if (flags.value.includes('low_sample')) out.push('Small sample');
   return out;
 });
