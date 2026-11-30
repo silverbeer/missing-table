@@ -215,3 +215,22 @@ export function festKickoff(match) {
   }
   return { day: null, date: null, time: null };
 }
+
+/** "Showcase G17 · Arizona Athletic Grounds · Field 20": group, then field. */
+export function festVenueLine(match) {
+  return [groupLabel(match?.tournament_group), fieldLabel(match?.location)]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * Team-name font size on a Fest card: long names shrink rather than
+ * overflow (the card's CSS clamps them to two lines).
+ */
+export function festNameSize(name, base) {
+  const len = String(name || '').length;
+  if (len <= 10) return `${base}px`;
+  if (len <= 16) return `${Math.round(base * 0.8)}px`;
+  if (len <= 24) return `${Math.round(base * 0.66)}px`;
+  return `${Math.round(base * 0.55)}px`;
+}

@@ -559,11 +559,13 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     });
   });
 
-  it('keeps square capture for the other templates', async () => {
+  it('captures the Fest Post square', async () => {
     const html2canvas = (await import('html2canvas')).default;
     const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
     await flushPromises();
-    await wrapper.find('[data-testid="ig-template-stadium"]').trigger('click');
+    await wrapper
+      .find('[data-testid="ig-template-fest-post"]')
+      .trigger('click');
 
     await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
     await flushPromises();
@@ -575,5 +577,58 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     expect(wrapper.find('[data-testid="ig-hint"]').text()).toContain(
       '1080×1080'
     );
+  });
+
+  it('offers only the Fest family for a Fest match (SB-1893)', () => {
+    const wrapper = mountModal({ match: festMatch() });
+    const offered = wrapper
+      .findAll('[data-testid^="ig-template-"]')
+      .map(b => b.attributes('data-testid'))
+      .filter(id => id !== 'ig-template-picker');
+    expect(offered).toEqual([
+      'ig-template-fest',
+      'ig-template-fest-photo',
+      'ig-template-fest-post',
+    ]);
+  });
+
+  it('hides the team-color picker on Fest cards', async () => {
+    const wrapper = mountModal({ match: festMatch() });
+    expect(wrapper.find('[data-testid="ig-accent-picker"]').exists()).toBe(
+      false
+    );
+  });
+
+  it('offers no Fest template outside the Fest', () => {
+    const wrapper = mountModal({
+      match: createMockMatch({ tournament_name: '2026 MLS NEXT Cup' }),
+    });
+    for (const t of ['fest', 'fest-photo', 'fest-post']) {
+      expect(wrapper.find(`[data-testid="ig-template-${t}"]`).exists()).toBe(
+        false
+      );
+    }
+    expect(wrapper.find('[data-testid="ig-template-overlay"]').exists()).toBe(
+      true
+    );
+  });
+
+  it('Fest Photo asks for a photo and captures at 1080×1920', async () => {
+    const html2canvas = (await import('html2canvas')).default;
+    const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="ig-photo-hint"]').exists()).toBe(false);
+    await wrapper
+      .find('[data-testid="ig-template-fest-photo"]')
+      .trigger('click');
+    expect(wrapper.find('[data-testid="ig-photo-hint"]').exists()).toBe(true);
+    expect(wrapper.find('[data-template="fest-photo"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await flushPromises();
+    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+      width: 1080,
+      height: 1920,
+    });
   });
 });

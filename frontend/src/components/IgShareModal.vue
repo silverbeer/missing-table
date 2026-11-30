@@ -85,7 +85,12 @@
         <!-- SB-659: accent picker. Defaults to the viewer's own club when
              they are on one of these teams, since that is almost always the
              feed the card is going to. -->
-        <div class="ig-accent-picker" data-testid="ig-accent-picker">
+        <!-- The Fest cards keep the Fest palette: no team colors to pick. -->
+        <div
+          v-if="!isFestTemplate"
+          class="ig-accent-picker"
+          data-testid="ig-accent-picker"
+        >
           <span class="ig-accent-heading">Card colors</span>
           <div role="radiogroup" aria-label="Card colors" class="ig-accent-row">
             <button
@@ -155,6 +160,14 @@
             {{ photoFile.name }} ({{ formatBytes(photoFile.size) }})
           </span>
         </label>
+
+        <p
+          v-if="needsPhotoHint"
+          class="ig-photo-hint"
+          data-testid="ig-photo-hint"
+        >
+          Fest Photo is built around your photo — add one from the match.
+        </p>
 
         <p v-if="fileError" class="ig-error" data-testid="ig-file-error">
           {{ fileError }}
@@ -293,15 +306,33 @@ const TEMPLATES = [
   {
     value: 'fest',
     label: 'Fest Story',
-    sub: '9:16 · Story',
+    sub: '9:16 · Stats',
+    festOnly: true,
+  },
+  {
+    value: 'fest-photo',
+    label: 'Fest Photo',
+    sub: '9:16 · Your photo',
+    festOnly: true,
+    wantsPhoto: true,
+  },
+  {
+    value: 'fest-post',
+    label: 'Fest Post',
+    sub: 'Square · Feed',
     festOnly: true,
   },
 ];
+
+const FEST_TEMPLATES = new Set(
+  TEMPLATES.filter(t => t.festOnly).map(t => t.value)
+);
 
 // Every template is Instagram's square post size except the Fest Story,
 // which is a 9:16 Story (SB-1883).
 const CARD_SIZES = {
   fest: { width: 1080, height: 1920 },
+  'fest-photo': { width: 1080, height: 1920 },
 };
 const SQUARE = { width: 1080, height: 1080 };
 
@@ -455,13 +486,23 @@ export default {
     // A "Match of the Week" frame around an ordinary fixture would be a
     // graphic claiming something untrue, which is worse than one fewer
     // template.
+    //
+    // A Fest match gets only the Fest family (SB-1893): the generic cards
+    // were built for league weekends, not the Fest. MOTW stays when the
+    // match is the pick, for the reason above.
     const availableTemplates = computed(() =>
-      TEMPLATES.filter(
-        t =>
-          (!t.tournamentOnly || hasTournamentRound.value) &&
-          (!t.motwOnly || props.isMotw) &&
-          (!t.festOnly || isFest.value)
-      )
+      TEMPLATES.filter(t => {
+        if (t.motwOnly) return props.isMotw;
+        if (isFest.value) return !!t.festOnly;
+        return !t.festOnly && (!t.tournamentOnly || hasTournamentRound.value);
+      })
+    );
+    const isFestTemplate = computed(() => FEST_TEMPLATES.has(template.value));
+    // The chosen template is built around a photo the visitor has not added.
+    const needsPhotoHint = computed(
+      () =>
+        !photoFile.value &&
+        !!TEMPLATES.find(t => t.value === template.value)?.wantsPhoto
     );
 
     watch(
@@ -582,7 +623,7 @@ export default {
       if (document.fonts) {
         try {
           await document.fonts.load('400 116px Anton');
-          if (template.value === 'fest') {
+          if (FEST_TEMPLATES.has(template.value)) {
             await document.fonts.load('italic 900 74px "Barlow Condensed"');
           }
           await document.fonts.ready;
@@ -675,6 +716,8 @@ export default {
       availableTemplates,
       cardSize,
       isStory,
+      needsPhotoHint,
+      isFestTemplate,
       matchup,
       accentPreference,
       accentOptions,
@@ -963,6 +1006,12 @@ export default {
 
 .ig-error {
   color: rgb(239 68 68);
+  font-size: 13px;
+  margin: 0;
+}
+
+.ig-photo-hint {
+  color: rgb(var(--color-fg-muted));
   font-size: 13px;
   margin: 0;
 }

@@ -29,6 +29,13 @@ persisted on the match for future reuse (e.g. SB-33 goal-scorers overlay).
 | **Tournament Round** | Quarterfinal / Semifinal / Final matches — round name is the hero | Default when `match.tournament_round` is set |
 | **Stadium** | No good photo available — full scoreboard-style card | — |
 | **Fest Story** | MLS NEXT Fest matches only — 1080×1920 Instagram Story (see below) | Default for a Fest match (unless it is the MOTW pick) |
+| **Fest Photo** | MLS NEXT Fest matches only — 1080×1920 Story built around the visitor's photo (SB-1893) | — |
+| **Fest Post** | MLS NEXT Fest matches only — 1080×1080 feed post (SB-1893) | — |
+
+**A Fest match is offered only the Fest family** (SB-1893): Fest Story, Fest
+Photo, Fest Post — plus Match of the Week when the match is the pick. The
+generic templates are for every other match and never show the Fest ones.
+The Card colors picker is hidden on Fest cards: they keep the Fest palette.
 
 The Tournament Round option is only surfaced in the picker when the match has `tournament_round` populated (e.g. `"round_of_8"`, `"quarterfinal"`, `"final"`).
 
@@ -133,9 +140,25 @@ when both teams are in that league, else "MLS NEXT Fest Matchup".
 **Export.** Captured at 1080×1920; the preview is the same card scaled to
 fit the modal. The other templates stay 1080×1080.
 
-Logic: `frontend/src/utils/festCard.js` (pure, unit-tested). Template:
-`frontend/src/components/ig/IgFest.vue`. Assets:
-`frontend/src/assets/ig/`.
+### Fest Photo and Fest Post (SB-1893)
+
+Same Mesa Dusk palette, lockup, age pill and gold bar as the Fest Story.
+
+- **Fest Photo** (1080×1920) — the photo fills the whole card under a top and
+  a bottom scrim. Bottom block: "Matchday" / "Full time", crests with **VS**
+  or the **final score**, both names, scorers when the match was live-scored,
+  kickoff (preview only) and group · field. Without a photo it falls back to
+  a dusk gradient, and the modal says "Fest Photo is built around your photo".
+- **Fest Post** (1080×1080) — crests 240px with VS or the final score, names
+  under each, kickoff (preview only) and group · field. Desert sun and
+  skyline, or the photo darkened behind the match when one is added.
+
+Unlike the Fest Story, both show the **score** in result mode.
+
+Logic: `frontend/src/utils/festCard.js` (pure, unit-tested; also
+`festVenueLine`, `festNameSize`). Templates:
+`frontend/src/components/ig/IgFest.vue`, `IgFestPhoto.vue`, `IgFestPost.vue`.
+Assets: `frontend/src/assets/ig/`.
 
 ## Files
 
