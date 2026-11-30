@@ -521,181 +521,123 @@
       </div>
       <!-- End capture area -->
 
-      <!-- Body: scouting across the width, lineups in a side column for the
-           people who set them. -->
-      <div
-        v-if="hasBody"
-        class="mt-4 sm:mt-6 grid gap-4 sm:gap-6"
-        :class="
-          hasRail
-            ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start'
-            : ''
-        "
-      >
-        <div v-if="hasMain" class="min-w-0 flex flex-col gap-4">
-          <!-- Match of the Week (SB-1577) -->
-          <section
-            v-if="isMotw && (motwBlurb || motwHasReasons)"
-            class="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-col gap-2"
-            data-testid="motw-detail"
+      <!-- Body: Match of the Week, then the preview across the full width.
+           Starting lineups are one of its tabs (SB-1915). -->
+      <div v-if="hasMain" class="mt-4 sm:mt-6 flex flex-col gap-4">
+        <!-- Match of the Week (SB-1577) -->
+        <section
+          v-if="isMotw && (motwBlurb || motwHasReasons)"
+          class="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-col gap-2"
+          data-testid="motw-detail"
+        >
+          <span
+            class="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300"
           >
-            <span
-              class="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300"
-            >
-              <span aria-hidden="true">◆</span> Match of the Week
-            </span>
-            <p
-              v-if="motwBlurb"
-              class="m-0 text-sm text-fg"
-              data-testid="motw-detail-blurb"
-            >
-              {{ motwBlurb }}
-            </p>
-            <MotwReasons :reasons="motwReasons" />
-          </section>
-          <!-- Match Preview (scheduled/tbd matches only) -->
-          <div v-if="isUpcoming" data-testid="match-preview-section">
-            <MatchPreview
-              :homeTeamId="match.home_team_id"
-              :homeTeamName="match.home_team_name"
-              :awayTeamId="match.away_team_id"
-              :awayTeamName="match.away_team_name"
-              :seasonId="match.season_id"
-              :ageGroupId="match.age_group_id"
-              :matchTypeId="match.match_type_id"
-              :matchId="match.id"
-              :tournamentId="match.tournament_id ?? null"
-            />
-          </div>
+            <span aria-hidden="true">◆</span> Match of the Week
+          </span>
+          <p
+            v-if="motwBlurb"
+            class="m-0 text-sm text-fg"
+            data-testid="motw-detail-blurb"
+          >
+            {{ motwBlurb }}
+          </p>
+          <MotwReasons :reasons="motwReasons" />
+        </section>
+        <!-- Match Preview (scheduled/tbd matches only) -->
+        <div v-if="isUpcoming" data-testid="match-preview-section">
+          <MatchPreview
+            :homeTeamId="match.home_team_id"
+            :homeTeamName="match.home_team_name"
+            :awayTeamId="match.away_team_id"
+            :awayTeamName="match.away_team_name"
+            :seasonId="match.season_id"
+            :ageGroupId="match.age_group_id"
+            :matchTypeId="match.match_type_id"
+            :matchId="match.id"
+            :tournamentId="match.tournament_id ?? null"
+            :lineup-tab="showLineupTab"
+          >
+            <template #lineup>
+              <section data-testid="lineup-section">
+                <div
+                  v-if="lineupDataLoading"
+                  class="text-fg-muted text-sm text-center py-6"
+                >
+                  Loading lineups...
+                </div>
+                <template v-else>
+                  <!-- A manager with no roster for either team: say what to do -->
+                  <p
+                    v-if="
+                      canManageLineup &&
+                      rostersLoaded &&
+                      !homeRoster.length &&
+                      !awayRoster.length &&
+                      !lineupSet
+                    "
+                    class="m-0 mb-3 text-fg-muted text-sm"
+                    data-testid="no-roster-message"
+                  >
+                    Neither team has a roster yet. Add players to a team roster
+                    to set lineups.
+                  </p>
+                  <div class="flex gap-2 mb-3">
+                    <button
+                      v-for="t in lineupTeams"
+                      :key="t.side"
+                      type="button"
+                      @click="activeLineupTab = t.side"
+                      :data-testid="`lineup-tab-${t.side}`"
+                      :aria-pressed="activeLineupTab === t.side"
+                      class="flex-1 min-h-[44px] py-2 px-3 text-sm font-semibold rounded-lg border-2 transition-colors truncate"
+                      :class="
+                        activeLineupTab === t.side
+                          ? 'border-brand-600 bg-brand-50 text-brand-700 dark:border-brand-300 dark:bg-brand-900/40 dark:text-brand-200'
+                          : 'border-line text-fg-muted hover:text-fg'
+                      "
+                    >
+                      {{ t.name }}
+                    </button>
+                  </div>
+
+                  <!-- The pitch is drawn dark in both themes, as in live scoring. -->
+                  <div class="rounded-lg bg-slate-900 p-2 sm:p-4">
+                    <template v-for="t in lineupTeams" :key="t.side">
+                      <div v-if="activeLineupTab === t.side">
+                        <template v-if="t.canEdit">
+                          <div
+                            v-if="!t.roster.length"
+                            class="text-slate-300 text-sm text-center py-4"
+                            :data-testid="`no-roster-${t.side}`"
+                          >
+                            No roster available for {{ t.name }}.
+                          </div>
+                          <LineupManager
+                            v-else
+                            :team-id="t.id"
+                            :team-name="t.name"
+                            :roster="t.roster"
+                            :initial-lineup="t.lineup"
+                            :saving="savingLineup"
+                            :sport-type="sportType"
+                            @save="handleSaveLineup(t.id, $event)"
+                          />
+                        </template>
+                        <LineupPitch
+                          v-else
+                          :lineup="t.lineup"
+                          :team-name="t.name"
+                          :sport-type="sportType"
+                        />
+                      </div>
+                    </template>
+                  </div>
+                </template>
+              </section>
+            </template>
+          </MatchPreview>
         </div>
-
-        <!-- Pre-match Lineup (scheduled matches, authorized users only) -->
-        <aside v-if="hasRail" class="min-w-0">
-          <section
-            class="rounded-xl border border-line bg-card"
-            data-testid="lineup-section"
-          >
-            <button
-              @click="toggleLineupSection"
-              data-testid="lineup-toggle"
-              :aria-expanded="showLineupSection ? 'true' : 'false'"
-              class="w-full flex items-center justify-between gap-2 px-4 min-h-[52px] text-base font-bold text-fg rounded-xl hover:bg-surface-alt transition-colors"
-            >
-              Starting Lineup
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                class="w-5 h-5 text-fg-muted transition-transform flex-shrink-0"
-                :class="{ 'rotate-180': showLineupSection }"
-                aria-hidden="true"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </button>
-
-            <div v-if="showLineupSection" class="px-4 pb-4">
-              <!-- No roster for either team -->
-              <div
-                v-if="rostersLoaded && !homeRoster.length && !awayRoster.length"
-                class="text-fg-muted text-sm py-2"
-                data-testid="no-roster-message"
-              >
-                Neither team has a roster yet. Add players to a team roster to
-                set lineups.
-              </div>
-
-              <!-- Loading state -->
-              <div
-                v-else-if="lineupDataLoading"
-                class="text-fg-muted text-sm text-center py-4"
-              >
-                Loading lineups...
-              </div>
-
-              <!-- Team tabs + LineupManager -->
-              <template v-else-if="rostersLoaded">
-                <div class="flex gap-2 mb-3">
-                  <button
-                    @click="activeLineupTab = 'home'"
-                    data-testid="lineup-tab-home"
-                    class="flex-1 min-h-[44px] py-2 px-3 text-sm font-semibold rounded-lg border-2 transition-colors truncate"
-                    :class="
-                      activeLineupTab === 'home'
-                        ? 'border-brand-600 bg-brand-50 text-brand-700 dark:border-brand-300 dark:bg-brand-900/40 dark:text-brand-200'
-                        : 'border-line text-fg-muted hover:text-fg'
-                    "
-                  >
-                    {{ match.home_team_name }}
-                  </button>
-                  <button
-                    @click="activeLineupTab = 'away'"
-                    data-testid="lineup-tab-away"
-                    class="flex-1 min-h-[44px] py-2 px-3 text-sm font-semibold rounded-lg border-2 transition-colors truncate"
-                    :class="
-                      activeLineupTab === 'away'
-                        ? 'border-brand-600 bg-brand-50 text-brand-700 dark:border-brand-300 dark:bg-brand-900/40 dark:text-brand-200'
-                        : 'border-line text-fg-muted hover:text-fg'
-                    "
-                  >
-                    {{ match.away_team_name }}
-                  </button>
-                </div>
-
-                <!-- The pitch is drawn dark in both themes, as in live scoring. -->
-                <div class="rounded-lg bg-slate-900 p-2">
-                  <!-- Home team tab -->
-                  <div v-if="activeLineupTab === 'home'">
-                    <div
-                      v-if="!homeRoster.length"
-                      class="text-slate-300 text-sm text-center py-4"
-                      data-testid="no-roster-home"
-                    >
-                      No roster available for {{ match.home_team_name }}.
-                    </div>
-                    <LineupManager
-                      v-else
-                      :team-id="match.home_team_id"
-                      :team-name="match.home_team_name"
-                      :roster="homeRoster"
-                      :initial-lineup="homeLineup"
-                      :saving="savingLineup"
-                      :sport-type="sportType"
-                      @save="handleSaveLineup(match.home_team_id, $event)"
-                    />
-                  </div>
-
-                  <!-- Away team tab -->
-                  <div v-if="activeLineupTab === 'away'">
-                    <div
-                      v-if="!awayRoster.length"
-                      class="text-slate-300 text-sm text-center py-4"
-                      data-testid="no-roster-away"
-                    >
-                      No roster available for {{ match.away_team_name }}.
-                    </div>
-                    <LineupManager
-                      v-else
-                      :team-id="match.away_team_id"
-                      :team-name="match.away_team_name"
-                      :roster="awayRoster"
-                      :initial-lineup="awayLineup"
-                      :saving="savingLineup"
-                      :sport-type="sportType"
-                      @save="handleSaveLineup(match.away_team_id, $event)"
-                    />
-                  </div>
-                </div>
-              </template>
-            </div>
-          </section>
-        </aside>
       </div>
 
       <!-- Post-Match Stats Editor (completed matches, authorized users only) -->
@@ -749,6 +691,7 @@ import { hasReasons } from '../utils/featuredReasons';
 import { roundLabel } from '../utils/tournamentRounds';
 import { heroKickoff } from '../utils/matchHero';
 import LiveScoringHint from './match/LiveScoringHint.vue';
+import LineupPitch from './match/LineupPitch.vue';
 
 export default {
   name: 'MatchDetailView',
@@ -759,6 +702,7 @@ export default {
     IgShareModal,
     MotwReasons,
     LiveScoringHint,
+    LineupPitch,
   },
   props: {
     matchId: {
@@ -1214,21 +1158,36 @@ export default {
       saveLineup,
     } = useMatchLineup(props.matchId, match);
 
-    // Permission: can the current user manage lineups for this match?
-    const canManageLineup = computed(() => {
-      if (!match.value) return false;
+    // Permission: may the viewer set this team's lineup? The same rule as the
+    // backend (SB-1915): admins any team, a team manager their own team, a
+    // club manager their club's teams.
+    const canEditLineupFor = teamId => {
+      const m = match.value;
+      if (!m || teamId == null) return false;
       if (!authStore.isAuthenticated.value) return false;
       if (authStore.isAdmin.value) return true;
-      if (authStore.isClubManager.value) return true;
       if (authStore.isTeamManager.value) {
-        const userTeamId = authStore.userTeamId.value;
-        return (
-          userTeamId === match.value.home_team_id ||
-          userTeamId === match.value.away_team_id
-        );
+        return authStore.userTeamId.value === teamId;
+      }
+      if (authStore.isClubManager.value) {
+        const clubId = authStore.userClubId?.value;
+        const teamClub =
+          teamId === m.home_team_id
+            ? m.home_team_club?.id
+            : teamId === m.away_team_id
+              ? m.away_team_club?.id
+              : null;
+        return clubId != null && teamClub === clubId;
       }
       return false;
-    });
+    };
+
+    // Can the viewer manage this match at all: either team's lineup.
+    const canManageLineup = computed(
+      () =>
+        canEditLineupFor(match.value?.home_team_id) ||
+        canEditLineupFor(match.value?.away_team_id)
+    );
 
     // SB-659: Sharing and persisting are different permissions, and this
     // used to conflate them.
@@ -1321,44 +1280,49 @@ export default {
       }
     };
 
-    // Lineup UI state
-    const showLineupSection = ref(true);
+    // Lineup state (SB-1915). Lineups load for everyone signed in on an
+    // upcoming match, since a fan sees the tab once one is set; rosters load
+    // only for the people who can edit.
     const activeLineupTab = ref('home');
     const rostersLoaded = ref(false);
+    const lineupsLoaded = ref(false);
     const lineupDataLoading = ref(false);
     const savingLineup = ref(false);
 
-    // Auto-load rosters once canManageLineup is known and section is open
-    watch(canManageLineup, async canManage => {
-      if (canManage && showLineupSection.value && !rostersLoaded.value) {
-        lineupDataLoading.value = true;
-        try {
-          await Promise.all([fetchTeamRosters(), fetchLineups()]);
-          rostersLoaded.value = true;
-        } catch (err) {
-          console.error('Failed to load lineups and rosters:', err);
-        } finally {
-          lineupDataLoading.value = false;
-        }
-      }
-    });
-
-    // Toggle lineup section and lazy-load rosters/lineups
-    const toggleLineupSection = async () => {
-      showLineupSection.value = !showLineupSection.value;
-
-      if (showLineupSection.value && !rostersLoaded.value) {
-        lineupDataLoading.value = true;
-        try {
-          await Promise.all([fetchTeamRosters(), fetchLineups()]);
-          rostersLoaded.value = true;
-        } catch (err) {
-          console.error('Failed to load lineups and rosters:', err);
-        } finally {
-          lineupDataLoading.value = false;
-        }
+    const loadLineupData = async () => {
+      if (!match.value || !isUpcoming.value) return;
+      if (!authStore.isAuthenticated.value || lineupDataLoading.value) return;
+      const wantLineups = !lineupsLoaded.value;
+      const wantRosters = canManageLineup.value && !rostersLoaded.value;
+      if (!wantLineups && !wantRosters) return;
+      lineupDataLoading.value = true;
+      try {
+        await Promise.all([
+          wantLineups ? fetchLineups() : null,
+          wantRosters ? fetchTeamRosters() : null,
+        ]);
+        if (wantLineups) lineupsLoaded.value = true;
+        if (wantRosters) rostersLoaded.value = true;
+      } catch (err) {
+        console.error('Failed to load lineups and rosters:', err);
+      } finally {
+        lineupDataLoading.value = false;
       }
     };
+    watch(
+      () => [match.value?.id, canManageLineup.value, isUpcoming.value],
+      loadLineupData
+    );
+
+    const lineupHasPlayers = lineup => (lineup?.positions?.length || 0) > 0;
+    const lineupSet = computed(
+      () =>
+        lineupHasPlayers(homeLineup.value) || lineupHasPlayers(awayLineup.value)
+    );
+    // Managers always see the tab, to set it; everyone else once it is set.
+    const showLineupTab = computed(
+      () => isUpcoming.value && (canManageLineup.value || lineupSet.value)
+    );
 
     // Handle lineup save from LineupManager component
     const handleSaveLineup = async (teamId, lineupData) => {
@@ -1381,17 +1345,36 @@ export default {
 
     const motwHasReasons = computed(() => hasReasons(props.motwReasons));
 
-    // Body layout (SB-1906): the preview and the Match of the Week note take
-    // the wide column; the lineup sits beside them for whoever sets it.
+    // Body (SB-1906): the preview and the Match of the Week note.
     const hasMain = computed(
       () =>
         isUpcoming.value ||
         Boolean(props.isMotw && (props.motwBlurb || motwHasReasons.value))
     );
-    const hasRail = computed(
-      () => canManageLineup.value && match.value?.match_status === 'scheduled'
-    );
-    const hasBody = computed(() => hasMain.value || hasRail.value);
+
+    // The two teams in the Lineups tab: who may edit, and what is set.
+    const lineupTeams = computed(() => {
+      const m = match.value;
+      if (!m) return [];
+      return [
+        {
+          side: 'home',
+          id: m.home_team_id,
+          name: m.home_team_name,
+          roster: homeRoster.value,
+          lineup: homeLineup.value,
+          canEdit: canEditLineupFor(m.home_team_id),
+        },
+        {
+          side: 'away',
+          id: m.away_team_id,
+          name: m.away_team_name,
+          roster: awayRoster.value,
+          lineup: awayLineup.value,
+          canEdit: canEditLineupFor(m.away_team_id),
+        },
+      ];
+    });
 
     return {
       motwHasReasons,
@@ -1402,8 +1385,9 @@ export default {
       metaItems,
       isUpcoming,
       hasMain,
-      hasRail,
-      hasBody,
+      lineupTeams,
+      showLineupTab,
+      lineupSet,
       kickoffDayLabel,
       loading,
       error,
@@ -1440,7 +1424,6 @@ export default {
       onPhotoUploaded,
       // Lineup
       canManageLineup,
-      showLineupSection,
       activeLineupTab,
       homeRoster,
       awayRoster,
@@ -1449,7 +1432,6 @@ export default {
       rostersLoaded,
       lineupDataLoading,
       savingLineup,
-      toggleLineupSection,
       handleSaveLineup,
     };
   },

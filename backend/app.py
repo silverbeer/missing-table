@@ -4764,13 +4764,18 @@ async def save_lineup(
 ):
     """Save or update lineup for a team in a match.
 
-    Only accessible by admins, club managers, and team managers who can edit this match.
+    Admins, and managers of *this* team: a team manager for their own team, a
+    club manager for their club's teams (SB-1915). The role dependency alone
+    let any manager overwrite any team's lineup. A service account with
+    manage_matches passed the role check and keeps that access.
 
     Saving a lineup deliberately records no appearance. A lineup is a plan, and a
     plan can be written days ahead or changed before kickoff — counting it as a
     game played meant a squad's GP rose the moment Sunday's lineup was entered on
     Friday (SB-671). Appearances are recorded when the match actually kicks off.
     """
+    if current_user.get("role") != "service_account":
+        ensure_can_manage_team(current_user, team_id)
     try:
         # Get user ID from current user
         user_id = current_user.get("id")
