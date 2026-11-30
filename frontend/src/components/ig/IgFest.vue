@@ -483,9 +483,7 @@ export default {
 
 /* Team names: shrink by length (inline font-size), wrap, two lines max. */
 .team-name {
-  line-height: 0.98;
-  max-height: 1.96em;
-  overflow: hidden;
+  line-height: 1.05;
   overflow-wrap: anywhere;
   max-width: 100%;
   text-align: center;
@@ -552,18 +550,18 @@ export default {
   width: 275px;
 }
 
+/* A solid gold badge (SB-1916), not a thin outline. */
 .age-pill {
-  font-size: 40px;
-  line-height: 1;
-  padding: 10px 22px 12px;
-  border: 3px solid #e9d6b5;
-  border-radius: 999px;
+  font-size: 48px;
+  line-height: 1.25;
+  padding: 4px 26px;
+  border-radius: 14px;
+  background: #f6b637;
+  color: #1c1226;
 }
 
 .age-pill--photo {
-  font-size: 44px;
-  padding: 12px 26px 14px;
-  border-width: 4px;
+  font-size: 52px;
 }
 
 /* ── with photo ──────────────────────────────────────────── */

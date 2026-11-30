@@ -155,6 +155,29 @@ Same Mesa Dusk palette, lockup, age pill and gold bar as the Fest Story.
 
 Unlike the Fest Story, both show the **score** in result mode.
 
+Readability (SB-1916): the age group is a solid gold badge, the Fest Post's
+**VS** is gold (it was near-black on the purple sky), its team names sit on a
+dark plate, and the sun sits on the horizon clear of the kickoff line.
+
+### Export: what the PNG gets that the preview doesn't (SB-1916)
+
+The preview is the browser's render; the PNG is html2canvas's. Two html2canvas
+bugs made them differ, both fixed in the capture step, not in the templates:
+
+- **Text drawn ~15px low.** html2canvas measures each font's baseline with a
+  1×1 `<img>` probe appended to the page body; Tailwind's preflight makes
+  every `img` `display: block`, so the measurement is a line too low. Names
+  overflowed their `max-height` and were cut in half. `withHtml2canvasBaselineFix`
+  adds a rule putting the probe back inline for the length of a capture.
+- **Inline SVG left out.** The Fest mesa silhouettes (and the Story's cactus)
+  were missing from every export. For Fest templates, `onclone` swaps each
+  `<svg>` for a div painting it as a background image (`inlineSvgsAsImages`).
+  The SVG is serialised without its inline styles: html2canvas writes every
+  computed style onto the clone, and that markup renders blank.
+
+Both live in `frontend/src/utils/igCapture.js`. Check an export, not the
+preview, when changing a card.
+
 Logic: `frontend/src/utils/festCard.js` (pure, unit-tested; also
 `festVenueLine`, `festNameSize`). Templates:
 `frontend/src/components/ig/IgFest.vue`, `IgFestPhoto.vue`, `IgFestPost.vue`.

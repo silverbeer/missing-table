@@ -291,13 +291,14 @@ export default {
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
 }
 
+/* A solid gold badge (SB-1916), not a thin outline. */
 .age-pill {
-  font-size: 44px;
-  line-height: 1;
-  padding: 12px 26px 14px;
-  border: 4px solid #e9d6b5;
-  border-radius: 999px;
-  background: rgba(20, 12, 30, 0.35);
+  font-size: 52px;
+  line-height: 1.25;
+  padding: 4px 26px;
+  border-radius: 14px;
+  background: #f6b637;
+  color: #1c1226;
 }
 
 /* Bottom block, anchored above the gold bar so it grows upward. */
@@ -380,9 +381,7 @@ export default {
 }
 
 .team-name {
-  line-height: 0.98;
-  max-height: 1.96em;
-  overflow: hidden;
+  line-height: 1.05;
   overflow-wrap: anywhere;
   text-align: center;
   color: #fff6e6;

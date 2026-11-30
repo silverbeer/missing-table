@@ -265,6 +265,10 @@
 <script>
 import { computed, ref, watch } from 'vue';
 import html2canvas from 'html2canvas';
+import {
+  inlineSvgsAsImages,
+  withHtml2canvasBaselineFix,
+} from '../utils/igCapture';
 import IgShareCard from './IgShareCard.vue';
 import { isUsableAccent, MT_ACCENT } from '@/composables/useIgShareData';
 import { useAuthStore } from '@/stores/auth';
@@ -634,17 +638,24 @@ export default {
       }
 
       const { width, height } = cardSize.value;
-      const canvas = await html2canvas(el, {
-        backgroundColor: '#0b0b0d',
-        scale: 1, // Already rendered at full size.
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        width,
-        height,
-        windowWidth: width,
-        windowHeight: height,
-      });
+      const canvas = await withHtml2canvasBaselineFix(() =>
+        html2canvas(el, {
+          backgroundColor: '#0b0b0d',
+          scale: 1, // Already rendered at full size.
+          useCORS: true,
+          allowTaint: false,
+          logging: false,
+          width,
+          height,
+          windowWidth: width,
+          windowHeight: height,
+          // The Fest mesas are inline SVG, which html2canvas leaves out of
+          // the PNG; draw them as images instead (SB-1916).
+          onclone: FEST_TEMPLATES.has(template.value)
+            ? (_doc, clonedEl) => inlineSvgsAsImages(clonedEl)
+            : undefined,
+        })
+      );
 
       return await new Promise(resolve => {
         canvas.toBlob(blob => resolve(blob), 'image/png');
