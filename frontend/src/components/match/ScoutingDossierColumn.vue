@@ -60,7 +60,7 @@
         <h5
           class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-muted"
         >
-          Also plays
+          Also in Flex
         </h5>
         <ul
           class="m-0 p-0 list-none space-y-1.5"
@@ -72,11 +72,9 @@
             class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md border border-line px-2.5 py-2 text-xs"
             :data-testid="`scouting-conference-${line.kind}`"
           >
-            <span class="min-w-0 text-fg">
-              <span class="font-semibold">{{ kindLabel(line) }}</span
-              >{{ ' '
-              }}<span class="text-fg-muted">{{ conferenceName(line) }}</span>
-            </span>
+            <span class="min-w-0 font-semibold text-fg">{{
+              conferenceName(line)
+            }}</span>
             <span
               v-if="line.no_results"
               class="text-fg-muted"
@@ -100,15 +98,6 @@
           </li>
         </ul>
       </div>
-
-      <!-- The main table has no results: say so here, under its name -->
-      <p
-        v-if="primary?.no_results && !noResults"
-        class="m-0 mb-2 text-xs text-fg-muted"
-        data-testid="scouting-line-empty"
-      >
-        No {{ kindLabel(primary) }} results yet
-      </p>
 
       <!-- Key wins -->
       <div v-if="dossier.key_wins?.length" class="mb-3">
@@ -174,12 +163,10 @@ import {
   conferenceName,
   dossierLabels,
   fmt,
-  kindLabel,
   ordinal,
   otherLines,
   perGame,
   positionText,
-  primaryLine,
   recordText,
 } from '../../utils/scoutingCompare';
 
@@ -198,7 +185,6 @@ const noResults = computed(() => flags.value.includes('no_results'));
 const noConference = computed(() => flags.value.includes('no_conference'));
 const ageName = computed(() => dossier.value?.age_group?.name || 'this age');
 const labels = computed(() => dossierLabels(dossier.value));
-const primary = computed(() => primaryLine(dossier.value));
 const others = computed(() => otherLines(dossier.value));
 
 // Nothing below the rows for this team: no empty box either.
@@ -210,7 +196,6 @@ const hasContent = computed(() => {
     noResults.value ||
     noConference.value ||
     others.value.length ||
-    primary.value?.no_results ||
     d.key_wins?.length ||
     props.side?.badges?.length ||
     props.side?.badges == null

@@ -1,7 +1,8 @@
 <template>
   <!--
-    The Scouting tab (SB-1782), as a tale of the tape (SB-1906): both teams'
-    main tables side by side, row by row, then each team's details below.
+    The Scouting tab (SB-1782), as a tale of the tape (SB-1906): both teams
+    side by side, row by row, in a League block and an equal Flex block
+    (SB-1914), then each team's details below.
     Fest teams come from different conferences, so each value is measured in
     its own team's table, and the panel says so. Absent is "—", never 0.
   -->
@@ -33,68 +34,90 @@
           data-testid="scouting-pro-academy"
           >PRO ACADEMY</span
         >
-        <p
-          v-if="t.line"
-          class="m-0 text-xs text-fg-muted"
-          data-testid="scouting-compare-table"
-        >
-          <span class="font-semibold text-fg">{{ kindLabel(t.line) }}</span
-          >{{ ' · ' + conferenceName(t.line) }}
-        </p>
       </div>
     </div>
 
-    <!-- Row by row -->
-    <div v-if="hasRows" class="border-t border-line">
-      <div
-        v-for="row in rows"
-        :key="row.key"
-        class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-h-[48px] border-b border-line"
-        :data-testid="`scouting-compare-row-${row.key}`"
+    <!-- Row by row: League, then Flex, the same size (SB-1914) -->
+    <div v-if="sections.length">
+      <section
+        v-for="sec in sections"
+        :key="sec.key"
+        class="border-t border-line"
+        :data-testid="`scouting-section-${sec.key}`"
       >
-        <div class="flex items-center gap-3 min-w-0">
-          <span
-            class="text-base sm:text-xl font-extrabold tabular-nums whitespace-nowrap"
-            :class="row.better === 'away' ? 'text-fg-muted' : 'text-fg'"
-            data-testid="scouting-compare-home-value"
-            >{{ row.home }}</span
-          >
-          <span
-            v-if="row.bars"
-            class="hidden sm:flex flex-1 h-2 rounded-full bg-surface-alt justify-end overflow-hidden"
-            aria-hidden="true"
-          >
-            <span
-              class="h-2 rounded-full"
-              :class="barClass(row, 'home')"
-              :style="{ width: `${row.bars.home}%` }"
-            ></span>
-          </span>
-        </div>
-        <span
-          class="text-xs sm:text-sm font-semibold text-fg-muted text-center"
-          >{{ row.label }}</span
+        <div
+          class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 sm:gap-4 pt-3 pb-2 border-b border-line"
         >
-        <div class="flex flex-row-reverse items-center gap-3 min-w-0">
-          <span
-            class="text-base sm:text-xl font-extrabold tabular-nums whitespace-nowrap"
-            :class="row.better === 'home' ? 'text-fg-muted' : 'text-fg'"
-            data-testid="scouting-compare-away-value"
-            >{{ row.away }}</span
+          <p
+            class="m-0 text-xs text-fg-muted min-w-0 break-words"
+            data-testid="scouting-compare-table"
           >
-          <span
-            v-if="row.bars"
-            class="hidden sm:flex flex-1 h-2 rounded-full bg-surface-alt overflow-hidden"
-            aria-hidden="true"
+            <template v-if="sec.home">{{ tableName(sec, sec.home) }}</template>
+            <template v-else>No {{ sec.title }} table</template>
+          </p>
+          <h4
+            class="m-0 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-fg text-center"
           >
-            <span
-              class="h-2 rounded-full"
-              :class="barClass(row, 'away')"
-              :style="{ width: `${row.bars.away}%` }"
-            ></span>
-          </span>
+            {{ sec.title }}
+          </h4>
+          <p
+            class="m-0 text-xs text-fg-muted min-w-0 break-words text-right"
+            data-testid="scouting-compare-table"
+          >
+            <template v-if="sec.away">{{ tableName(sec, sec.away) }}</template>
+            <template v-else>No {{ sec.title }} table</template>
+          </p>
         </div>
-      </div>
+        <div
+          v-for="row in sec.rows"
+          :key="row.key"
+          class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-h-[48px] border-b border-line"
+          :data-testid="`scouting-compare-row-${row.key}`"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <span
+              class="text-base sm:text-xl font-extrabold tabular-nums whitespace-nowrap"
+              :class="row.better === 'away' ? 'text-fg-muted' : 'text-fg'"
+              data-testid="scouting-compare-home-value"
+              >{{ row.home }}</span
+            >
+            <span
+              v-if="row.bars"
+              class="hidden sm:flex flex-1 h-2 rounded-full bg-surface-alt justify-end overflow-hidden"
+              aria-hidden="true"
+            >
+              <span
+                class="h-2 rounded-full"
+                :class="barClass(row, 'home')"
+                :style="{ width: `${row.bars.home}%` }"
+              ></span>
+            </span>
+          </div>
+          <span
+            class="text-xs sm:text-sm font-semibold text-fg-muted text-center"
+            >{{ row.label }}</span
+          >
+          <div class="flex flex-row-reverse items-center gap-3 min-w-0">
+            <span
+              class="text-base sm:text-xl font-extrabold tabular-nums whitespace-nowrap"
+              :class="row.better === 'home' ? 'text-fg-muted' : 'text-fg'"
+              data-testid="scouting-compare-away-value"
+              >{{ row.away }}</span
+            >
+            <span
+              v-if="row.bars"
+              class="hidden sm:flex flex-1 h-2 rounded-full bg-surface-alt overflow-hidden"
+              aria-hidden="true"
+            >
+              <span
+                class="h-2 rounded-full"
+                :class="barClass(row, 'away')"
+                :style="{ width: `${row.bars.away}%` }"
+              ></span>
+            </span>
+          </div>
+        </div>
+      </section>
 
       <div
         v-if="formCount"
@@ -135,10 +158,9 @@ import ClubLogo from '../shared/ClubLogo.vue';
 import ScoutingDossierColumn from './ScoutingDossierColumn.vue';
 import ScoutingFormStrip from './ScoutingFormStrip.vue';
 import {
-  compareRows,
   conferenceName,
   kindLabel,
-  primaryLine,
+  scoutingSections,
 } from '../../utils/scoutingCompare';
 
 const props = defineProps({
@@ -152,14 +174,11 @@ const props = defineProps({
 const usable = side =>
   side?.dossier && !side.dossier.error ? side.dossier : null;
 
-const homeLine = computed(() => primaryLine(usable(props.home)));
-const awayLine = computed(() => primaryLine(usable(props.away)));
-
 const teams = computed(() =>
   [
-    ['home', props.home, props.homeTeamName, homeLine.value],
-    ['away', props.away, props.awayTeamName, awayLine.value],
-  ].map(([role, side, fallback, line]) => {
+    ['home', props.home, props.homeTeamName],
+    ['away', props.away, props.awayTeamName],
+  ].map(([role, side, fallback]) => {
     const team = usable(side)?.team;
     return {
       role,
@@ -167,13 +186,20 @@ const teams = computed(() =>
       clubName: team?.club_name || team?.name || fallback,
       logoUrl: team?.logo_url || '',
       proAcademy: Boolean(team?.pro_academy),
-      line,
     };
   })
 );
 
-const hasRows = computed(() => Boolean(homeLine.value || awayLine.value));
-const rows = computed(() => compareRows(homeLine.value, awayLine.value));
+const sections = computed(() =>
+  scoutingSections(usable(props.home), usable(props.away))
+);
+
+// "Pro Player Pathway · Northeast" in the League block; just the conference in
+// the Flex block, whose title already says Flex.
+const tableName = (sec, line) =>
+  sec.key === 'flex'
+    ? conferenceName(line)
+    : `${kindLabel(line)} · ${conferenceName(line)}`;
 
 const formCount = computed(() =>
   Math.max(

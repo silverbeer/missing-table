@@ -6,9 +6,11 @@ import { describe, it, expect } from 'vitest';
 import {
   compareRows,
   conferenceName,
+  flexLine,
+  leagueLine,
+  scoutingSections,
   dossierLabels,
   otherLines,
-  primaryLine,
 } from '@/utils/scoutingCompare';
 
 const line = over => ({
@@ -27,24 +29,62 @@ const line = over => ({
 const flex = over =>
   line({ kind: 'flex', division: { id: 2, name: 'New England' }, ...over });
 
-describe('primaryLine / otherLines', () => {
-  it('leads with the league table, even when Flex comes first', () => {
+describe('leagueLine / flexLine / otherLines', () => {
+  it('finds the league table even when Flex comes first', () => {
     const pathway = line({ kind: 'pathway' });
     const d = { conferences: [flex(), pathway] };
-    expect(primaryLine(d)).toBe(pathway);
-    expect(otherLines(d)).toEqual([flex()]);
+    expect(leagueLine(d)).toBe(pathway);
+    expect(flexLine(d)).toEqual(flex());
   });
 
-  it('falls back to the first line for a Flex-only team', () => {
-    const only = flex();
-    expect(primaryLine({ conferences: [only] })).toBe(only);
-    expect(otherLines({ conferences: [only] })).toEqual([]);
+  it('takes the Flex conference played most; the first on a tie', () => {
+    const empire = flex({ division: { id: 5, name: 'Empire' }, played: 0 });
+    const ne = flex({ division: { id: 2, name: 'New England' }, played: 6 });
+    const turnpike = flex({ division: { id: 6, name: 'Turnpike' }, played: 3 });
+    const d = { conferences: [line(), empire, ne, turnpike] };
+    expect(flexLine(d)).toBe(ne);
+    // Not in a block: the team's other Flex conferences.
+    expect(otherLines(d)).toEqual([empire, turnpike]);
+    const tie = flex({ division: { id: 7, name: 'Tie' }, played: 6 });
+    expect(flexLine({ conferences: [ne, tie] })).toBe(ne);
   });
 
-  it('is null with no conferences or no dossier', () => {
-    expect(primaryLine({ conferences: [] })).toBe(null);
-    expect(primaryLine(null)).toBe(null);
+  it('is null with no such table, or no dossier', () => {
+    expect(leagueLine({ conferences: [flex()] })).toBe(null);
+    expect(flexLine({ conferences: [line()] })).toBe(null);
+    expect(leagueLine(null)).toBe(null);
+    expect(flexLine(null)).toBe(null);
     expect(otherLines(null)).toEqual([]);
+  });
+});
+
+describe('scoutingSections (SB-1914)', () => {
+  it('gives League and Flex the same block, League first', () => {
+    const d = { conferences: [line(), flex()] };
+    const sections = scoutingSections(d, d);
+    expect(sections.map(s => s.key)).toEqual(['league', 'flex']);
+    expect(sections[1].rows.map(r => r.key)).toEqual([
+      'position',
+      'record',
+      'gf',
+      'ga',
+    ]);
+  });
+
+  it('keeps a block when only one team has that table, the other reading —', () => {
+    const sections = scoutingSections(
+      { conferences: [line(), flex()] },
+      { conferences: [line()] }
+    );
+    const flexBlock = sections.find(s => s.key === 'flex');
+    expect(flexBlock.away).toBe(null);
+    expect(flexBlock.rows.every(r => r.away === '—')).toBe(true);
+  });
+
+  it('drops a block neither team has', () => {
+    const d = { conferences: [line()] };
+    expect(scoutingSections(d, d).map(s => s.key)).toEqual(['league']);
+    expect(scoutingSections(null, null)).toEqual([]);
   });
 });
 

@@ -37,19 +37,50 @@ export const conferenceName = line => {
   return name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
 };
 
+/** A team's league line: Homegrown, Academy or Pro Player Pathway. */
+export const leagueLine = dossier =>
+  (dossier?.conferences || []).find(l => l.kind !== 'flex') || null;
+
 /**
- * The table a team is measured in first: its league (Homegrown, Academy, Pro
- * Player Pathway) when it has one, else its first conference. Null without any.
+ * A team's main Flex conference: the one it has played most in, the first
+ * listed on a tie. Flex gets the same head-to-head block as League (SB-1914):
+ * a Flex conference winner goes to MLS NEXT Cup.
  */
-export const primaryLine = dossier => {
-  const lines = dossier?.conferences || [];
-  return lines.find(l => l.kind !== 'flex') || lines[0] || null;
+export const flexLine = dossier => {
+  const flex = (dossier?.conferences || []).filter(l => l.kind === 'flex');
+  return flex.reduce(
+    (best, l) => ((l.played || 0) > (best?.played || 0) ? l : best),
+    flex[0] || null
+  );
 };
 
-/** Every conference line but the primary one, in the API's order. */
+/**
+ * The head-to-head blocks: League, then Flex, each only when at least one
+ * team has that table. Each block carries both teams' lines and its rows.
+ */
+export function scoutingSections(homeDossier, awayDossier) {
+  return [
+    {
+      key: 'league',
+      title: 'League',
+      home: leagueLine(homeDossier),
+      away: leagueLine(awayDossier),
+    },
+    {
+      key: 'flex',
+      title: 'Flex',
+      home: flexLine(homeDossier),
+      away: flexLine(awayDossier),
+    },
+  ]
+    .filter(s => s.home || s.away)
+    .map(s => ({ ...s, rows: compareRows(s.home, s.away) }));
+}
+
+/** Conference lines not in a head-to-head block: a team's other Flex conferences. */
 export const otherLines = dossier => {
-  const primary = primaryLine(dossier);
-  return (dossier?.conferences || []).filter(l => l !== primary);
+  const shown = [leagueLine(dossier), flexLine(dossier)];
+  return (dossier?.conferences || []).filter(l => !shown.includes(l));
 };
 
 export const positionText = line =>
