@@ -1,5 +1,5 @@
 <template>
-  <div class="match-preview bg-slate-800 rounded-lg p-3">
+  <div class="match-preview bg-card border border-line rounded-xl p-3 sm:p-5">
     <!-- Loading -->
     <div
       v-if="loading && !scoutingTab"
@@ -7,9 +7,9 @@
       data-testid="preview-loading"
     >
       <div
-        class="w-8 h-8 border-2 border-slate-500 border-t-blue-400 rounded-full animate-spin mb-3"
+        class="w-8 h-8 border-2 border-line border-t-brand-500 rounded-full animate-spin mb-3"
       ></div>
-      <p class="text-slate-400 text-sm">Loading match preview...</p>
+      <p class="text-fg-muted text-sm">Loading match preview...</p>
     </div>
 
     <!-- Error -->
@@ -19,11 +19,11 @@
       data-testid="preview-error"
     >
       <div
-        class="w-10 h-10 rounded-full bg-red-900/50 flex items-center justify-center text-red-400 font-bold mb-3"
+        class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/50 flex items-center justify-center text-red-600 dark:text-red-400 font-bold mb-3"
       >
         !
       </div>
-      <p class="text-slate-400 text-sm mb-3">{{ error }}</p>
+      <p class="text-fg-muted text-sm mb-3">{{ error }}</p>
       <button
         @click="fetchPreview"
         class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-medium transition-colors"
@@ -35,7 +35,7 @@
     <!-- Content -->
     <div v-else-if="preview || scoutingTab" data-testid="preview-content">
       <!-- Tab bar -->
-      <div class="border-b border-slate-600 mb-4">
+      <div class="border-b border-line mb-4">
         <nav class="flex space-x-1" aria-label="Match preview sections">
           <button
             v-for="tab in tabs"
@@ -45,8 +45,8 @@
             :class="[
               'py-2 px-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap',
               activeTab === tab.id
-                ? 'border-brand-400 text-brand-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-500',
+                ? 'border-brand-600 text-brand-600 dark:border-brand-300 dark:text-brand-300'
+                : 'border-transparent text-fg-muted hover:text-fg hover:border-line',
             ]"
           >
             {{ tab.label }}
@@ -55,8 +55,8 @@
               class="ml-1 text-xs px-1.5 py-0.5 rounded-full"
               :class="
                 activeTab === tab.id
-                  ? 'bg-brand-900/50 text-brand-300'
-                  : 'bg-slate-700 text-slate-400'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300'
+                  : 'bg-surface-alt text-fg-muted'
               "
               >{{ tab.count }}</span
             >
@@ -72,16 +72,16 @@
           data-testid="scouting-loading"
         >
           <div
-            class="w-8 h-8 border-2 border-slate-500 border-t-blue-400 rounded-full animate-spin mb-3"
+            class="w-8 h-8 border-2 border-line border-t-brand-500 rounded-full animate-spin mb-3"
           ></div>
-          <p class="text-slate-400 text-sm">Loading scouting report...</p>
+          <p class="text-fg-muted text-sm">Loading scouting report...</p>
         </div>
         <div
           v-else-if="matchupError || !matchup"
           class="flex flex-col items-center justify-center py-10 text-center"
           data-testid="scouting-error"
         >
-          <p class="text-slate-400 text-sm mb-3">
+          <p class="text-fg-muted text-sm mb-3">
             {{ matchupError || 'The scouting report is unavailable.' }}
           </p>
           <button
@@ -94,7 +94,7 @@
         </div>
         <div
           v-else-if="scoutingEmpty"
-          class="flex flex-col items-center py-10 text-slate-500"
+          class="flex flex-col items-center py-10 text-fg-muted"
           data-testid="scouting-empty"
         >
           <p class="text-sm">No results tracked for either team this season.</p>
@@ -119,7 +119,7 @@
         class="flex flex-col items-center justify-center py-10 text-center"
         :data-testid="loading ? 'preview-loading' : 'preview-error'"
       >
-        <p class="text-slate-400 text-sm mb-3">
+        <p class="text-fg-muted text-sm mb-3">
           {{ loading ? 'Loading match preview...' : error }}
         </p>
         <button
@@ -139,7 +139,7 @@
             preview.home_team_recent.length === 0 &&
             preview.away_team_recent.length === 0
           "
-          class="flex flex-col items-center py-10 text-slate-500"
+          class="flex flex-col items-center py-10 text-fg-muted"
           data-testid="form-empty"
         >
           <svg
@@ -147,7 +147,7 @@
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
-            class="w-10 h-10 mb-3 text-slate-600"
+            class="w-10 h-10 mb-3 text-fg-muted"
           >
             <path
               stroke-linecap="round"
@@ -163,7 +163,7 @@
           <!-- Home team column -->
           <div>
             <h3
-              class="text-xs font-semibold text-slate-400 uppercase tracking-wide break-words"
+              class="text-xs font-semibold text-fg-muted uppercase tracking-wide break-words"
               :class="
                 preview.has_qop_data && preview.home_qop_rank != null
                   ? 'mb-0.5'
@@ -174,10 +174,10 @@
             </h3>
             <div
               v-if="preview.has_qop_data && preview.home_qop_rank != null"
-              class="text-xs text-slate-500 mb-2"
+              class="text-xs text-fg-muted mb-2"
             >
               QoP
-              <span class="font-medium text-slate-400"
+              <span class="font-medium text-fg-muted"
                 >#{{ preview.home_qop_rank }}</span
               >
               <span
@@ -193,20 +193,20 @@
             </div>
             <div
               v-if="preview.home_team_recent.length === 0"
-              class="rounded border border-dashed border-slate-600 bg-slate-800/40 px-3 py-4 text-center"
+              class="rounded border border-dashed border-line bg-surface-alt/60 px-3 py-4 text-center"
               data-testid="home-form-empty"
             >
-              <span class="block text-xs font-semibold text-slate-300"
+              <span class="block text-xs font-semibold text-fg"
                 >No matches on record</span
               >
-              <span class="text-xs text-slate-500"
+              <span class="text-xs text-fg-muted"
                 >We haven't tracked this club's results yet.</span
               >
             </div>
             <div
               v-for="m in preview.home_team_recent"
               :key="m.id"
-              class="flex items-start gap-2 p-2 rounded bg-slate-700 border border-slate-600 text-xs mb-2"
+              class="flex items-start gap-2 p-2 rounded bg-surface-alt border border-line text-xs mb-2"
               data-testid="home-recent-match"
             >
               <span
@@ -220,7 +220,7 @@
                    score and details. One line truncated every name. -->
               <div class="min-w-0 flex-1">
                 <div
-                  class="text-slate-200 font-medium leading-snug break-words"
+                  class="text-fg font-medium leading-snug break-words"
                   data-testid="form-opponent"
                 >
                   {{ opponentName(m, homeTeamId) }}
@@ -228,11 +228,11 @@
                 <div
                   class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
                 >
-                  <span class="font-mono font-semibold text-slate-200">{{
+                  <span class="font-mono font-semibold text-fg">{{
                     teamScoreline(m, homeTeamId) ?? '—'
                   }}</span>
                   <span
-                    class="font-mono text-[10px] text-slate-500"
+                    class="font-mono text-[10px] text-fg-muted"
                     data-testid="form-venue"
                     :title="venueFor(m, homeTeamId) === 'H' ? 'Home' : 'Away'"
                     >{{ venueFor(m, homeTeamId) }}</span
@@ -246,7 +246,7 @@
                     data-testid="form-competition"
                     >{{ m.match_type_name }}</span
                   >
-                  <span class="text-slate-500 ml-auto">{{
+                  <span class="text-fg-muted ml-auto">{{
                     shortDate(m.match_date)
                   }}</span>
                 </div>
@@ -257,7 +257,7 @@
           <!-- Away team column -->
           <div>
             <h3
-              class="text-xs font-semibold text-slate-400 uppercase tracking-wide break-words"
+              class="text-xs font-semibold text-fg-muted uppercase tracking-wide break-words"
               :class="
                 preview.has_qop_data && preview.away_qop_rank != null
                   ? 'mb-0.5'
@@ -268,10 +268,10 @@
             </h3>
             <div
               v-if="preview.has_qop_data && preview.away_qop_rank != null"
-              class="text-xs text-slate-500 mb-2"
+              class="text-xs text-fg-muted mb-2"
             >
               QoP
-              <span class="font-medium text-slate-400"
+              <span class="font-medium text-fg-muted"
                 >#{{ preview.away_qop_rank }}</span
               >
               <span
@@ -287,20 +287,20 @@
             </div>
             <div
               v-if="preview.away_team_recent.length === 0"
-              class="rounded border border-dashed border-slate-600 bg-slate-800/40 px-3 py-4 text-center"
+              class="rounded border border-dashed border-line bg-surface-alt/60 px-3 py-4 text-center"
               data-testid="away-form-empty"
             >
-              <span class="block text-xs font-semibold text-slate-300"
+              <span class="block text-xs font-semibold text-fg"
                 >No matches on record</span
               >
-              <span class="text-xs text-slate-500"
+              <span class="text-xs text-fg-muted"
                 >We haven't tracked this club's results yet.</span
               >
             </div>
             <div
               v-for="m in preview.away_team_recent"
               :key="m.id"
-              class="flex items-start gap-2 p-2 rounded bg-slate-700 border border-slate-600 text-xs mb-2"
+              class="flex items-start gap-2 p-2 rounded bg-surface-alt border border-line text-xs mb-2"
               data-testid="away-recent-match"
             >
               <span
@@ -314,7 +314,7 @@
                    score and details. One line truncated every name. -->
               <div class="min-w-0 flex-1">
                 <div
-                  class="text-slate-200 font-medium leading-snug break-words"
+                  class="text-fg font-medium leading-snug break-words"
                   data-testid="form-opponent"
                 >
                   {{ opponentName(m, awayTeamId) }}
@@ -322,11 +322,11 @@
                 <div
                   class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
                 >
-                  <span class="font-mono font-semibold text-slate-200">{{
+                  <span class="font-mono font-semibold text-fg">{{
                     teamScoreline(m, awayTeamId) ?? '—'
                   }}</span>
                   <span
-                    class="font-mono text-[10px] text-slate-500"
+                    class="font-mono text-[10px] text-fg-muted"
                     data-testid="form-venue"
                     :title="venueFor(m, awayTeamId) === 'H' ? 'Home' : 'Away'"
                     >{{ venueFor(m, awayTeamId) }}</span
@@ -340,7 +340,7 @@
                     data-testid="form-competition"
                     >{{ m.match_type_name }}</span
                   >
-                  <span class="text-slate-500 ml-auto">{{
+                  <span class="text-fg-muted ml-auto">{{
                     shortDate(m.match_date)
                   }}</span>
                 </div>
@@ -354,7 +354,7 @@
       <div v-else-if="activeTab === 'common'" data-testid="tab-panel-common">
         <div
           v-if="preview.common_opponents.length === 0"
-          class="flex flex-col items-center py-10 text-slate-500"
+          class="flex flex-col items-center py-10 text-fg-muted"
           data-testid="common-empty"
         >
           <svg
@@ -362,7 +362,7 @@
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
-            class="w-10 h-10 mb-3 text-slate-600"
+            class="w-10 h-10 mb-3 text-fg-muted"
           >
             <path
               stroke-linecap="round"
@@ -381,7 +381,7 @@
         >
           <!-- Opponent header -->
           <div
-            class="text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wide"
+            class="text-xs font-semibold text-fg mb-1.5 uppercase tracking-wide"
           >
             vs {{ opp.opponent_name }}
           </div>
@@ -390,7 +390,7 @@
             <div
               v-for="m in opp.home_team_matches"
               :key="m.id"
-              class="flex items-center gap-2 px-2 py-1.5 rounded bg-slate-700 border border-slate-600 text-xs"
+              class="flex items-center gap-2 px-2 py-1.5 rounded bg-surface-alt border border-line text-xs"
               data-testid="common-home-match"
             >
               <span
@@ -400,31 +400,29 @@
                 ]"
                 >{{ matchOutcome(m, homeTeamId) }}</span
               >
-              <span class="font-mono font-semibold text-slate-200 shrink-0">{{
+              <span class="font-mono font-semibold text-fg shrink-0">{{
                 teamScoreline(m, homeTeamId) ?? '—'
               }}</span>
               <span
-                class="font-mono text-[10px] text-slate-500 shrink-0"
+                class="font-mono text-[10px] text-fg-muted shrink-0"
                 data-testid="form-venue"
                 :title="venueFor(m, homeTeamId) === 'H' ? 'Home' : 'Away'"
                 >{{ venueFor(m, homeTeamId) }}</span
               >
-              <span class="text-slate-300 truncate flex-1">{{
-                homeTeamName
-              }}</span>
+              <span class="text-fg truncate flex-1">{{ homeTeamName }}</span>
               <span
                 v-if="m.match_type_name && m.match_type_name !== 'League'"
-                class="text-amber-400 shrink-0 italic"
+                class="text-accent-600 dark:text-accent-300 shrink-0 italic"
                 >{{ m.match_type_name }}</span
               >
-              <span class="text-slate-500 shrink-0">{{
+              <span class="text-fg-muted shrink-0">{{
                 shortDate(m.match_date)
               }}</span>
             </div>
             <div
               v-for="m in opp.away_team_matches"
               :key="m.id + '-away'"
-              class="flex items-center gap-2 px-2 py-1.5 rounded bg-slate-700/50 border border-slate-600/50 text-xs"
+              class="flex items-center gap-2 px-2 py-1.5 rounded bg-surface-alt border border-line text-xs"
               data-testid="common-away-match"
             >
               <span
@@ -434,24 +432,24 @@
                 ]"
                 >{{ matchOutcome(m, awayTeamId) }}</span
               >
-              <span class="font-mono font-semibold text-slate-200 shrink-0">{{
+              <span class="font-mono font-semibold text-fg shrink-0">{{
                 teamScoreline(m, awayTeamId) ?? '—'
               }}</span>
               <span
-                class="font-mono text-[10px] text-slate-500 shrink-0"
+                class="font-mono text-[10px] text-fg-muted shrink-0"
                 data-testid="form-venue"
                 :title="venueFor(m, awayTeamId) === 'H' ? 'Home' : 'Away'"
                 >{{ venueFor(m, awayTeamId) }}</span
               >
-              <span class="text-slate-400 truncate flex-1">{{
+              <span class="text-fg-muted truncate flex-1">{{
                 awayTeamName
               }}</span>
               <span
                 v-if="m.match_type_name && m.match_type_name !== 'League'"
-                class="text-amber-400 shrink-0 italic"
+                class="text-accent-600 dark:text-accent-300 shrink-0 italic"
                 >{{ m.match_type_name }}</span
               >
-              <span class="text-slate-500 shrink-0">{{
+              <span class="text-fg-muted shrink-0">{{
                 shortDate(m.match_date)
               }}</span>
             </div>
@@ -459,7 +457,7 @@
               v-if="
                 !opp.home_team_matches.length && !opp.away_team_matches.length
               "
-              class="text-xs text-slate-500 italic px-2 py-1"
+              class="text-xs text-fg-muted italic px-2 py-1"
             >
               No match data
             </div>
@@ -471,7 +469,7 @@
       <div v-else-if="activeTab === 'h2h'" data-testid="tab-panel-h2h">
         <div
           v-if="preview.head_to_head.length === 0"
-          class="flex flex-col items-center py-10 text-slate-500"
+          class="flex flex-col items-center py-10 text-fg-muted"
           data-testid="h2h-empty"
         >
           <svg
@@ -479,7 +477,7 @@
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
-            class="w-10 h-10 mb-3 text-slate-600"
+            class="w-10 h-10 mb-3 text-fg-muted"
           >
             <path
               stroke-linecap="round"
@@ -494,27 +492,29 @@
         <!-- Summary row -->
         <div
           v-if="preview.head_to_head.length > 0"
-          class="flex justify-around text-center mb-4 p-3 bg-slate-700/50 rounded-lg"
+          class="flex justify-around text-center mb-4 p-3 bg-surface-alt rounded-lg"
         >
           <div>
-            <span class="block text-xl font-bold text-brand-400">{{
-              h2hStats.homeWins
-            }}</span>
-            <span class="text-xs text-slate-400 truncate block max-w-[80px]">{{
+            <span
+              class="block text-xl font-bold text-brand-600 dark:text-brand-300"
+              >{{ h2hStats.homeWins }}</span
+            >
+            <span class="text-xs text-fg-muted truncate block max-w-[80px]">{{
               homeTeamName
             }}</span>
           </div>
           <div>
-            <span class="block text-xl font-bold text-slate-400">{{
+            <span class="block text-xl font-bold text-fg-muted">{{
               h2hStats.draws
             }}</span>
-            <span class="text-xs text-slate-400">Draws</span>
+            <span class="text-xs text-fg-muted">Draws</span>
           </div>
           <div>
-            <span class="block text-xl font-bold text-red-400">{{
-              h2hStats.awayWins
-            }}</span>
-            <span class="text-xs text-slate-400 truncate block max-w-[80px]">{{
+            <span
+              class="block text-xl font-bold text-red-600 dark:text-red-400"
+              >{{ h2hStats.awayWins }}</span
+            >
+            <span class="text-xs text-fg-muted truncate block max-w-[80px]">{{
               awayTeamName
             }}</span>
           </div>
@@ -524,7 +524,7 @@
         <div
           v-for="match in preview.head_to_head"
           :key="match.id"
-          class="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-700 border border-slate-600 text-xs mb-2"
+          class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-alt border border-line text-xs mb-2"
           data-testid="h2h-match"
         >
           <span
@@ -535,7 +535,7 @@
             >{{ match.home_team_name }}</span
           >
           <span
-            class="font-mono font-semibold text-slate-200 shrink-0 bg-slate-600 px-2 py-0.5 rounded"
+            class="font-mono font-semibold text-fg shrink-0 bg-surface px-2 py-0.5 rounded"
             >{{ match.home_score ?? '-' }} – {{ match.away_score ?? '-' }}</span
           >
           <span
@@ -546,16 +546,16 @@
             >{{ match.away_team_name }}</span
           >
           <div class="text-right shrink-0 ml-2">
-            <div class="text-slate-400">{{ longDate(match.match_date) }}</div>
+            <div class="text-fg-muted">{{ longDate(match.match_date) }}</div>
             <div class="flex items-center justify-end gap-1 mt-0.5">
-              <span class="text-slate-500 text-[10px]">
+              <span class="text-fg-muted text-[10px]">
                 {{ match.season_name }}
               </span>
               <span
                 v-if="
                   match.match_type_name && match.match_type_name !== 'League'
                 "
-                class="text-amber-400 text-[10px] italic"
+                class="text-accent-600 dark:text-accent-300 text-[10px] italic"
                 >{{ match.match_type_name }}</span
               >
             </div>
@@ -617,16 +617,16 @@ function opponentName(m, teamId) {
 
 function matchOutcomeClass(m, teamId) {
   const o = matchOutcome(m, teamId);
-  if (o === 'W') return 'bg-green-900/60 text-green-400';
-  if (o === 'L') return 'bg-red-900/60 text-red-400';
-  if (o === 'D') return 'bg-slate-600 text-slate-300';
-  return 'bg-slate-600 text-slate-400';
+  if (o === 'W') return 'bg-green-700 text-white';
+  if (o === 'L') return 'bg-red-600 text-white';
+  if (o === 'D') return 'bg-surface-alt text-fg border border-line';
+  return 'bg-surface-alt text-fg-muted';
 }
 
 /** League reads neutral; anything else (Flex, a tournament) stands out. */
 function competitionClass(name) {
-  if (name === 'League') return 'bg-slate-600 text-slate-300';
-  return 'bg-amber-900/50 text-amber-400';
+  if (name === 'League') return 'bg-surface-alt text-fg-muted';
+  return 'bg-accent-100 text-accent-700 dark:bg-accent-900/50 dark:text-accent-300';
 }
 
 function shortDate(dateStr) {
@@ -646,13 +646,13 @@ function longDate(dateStr) {
 }
 
 function h2hWinnerClass(m, teamId) {
-  if (m.home_score === null || m.away_score === null) return 'text-slate-300';
+  if (m.home_score === null || m.away_score === null) return 'text-fg';
   const isHome = m.home_team_id === teamId;
   const score = isHome ? m.home_score : m.away_score;
   const opp = isHome ? m.away_score : m.home_score;
-  if (score > opp) return 'font-bold text-white';
-  if (score < opp) return 'text-slate-500';
-  return 'text-slate-300';
+  if (score > opp) return 'font-bold text-fg';
+  if (score < opp) return 'text-fg-muted';
+  return 'text-fg';
 }
 
 // ─── Props ────────────────────────────────────────────────────────────────────

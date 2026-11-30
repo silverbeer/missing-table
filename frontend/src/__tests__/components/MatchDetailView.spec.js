@@ -437,6 +437,74 @@ describe('MatchDetailView', () => {
     });
   });
 
+  describe('redesigned hero and meta line (SB-1906)', () => {
+    const fest = over =>
+      createMockMatch({
+        match_status: 'scheduled',
+        match_type_name: 'Tournament',
+        tournament_id: 9,
+        tournament_name: 'MLS NEXT Fest',
+        tournament_location: 'Mesa, Arizona',
+        tournament_group: 'GA Cup Qualifier · Group G',
+        location: 'Arizona Athletic Grounds - Field 1',
+        scheduled_kickoff: '2026-12-08T22:15:00+00:00',
+        home_score: null,
+        away_score: null,
+        ...over,
+      });
+
+    it('shows a tournament kickoff in venue time, with its zone', async () => {
+      mockAuthStore.apiRequest = createMockApiRequestForMatch(fest());
+      const wrapper = mountMatchDetailView();
+      await flushPromises();
+      const kickoff = wrapper.find('[data-testid="kickoff-display"]');
+      expect(kickoff.text()).toContain('3:15 PM');
+      expect(wrapper.find('[data-testid="kickoff-zone"]').text()).toContain(
+        'MST'
+      );
+    });
+
+    it('puts venue, group and the rest in one meta line', async () => {
+      mockAuthStore.apiRequest = createMockApiRequestForMatch(fest());
+      const wrapper = mountMatchDetailView();
+      await flushPromises();
+      const meta = wrapper.find('[data-testid="match-meta"]');
+      expect(meta.exists()).toBe(true);
+      expect(wrapper.find('[data-testid="match-meta-venue"]').text()).toContain(
+        'Arizona Athletic Grounds - Field 1'
+      );
+      expect(wrapper.find('[data-testid="match-meta-group"]').text()).toContain(
+        'GA Cup Qualifier · Group G'
+      );
+      expect(
+        wrapper.find('[data-testid="match-meta-tournament"]').text()
+      ).toContain('MLS NEXT Fest');
+    });
+
+    it('leaves out facts the match does not have, never blank', async () => {
+      mockAuthStore.apiRequest = createMockApiRequestForMatch(
+        fest({ location: null, tournament_group: null })
+      );
+      const wrapper = mountMatchDetailView();
+      await flushPromises();
+      expect(wrapper.find('[data-testid="match-meta-venue"]').exists()).toBe(
+        false
+      );
+      expect(wrapper.find('[data-testid="match-meta-group"]').exists()).toBe(
+        false
+      );
+    });
+
+    it('puts the share actions in the top bar, outside the captured hero', async () => {
+      mockAuthStore.apiRequest = createMockApiRequestForMatch(fest());
+      const wrapper = mountMatchDetailView();
+      await flushPromises();
+      const hero = wrapper.find('[data-testid="scoreboard"]');
+      expect(wrapper.find('[data-testid="share-button"]').exists()).toBe(true);
+      expect(hero.find('[data-testid="share-button"]').exists()).toBe(false);
+    });
+  });
+
   // ===========================================================================
   // TESTS: NAVIGATION
   // ===========================================================================

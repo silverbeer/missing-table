@@ -7,7 +7,7 @@
   <div class="relative" data-testid="live-scoring-hint">
     <button
       type="button"
-      class="inline-flex items-center justify-center w-7 h-7 rounded-full text-slate-400 hover:text-white hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-500"
+      class="inline-flex items-center justify-center w-10 h-10 rounded-full text-fg-muted hover:text-fg hover:bg-surface-alt focus:outline-none focus:ring-2 focus:ring-brand-500"
       :aria-expanded="open ? 'true' : 'false'"
       aria-controls="live-scoring-hint-panel"
       aria-label="About live scoring"
@@ -36,7 +36,7 @@
       v-if="open"
       id="live-scoring-hint-panel"
       role="note"
-      class="absolute left-0 bottom-full mb-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg bg-slate-800 border border-slate-600 p-3 text-xs text-slate-200 shadow-lg z-20"
+      class="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg bg-card border border-line p-3 text-xs text-fg shadow-lg z-20"
       data-testid="live-scoring-hint-panel"
     >
       <p>
@@ -45,7 +45,7 @@
       </p>
       <button
         type="button"
-        class="mt-2 text-xs font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2"
+        class="mt-2 text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200 underline underline-offset-2"
         data-testid="live-scoring-hint-roles"
         @click="openRoles"
       >
