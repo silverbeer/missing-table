@@ -36,7 +36,11 @@
 
       <div class="ig-modal-body">
         <!-- Mode toggle (only meaningful if both modes are available) -->
-        <div v-if="canPickMode" class="ig-mode-toggle" role="tablist">
+        <div
+          v-if="canPickMode && !isScheduleTemplate"
+          class="ig-mode-toggle"
+          role="tablist"
+        >
           <button
             role="tab"
             :aria-selected="mode === 'preview'"
@@ -82,6 +86,29 @@
           </button>
         </div>
 
+        <!-- SB-1917: which team's Fest schedule the card shows. -->
+        <div
+          v-if="isScheduleTemplate"
+          class="ig-accent-picker"
+          data-testid="ig-schedule-team-picker"
+        >
+          <span class="ig-accent-heading">Team</span>
+          <div role="radiogroup" aria-label="Team" class="ig-accent-row">
+            <button
+              v-for="opt in scheduleTeamOptions"
+              :key="opt.value"
+              type="button"
+              role="radio"
+              :aria-checked="scheduleSide === opt.value"
+              :data-testid="`ig-schedule-team-${opt.value}`"
+              class="ig-accent-option"
+              :class="{ 'ig-accent-active': scheduleSide === opt.value }"
+              @click="scheduleSide = opt.value"
+            >
+              <span class="ig-accent-label">{{ opt.label }}</span>
+            </button>
+          </div>
+        </div>
         <!-- SB-659: accent picker. Defaults to the viewer's own club when
              they are on one of these teams, since that is almost always the
              feed the card is going to. -->
@@ -126,7 +153,11 @@
         </div>
 
         <!-- Photo picker -->
-        <label class="ig-file-picker" data-testid="ig-file-picker">
+        <label
+          v-if="!isScheduleTemplate"
+          class="ig-file-picker"
+          data-testid="ig-file-picker"
+        >
           <input
             ref="fileInput"
             type="file"
@@ -174,13 +205,21 @@
         </p>
 
         <!-- Scaled preview (visible) -->
+        <p
+          v-if="isScheduleTemplate && !schedule"
+          class="ig-photo-hint"
+          data-testid="ig-schedule-status"
+        >
+          {{ scheduleError || 'Loading the schedule…' }}
+        </p>
         <div
+          v-if="!isScheduleTemplate || schedule"
           class="ig-preview-frame"
-          :class="{ 'ig-preview-frame--story': isStory }"
+          :class="`ig-preview-frame--${cardShape}`"
         >
           <div
             class="ig-preview-scaler"
-            :class="{ 'ig-preview-scaler--story': isStory }"
+            :class="`ig-preview-scaler--${cardShape}`"
           >
             <IgShareCard
               :match="match"
@@ -192,6 +231,7 @@
               :week-number="weekNumber"
               :accent-preference="accentPreference"
               :matchup="matchup"
+              :schedule="schedule"
               data-testid="ig-preview-card"
             />
           </div>
@@ -206,7 +246,7 @@
           <button
             class="ig-action-button ig-action-secondary"
             data-testid="ig-copy-button"
-            :disabled="busy"
+            :disabled="busy || captureBlocked"
             @click="onCopy"
           >
             <span v-if="status === 'copying'">Copying…</span>
@@ -216,7 +256,7 @@
           <button
             class="ig-action-button ig-action-primary"
             data-testid="ig-download-button"
-            :disabled="busy"
+            :disabled="busy || captureBlocked"
             @click="onDownload"
           >
             <span v-if="status === 'downloading'">Generating…</span>
@@ -225,7 +265,11 @@
         </div>
 
         <p class="ig-hint" data-testid="ig-hint">
-          <template v-if="isStory">
+          <template v-if="cardShape === 'portrait'">
+            The card is generated at 1080×1350 — Instagram's portrait post size.
+            Paste it into a new post.
+          </template>
+          <template v-else-if="isStory">
             The card is generated at 1080×1920 — Instagram Story size. Add it to
             your Story.
           </template>
@@ -246,6 +290,7 @@
       aria-hidden="true"
     >
       <IgShareCard
+        v-if="!isScheduleTemplate || schedule"
         ref="captureCard"
         :match="match"
         :photo-src="localPhotoUrl"
@@ -256,6 +301,7 @@
         :week-number="weekNumber"
         :accent-preference="accentPreference"
         :matchup="matchup"
+        :schedule="schedule"
         data-testid="ig-capture-card"
       />
     </div>
@@ -274,6 +320,17 @@ import { isUsableAccent, MT_ACCENT } from '@/composables/useIgShareData';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import { isFestTournament } from '@/utils/festCard';
+import {
+  groupFinish,
+  opponentInitials,
+  rowDensity,
+  scheduleEyebrow,
+  schedulePhase,
+  scheduleRecord,
+  scheduleRows,
+  teamGroup,
+  topScorers,
+} from '@/utils/festSchedule';
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png'];
@@ -326,7 +383,27 @@ const TEMPLATES = [
     sub: 'Square · Feed',
     festOnly: true,
   },
+  // SB-1917: one team's whole Fest, as a preview, a running record or a
+  // recap depending on how many of its matches are final.
+  {
+    value: 'fest-schedule',
+    label: 'Schedule Post',
+    sub: '4:5 · Team schedule',
+    festOnly: true,
+    schedule: true,
+  },
+  {
+    value: 'fest-schedule-story',
+    label: 'Schedule Story',
+    sub: '9:16 · Team schedule',
+    festOnly: true,
+    schedule: true,
+  },
 ];
+
+const SCHEDULE_TEMPLATES = new Set(
+  TEMPLATES.filter(t => t.schedule).map(t => t.value)
+);
 
 const FEST_TEMPLATES = new Set(
   TEMPLATES.filter(t => t.festOnly).map(t => t.value)
@@ -337,6 +414,8 @@ const FEST_TEMPLATES = new Set(
 const CARD_SIZES = {
   fest: { width: 1080, height: 1920 },
   'fest-photo': { width: 1080, height: 1920 },
+  'fest-schedule': { width: 1080, height: 1350 },
+  'fest-schedule-story': { width: 1080, height: 1920 },
 };
 const SQUARE = { width: 1080, height: 1080 };
 
@@ -400,7 +479,13 @@ export default {
     const isFest = computed(() => isFestTournament(props.match));
 
     const cardSize = computed(() => CARD_SIZES[template.value] || SQUARE);
-    const isStory = computed(() => cardSize.value.height !== SQUARE.height);
+    const isStory = computed(() => cardSize.value.height === 1920);
+    // 'square' 1080×1080, 'portrait' 1080×1350, 'story' 1080×1920.
+    const cardShape = computed(() => {
+      const h = cardSize.value.height;
+      if (h === SQUARE.height) return 'square';
+      return h === 1920 ? 'story' : 'portrait';
+    });
 
     // SB-1883: the Fest Story's stat panels. Fetched once per open; a
     // failure leaves it null and the card renders without them.
@@ -420,6 +505,117 @@ export default {
         if (request === matchupRequest) matchup.value = null;
       }
     };
+
+    // SB-1917: the Fest Team Schedule. Loaded for the chosen team when a
+    // schedule template is picked; cached per team for this open.
+    const isScheduleTemplate = computed(() =>
+      SCHEDULE_TEMPLATES.has(template.value)
+    );
+    const scheduleSide = ref('home');
+    const scheduleCache = ref({});
+    const scheduleError = ref(null);
+    const scheduleTeamOptions = computed(() => [
+      { value: 'home', label: props.match?.home_team_name || 'Home' },
+      { value: 'away', label: props.match?.away_team_name || 'Away' },
+    ]);
+    const scheduleTeamId = computed(() =>
+      scheduleSide.value === 'away'
+        ? props.match?.away_team_id
+        : props.match?.home_team_id
+    );
+    const schedule = computed(() =>
+      isScheduleTemplate.value
+        ? scheduleCache.value[scheduleTeamId.value] || null
+        : null
+    );
+    const captureBlocked = computed(
+      () => isScheduleTemplate.value && !schedule.value
+    );
+
+    const api = path => authStore.apiRequest(`${getApiBaseUrl()}${path}`);
+
+    // The recap's extras. Either may come back empty; the card then leaves
+    // that line out rather than showing a zero.
+    const loadGroupFinish = async (matches, teamId) => {
+      const group = teamGroup(matches, teamId);
+      if (!group) return { group: null, finish: null };
+      const q = new URLSearchParams({
+        group,
+        age_group_id: String(props.match.age_group_id),
+        limit: '200',
+      });
+      try {
+        const data = await api(
+          `/api/tournaments/${props.match.tournament_id}/matches?${q}`
+        );
+        return { group, finish: groupFinish(data?.matches, teamId) };
+      } catch {
+        return { group, finish: null };
+      }
+    };
+    const loadScorers = async (rows, teamId) => {
+      const finals = rows.filter(r => r.status === 'final');
+      const lists = await Promise.all(
+        finals.map(r => api(`/api/matches/${r.id}/live/events`).catch(() => []))
+      );
+      return topScorers(lists.flat(), teamId);
+    };
+
+    const loadSchedule = async () => {
+      const m = props.match;
+      const teamId = scheduleTeamId.value;
+      if (!m?.tournament_id || !teamId || scheduleCache.value[teamId]) return;
+      scheduleError.value = null;
+      const side = scheduleSide.value;
+      try {
+        const q = new URLSearchParams({ team_id: String(teamId), limit: '50' });
+        if (m.age_group_id) q.set('age_group_id', String(m.age_group_id));
+        const data = await api(
+          `/api/tournaments/${m.tournament_id}/matches?${q}`
+        );
+        const matches = data?.matches || [];
+        const rows = scheduleRows(matches, teamId, m.tournament_location);
+        if (!rows.length) {
+          scheduleError.value = 'No Fest matches found for this team.';
+          return;
+        }
+        const phase = schedulePhase(rows);
+        const extras =
+          phase === 'recap'
+            ? {
+                ...(await loadGroupFinish(matches, teamId)),
+                scorers: await loadScorers(rows, teamId),
+              }
+            : { group: null, finish: null, scorers: null };
+        const teamName = side === 'away' ? m.away_team_name : m.home_team_name;
+        const club = side === 'away' ? m.away_team_club : m.home_team_club;
+        const age = m.age_group_name;
+        scheduleCache.value = {
+          ...scheduleCache.value,
+          [teamId]: {
+            teamName,
+            teamLogoUrl: club?.logo_url || null,
+            teamInitials: opponentInitials(teamName),
+            ageGroup: age && age !== 'Unknown' ? age : null,
+            phase,
+            eyebrow: scheduleEyebrow(phase, rows),
+            rows,
+            record: scheduleRecord(rows),
+            density: rowDensity(rows.length),
+            ...extras,
+          },
+        };
+      } catch {
+        scheduleError.value = "Couldn't load this team's schedule. Try again.";
+      }
+    };
+
+    watch(
+      [() => props.open, isScheduleTemplate, scheduleTeamId],
+      ([isOpen, isSchedule]) => {
+        if (isOpen && isSchedule) loadSchedule();
+      }
+    );
 
     // SB-659: accent options, with the unusable ones disabled and a reason
     // attached. A club whose color is the seeded gray or too dark to see on
@@ -543,6 +739,10 @@ export default {
         accentPreference.value =
           sideOption && !sideOption.disabled ? side : 'auto';
         if (isFest.value) loadMatchup();
+        // The viewer's own team first; otherwise the home side.
+        scheduleSide.value = viewerSide.value === 'away' ? 'away' : 'home';
+        scheduleCache.value = {};
+        scheduleError.value = null;
       },
       { immediate: true }
     );
@@ -673,7 +873,9 @@ export default {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `match-${props.match.id}-${mode.value}.png`;
+        a.download = isScheduleTemplate.value
+          ? `fest-schedule-${scheduleTeamId.value}-${schedule.value?.phase}.png`
+          : `match-${props.match.id}-${mode.value}.png`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -726,7 +928,14 @@ export default {
       template,
       availableTemplates,
       cardSize,
+      cardShape,
       isStory,
+      isScheduleTemplate,
+      scheduleSide,
+      scheduleTeamOptions,
+      schedule,
+      scheduleError,
+      captureBlocked,
       needsPhotoHint,
       isFestTemplate,
       matchup,
@@ -1076,7 +1285,29 @@ export default {
   transform: scale(0.26);
 }
 
+/* SB-1917: the Schedule Post is Instagram's 4:5 portrait post. */
+.ig-preview-frame--portrait {
+  aspect-ratio: auto;
+  width: 324px; /* 1080 × 0.3 */
+  height: 405px; /* 1350 × 0.3 */
+  align-self: center;
+}
+
+.ig-preview-scaler--portrait {
+  height: 1350px;
+  transform: scale(0.3);
+}
+
 @media (min-width: 600px) {
+  .ig-preview-frame--portrait {
+    width: 432px; /* 1080 × 0.4 */
+    height: 540px; /* 1350 × 0.4 */
+  }
+
+  .ig-preview-scaler--portrait {
+    transform: scale(0.4);
+  }
+
   .ig-preview-frame--story {
     width: 324px; /* 1080 × 0.3 */
     height: 576px; /* 1920 × 0.3 */

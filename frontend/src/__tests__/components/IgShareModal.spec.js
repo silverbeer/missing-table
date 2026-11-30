@@ -589,6 +589,8 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
       'ig-template-fest',
       'ig-template-fest-photo',
       'ig-template-fest-post',
+      'ig-template-fest-schedule',
+      'ig-template-fest-schedule-story',
     ]);
   });
 
@@ -603,7 +605,13 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     const wrapper = mountModal({
       match: createMockMatch({ tournament_name: '2026 MLS NEXT Cup' }),
     });
-    for (const t of ['fest', 'fest-photo', 'fest-post']) {
+    for (const t of [
+      'fest',
+      'fest-photo',
+      'fest-post',
+      'fest-schedule',
+      'fest-schedule-story',
+    ]) {
       expect(wrapper.find(`[data-testid="ig-template-${t}"]`).exists()).toBe(
         false
       );
@@ -630,5 +638,230 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
       width: 1080,
       height: 1920,
     });
+  });
+});
+
+describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
+  const festMatch = () =>
+    createMockMatch({
+      tournament_id: 9,
+      tournament_name: '2026 MLS NEXT Fest',
+      tournament_round: 'group_stage',
+      tournament_location: 'Mesa, Arizona',
+      age_group_name: 'U15',
+    });
+  const team = (id, name) => ({ id, name });
+  const row = (id, home, away, kickoff, extra = {}) => ({
+    id,
+    match_date: kickoff.slice(0, 10),
+    scheduled_kickoff: kickoff,
+    match_status: 'scheduled',
+    home_score: null,
+    away_score: null,
+    tournament_group: 'Showcase · Group 4',
+    tournament_round: 'group_stage',
+    location: 'Arizona Athletic Grounds - Field 7',
+    home_team: home,
+    away_team: away,
+    home_team_club: null,
+    away_team_club: null,
+    ...extra,
+  });
+  const blue = team(1, 'Blue Stars U14');
+  const red = team(2, 'Red Hawks U14');
+  const gold = team(3, 'Gold FC');
+
+  // Routes the modal's requests: matchup, team schedules, group, events.
+  const api = ({ schedules, group = [], events = {} }) =>
+    vi.fn(url => {
+      if (url.endsWith('/matchup')) return Promise.resolve(null);
+      const ev = url.match(/matches\/(\d+)\/live\/events/);
+      if (ev) return Promise.resolve(events[ev[1]] || []);
+      const q = new URL(url).searchParams;
+      if (q.get('group')) return Promise.resolve({ matches: group });
+      return Promise.resolve({ matches: schedules[q.get('team_id')] || [] });
+    });
+
+  const open = async (apiRequest, props = {}) => {
+    mockAuthStore.apiRequest = apiRequest;
+    const wrapper = mountModal({
+      match: festMatch(),
+      canPersistPhoto: false,
+      ...props,
+    });
+    await flushPromises();
+    await wrapper
+      .find('[data-testid="ig-template-fest-schedule"]')
+      .trigger('click');
+    await flushPromises();
+    return wrapper;
+  };
+  const scheduleCalls = fn =>
+    fn.mock.calls
+      .map(c => c[0])
+      .filter(u => u.includes('/api/tournaments/9/matches'));
+
+  beforeEach(async () => {
+    mockAuthStore = createMockAuthStore();
+    (await import('html2canvas')).default.mockClear();
+  });
+
+  it('loads the home team schedule at the match age group', async () => {
+    const fn = api({
+      schedules: { 1: [row(1, blue, red, '2026-12-08T22:15:00Z')] },
+    });
+    const wrapper = await open(fn);
+    const [url] = scheduleCalls(fn);
+    const q = new URL(url).searchParams;
+    expect(q.get('team_id')).toBe('1');
+    expect(q.get('age_group_id')).toBe('3');
+    const card = wrapper.find(
+      '.ig-capture-host [data-template="fest-schedule"]'
+    );
+    expect(card.attributes('data-phase')).toBe('preview');
+    expect(card.findAll('[data-testid="fs-row"]')).toHaveLength(1);
+  });
+
+  it('switches to the away team and loads its schedule', async () => {
+    const fn = api({
+      schedules: {
+        1: [row(1, blue, red, '2026-12-08T22:15:00Z')],
+        2: [
+          row(1, blue, red, '2026-12-08T22:15:00Z'),
+          row(5, red, gold, '2026-12-09T18:00:00Z'),
+        ],
+      },
+    });
+    const wrapper = await open(fn);
+    await wrapper
+      .find('[data-testid="ig-schedule-team-away"]')
+      .trigger('click');
+    await flushPromises();
+    expect(new URL(scheduleCalls(fn)[1]).searchParams.get('team_id')).toBe('2');
+    expect(
+      wrapper.findAll('.ig-capture-host [data-testid="fs-row"]')
+    ).toHaveLength(2);
+  });
+
+  it('opens on the viewer team when it is the away side', async () => {
+    const fn = api({ schedules: { 2: [] } });
+    const wrapper = await open(fn, { viewerTeamId: 2 });
+    expect(
+      wrapper
+        .find('[data-testid="ig-schedule-team-away"]')
+        .attributes('aria-checked')
+    ).toBe('true');
+  });
+
+  it('fetches the group and goal events only for a recap', async () => {
+    const done = (m, hs, as) => ({
+      ...m,
+      match_status: 'completed',
+      home_score: hs,
+      away_score: as,
+    });
+    const schedule = [
+      done(row(1, blue, red, '2026-12-08T22:15:00Z'), 2, 0),
+      done(row(4, gold, blue, '2026-12-09T18:00:00Z'), 1, 1),
+    ];
+    const fn = api({
+      schedules: { 1: schedule },
+      group: [
+        ...schedule,
+        done(row(6, red, gold, '2026-12-10T18:00:00Z'), 0, 1),
+      ],
+      events: {
+        1: [
+          {
+            id: 1,
+            event_type: 'goal',
+            team_id: 1,
+            player_id: 9,
+            player_name: 'Avery',
+          },
+        ],
+      },
+    });
+    const wrapper = await open(fn);
+    const card = wrapper.find(
+      '.ig-capture-host [data-template="fest-schedule"]'
+    );
+    expect(card.attributes('data-phase')).toBe('recap');
+    expect(card.find('[data-testid="fs-finish"]').text()).toContain('1st');
+    expect(card.find('[data-testid="fs-scorers"]').text()).toContain('Avery 1');
+    expect(
+      fn.mock.calls.filter(c => c[0].includes('/live/events'))
+    ).toHaveLength(2);
+  });
+
+  it('leaves scorers out when no goals were logged', async () => {
+    const done = {
+      ...row(1, blue, red, '2026-12-08T22:15:00Z'),
+      match_status: 'completed',
+      home_score: 1,
+      away_score: 0,
+    };
+    const wrapper = await open(api({ schedules: { 1: [done] } }));
+    expect(
+      wrapper.find('.ig-capture-host [data-testid="fs-scorers"]').exists()
+    ).toBe(false);
+  });
+
+  it('says so and blocks the download when the schedule fails', async () => {
+    const fn = vi.fn(url =>
+      url.endsWith('/matchup')
+        ? Promise.resolve(null)
+        : Promise.reject(new Error('500'))
+    );
+    const wrapper = await open(fn);
+    expect(wrapper.find('[data-testid="ig-schedule-status"]').text()).toContain(
+      "Couldn't load"
+    );
+    expect(
+      wrapper.find('[data-testid="ig-download-button"]').attributes('disabled')
+    ).toBeDefined();
+  });
+
+  it('captures the Schedule Post at 1080×1350 and the Story at 1080×1920', async () => {
+    const html2canvas = (await import('html2canvas')).default;
+    const fn = api({
+      schedules: { 1: [row(1, blue, red, '2026-12-08T22:15:00Z')] },
+    });
+    const wrapper = await open(fn);
+    expect(wrapper.find('[data-testid="ig-hint"]').text()).toContain(
+      '1080×1350'
+    );
+    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await flushPromises();
+    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+      width: 1080,
+      height: 1350,
+    });
+
+    await wrapper
+      .find('[data-testid="ig-template-fest-schedule-story"]')
+      .trigger('click');
+    await flushPromises();
+    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await flushPromises();
+    expect(html2canvas.mock.calls[1][1]).toMatchObject({
+      width: 1080,
+      height: 1920,
+    });
+  });
+
+  it('hides the photo picker and the preview/result toggle', async () => {
+    const wrapper = await open(api({ schedules: { 1: [] } }), {
+      match: {
+        ...festMatch(),
+        match_status: 'completed',
+        home_score: 1,
+        away_score: 0,
+      },
+    });
+    expect(wrapper.find('[data-testid="ig-file-picker"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ig-mode-preview"]').exists()).toBe(
+      false
+    );
   });
 });
