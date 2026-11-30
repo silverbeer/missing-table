@@ -5,7 +5,7 @@
  * graceful 503 (R2 not configured), and download trigger.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import IgShareModal from '@/components/IgShareModal.vue';
 import {
@@ -973,5 +973,143 @@ describe("IgShareModal — Team's Path (SB-1918)", () => {
     await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
     await flushPromises();
     expect(html2canvas.mock.calls[1][1]).toMatchObject({ height: 1920 });
+  });
+});
+
+describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
+  let share;
+
+  // A phone whose browser can share files: what iPhone Safari reports.
+  const asPhone = () => {
+    share = vi.fn(() => Promise.resolve());
+    Object.defineProperty(globalThis.navigator, 'canShare', {
+      value: () => true,
+      configurable: true,
+    });
+    Object.defineProperty(globalThis.navigator, 'share', {
+      value: share,
+      configurable: true,
+    });
+    window.matchMedia = vi.fn(q => ({ matches: q === '(pointer: coarse)' }));
+  };
+
+  beforeEach(() => {
+    mockAuthStore = createMockAuthStore();
+    URL.revokeObjectURL.mockClear();
+  });
+
+  afterEach(() => {
+    delete globalThis.navigator.canShare;
+    delete globalThis.navigator.share;
+    delete window.matchMedia;
+    vi.useRealTimers();
+  });
+
+  it('desktop: downloads, and keeps the blob URL alive past the click', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const wrapper = mountModal();
+    const button = wrapper.find('[data-testid="ig-download-button"]');
+    expect(button.text()).toBe('Download PNG');
+
+    await button.trigger('click');
+    await flushPromises();
+
+    // Revoking straight after click() cancels the download on iPhone Safari.
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:fake/url');
+  });
+
+  it('phone: opens the share sheet with the PNG instead of downloading', async () => {
+    asPhone();
+    const wrapper = mountModal();
+    const button = wrapper.find('[data-testid="ig-download-button"]');
+    expect(button.text()).toBe('Save image');
+
+    await button.trigger('click');
+    await flushPromises();
+
+    expect(share).toHaveBeenCalledTimes(1);
+    const [file] = share.mock.calls[0][0].files;
+    expect(file.type).toBe('image/png');
+    expect(file.name).toMatch(/^match-1-.*\.png$/);
+    expect(URL.createObjectURL).not.toHaveBeenCalledWith(file);
+  });
+
+  it('phone: when Safari says the tap is too old, a second tap shares the same card', async () => {
+    asPhone();
+    const tooLate = Object.assign(new Error('gesture'), {
+      name: 'NotAllowedError',
+    });
+    share.mockImplementationOnce(() => Promise.reject(tooLate));
+    const html2canvas = (await import('html2canvas')).default;
+    html2canvas.mockClear();
+
+    const wrapper = mountModal();
+    const button = wrapper.find('[data-testid="ig-download-button"]');
+    await button.trigger('click');
+    await flushPromises();
+
+    expect(button.text()).toBe('Ready — tap to save');
+    expect(wrapper.find('[data-testid="ig-upload-error"]').exists()).toBe(
+      false
+    );
+
+    await button.trigger('click');
+    await flushPromises();
+
+    // Not redrawn: the share runs inside the second tap.
+    expect(html2canvas).toHaveBeenCalledTimes(1);
+    expect(share).toHaveBeenCalledTimes(2);
+    expect(share.mock.calls[1][0].files[0]).toBe(
+      share.mock.calls[0][0].files[0]
+    );
+    expect(button.text()).toBe('Save image');
+  });
+
+  it('phone: closing the share sheet is not an error', async () => {
+    asPhone();
+    share.mockImplementationOnce(() =>
+      Promise.reject(Object.assign(new Error('x'), { name: 'AbortError' }))
+    );
+    const wrapper = mountModal();
+    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="ig-upload-error"]').exists()).toBe(
+      false
+    );
+    expect(wrapper.find('[data-testid="ig-download-button"]').text()).toBe(
+      'Save image'
+    );
+  });
+
+  it('copy hands the clipboard a promise, inside the tap', async () => {
+    let item;
+    const write = vi.fn(items => {
+      item = items[0];
+      return Promise.resolve();
+    });
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      value: { write },
+      configurable: true,
+    });
+    globalThis.ClipboardItem = class {
+      constructor(data) {
+        this.data = data;
+      }
+    };
+    const wrapper = mountModal();
+    await wrapper.find('[data-testid="ig-copy-button"]').trigger('click');
+
+    // write() was called before the card finished drawing.
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(item.data['image/png']).toBeInstanceOf(Promise);
+    const blob = await item.data['image/png'];
+    expect(blob.type).toBe('image/png');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="ig-copy-button"]').text()).toBe(
+      'Copied!'
+    );
   });
 });
