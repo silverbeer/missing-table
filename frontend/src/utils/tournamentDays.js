@@ -500,3 +500,48 @@ export function dateKeyInZone(timeZone, now = new Date()) {
     return null;
   }
 }
+
+// ── remembered view (SB-1905) ───────────────────────────────────────────────
+
+// What a return visit restores. The day is left out on purpose: a viewer back
+// tomorrow wants today's matches, not yesterday's.
+const REMEMBERED = [
+  'ageGroupId',
+  'conferenceId',
+  'group',
+  'groupStage',
+  'league',
+  'stage',
+  'teamId',
+];
+
+/** True when a view from the address bar asks for anything at all. */
+export function hasTournamentView(view) {
+  return Object.values(view || {}).some(v => v != null);
+}
+
+/**
+ * The filter-memory entry for a view (`readTournamentQuery` shape) of
+ * tournament `tournamentId`. Every field is written, `null` included, so a
+ * cleared filter overwrites the one remembered before it.
+ */
+export function tournamentViewToRemember(view, tournamentId) {
+  const entry = { v: 1, tournamentId };
+  for (const key of REMEMBERED) entry[key] = view?.[key] ?? null;
+  return entry;
+}
+
+/**
+ * The view to restore from a filter-memory entry, or `{}` when it is for
+ * another tournament or holds nothing. Round-tripped through the address-bar
+ * format, so it is checked exactly as a link is; `load` then drops whatever
+ * the tournament no longer offers.
+ */
+export function rememberedTournamentView(saved, tournamentId) {
+  if (!saved || Number(saved.tournamentId) !== tournamentId) return {};
+  const picked = {};
+  for (const key of REMEMBERED) picked[key] = saved[key] ?? null;
+  const view = readTournamentQuery(tournamentQueryString(picked));
+  view.day = null;
+  return hasTournamentView(view) ? view : {};
+}

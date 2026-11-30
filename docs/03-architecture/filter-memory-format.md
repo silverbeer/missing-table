@@ -77,6 +77,29 @@ Web only, from SB-1785. The Ranking tab stores only `panel_open` (whether its
 filter panel is expanded). Its age group and league are not remembered yet, so
 it writes no `filters`.
 
+### `tournament`
+
+Web only, from SB-1905. The last view picked on a large tournament's page. One
+entry for the tournament the viewer last changed a filter on; restored only on
+that tournament, and only when the page's address names no view of its own.
+Every field is written each time, `null` included, so a cleared filter
+overwrites the one before it. The day is deliberately not stored.
+
+| Field | Type | `null` means |
+|-------|------|--------------|
+| `tournamentId` | int | — |
+| `ageGroupId` | int \| null | the tournament's default age group |
+| `league` | `"Homegrown"` \| `"Academy"` \| null | both leagues |
+| `conferenceId` | int \| null | every conference |
+| `stage` | string \| null | every stage |
+| `group` | string \| null | every group |
+| `groupStage` | string \| null | the group's own stage (SB-1875) |
+| `teamId` | int \| null | no team picked |
+
+Same meanings as the address-bar view (`?age=&league=&conf=&stage=&group=&gstage=&team=`,
+`readTournamentQuery`), and restored through it, so a stored value is checked
+exactly as a link's is.
+
 ## Rules for every client
 
 1. **Send only your own fields.** The server merges `filters` key by key

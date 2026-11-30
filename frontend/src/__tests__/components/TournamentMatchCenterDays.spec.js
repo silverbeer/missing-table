@@ -187,6 +187,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   delete window.location.pathname;
   window.location.search = '';
+  window.localStorage.clear();
 });
 
 describe('day strip — which day opens', () => {
@@ -378,6 +379,80 @@ describe('the view in the URL', () => {
     history.forward();
     await flushPromises();
     expect(selectedChip(w).attributes('data-date')).toBe('2026-12-03');
+  });
+});
+
+describe('the last view is remembered (SB-1905)', () => {
+  const MEMORY_KEY = 'mt.filters.v1.tournament.anon';
+  const remembered = () =>
+    JSON.parse(window.localStorage.getItem(MEMORY_KEY) || 'null');
+
+  it('a filter change is remembered, with the tournament and without the day', async () => {
+    const w = await mountAt('/tournaments/9');
+    expect(remembered()).toBe(null); // opening a page is not a choice
+    await w.find('[data-testid="day-next"]').trigger('click');
+    await flushPromises();
+    await w.find('[data-testid="tournament-conference-select"]').setValue('21');
+    await flushPromises();
+    expect(remembered()).toMatchObject({
+      v: 1,
+      tournamentId: 9,
+      ageGroupId: 3,
+      conferenceId: 21,
+      teamId: null,
+    });
+    expect(remembered()).not.toHaveProperty('day');
+  });
+
+  it('coming back with no view in the link opens the remembered one, on the default day', async () => {
+    const first = await mountAt('/tournaments/9');
+    await first
+      .find('[data-testid="tournament-conference-select"]')
+      .setValue('31');
+    await flushPromises();
+    first.unmount();
+    wrapper = null;
+
+    await mountAt('/tournaments/9');
+    expect(history.path()).toBe('/tournaments/9?day=2026-12-02&age=3&conf=31');
+    expect(lastMatchesQuery()).toMatchObject({
+      on_date: '2026-12-02',
+      conference_id: '31',
+    });
+  });
+
+  it('a link that names a view wins over the memory', async () => {
+    window.localStorage.setItem(
+      MEMORY_KEY,
+      JSON.stringify({ v: 1, tournamentId: 9, ageGroupId: 3, conferenceId: 21 })
+    );
+    await mountAt('/tournaments/9?day=2026-12-03&age=4');
+    expect(history.path()).toBe('/tournaments/9?day=2026-12-03&age=4');
+    expect(lastMatchesQuery().conference_id).toBeUndefined();
+  });
+
+  it('memory of another tournament is not applied', async () => {
+    window.localStorage.setItem(
+      MEMORY_KEY,
+      JSON.stringify({ v: 1, tournamentId: 8, ageGroupId: 4, conferenceId: 31 })
+    );
+    await mountAt('/tournaments/9');
+    expect(history.path()).toBe('/tournaments/9?day=2026-12-02&age=3');
+  });
+
+  it('a remembered conference the tournament no longer has falls back', async () => {
+    window.localStorage.setItem(
+      MEMORY_KEY,
+      JSON.stringify({
+        v: 1,
+        tournamentId: 9,
+        ageGroupId: 4,
+        conferenceId: 999,
+      })
+    );
+    await mountAt('/tournaments/9');
+    expect(history.path()).toBe('/tournaments/9?day=2026-12-02&age=4');
+    expect(lastMatchesQuery().conference_id).toBeUndefined();
   });
 });
 

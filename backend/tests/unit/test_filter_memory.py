@@ -112,6 +112,25 @@ class TestFilterMemoryEndpoint:
         assert response.status_code == 200
         save.assert_called_once_with("u-1", "ranking", body)
 
+    def test_tournament_view_is_accepted(self):
+        # The tournament page's last view (SB-1905), every field written.
+        filters = {
+            "v": 1,
+            "savedAt": SAVED_AT,
+            "tournamentId": 12,
+            "ageGroupId": 3,
+            "conferenceId": None,
+            "group": "A",
+            "groupStage": None,
+            "league": "Homegrown",
+            "stage": "group",
+            "teamId": None,
+        }
+        body = {"filters": filters, "saved_at": SAVED_AT}
+        response, save = self._put("tournament", body)
+        assert response.status_code == 200
+        save.assert_called_once_with("u-1", "tournament", body)
+
     def test_unknown_view_is_422(self):
         response, save = self._put("tournaments", {"saved_at": SAVED_AT})
         assert response.status_code == 422

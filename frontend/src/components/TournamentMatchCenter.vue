@@ -890,6 +890,7 @@
 <script>
 import { ref, computed, onMounted, onUnmounted, unref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import { useFilterMemory } from '@/composables/useFilterMemory';
 import { getApiBaseUrl } from '../config/api';
 import TournamentBracket from './TournamentBracket.vue';
 import TournamentStandings from './TournamentStandings.vue';
@@ -926,8 +927,11 @@ import {
   formatDayLong,
   groupDisplayLabel,
   groupByTimeSlot,
+  hasTournamentView,
   readTournamentQuery,
+  rememberedTournamentView,
   tournamentQueryString,
+  tournamentViewToRemember,
   venueTimeZone,
   zoneAbbreviation,
 } from '../utils/tournamentDays';
@@ -969,6 +973,12 @@ export default {
   },
   setup() {
     const authStore = useAuthStore();
+    // The last view this viewer picked on a tournament page (SB-1905): this
+    // browser's copy and, signed in, the account's, like Table and Matches.
+    const viewMemory = useFilterMemory(
+      'tournament',
+      () => authStore.state?.profile?.id ?? authStore.state?.user?.id ?? null
+    );
     const bracketFollows = useBracketFollows();
     const { isEnabled: pushEnabled } = usePushNotifications();
 
@@ -1299,11 +1309,16 @@ export default {
       // A large tournament has no bracket or standings view to stay on.
       if (isLargeSummary(summary)) viewMode.value = 'list';
       // A link to this tournament may name a day and filters (SB-1865).
+      // One that names none opens on what this viewer last picked here
+      // (SB-1905); a link that names a view always wins.
       const route = currentRoute();
-      const wanted =
+      let wanted =
         route?.kind === 'detail' && route.id === id
           ? readTournamentQuery(window.location?.search)
           : {};
+      if (!hasTournamentView(wanted)) {
+        wanted = rememberedTournamentView(viewMemory.load(), id);
+      }
       try {
         await tournamentMatches.load(summary, wanted);
         // The address bar says what actually opened, not what was asked.
@@ -1685,8 +1700,18 @@ export default {
         await pending;
       } finally {
         syncViewUrl('replaceState');
+        rememberView();
       }
     };
+    // Only a viewer's own change is remembered, never a load: opening another
+    // tournament must not overwrite what they picked on this one (SB-1905).
+    function rememberView() {
+      const path = viewPath();
+      if (!path || !isLargeTournament.value) return;
+      const at = path.indexOf('?');
+      const view = readTournamentQuery(at === -1 ? '' : path.slice(at));
+      viewMemory.save(tournamentViewToRemember(view, selectedId.value));
+    }
     const onDay = day => changeView(() => tournamentMatches.setDay(day));
     const onAge = id => changeView(() => tournamentMatches.setAgeGroup(id));
     const onConference = id =>
