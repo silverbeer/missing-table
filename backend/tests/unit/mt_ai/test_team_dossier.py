@@ -25,7 +25,7 @@ from dossier_fakes import (
 from motw_fakes import EMPIRE, NORTHEAST, NOW, TURNPIKE, U15, U16, match, played
 
 import mt_tools.team_dossier as dossier_module
-from mt_tools.team_dossier import detect_playing_up, get_team_dossier, is_top_third
+from mt_tools.team_dossier import detect_playing_up, get_team_dossier, is_top_third, keep_bracket_age
 
 pytestmark = [pytest.mark.unit, pytest.mark.backend]
 
@@ -242,11 +242,12 @@ class TestPlayingUp:
         assert "playing_down" in r.flags and "playing_up" not in r.flags
         assert not any("playing_up" in f.id for f in r.facts)
 
-    def _academy_world(self, *, pro: bool, u15_flex: bool = False):
+    def _academy_world(self, *, pro: bool, u15_flex: bool = False, u16_played: bool = True, u15_played: bool = False):
         """Team 40 plays its league at U16, and meets team 1 in a scraped U15 bracket.
 
         `u15_flex` adds a U15 registration, as most academies carry for their
-        younger squad's Flex games.
+        younger squad's Flex games. `u16_played=False` leaves its U16 table
+        empty; `u15_played` gives it counted results at U15 (SB-1924).
         """
         from dossier_fakes import DOSSIER_CLUBS, DOSSIER_TEAMS, club
         from motw_fakes import deps, reg
@@ -257,8 +258,15 @@ class TestPlayingUp:
         clubs = [*DOSSIER_CLUBS, club(40, pro=pro)]
         matches = [
             *dossier_matches(),
-            played(40, 6, "2026-10-03", NORTHEAST, 2, 0, age=U16),
-            played(7, 40, "2026-10-10", NORTHEAST, 1, 1, age=U16),
+            *(
+                [
+                    played(40, 6, "2026-10-03", NORTHEAST, 2, 0, age=U16),
+                    played(7, 40, "2026-10-10", NORTHEAST, 1, 1, age=U16),
+                ]
+                if u16_played
+                else []
+            ),
+            *([played(40, 2, "2026-10-04", EMPIRE, 3, 1, age=U15)] if u15_played else []),
             off_table(40, 1, "2026-12-09", age=U15, mid=660),  # the Fest match, no side ages
         ]
         return deps(matches, teams=teams, clubs=clubs)
@@ -290,6 +298,38 @@ class TestPlayingUp:
         assert [c.division.id for c in r.conferences] == [NORTHEAST]
         assert r.context.league_age_up and not r.context.playing_down
         assert "league_age_up" in r.flags
+
+    def test_an_academy_whose_u16_table_is_empty_reads_its_u15_results(self):
+        """SB-1924: Real Salt Lake's U15 side plays Homegrown Frontier; its U16 Pathway table is empty."""
+        world = self._academy_world(pro=True, u15_flex=True, u16_played=False, u15_played=True)
+        r = dossier(40, None, deps=world, for_match_id=660)
+        assert r.error is None
+        assert r.age_group.id == U15
+        assert [c.division.id for c in r.conferences] == [EMPIRE]
+        assert r.conferences[0].played == 1
+        assert not r.context.league_age_up and not r.context.playing_down
+        assert "no_results" not in r.flags and "league_age_up" not in r.flags
+
+    def test_an_academy_with_results_at_both_ages_still_reads_u16(self):
+        """SB-1901 holds when the U16 table has results: U15 results there are the younger squad's."""
+        world = self._academy_world(pro=True, u15_flex=True, u15_played=True)
+        r = dossier(40, None, deps=world, for_match_id=660)
+        assert r.age_group.id == U16
+        assert r.context.league_age_up
+
+    def test_an_academy_with_no_results_anywhere_still_reads_u16(self):
+        """Nothing at U15 either: the move up stands, and the empty table says no_results."""
+        world = self._academy_world(pro=True, u15_flex=True, u16_played=False)
+        r = dossier(40, None, deps=world, for_match_id=660)
+        assert r.age_group.id == U16
+        assert "no_results" in r.flags
+
+    def test_keep_bracket_age(self):
+        counts = {15: 4, 16: 0}
+        assert keep_bracket_age(16, 15, counts.get)
+        assert not keep_bracket_age(16, 15, {15: 4, 16: 2}.get)
+        assert not keep_bracket_age(16, 15, {15: 0, 16: 0}.get)
+        assert not keep_bracket_age(15, 15, counts.get)
 
     def test_a_club_registered_at_u15_and_u16_that_is_not_an_academy_stays_at_u15(self):
         r = dossier(40, None, deps=self._academy_world(pro=False, u15_flex=True), for_match_id=660)

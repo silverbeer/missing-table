@@ -51,7 +51,9 @@ bracket age and exactly one at a lower age is inferred to be playing up from it
 its sides play their league a year up. In a U15 bracket every academy reads its
 U16 tables, registered at U15 (Flex only: the younger squad) or not (SB-1901);
 at other brackets, with none at the bracket, its nearest registration above is
-the side's age (`league_age_up`, not `playing_down`: SB-1900). An `age_group_id` given with the match only picks the
+the side's age (`league_age_up`, not `playing_down`: SB-1900). An academy with
+nothing counted at that older age but results at the bracket reads the bracket
+(SB-1924: Real Salt Lake's U15 side plays Homegrown Frontier). An `age_group_id` given with the match only picks the
 tables: it must agree with a recorded side age (else invalid_args), and playing
 up derived from it is inferred. The match must be in the current season. The
 dossier describes the team at its season age: that is where its tables are.
@@ -330,6 +332,18 @@ def detect_playing_up(
     if len(lower) == 1:
         return lower.pop(), bracket, False
     return bracket, bracket, False
+
+
+def keep_bracket_age(season_age: int, bracket: int, counted: Callable[[int], int]) -> bool:
+    """Whether an academy moved up to its league age reads the bracket instead (SB-1924).
+
+    `PRO_ACADEMY_LEAGUE_AGE` is how most academies run, not all: Real Salt
+    Lake's U15 side plays Homegrown Frontier and its U16 Pathway table is
+    empty. Nothing counted at the older age, and results at the bracket, means
+    the bracket is where this side plays. `counted(age)` is the team's counted
+    League/Flex results at that age.
+    """
+    return season_age != bracket and counted(season_age) == 0 and counted(bracket) > 0
 
 
 def age_direction(season_name: str | None, bracket_name: str | None) -> Literal["up", "down", "same"]:
@@ -734,6 +748,21 @@ def get_team_dossier(
                 raise _InvalidArgsError(f"Team {team_id} does not play in match {for_match_id}.")
             team_is_pro = bool((index.clubs.get(team.get("club_id") or 0) or {}).get("pro_academy"))
             season_age, bracket, recorded = detect_playing_up(match, team_id, mappings, pro_academy=team_is_pro)
+            if team_is_pro and not recorded and age_group_id is None and season_age != bracket:
+                rows_at: dict[int, list[dict]] = {}
+
+                def counted(age_id: int) -> int:
+                    rows_at[age_id] = deps.matches.get_all_matches(
+                        season_id=season.id,
+                        age_group_id=age_id,
+                        team_id=team_id,
+                        include_test=viewer.include_test,
+                        raise_on_error=True,
+                    )
+                    return len(team_results(rows_at[age_id], team_id, today + timedelta(days=1)))
+
+                if keep_bracket_age(season_age, bracket, counted):
+                    season_age = bracket
             if age_group_id is not None:
                 # The given age only picks the tables; it may not contradict the match.
                 if recorded and age_group_id != season_age:
