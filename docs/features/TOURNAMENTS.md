@@ -1184,6 +1184,15 @@ The match modal is `max-w-6xl` on desktop (tournament page and deep links), so
 the preview gets the screen instead of a 896px box; hero team names are never
 clamped (SB-1906).
 
+**Each team's form is read at its own season age** (SB-1908). Recent Form
+used to filter both teams to the match's age group, so a pro academy — whose
+U15 side plays its league at U16 (SB-1900) — showed one U15 friendly. On a
+tournament match, once the Scouting matchup arrives, `MatchPreview` rereads the
+preview with `home_age_group_id` / `away_age_group_id` for any side whose
+dossier is at another age, and labels that column "U16 results". Recent form
+and common opponents use each team's own age; head-to-head keeps the match's
+birth-year cohort.
+
 **Each team gets its own empty state** — "No matches on record", with the
 reason — sized to its column. Most clubs have no tracked results; that is the
 default state, not an error.
@@ -1214,10 +1223,12 @@ light mode is one surface system instead of navy blocks inside a white modal.
   the viewer's own clock ("5:15 PM your time") when it reads differently: the
   list said 3:15 PM and the page said 5:15 PM for the same match. Countdown is
   one pill under it.
-- **Meta line** (`match-meta`): Venue (`matches.location`), Tournament, Group,
-  Round, Type, Age Group, Season, League, Division as one wrapping row of
-  label/value pairs. It replaced the "Match Details" box. A fact the match does
-  not have is left out, never shown blank or "Unknown".
+- **Meta line** (`match-meta`): only what tells this match apart, as one
+  wrapping row of label/value pairs — Venue (`matches.location`), then Group and
+  Round on a tournament match or Type on any other, Age Group, League,
+  Division. Tournament, "Type: Tournament" and Season were dropped (SB-1908):
+  the page around the match already says them. It replaced the "Match Details"
+  box. A fact the match does not have is left out, never blank or "Unknown".
 - **Body**: the preview (and the Match of the Week note) takes the wide column;
   the Starting Lineup card sits in a right column from `lg` for whoever can set
   lineups, and everyone else gets the preview at full width. The lineup pitch

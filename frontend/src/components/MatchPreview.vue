@@ -167,6 +167,13 @@
             >
               {{ homeTeamName }}
             </h3>
+            <p
+              v-if="sideAges.home"
+              class="m-0 mb-2 text-xs text-fg-muted"
+              data-testid="home-form-age"
+            >
+              {{ sideAges.home.name }} results: where this team plays its season
+            </p>
             <div
               v-if="preview.has_qop_data && preview.home_qop_rank != null"
               class="text-xs text-fg-muted mb-2"
@@ -261,6 +268,13 @@
             >
               {{ awayTeamName }}
             </h3>
+            <p
+              v-if="sideAges.away"
+              class="m-0 mb-2 text-xs text-fg-muted"
+              data-testid="away-form-age"
+            >
+              {{ sideAges.away.name }} results: where this team plays its season
+            </p>
             <div
               v-if="preview.has_qop_data && preview.away_qop_rank != null"
               class="text-xs text-fg-muted mb-2"
@@ -698,6 +712,9 @@ const matchupRefused = ref(false);
 
 // Bumped on every read, so a late answer for a previous match is dropped.
 let previewSeq = 0;
+// Each team's own season age when it is not the match's (SB-1908): a pro
+// academy's U15 side plays its league at U16. Learned from the matchup.
+const sideAges = ref({ home: null, away: null });
 let matchupSeq = 0;
 
 /**
@@ -801,6 +818,12 @@ async function fetchPreview() {
     if (props.ageGroupId) params.set('age_group_id', props.ageGroupId);
     params.set('recent_count', props.recentCount);
     if (props.matchTypeId) params.set('match_type_id', props.matchTypeId);
+    if (sideAges.value.home) {
+      params.set('home_age_group_id', sideAges.value.home.id);
+    }
+    if (sideAges.value.away) {
+      params.set('away_age_group_id', sideAges.value.away.id);
+    }
 
     const url = `${getApiBaseUrl()}/api/matches/preview/${props.homeTeamId}/${props.awayTeamId}?${params}`;
     const data = await authStore.apiRequest(url);
@@ -850,6 +873,12 @@ async function fetchMatchup() {
     const data = await authStore.apiRequest(url);
     if (seq !== matchupSeq) return; // a previous match's answer
     matchup.value = data;
+    // A team measured at another age than the bracket: read its form there.
+    const ages = { home: ownAge(data?.home), away: ownAge(data?.away) };
+    if (ages.home || ages.away) {
+      sideAges.value = ages;
+      fetchPreview();
+    }
   } catch (err) {
     if (seq !== matchupSeq) return;
     matchup.value = null;
@@ -864,6 +893,14 @@ async function fetchMatchup() {
   }
 }
 
+/** A side's season age, only when its dossier says it differs from the match's. */
+function ownAge(side) {
+  const d = side?.dossier;
+  if (!props.ageGroupId) return null; // no match age to differ from
+  const age = d && !d.error ? d.age_group : null;
+  return age?.id != null && age.id !== props.ageGroupId ? age : null;
+}
+
 /** Both reads at once; each owns its loading and error, so one never blanks the other. */
 function fetchAll() {
   // A new match: nothing of the last one may show, or decide this one's tabs.
@@ -873,6 +910,7 @@ function fetchAll() {
   matchup.value = null;
   matchupError.value = null;
   matchupRefused.value = false;
+  sideAges.value = { home: null, away: null };
   activeTab.value = scoutingTab.value ? 'scouting' : 'form';
   return Promise.allSettled([fetchPreview(), fetchMatchup()]);
 }

@@ -3059,6 +3059,12 @@ async def get_match_preview(
     match_type_id: int | None = Query(
         None, description="Previewed match's competition; League/Flex narrows recent form to League/Flex"
     ),
+    home_age_group_id: int | None = Query(
+        None, description="Home team's own season age when it differs from the match's (SB-1908)"
+    ),
+    away_age_group_id: int | None = Query(
+        None, description="Away team's own season age when it differs from the match's (SB-1908)"
+    ),
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """Get match preview data for two teams.
@@ -3075,6 +3081,8 @@ async def get_match_preview(
             recent_count=recent_count,
             include_test=viewer_sees_test_content(current_user),
             match_type_id=match_type_id,
+            home_age_group_id=home_age_group_id,
+            away_age_group_id=away_age_group_id,
         )
 
         # Augment preview with QoP ranking data
