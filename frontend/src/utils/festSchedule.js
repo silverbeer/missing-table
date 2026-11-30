@@ -5,6 +5,7 @@
  * share modal fetches, the card draws.
  */
 import { festKickoff } from './festCard';
+import { SHOOTOUT_ROUNDS } from './tournamentRounds';
 
 /** Statuses whose score is final and counts toward the record. */
 const FINAL = new Set(['completed', 'forfeit']);
@@ -50,7 +51,13 @@ export function teamResult(match, teamId) {
     side === 'home' ? match.home_penalty_score : match.away_penalty_score;
   const oppPens =
     side === 'home' ? match.away_penalty_score : match.home_penalty_score;
-  const shootout = own === opp && ownPens != null && oppPens != null;
+  // Only a knockout is decided on penalties. A group game that went to a
+  // shootout (the GA Cup's bonus point) is still a draw (SB-1918).
+  const shootout =
+    own === opp &&
+    ownPens != null &&
+    oppPens != null &&
+    SHOOTOUT_ROUNDS.has(match.tournament_round);
   let letter = own > opp ? 'W' : own < opp ? 'L' : 'D';
   if (shootout && ownPens !== oppPens) letter = ownPens > oppPens ? 'W' : 'L';
   return {

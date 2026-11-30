@@ -37,7 +37,7 @@
       <div class="ig-modal-body">
         <!-- Mode toggle (only meaningful if both modes are available) -->
         <div
-          v-if="canPickMode && !isScheduleTemplate"
+          v-if="canPickMode && !isTeamCardTemplate"
           class="ig-mode-toggle"
           role="tablist"
         >
@@ -88,7 +88,7 @@
 
         <!-- SB-1917: which team's Fest schedule the card shows. -->
         <div
-          v-if="isScheduleTemplate"
+          v-if="isTeamCardTemplate"
           class="ig-accent-picker"
           data-testid="ig-schedule-team-picker"
         >
@@ -154,7 +154,7 @@
 
         <!-- Photo picker -->
         <label
-          v-if="!isScheduleTemplate"
+          v-if="!isTeamCardTemplate"
           class="ig-file-picker"
           data-testid="ig-file-picker"
         >
@@ -206,14 +206,14 @@
 
         <!-- Scaled preview (visible) -->
         <p
-          v-if="isScheduleTemplate && !schedule"
+          v-if="isTeamCardTemplate && !teamCard"
           class="ig-photo-hint"
           data-testid="ig-schedule-status"
         >
-          {{ scheduleError || 'Loading the schedule…' }}
+          {{ scheduleError || 'Loading…' }}
         </p>
         <div
-          v-if="!isScheduleTemplate || schedule"
+          v-if="!isTeamCardTemplate || teamCard"
           class="ig-preview-frame"
           :class="`ig-preview-frame--${cardShape}`"
         >
@@ -232,6 +232,7 @@
               :accent-preference="accentPreference"
               :matchup="matchup"
               :schedule="schedule"
+              :path="path"
               data-testid="ig-preview-card"
             />
           </div>
@@ -290,7 +291,7 @@
       aria-hidden="true"
     >
       <IgShareCard
-        v-if="!isScheduleTemplate || schedule"
+        v-if="!isTeamCardTemplate || teamCard"
         ref="captureCard"
         :match="match"
         :photo-src="localPhotoUrl"
@@ -302,6 +303,7 @@
         :accent-preference="accentPreference"
         :matchup="matchup"
         :schedule="schedule"
+        :path="path"
         data-testid="ig-capture-card"
       />
     </div>
@@ -320,6 +322,7 @@ import { isUsableAccent, MT_ACCENT } from '@/composables/useIgShareData';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import { isFestTournament } from '@/utils/festCard';
+import { teamPath } from '@/utils/teamPath';
 import {
   groupFinish,
   opponentInitials,
@@ -352,6 +355,22 @@ const TEMPLATES = [
     label: 'Tournament Round',
     sub: 'Quarterfinal / Final',
     tournamentOnly: true,
+  },
+  // SB-1918: one team's road through a knockout tournament (GA Cup):
+  // its group, then each bracket round to the final.
+  {
+    value: 'team-path',
+    label: "Team's Path",
+    sub: '4:5 · Knockout road',
+    tournamentOnly: true,
+    teamCard: 'path',
+  },
+  {
+    value: 'team-path-story',
+    label: 'Path Story',
+    sub: '9:16 · Knockout road',
+    tournamentOnly: true,
+    teamCard: 'path',
   },
   {
     value: 'stadium',
@@ -390,24 +409,31 @@ const TEMPLATES = [
     label: 'Schedule Post',
     sub: '4:5 · Team schedule',
     festOnly: true,
-    schedule: true,
+    teamCard: 'schedule',
   },
   {
     value: 'fest-schedule-story',
     label: 'Schedule Story',
     sub: '9:16 · Team schedule',
     festOnly: true,
-    schedule: true,
+    teamCard: 'schedule',
   },
 ];
 
-const SCHEDULE_TEMPLATES = new Set(
-  TEMPLATES.filter(t => t.schedule).map(t => t.value)
+// Cards about one team rather than this match: which kind each template is.
+const TEAM_CARD_KIND = Object.fromEntries(
+  TEMPLATES.filter(t => t.teamCard).map(t => [t.value, t.teamCard])
 );
 
 const FEST_TEMPLATES = new Set(
   TEMPLATES.filter(t => t.festOnly).map(t => t.value)
 );
+
+// Templates drawing inline SVG, which html2canvas leaves out (SB-1916).
+const SVG_TEMPLATES = new Set([
+  ...FEST_TEMPLATES,
+  ...TEMPLATES.filter(t => t.teamCard === 'path').map(t => t.value),
+]);
 
 // Every template is Instagram's square post size except the Fest Story,
 // which is a 9:16 Story (SB-1883).
@@ -416,6 +442,8 @@ const CARD_SIZES = {
   'fest-photo': { width: 1080, height: 1920 },
   'fest-schedule': { width: 1080, height: 1350 },
   'fest-schedule-story': { width: 1080, height: 1920 },
+  'team-path': { width: 1080, height: 1350 },
+  'team-path-story': { width: 1080, height: 1920 },
 };
 const SQUARE = { width: 1080, height: 1080 };
 
@@ -506,11 +534,11 @@ export default {
       }
     };
 
-    // SB-1917: the Fest Team Schedule. Loaded for the chosen team when a
-    // schedule template is picked; cached per team for this open.
-    const isScheduleTemplate = computed(() =>
-      SCHEDULE_TEMPLATES.has(template.value)
-    );
+    // SB-1917 / SB-1918: cards about one team — the Fest Team Schedule and
+    // the Team's Path. Loaded for the chosen team when such a template is
+    // picked; cached per kind and team for this open.
+    const teamCardKind = computed(() => TEAM_CARD_KIND[template.value] || null);
+    const isTeamCardTemplate = computed(() => !!teamCardKind.value);
     const scheduleSide = ref('home');
     const scheduleCache = ref({});
     const scheduleError = ref(null);
@@ -523,13 +551,21 @@ export default {
         ? props.match?.away_team_id
         : props.match?.home_team_id
     );
-    const schedule = computed(() =>
-      isScheduleTemplate.value
-        ? scheduleCache.value[scheduleTeamId.value] || null
+    const teamCard = computed(() =>
+      teamCardKind.value
+        ? scheduleCache.value[
+            `${teamCardKind.value}:${scheduleTeamId.value}`
+          ] || null
         : null
     );
+    const schedule = computed(() =>
+      teamCardKind.value === 'schedule' ? teamCard.value : null
+    );
+    const path = computed(() =>
+      teamCardKind.value === 'path' ? teamCard.value : null
+    );
     const captureBlocked = computed(
-      () => isScheduleTemplate.value && !schedule.value
+      () => isTeamCardTemplate.value && !teamCard.value
     );
 
     const api = path => authStore.apiRequest(`${getApiBaseUrl()}${path}`);
@@ -561,12 +597,27 @@ export default {
       return topScorers(lists.flat(), teamId);
     };
 
-    const loadSchedule = async () => {
+    const loadTeamCard = async () => {
       const m = props.match;
       const teamId = scheduleTeamId.value;
-      if (!m?.tournament_id || !teamId || scheduleCache.value[teamId]) return;
+      const kind = teamCardKind.value;
+      const key = `${kind}:${teamId}`;
+      if (!kind || !m?.tournament_id || !teamId || scheduleCache.value[key])
+        return;
       scheduleError.value = null;
       const side = scheduleSide.value;
+      const teamName = side === 'away' ? m.away_team_name : m.home_team_name;
+      const club = side === 'away' ? m.away_team_club : m.home_team_club;
+      const age = m.age_group_name;
+      const teamMeta = {
+        teamName,
+        teamLogoUrl: club?.logo_url || null,
+        teamInitials: opponentInitials(teamName),
+        ageGroup: age && age !== 'Unknown' ? age : null,
+      };
+      const store = card => {
+        scheduleCache.value = { ...scheduleCache.value, [key]: card };
+      };
       try {
         const q = new URLSearchParams({ team_id: String(teamId), limit: '50' });
         if (m.age_group_id) q.set('age_group_id', String(m.age_group_id));
@@ -574,6 +625,19 @@ export default {
           `/api/tournaments/${m.tournament_id}/matches?${q}`
         );
         const matches = data?.matches || [];
+        if (kind === 'path') {
+          if (!matches.length) {
+            scheduleError.value =
+              'No matches found for this team in this tournament.';
+            return;
+          }
+          store({
+            ...teamMeta,
+            tournamentName: m.tournament_name || null,
+            ...teamPath(matches, teamId, m.tournament_location),
+          });
+          return;
+        }
         const rows = scheduleRows(matches, teamId, m.tournament_location);
         if (!rows.length) {
           scheduleError.value = 'No Fest matches found for this team.';
@@ -587,33 +651,24 @@ export default {
                 scorers: await loadScorers(rows, teamId),
               }
             : { group: null, finish: null, scorers: null };
-        const teamName = side === 'away' ? m.away_team_name : m.home_team_name;
-        const club = side === 'away' ? m.away_team_club : m.home_team_club;
-        const age = m.age_group_name;
-        scheduleCache.value = {
-          ...scheduleCache.value,
-          [teamId]: {
-            teamName,
-            teamLogoUrl: club?.logo_url || null,
-            teamInitials: opponentInitials(teamName),
-            ageGroup: age && age !== 'Unknown' ? age : null,
-            phase,
-            eyebrow: scheduleEyebrow(phase, rows),
-            rows,
-            record: scheduleRecord(rows),
-            density: rowDensity(rows.length),
-            ...extras,
-          },
-        };
+        store({
+          ...teamMeta,
+          phase,
+          eyebrow: scheduleEyebrow(phase, rows),
+          rows,
+          record: scheduleRecord(rows),
+          density: rowDensity(rows.length),
+          ...extras,
+        });
       } catch {
-        scheduleError.value = "Couldn't load this team's schedule. Try again.";
+        scheduleError.value = "Couldn't load this team's matches. Try again.";
       }
     };
 
     watch(
-      [() => props.open, isScheduleTemplate, scheduleTeamId],
+      [() => props.open, isTeamCardTemplate, scheduleTeamId, teamCardKind],
       ([isOpen, isSchedule]) => {
-        if (isOpen && isSchedule) loadSchedule();
+        if (isOpen && isSchedule) loadTeamCard();
       }
     );
 
@@ -851,7 +906,7 @@ export default {
           windowHeight: height,
           // The Fest mesas are inline SVG, which html2canvas leaves out of
           // the PNG; draw them as images instead (SB-1916).
-          onclone: FEST_TEMPLATES.has(template.value)
+          onclone: SVG_TEMPLATES.has(template.value)
             ? (_doc, clonedEl) => inlineSvgsAsImages(clonedEl)
             : undefined,
         })
@@ -873,8 +928,8 @@ export default {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = isScheduleTemplate.value
-          ? `fest-schedule-${scheduleTeamId.value}-${schedule.value?.phase}.png`
+        a.download = isTeamCardTemplate.value
+          ? `${template.value}-${scheduleTeamId.value}.png`
           : `match-${props.match.id}-${mode.value}.png`;
         document.body.appendChild(a);
         a.click();
@@ -930,10 +985,12 @@ export default {
       cardSize,
       cardShape,
       isStory,
-      isScheduleTemplate,
+      isTeamCardTemplate,
       scheduleSide,
       scheduleTeamOptions,
       schedule,
+      path,
+      teamCard,
       scheduleError,
       captureBlocked,
       needsPhotoHint,

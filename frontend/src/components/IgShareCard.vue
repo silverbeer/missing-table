@@ -17,7 +17,8 @@
     :week-number="weekNumber"
     :matchup="template === 'fest' ? matchup : null"
     :schedule="isSchedule ? schedule : null"
-    :format="isSchedule ? scheduleFormat : null"
+    :path="isPath ? path : null"
+    :format="isSchedule || isPath ? cardFormat : null"
   />
 </template>
 
@@ -32,6 +33,7 @@ import IgFest from './ig/IgFest.vue';
 import IgFestPhoto from './ig/IgFestPhoto.vue';
 import IgFestPost from './ig/IgFestPost.vue';
 import IgFestSchedule from './ig/IgFestSchedule.vue';
+import IgTeamPath from './ig/IgTeamPath.vue';
 
 const TEMPLATE_COMPONENTS = {
   overlay: IgOverlay,
@@ -48,6 +50,8 @@ const TEMPLATE_COMPONENTS = {
   'fest-post': IgFestPost,
   'fest-schedule': IgFestSchedule,
   'fest-schedule-story': IgFestSchedule,
+  'team-path': IgTeamPath,
+  'team-path-story': IgTeamPath,
 };
 
 export const SHARE_CARD_TEMPLATES = Object.keys(TEMPLATE_COMPONENTS);
@@ -64,6 +68,7 @@ export default {
     IgFestPhoto,
     IgFestPost,
     IgFestSchedule,
+    IgTeamPath,
   },
   props: {
     match: { type: Object, required: true },
@@ -97,6 +102,8 @@ export default {
     matchup: { type: Object, default: null },
     // SB-1917: the Fest Team Schedule data, built by the share modal.
     schedule: { type: Object, default: null },
+    // SB-1918: the Team's Path data, built by the share modal.
+    path: { type: Object, default: null },
   },
   setup(props) {
     const inner = ref(null);
@@ -124,10 +131,11 @@ export default {
     const isSchedule = computed(() =>
       props.template.startsWith('fest-schedule')
     );
-    const scheduleFormat = computed(() =>
-      props.template === 'fest-schedule-story' ? 'story' : 'post'
+    const isPath = computed(() => props.template.startsWith('team-path'));
+    const cardFormat = computed(() =>
+      props.template.endsWith('-story') ? 'story' : 'post'
     );
-    return { inner, root, currentTemplate, isSchedule, scheduleFormat };
+    return { inner, root, currentTemplate, isSchedule, isPath, cardFormat };
   },
 };
 </script>

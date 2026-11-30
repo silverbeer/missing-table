@@ -75,8 +75,16 @@ describe('teamResult', () => {
       pens: null,
     });
   });
+  it('a group draw that went to a shootout is still a draw', () => {
+    const g = final(match(8, revs, nsh, '2026-12-12T18:00:00Z'), 1, 1, {
+      home_penalty_score: 4,
+      away_penalty_score: 3,
+    });
+    expect(teamResult(g, REVS)).toMatchObject({ letter: 'D', pens: null });
+  });
   it('decides a level knockout on penalties', () => {
     const ko = final(match(9, revs, nsh, '2026-12-12T18:00:00Z'), 1, 1, {
+      tournament_round: 'round_of_16',
       home_penalty_score: 3,
       away_penalty_score: 4,
     });

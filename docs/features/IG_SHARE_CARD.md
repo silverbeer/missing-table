@@ -33,6 +33,8 @@ persisted on the match for future reuse (e.g. SB-33 goal-scorers overlay).
 | **Fest Post** | MLS NEXT Fest matches only — 1080×1080 feed post (SB-1893) | — |
 | **Schedule Post** | MLS NEXT Fest matches only — one team's whole Fest, 1080×1350 (4:5) feed post (SB-1917) | — |
 | **Schedule Story** | Same, 1080×1920 Story (SB-1917) | — |
+| **Team's Path** | Tournament matches with a round (not the Fest) — one team's road through a knockout tournament, 1080×1350 (SB-1918) | — |
+| **Path Story** | Same, 1080×1920 Story (SB-1918) | — |
 
 **A Fest match is offered only the Fest family** (SB-1893): Fest Story, Fest
 Photo, Fest Post — plus Match of the Week when the match is the pick. The
@@ -192,6 +194,32 @@ Recap extras are fetched only for a recap and are absent, never zero:
 Logic: `frontend/src/utils/festSchedule.js` (pure, unit-tested). Card:
 `frontend/src/components/ig/IgFestSchedule.vue`. Knockout tournaments
 (GA Cup) may want a bracket card instead: SB-1918.
+
+### Team's Path (SB-1918)
+
+Team's Path (4:5) and Path Story (9:16): one team's road through a knockout
+tournament such as the GA Cup. Offered on any non-Fest tournament match with
+a round; the same **Team** toggle as the Fest schedule. Built from the team's
+own matches (`/api/tournaments/{id}/matches?team_id=&age_group_id=`), because
+MT usually holds only the matches of the teams it follows, not the whole
+bracket.
+
+- **Header:** tournament, the knockout bracket's name (Championship or
+  Premier Playoff, from the knockout matches' `tournament_group`), age group.
+- **Group block:** group, W-D-L, each game. A group draw decided by a
+  shootout (the GA Cup's bonus point) is still a draw: penalties decide only
+  knockout rounds (`SHOOTOUT_ROUNDS`).
+- **Ladder:** the team's first bracket round (R32 or R16) to the final, plus
+  a third-place game when there was one. Played rounds show the opponent and
+  score (and the shootout); the next scheduled round is highlighted with its
+  kickoff; rounds not reached are empty; rounds after a loss are greyed.
+- **Banner:** Out in the …, Into the …, Into the Final, Runners-up, Third
+  place, Champions (gold, with a trophy; the Story leads with it), or Group
+  stage when no knockout game exists yet.
+
+Logic: `frontend/src/utils/teamPath.js` (pure, unit-tested). Card:
+`frontend/src/components/ig/IgTeamPath.vue`, in the navy, white and red of
+the Tournament Round card.
 
 ### Export: what the PNG gets that the preview doesn't (SB-1916)
 
