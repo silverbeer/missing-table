@@ -49,7 +49,11 @@ const sizeSuffix = computed(() => {
 
 const sizedLogoUrl = computed(() => {
   if (!props.logoUrl || !sizeSuffix.value) return props.logoUrl;
-  return props.logoUrl.replace(/\.png$/, `${sizeSuffix.value}.png`);
+  // Keep any query: stored URLs end in `.png?` or `.png?v=…` (SB-1898).
+  return props.logoUrl.replace(
+    /\.png(\?[^#]*)?$/,
+    (_, query = '') => `${sizeSuffix.value}.png${query}`
+  );
 });
 
 const activeSrc = computed(() => {

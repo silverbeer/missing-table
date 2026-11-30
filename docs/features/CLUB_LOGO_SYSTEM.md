@@ -40,6 +40,17 @@ Files in `club-logos` Supabase bucket:
 12_md.png     ← 128x128
 ```
 
+**Replacing a crest changes its URL (SB-1898).** An upload overwrites the same
+storage path, so the endpoints store `logo_url` as `…/12.png?v=<epoch seconds>`
+(`versioned_url` in `backend/dao/club_dao.py`). Without the version, Cloudflare
+and browsers keep serving the old image for as long as they cache it.
+`ClubLogo.vue` keeps that query when it picks a variant
+(`12.png?v=9` → `12_sm.png?v=9`). Before SB-1898 its `/\.png$/` never matched a
+stored URL (they end in `.png?`), so the app always downloaded the base crest.
+
+A crest that looks wrong after an upload: check the file with a cache-buster
+(`curl '…/12.png?v=now'`) before assuming the upload failed.
+
 ### Bandwidth Impact
 
 Standings table with 20 teams:
