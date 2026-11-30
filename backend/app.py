@@ -2,6 +2,7 @@ import asyncio
 import functools
 import hashlib
 import os
+import time
 from collections import Counter
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
@@ -113,7 +114,7 @@ DISABLE_SECURITY = os.getenv("DISABLE_SECURITY", "false").lower() == "true"
 from dao import tournament_filters
 from dao.ai_conversation_dao import AIConversationDAO
 from dao.audit_dao import AuditDAO
-from dao.club_dao import ClubDAO
+from dao.club_dao import ClubDAO, versioned_url
 from dao.coverage_dao import CoverageDAO
 from dao.exceptions import DuplicateRecordError
 from dao.ingest_failures_dao import CONFLICT_KINDS, IngestFailuresDAO
@@ -6145,7 +6146,8 @@ async def upload_club_logo(
             logger.info(f"Uploaded size variants for club {club_id}")
 
         # Get public URL (points to base image)
-        public_url = storage.from_("club-logos").get_public_url(file_path)
+        # Versioned, so a replaced crest is not served from cache (SB-1898).
+        public_url = versioned_url(storage.from_("club-logos").get_public_url(file_path), int(time.time()))
 
         # Update the club with the new logo URL
         updated_club = club_dao.update_club(club_id=club_id, logo_url=public_url)
@@ -9512,7 +9514,7 @@ async def admin_upload_tournament_logo(
             _upload_logo_png_variants(storage, "tournament-logos", str(tournament_id), content)
             logger.info(f"Uploaded size variants for tournament {tournament_id}")
 
-        public_url = storage.from_("tournament-logos").get_public_url(file_path)
+        public_url = versioned_url(storage.from_("tournament-logos").get_public_url(file_path), int(time.time()))
 
         updated = tournament_dao.update_tournament(tournament_id=tournament_id, logo_url=public_url)
         if not updated:

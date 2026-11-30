@@ -38,6 +38,18 @@ def club_logo_prefix(supabase_url: str | None) -> str | None:
     return f"{base}/storage/v1/object/public/club-logos/"
 
 
+def versioned_url(public_url: str, version: int) -> str:
+    """`public_url` with `?v=<version>`, replacing any query it had (SB-1898).
+
+    A re-uploaded crest overwrites the same storage path, so an unchanged URL
+    keeps serving the old image from Cloudflare and browser caches. A new
+    version per upload makes the replacement visible at once. Storage's
+    `get_public_url` ends in a bare `?`, which this drops.
+    """
+    base = public_url.split("?", 1)[0]
+    return f"{base}?v={version}"
+
+
 def classify_logo(logo_url: str | None, prefix: str) -> str:
     """missing, external (hot-linked from someone else's site), or hosted.
 
