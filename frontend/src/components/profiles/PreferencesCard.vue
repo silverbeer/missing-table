@@ -91,6 +91,7 @@ const save = async () => {
     // this device. Drop it here so the change shows on the next visit.
     useFilterMemory('table', userKey).clear();
     useFilterMemory('matches', userKey).clear();
+    useFilterMemory('tournament', userKey).clear();
     statusIsError.value = false;
     status.value = 'Saved';
   } else {

@@ -13,12 +13,15 @@ import {
   groupDisplayLabel,
   groupsForLeague,
   groupsForStage,
+  hasTournamentView,
   leagueBadge,
   leagueFromParam,
   offeredGroupsFor,
   pickDefaultDay,
   readTournamentQuery,
+  rememberedTournamentView,
   tournamentQueryString,
+  tournamentViewToRemember,
   venueTimeZone,
 } from '@/utils/tournamentDays';
 
@@ -420,5 +423,69 @@ describe('sided groups off the group stage (SB-1875 review)', () => {
   it("a side's bracket keeps its side inside its stage", () => {
     expect(groupDisplayLabel(ROUND[0], 'round_of_16')).toBe('HD · Bracket A');
     expect(groupDisplayLabel(ROUND[1], 'round_of_16')).toBe('AD · Bracket A');
+  });
+});
+
+describe('remembered tournament view (SB-1905)', () => {
+  const view = {
+    day: '2026-12-03',
+    ageGroupId: 3,
+    conferenceId: 21,
+    group: null,
+    groupStage: null,
+    league: 'Homegrown',
+    stage: null,
+    teamId: null,
+  };
+
+  it('hasTournamentView is false for an address with no view', () => {
+    expect(hasTournamentView(readTournamentQuery(''))).toBe(false);
+    expect(hasTournamentView({})).toBe(false);
+    expect(hasTournamentView(readTournamentQuery('?age=3'))).toBe(true);
+  });
+
+  it('writes every field but the day, nulls included', () => {
+    expect(tournamentViewToRemember(view, 9)).toEqual({
+      v: 1,
+      tournamentId: 9,
+      ageGroupId: 3,
+      conferenceId: 21,
+      group: null,
+      groupStage: null,
+      league: 'Homegrown',
+      stage: null,
+      teamId: null,
+    });
+  });
+
+  it('round-trips for the same tournament, never with a day', () => {
+    const saved = { ...tournamentViewToRemember(view, 9), savedAt: 1 };
+    expect(rememberedTournamentView(saved, 9)).toEqual({ ...view, day: null });
+  });
+
+  it('is empty for another tournament, nothing saved, or an empty view', () => {
+    expect(
+      rememberedTournamentView(tournamentViewToRemember(view, 9), 8)
+    ).toEqual({});
+    expect(rememberedTournamentView(null, 9)).toEqual({});
+    expect(
+      rememberedTournamentView(tournamentViewToRemember({}, 9), 9)
+    ).toEqual({});
+  });
+
+  it('drops values a link would not accept', () => {
+    const saved = {
+      tournamentId: 9,
+      ageGroupId: -2,
+      conferenceId: 'x',
+      league: 'Pro',
+      teamId: 77,
+    };
+    expect(rememberedTournamentView(saved, 9)).toMatchObject({
+      ageGroupId: null,
+      conferenceId: null,
+      league: null,
+      teamId: 77,
+    });
   });
 });

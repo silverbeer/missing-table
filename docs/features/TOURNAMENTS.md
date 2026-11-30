@@ -97,6 +97,19 @@ change of day, age group, conference or group is a `pushState`, so back /
 forward step through them; `popstate` on the same tournament puts that view
 back without reloading the tournament. A small tournament keeps the bare path.
 
+**The last view is remembered (SB-1905).** A visitor who changes the age
+group, league, conference, stage, group or team has that view saved in filter
+memory (view `tournament`, see
+[filter-memory-format.md](../03-architecture/filter-memory-format.md)): this
+browser's copy and, signed in, the account's, exactly like Table and Matches.
+Opening `/tournaments/<id>` with **no view in the query** restores it when it
+was saved on the same tournament; it goes through `load` like a link, so
+anything the tournament no longer offers falls back. A link that names a view
+always wins, and only a visitor's own change is saved — opening a tournament
+never overwrites what was picked on another. **The day is not remembered**: a
+return visit opens on today (or the first day), not the day last looked at.
+Saving a default age group in Profile clears it, as it does Table and Matches.
+
 Each tournament's URL is shareable and survives a hard reload — production
 nginx (`try_files … /index.html`), the service worker's navigation route and
 Vite's dev server all serve `index.html` for it.
