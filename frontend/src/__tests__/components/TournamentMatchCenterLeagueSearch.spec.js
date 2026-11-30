@@ -502,6 +502,62 @@ describe('team search → one team’s schedule', () => {
     expect(lastMatchesQuery().age_group_id).toBe('3');
   });
 
+  it('a team with several ages switches between them (SB-1892)', async () => {
+    const w = await mountAt('/tournaments/9', {
+      matchesFor: byQuery,
+      teams: () => [{ ...IFA, age_groups: [U16, U15] }],
+    });
+    await searchFor(w, 'ifa');
+    await pickFirstResult(w);
+    const ages = w.findAll('[data-testid="tournament-team-age"]');
+    expect(ages.map(a => a.text())).toEqual(['U15', 'U16']); // youngest first
+    const pressed = () =>
+      w
+        .findAll('[data-testid="tournament-team-age"]')
+        .filter(a => a.attributes('aria-pressed') === 'true')
+        .map(a => a.text());
+    expect(pressed()).toEqual(['U15']);
+
+    await ages[1].trigger('click');
+    await flushPromises();
+    expect(lastMatchesQuery()).toMatchObject({
+      team_id: '88',
+      age_group_id: '4',
+    });
+    expect(history.path()).toContain('age=4');
+    expect(pressed()).toEqual(['U16']);
+    expect(w.find('[data-testid="tournament-team-chip"]').text()).toContain(
+      'IFA · U16'
+    );
+  });
+
+  it('an age chip in the search opens the team at that age (SB-1892)', async () => {
+    const w = await mountAt('/tournaments/9', {
+      matchesFor: byQuery,
+      teams: () => [{ ...IFA, age_groups: [U15, U16] }],
+    });
+    await searchFor(w, 'ifa');
+    const chips = w.findAll('[data-testid="team-search-age"]');
+    expect(chips.map(c => c.text())).toEqual(['U15', 'U16']);
+    await chips[1].trigger('click');
+    await flushPromises();
+    expect(lastMatchesQuery()).toMatchObject({
+      team_id: '88',
+      age_group_id: '4',
+    });
+  });
+
+  it('a one-age team has no age switch', async () => {
+    const w = await mountAt('/tournaments/9', {
+      matchesFor: byQuery,
+      teams: () => [{ ...IFA, age_groups: [U16] }],
+    });
+    await searchFor(w, 'ifa');
+    expect(w.find('[data-testid="team-search-age"]').exists()).toBe(false);
+    await pickFirstResult(w);
+    expect(w.find('[data-testid="tournament-team-ages"]').exists()).toBe(false);
+  });
+
   it('the chip puts the previous view back', async () => {
     const w = await mountAt(
       '/tournaments/9?day=2026-12-03&age=3&league=academy',

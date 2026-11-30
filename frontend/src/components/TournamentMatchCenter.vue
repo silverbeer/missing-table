@@ -196,7 +196,10 @@
             class="sticky top-0 z-30 -mx-2 sm:-mx-4 px-2 sm:px-4 pt-1 pb-2 mb-3 bg-card border-b border-line shadow-[0_6px_12px_-10px_rgba(0,0,0,0.35)] space-y-1.5"
             data-testid="tournament-sticky-bar"
           >
-            <div v-if="teamMode" class="flex items-center gap-2 min-w-0 pt-1">
+            <div
+              v-if="teamMode"
+              class="flex flex-wrap items-center gap-2 min-w-0 pt-1"
+            >
               <button
                 type="button"
                 class="flex-1 sm:flex-initial min-w-0 inline-flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
@@ -221,6 +224,32 @@
                   >×</span
                 >
               </button>
+              <!-- A club with several ages: switch between them without
+                   leaving the team (SB-1892). One age needs no switch. -->
+              <div
+                v-if="teamAges.length > 1"
+                role="group"
+                aria-label="Age group"
+                class="order-3 sm:order-none basis-full sm:basis-auto flex gap-1 overflow-x-auto"
+                data-testid="tournament-team-ages"
+              >
+                <button
+                  v-for="ag in teamAges"
+                  :key="ag.id"
+                  type="button"
+                  :aria-pressed="ag.id === teamAgeId ? 'true' : 'false'"
+                  :class="[
+                    'shrink-0 h-9 px-3 rounded-full text-sm font-semibold border focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                    ag.id === teamAgeId
+                      ? 'bg-brand-600 border-brand-600 text-white dark:bg-brand-500 dark:border-brand-500'
+                      : 'bg-card border-line text-fg hover:border-brand-400',
+                  ]"
+                  data-testid="tournament-team-age"
+                  @click="onTeamAge(ag.id)"
+                >
+                  {{ ag.name }}
+                </button>
+              </div>
               <TournamentTeamSearch
                 class="shrink-0 sm:ml-auto"
                 :tournament-id="selected.id"
@@ -1497,6 +1526,11 @@ export default {
       )
     );
 
+    // "U9" before "U15": the number, not the string.
+    const byAgeName = (a, b) =>
+      (parseInt(String(a.name).replace(/\D/g, ''), 10) || 0) -
+      (parseInt(String(b.name).replace(/\D/g, ''), 10) || 0);
+
     // ── days, conferences and the address bar (SB-1865) ──
 
     const selectedDay = tournamentMatches.selectedDay;
@@ -1662,7 +1696,17 @@ export default {
     const onLeague = league =>
       changeView(() => tournamentMatches.setLeague(league));
     const onStage = key => changeView(() => tournamentMatches.setStage(key));
-    const onTeam = team => changeView(() => tournamentMatches.selectTeam(team));
+    const onTeam = (team, ageGroupId = null) =>
+      changeView(() => tournamentMatches.selectTeam(team, ageGroupId));
+    const onTeamAge = ageGroupId =>
+      changeView(() => tournamentMatches.setTeamAge(ageGroupId));
+    // The selected team's ages, youngest first, for the switch (SB-1892).
+    const teamAges = computed(() =>
+      [...(selectedTeam.value?.age_groups || [])].sort(byAgeName)
+    );
+    const teamAgeId = computed(
+      () => tournamentMatches.selectedAgeGroupId.value
+    );
     const onClearTeam = () => changeView(() => tournamentMatches.clearTeam());
 
     // ── who is viewing ──
@@ -2200,6 +2244,9 @@ export default {
       onLeague,
       onStage,
       onTeam,
+      onTeamAge,
+      teamAges,
+      teamAgeId,
       onClearTeam,
       teamMode,
       selectedTeam,

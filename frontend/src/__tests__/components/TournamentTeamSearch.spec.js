@@ -191,7 +191,7 @@ describe('TournamentTeamSearch — combobox keyboard', () => {
     const selected = w.find('[role="option"][aria-selected="true"]');
     expect(selected.attributes('data-team-id')).toBe('90');
     await input(w).trigger('keydown', { key: 'Enter' });
-    expect(w.emitted('select')).toEqual([[UNPLACED]]);
+    expect(w.emitted('select')).toEqual([[UNPLACED, null]]);
     // Picked: the field is cleared for the next search.
     expect(input(w).element.value).toBe('');
   });
@@ -208,7 +208,7 @@ describe('TournamentTeamSearch — combobox keyboard', () => {
     const w = mountSearch();
     await typeAndWait(w, 'ifa');
     await w.findAll('[data-testid="team-search-option"]')[1].trigger('click');
-    expect(w.emitted('select')).toEqual([[IFA_AD]]);
+    expect(w.emitted('select')).toEqual([[IFA_AD, null]]);
   });
 });
 
@@ -222,7 +222,7 @@ describe('TournamentTeamSearch — Enter before the answer', () => {
     await input(w).trigger('keydown', { key: 'Enter' });
     await flushPromises();
     expect(teamCalls().at(-1).searchParams.get('q')).toBe('ifa ac');
-    expect(w.emitted('select')).toEqual([[IFA_AD]]);
+    expect(w.emitted('select')).toEqual([[IFA_AD, null]]);
   });
 });
 
@@ -294,7 +294,7 @@ describe('TournamentTeamSearch — phone overlay', () => {
     ).toHaveLength(3);
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await flushPromises();
-    expect(w.emitted('select')).toEqual([[IFA]]);
+    expect(w.emitted('select')).toEqual([[IFA, null]]);
     expect(bodyPanel()).toBeNull();
   });
 

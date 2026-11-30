@@ -698,19 +698,35 @@ export function useTournamentMatches() {
 
   /**
    * Open one team's whole tournament schedule. `team` is a row from
-   * `GET /api/tournaments/{id}/teams`.
+   * `GET /api/tournaments/{id}/teams`. `ageGroupId`, when the visitor picked
+   * one of the team's ages in the search (SB-1892), is the age shown; else the
+   * age being viewed if the team plays it, else its first.
    */
-  const selectTeam = async team => {
+  const selectTeam = async (team, ageGroupId = null) => {
     if (!isLarge.value || team?.team_id == null) return;
     if (!selectedTeam.value) viewBeforeTeam = currentView();
     knownTeams.set(team.team_id, team);
     selectedTeam.value = team;
     const age = await resolveTeamAge(
       tournament.value?.id,
-      selectedAgeGroupId.value
+      ageGroupId ?? selectedAgeGroupId.value
     );
     if (selectedTeam.value?.team_id !== team.team_id) return;
     if (age != null) selectedAgeGroupId.value = age;
+    await reloadPage();
+  };
+
+  /**
+   * Show the selected team at another of its ages (SB-1892). An age the team
+   * does not play is ignored: it would be an empty schedule, not a filter.
+   */
+  const setTeamAge = async ageGroupId => {
+    const team = selectedTeam.value;
+    if (!isLarge.value || !team || ageGroupId === selectedAgeGroupId.value) {
+      return;
+    }
+    if (!(team.age_groups || []).some(ag => ag.id === ageGroupId)) return;
+    selectedAgeGroupId.value = ageGroupId;
     await reloadPage();
   };
 
@@ -919,6 +935,7 @@ export function useTournamentMatches() {
     setLeague,
     setStage,
     selectTeam,
+    setTeamAge,
     clearTeam,
     applyView,
     loadMore,
