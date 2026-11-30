@@ -27,6 +27,8 @@ import IgTournamentRound from './ig/IgTournamentRound.vue';
 import IgStadium from './ig/IgStadium.vue';
 import IgMotw from './ig/IgMotw.vue';
 import IgFest from './ig/IgFest.vue';
+import IgFestPhoto from './ig/IgFestPhoto.vue';
+import IgFestPost from './ig/IgFestPost.vue';
 
 const TEMPLATE_COMPONENTS = {
   overlay: IgOverlay,
@@ -38,6 +40,9 @@ const TEMPLATE_COMPONENTS = {
   motw: IgMotw,
   // SB-1883. 1080×1920 Story, offered only for MLS NEXT Fest matches.
   fest: IgFest,
+  // SB-1893. The rest of the Fest family: a photo Story and a square post.
+  'fest-photo': IgFestPhoto,
+  'fest-post': IgFestPost,
 };
 
 export const SHARE_CARD_TEMPLATES = Object.keys(TEMPLATE_COMPONENTS);
@@ -51,6 +56,8 @@ export default {
     IgStadium,
     IgMotw,
     IgFest,
+    IgFestPhoto,
+    IgFestPost,
   },
   props: {
     match: { type: Object, required: true },

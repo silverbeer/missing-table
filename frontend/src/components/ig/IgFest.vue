@@ -332,8 +332,8 @@ import { computed, ref, toRefs } from 'vue';
 import { useIgShareData } from '@/composables/useIgShareData';
 import {
   festKickoff,
-  fieldLabel,
-  groupLabel,
+  festNameSize,
+  festVenueLine,
   headline,
   matchupLabel,
   ordinal,
@@ -341,15 +341,6 @@ import {
 } from '@/utils/festCard';
 import festLockup from '@/assets/ig/mls-next-fest-reversed.png';
 import mtLogo from '@/assets/ig/mt-logo-clear.png';
-
-// Long names shrink rather than overflow; two lines at most (CSS clamps).
-const nameSize = (name, base) => {
-  const len = String(name || '').length;
-  if (len <= 10) return `${base}px`;
-  if (len <= 16) return `${Math.round(base * 0.8)}px`;
-  if (len <= 24) return `${Math.round(base * 0.66)}px`;
-  return `${Math.round(base * 0.55)}px`;
-};
 
 export default {
   name: 'IgFest',
@@ -408,14 +399,7 @@ export default {
       return [day, k.time].filter(Boolean).join(' · ');
     });
 
-    const venueLine = computed(() =>
-      [
-        groupLabel(props.match?.tournament_group),
-        fieldLabel(props.match?.location),
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    );
+    const venueLine = computed(() => festVenueLine(props.match));
 
     const column = (side, name, stats) => {
       const cells = [];
@@ -454,7 +438,7 @@ export default {
       photoDateLine,
       venueLine,
       columns,
-      nameSize,
+      nameSize: festNameSize,
       festLockup,
       mtLogo,
     };
