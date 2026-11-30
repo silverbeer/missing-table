@@ -16,6 +16,27 @@ manager of either team) see an **Instagram** button next to the existing
 3. See a live preview of the 1080×1080 card.
 4. **Download PNG** or **Copy to clipboard**.
 
+### Getting the PNG off a phone (SB-1923)
+
+`frontend/src/utils/saveImage.js` decides how the PNG leaves the page.
+
+- **Desktop:** a download link. The blob URL is revoked a minute later, not
+  straight after `click()`: WebKit starts the download asynchronously, so an
+  immediate revoke cancelled it on iPhone Safari (WebKit bugs 185531, 211234).
+- **Phones** (`pointer: coarse` and `navigator.canShare` accepts a PNG): the
+  button reads **Save image** and opens the share sheet, which offers Save
+  Image (to Photos) and Instagram. A download on an iPhone lands in the Files
+  app instead.
+- Safari only allows a share shortly after a tap, and drawing the card can
+  take longer. When it refuses (`NotAllowedError`), the finished card is held
+  and the button reads **Ready — tap to save**; the second tap shares it
+  without redrawing. Changing the template, photo or team drops the held card.
+  Closing the sheet (`AbortError`) is not an error.
+- **Copy to clipboard** calls `clipboard.write()` inside the tap with a
+  `ClipboardItem` whose PNG is still a promise, for the same reason.
+- The held card is kept in a `shallowRef`: a reactive proxy around the `File`
+  is not something `navigator.share` accepts.
+
 The card is rendered client-side via `html2canvas`. The source photo is
 uploaded to Cloudflare R2 (`POST /api/matches/{id}/photo`) so it's
 persisted on the match for future reuse (e.g. SB-33 goal-scorers overlay).

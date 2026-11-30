@@ -261,6 +261,8 @@
             @click="onDownload"
           >
             <span v-if="status === 'downloading'">Generating…</span>
+            <span v-else-if="preparedFile">Ready — tap to save</span>
+            <span v-else-if="useShareSheet">Save image</span>
             <span v-else>Download PNG</span>
           </button>
         </div>
@@ -311,13 +313,14 @@
 </template>
 
 <script>
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import html2canvas from 'html2canvas';
 import {
   inlineSvgsAsImages,
   withHtml2canvasBaselineFix,
 } from '../utils/igCapture';
 import IgShareCard from './IgShareCard.vue';
+import { downloadBlob, prefersShareSheet, shareFile } from '../utils/saveImage';
 import { isUsableAccent, MT_ACCENT } from '@/composables/useIgShareData';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
@@ -919,22 +922,52 @@ export default {
 
     const busy = computed(() => status.value !== null);
 
+    // Phones get the share sheet ("Save Image", Instagram) rather than a
+    // download that an iPhone files away in the Files app (SB-1923).
+    const useShareSheet = prefersShareSheet();
+    // A finished card waiting for a second tap: Safari refused the share
+    // because drawing the card outlasted the first tap.
+    const preparedFile = shallowRef(null);
+
+    const downloadName = () =>
+      isTeamCardTemplate.value
+        ? `${template.value}-${scheduleTeamId.value}.png`
+        : `match-${props.match.id}-${mode.value}.png`;
+
+    const shareOrHold = async file => {
+      const outcome = await shareFile(file);
+      preparedFile.value = outcome === 'needs-tap' ? file : null;
+    };
+
     const onDownload = async () => {
       if (busy.value) return;
+      // Second tap: share the card already drawn, inside this tap.
+      if (preparedFile.value) {
+        try {
+          await shareOrHold(preparedFile.value);
+        } catch (err) {
+          console.error('Failed to share card:', err);
+          preparedFile.value = null;
+          uploadError.value = "Couldn't open sharing. Try again.";
+        }
+        return;
+      }
       status.value = 'downloading';
       try {
         await ensurePhotoUploaded();
         const blob = await captureBlob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = isTeamCardTemplate.value
-          ? `${template.value}-${scheduleTeamId.value}.png`
-          : `match-${props.match.id}-${mode.value}.png`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        if (useShareSheet) {
+          const file = new File([blob], downloadName(), { type: 'image/png' });
+          try {
+            await shareOrHold(file);
+          } catch (err) {
+            // The share sheet failed outright: fall back to a download.
+            console.error('Share sheet failed, downloading instead:', err);
+            downloadBlob(blob, downloadName());
+          }
+        } else {
+          downloadBlob(blob, downloadName());
+        }
         status.value = null;
       } catch (err) {
         console.error('Failed to generate share card:', err);
@@ -943,14 +976,31 @@ export default {
       }
     };
 
+    // A changed card makes a held one stale.
+    watch(
+      () => [
+        template.value,
+        mode.value,
+        scheduleSide.value,
+        localPhotoUrl.value,
+        props.blurb,
+        accentPreference.value,
+      ],
+      () => {
+        preparedFile.value = null;
+      }
+    );
+
     const onCopy = async () => {
       if (busy.value) return;
       status.value = 'copying';
       try {
-        await ensurePhotoUploaded();
-        const blob = await captureBlob();
+        // clipboard.write() runs now, inside the tap, with the PNG still to
+        // come: Safari refuses a write made after the card has been drawn
+        // (SB-1923). Chrome takes the promise too.
+        const png = ensurePhotoUploaded().then(() => captureBlob());
         await navigator.clipboard.write([
-          new ClipboardItem({ 'image/png': blob }),
+          new ClipboardItem({ 'image/png': png }),
         ]);
         status.value = 'copied';
         setTimeout(() => {
@@ -958,14 +1008,16 @@ export default {
         }, 2000);
       } catch (err) {
         console.error('Failed to copy share card:', err);
-        uploadError.value =
-          'Failed to copy to clipboard. Try Download PNG instead.';
+        uploadError.value = useShareSheet
+          ? 'Failed to copy to clipboard. Try Save image instead.'
+          : 'Failed to copy to clipboard. Try Download PNG instead.';
         status.value = null;
       }
     };
 
     const onClose = () => {
       revokeLocalUrl();
+      preparedFile.value = null;
       photoFile.value = null;
       uploadedKey.value = null;
       emit('close');
@@ -1005,6 +1057,8 @@ export default {
       onFileChange,
       onDownload,
       onCopy,
+      useShareSheet,
+      preparedFile,
       onClose,
       formatBytes,
     };
