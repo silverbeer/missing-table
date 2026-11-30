@@ -186,6 +186,15 @@
               </div>
             </template>
           </TournamentHeroCard>
+          <!-- Follow your team (SB-1921): a selected team's Follow button,
+               or a nudge to find yours. -->
+          <TournamentFollowPrompt
+            v-if="isLargeTournament && viewMode === 'list' && !matchesLoading"
+            :tournament-id="selected.id"
+            :team="teamMode ? selectedTeam : null"
+            :age-group-id="teamMode ? teamAgeId : null"
+            :age-name="teamMode ? teamAgeName : ''"
+          />
           <!-- Large tournament: day strip and filters, pinned while the list
                scrolls (SB-1865). Compact on a phone — one row of days, the
                league toggle, then a Filters button, the active choices and
@@ -905,6 +914,7 @@ import TournamentChip from './ui/TournamentChip.vue';
 import TournamentIndex from './TournamentIndex.vue';
 import TournamentLeagueToggle from './TournamentLeagueToggle.vue';
 import TournamentTeamSearch from './TournamentTeamSearch.vue';
+import TournamentFollowPrompt from './TournamentFollowPrompt.vue';
 import ClubLogo from './shared/ClubLogo.vue';
 import { parseTournamentPath, tournamentPath } from '../utils/tournamentRoute';
 import { useLiveRowSync } from '@/composables/useLiveRowSync';
@@ -969,6 +979,7 @@ export default {
     TournamentIndex,
     TournamentLeagueToggle,
     TournamentTeamSearch,
+    TournamentFollowPrompt,
     ClubLogo,
   },
   setup() {
@@ -1732,6 +1743,15 @@ export default {
     const teamAgeId = computed(
       () => tournamentMatches.selectedAgeGroupId.value
     );
+    // The age the selected team is shown at, for the follow prompt.
+    const teamAgeName = computed(() => {
+      const id = teamAgeId.value;
+      return (
+        tournamentMatches.ageGroups.value.find(ag => ag.id === id)?.name ??
+        (selectedTeam.value?.age_groups || []).find(ag => ag.id === id)?.name ??
+        ''
+      );
+    });
     const onClearTeam = () => changeView(() => tournamentMatches.clearTeam());
 
     // ── who is viewing ──
@@ -2275,6 +2295,7 @@ export default {
       onClearTeam,
       teamMode,
       selectedTeam,
+      teamAgeName,
       teamChipText,
       teamDays,
       leagueAllCount,

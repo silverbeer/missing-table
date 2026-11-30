@@ -66,7 +66,13 @@ class TeamFollowDAO(BaseDAO):
             return False
 
     def team_plays_age_group(self, team_id: int, age_group_id: int) -> bool | None:
-        """Whether the team is registered at this age group (team_mappings). None on error."""
+        """Whether the team plays at this age group. None on error.
+
+        Registered there (team_mappings), or has a match there. The second
+        covers tournament squads: at the Fest a pro academy's U15 side plays
+        at U15 though its league registration is U16, and following it was
+        refused (SB-1921).
+        """
         try:
             rows = (
                 self.client.table("team_mappings")
@@ -76,7 +82,17 @@ class TeamFollowDAO(BaseDAO):
                 .limit(1)
                 .execute()
             ).data
-            return bool(rows)
+            if rows:
+                return True
+            played = (
+                self.client.table("matches")
+                .select("id")
+                .eq("age_group_id", age_group_id)
+                .or_(f"home_team_id.eq.{team_id},away_team_id.eq.{team_id}")
+                .limit(1)
+                .execute()
+            ).data
+            return bool(played)
         except Exception:
             logger.exception("team_follow_age_check_failed", team_id=team_id, age_group_id=age_group_id)
             return None

@@ -438,6 +438,10 @@
 
 <script>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import {
+  OPEN_NOTIFICATION_SETTINGS,
+  scrollToNotificationsCard,
+} from './utils/notificationSettings';
 import { lazyView } from './utils/lazyView';
 import { hasAnyRole, TEAM_PAGE_ROLES, liveMatchesQuery } from './utils/roles';
 import { useAuthStore } from './stores/auth';
@@ -1110,6 +1114,26 @@ export default {
       }
     };
     onMounted(() => window.addEventListener('popstate', handlePopState));
+
+    // SB-1921: "Notification settings" links on the match and tournament
+    // pages. Close an open match, show Profile, scroll to Notifications.
+    const onOpenNotificationSettings = () => {
+      if (deepLinkMatchId.value) closeDeepLinkMatch();
+      currentTab.value = 'profile';
+      scrollToNotificationsCard();
+    };
+    onMounted(() =>
+      window.addEventListener(
+        OPEN_NOTIFICATION_SETTINGS,
+        onOpenNotificationSettings
+      )
+    );
+    onUnmounted(() =>
+      window.removeEventListener(
+        OPEN_NOTIFICATION_SETTINGS,
+        onOpenNotificationSettings
+      )
+    );
 
     // Cleanup on unmount
     onUnmounted(() => {

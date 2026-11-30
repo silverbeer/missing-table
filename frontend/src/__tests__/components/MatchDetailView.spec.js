@@ -508,6 +508,20 @@ describe('MatchDetailView', () => {
       expect(wrapper.find('[data-testid="share-button"]').exists()).toBe(true);
       expect(hero.find('[data-testid="share-button"]').exists()).toBe(false);
     });
+
+    it('offers Follow for both squads, left out of the copied scoreboard (SB-1921)', async () => {
+      mockAuthStore.apiRequest = createMockApiRequestForMatch(fest());
+      const wrapper = mountMatchDetailView();
+      await flushPromises();
+      for (const side of ['home', 'away']) {
+        const slot = wrapper.find(`[data-testid="${side}-follow"]`);
+        expect(slot.exists()).toBe(true);
+        expect(slot.attributes('data-html2canvas-ignore')).toBe('true');
+        const button = slot.findComponent({ name: 'FollowButton' });
+        expect(button.props('ageGroupId')).toBe(fest().age_group_id ?? null);
+        expect(button.props('variant')).toBe('surface');
+      }
+    });
   });
 
   // ===========================================================================

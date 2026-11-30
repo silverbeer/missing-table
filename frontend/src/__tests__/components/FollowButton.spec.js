@@ -269,3 +269,31 @@ describe('FollowButton squads (SB-1618)', () => {
     );
   });
 });
+
+describe('FollowButton failure (SB-1921)', () => {
+  it('says so when a follow fails instead of sitting on Follow', async () => {
+    apiRequestMock
+      .mockResolvedValueOnce({ follows: [] })
+      .mockRejectedValueOnce(
+        new Error("That team doesn't play in that age group.")
+      );
+    const wrapper = mountButton({ ageGroupId: 3 });
+    await flushPromises();
+    await wrapper.find('[data-testid="follow-button"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="follow-error"]').text()).toBe(
+      "Couldn't follow this team. Try again."
+    );
+    expect(wrapper.find('[data-testid="follow-button"]').text()).toContain(
+      'Follow'
+    );
+  });
+
+  it('the surface variant is offered', () => {
+    apiRequestMock.mockResolvedValueOnce({ follows: [] });
+    const wrapper = mountButton({ variant: 'surface' });
+    expect(wrapper.find('[data-testid="follow-button"]').classes()).toContain(
+      'follow-button--surface'
+    );
+  });
+});

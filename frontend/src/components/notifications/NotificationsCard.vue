@@ -175,8 +175,9 @@
     >
       <h4>Your match alerts</h4>
       <p v-if="!follows.length" class="follows-empty">
-        No match alerts yet. Tap "Follow" on a team's page in the Matches tab,
-        or choose squads on your profile.
+        No match alerts yet. Tap "Follow" on a match, on a team in a tournament,
+        or on a team's page in the Matches tab, or choose squads on your
+        profile.
       </p>
       <ul v-else class="follows-list">
         <li
