@@ -100,6 +100,15 @@ is not an older one, the league just sits a year up. The Scouting tab labels it
 inference (academies are also registered at U13/U14). A club that is not an
 academy is unchanged, as is an academy with nothing registered above the bracket.
 
+**Unless the older table is empty (SB-1924).** Not every academy runs that way:
+Real Salt Lake's U15 side plays Homegrown Frontier, and its U16 Pathway table
+has one postponed match. An academy moved up with **no counted League/Flex
+result at the older age, and some at the bracket**, reads the bracket instead
+(`keep_bracket_age`). With results at both ages the move up stands (the U15
+results are the younger squad's Flex games); with none at either it stands too,
+and the empty table shows `no_results`. Of the 25 academies in Fest U15
+brackets on 2026-11-30, only RSL changed.
+
 An `age_group_id` given with the match only picks the tables. It must agree with
 a recorded side age (else 400); where nothing is recorded, playing up derived
 from it is `playing_up_inferred`. The dossier describes the team at its season
