@@ -46,6 +46,17 @@
       <span class="follow-label">{{ label }}</span>
     </button>
 
+    <!-- A follow that failed says so (SB-1921); before, the button just
+         stayed on Follow and looked broken. -->
+    <p
+      v-if="failed"
+      class="follow-error"
+      role="alert"
+      data-testid="follow-error"
+    >
+      {{ failed }}
+    </p>
+
     <!-- Following a team only saves it to a list — it does NOT turn on push.
          Before SB-810 nothing said so, so users tapped Follow, saw green, and
          waited for alerts that were never coming. -->
@@ -81,7 +92,8 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'dark',
-    validator: v => ['dark', 'light'].includes(v),
+    // 'surface' = theme-aware, on a card in light or dark mode (SB-1921).
+    validator: v => ['dark', 'light', 'surface'].includes(v),
   },
 });
 
@@ -94,6 +106,7 @@ const { isComplete, shouldPromptUnprompted } = useNotificationSetup();
 const alertsLive = computed(() => isComplete.value);
 
 const busy = ref(false);
+const failed = ref(null);
 
 // Hide entirely when unauthenticated (v1 decision — no login funnel).
 const visible = computed(() => authStore.isAuthenticated.value);
@@ -119,7 +132,13 @@ async function onClick() {
   const isFirstEverFollow = !wasFollowing && follows.value.length === 0;
   busy.value = true;
   try {
+    failed.value = null;
     const result = await toggle(props.teamId, props.ageGroupId);
+    if (result?.success === false) {
+      failed.value = wasFollowing
+        ? "Couldn't unfollow. Try again."
+        : "Couldn't follow this team. Try again.";
+    }
     if (
       isFirstEverFollow &&
       result?.success !== false &&
@@ -173,6 +192,13 @@ onMounted(() => {
   border-radius: 50%;
   background: rgb(245, 158, 11);
   flex-shrink: 0;
+}
+
+.follow-error {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgb(220, 38, 38);
 }
 
 .follow-button {
@@ -229,6 +255,24 @@ onMounted(() => {
 
 .follow-button--light:focus-visible {
   outline: 2px solid #1e40af;
+  outline-offset: 2px;
+}
+
+/* Surface variant — theme tokens, so it reads on a light or dark card
+   (the match page hero, the tournament follow prompt; SB-1921). */
+.follow-button--surface {
+  background: rgb(var(--color-card));
+  color: rgb(var(--color-fg));
+  border: 1.5px solid rgb(var(--color-line));
+}
+
+.follow-button--surface:hover:not(:disabled) {
+  border-color: rgb(var(--color-fg-muted));
+  transform: translateY(-1px);
+}
+
+.follow-button--surface:focus-visible {
+  outline: 2px solid rgb(var(--color-fg));
   outline-offset: 2px;
 }
 

@@ -241,6 +241,21 @@
                   class="text-[11px] font-bold text-fg-muted uppercase tracking-wider"
                   >Home</span
                 >
+                <!-- SB-1921: follow this squad for alerts. Left out of the
+                     copied scoreboard image. -->
+                <div
+                  v-if="match.home_team_id"
+                  class="mt-2 flex justify-center sm:justify-start"
+                  data-html2canvas-ignore="true"
+                  data-testid="home-follow"
+                >
+                  <FollowButton
+                    :team-id="match.home_team_id"
+                    :team-name="match.home_team_name"
+                    :age-group-id="match.age_group_id || null"
+                    variant="surface"
+                  />
+                </div>
               </div>
             </div>
 
@@ -381,6 +396,21 @@
                   class="text-[11px] font-bold text-fg-muted uppercase tracking-wider"
                   >Away</span
                 >
+                <!-- SB-1921: follow this squad for alerts. Left out of the
+                     copied scoreboard image. -->
+                <div
+                  v-if="match.away_team_id"
+                  class="mt-2 flex justify-center sm:justify-end"
+                  data-html2canvas-ignore="true"
+                  data-testid="away-follow"
+                >
+                  <FollowButton
+                    :team-id="match.away_team_id"
+                    :team-name="match.away_team_name"
+                    :age-group-id="match.age_group_id || null"
+                    variant="surface"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -692,6 +722,7 @@ import { roundLabel } from '../utils/tournamentRounds';
 import { heroKickoff } from '../utils/matchHero';
 import LiveScoringHint from './match/LiveScoringHint.vue';
 import LineupPitch from './match/LineupPitch.vue';
+import FollowButton from './notifications/FollowButton.vue';
 
 export default {
   name: 'MatchDetailView',
@@ -703,6 +734,7 @@ export default {
     MotwReasons,
     LiveScoringHint,
     LineupPitch,
+    FollowButton,
   },
   props: {
     matchId: {

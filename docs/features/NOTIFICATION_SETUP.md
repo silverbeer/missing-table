@@ -57,6 +57,31 @@ Two details that are easy to get wrong:
 | `NotificationsCard.vue` | The iOS gate now carries a "Show me how" button instead of dead-ending. |
 | `App.vue` | On first authenticated visit on a touch device, offers the guide once. |
 
+### Where people follow a team (SB-1921)
+
+- **Match page:** a Follow button under each team in the hero, for that squad
+  (the match's age group). Marked `data-html2canvas-ignore`, so Copy
+  Scoreboard leaves it out of the image.
+- **Fest (large tournament) page:** `TournamentFollowPrompt.vue` under the
+  tournament header. With a team selected, it is that squad's Follow button;
+  with none, and the viewer follows nobody yet, a nudge to search for their
+  team (dismissible per tournament, `mt.followPrompt.dismissed.<id>`).
+- Both carry **Notification settings**, which fires
+  `mt:open-notification-settings` (`utils/notificationSettings.js`); `App.vue`
+  closes any open match, shows Profile and scrolls to the Notifications card.
+  There is no router, so a deep component cannot switch tabs itself.
+- The copy promises what is true: followers always get the final score (it
+  fires from imported results too); kickoff and goals need the match to be
+  live-scored.
+- A follow that fails says so under the button instead of sitting on
+  "Follow".
+- A squad can be followed at any age the team **plays**: registered there
+  (`team_mappings`) or with a match there. The second covers tournament
+  squads — a pro academy's U15 side plays the Fest at U15 though its league
+  registration is U16, and following it used to fail with "That team doesn't
+  play in that age group."
+
+
 ## Install instructions
 
 `getInstallSteps()` in `frontend/src/utils/pwa.js` returns per-browser steps. The middle step is flagged `emphasis: true` and rendered with an amber rail, because it is where users give up:
