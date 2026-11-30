@@ -108,6 +108,11 @@
         />
       </div>
 
+      <!-- ── Lineups (SB-1915): the parent's slot ── -->
+      <div v-else-if="activeTab === 'lineup'" data-testid="tab-panel-lineup">
+        <slot name="lineup" />
+      </div>
+
       <!-- The preview's own tabs, while it loads or after it failed -->
       <div
         v-else-if="loading || error || !preview"
@@ -686,6 +691,8 @@ const props = defineProps({
   matchId: { type: Number, default: null },
   /** Set for a tournament match: the Scouting tab leads, and is read. */
   tournamentId: { type: Number, default: null },
+  // Show a Lineups tab; its content is the `lineup` slot (SB-1915).
+  lineupTab: { type: Boolean, default: false },
 });
 
 // ─── State ────────────────────────────────────────────────────────────────────
@@ -760,6 +767,11 @@ const tabs = computed(() => {
   }
   if (h2hCount > 0) {
     out.push({ id: 'h2h', label: 'Head-to-Head', count: h2hCount });
+  }
+  // Starting lineups (SB-1915): the parent decides who sees it — managers
+  // always, everyone else only once a lineup is set — and fills the panel.
+  if (props.lineupTab) {
+    out.push({ id: 'lineup', label: 'Lineups', count: null });
   }
   return out;
 });

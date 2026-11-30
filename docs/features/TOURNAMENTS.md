@@ -1229,10 +1229,11 @@ light mode is one surface system instead of navy blocks inside a white modal.
   Division. Tournament, "Type: Tournament" and Season were dropped (SB-1908):
   the page around the match already says them. It replaced the "Match Details"
   box. A fact the match does not have is left out, never blank or "Unknown".
-- **Body**: the preview (and the Match of the Week note) takes the wide column;
-  the Starting Lineup card sits in a right column from `lg` for whoever can set
-  lineups, and everyone else gets the preview at full width. The lineup pitch
-  (`LineupManager`) stays dark in both themes, as in live scoring.
+- **Body**: the Match of the Week note, then the preview at full width.
+  Starting lineups are a **Lineups** tab in it (SB-1915), shown to managers
+  always and to everyone else once a lineup is set; see
+  [PRE_MATCH_LINEUP.md](PRE_MATCH_LINEUP.md). The lineup pitch stays dark in
+  both themes, as in live scoring.
 
 ## Tests
 

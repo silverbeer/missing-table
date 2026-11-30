@@ -593,110 +593,165 @@ describe('MatchDetailView', () => {
   // TESTS: PRE-MATCH LINEUP SECTION
   // ===========================================================================
 
-  describe('pre-match lineup section', () => {
-    it('shows lineup toggle for admin on scheduled match', async () => {
-      // Default mockAuthStore is admin
-      mockAuthStore.apiRequest = vi.fn(() =>
-        Promise.resolve(createMockMatch())
+  describe('Lineups tab (SB-1915)', () => {
+    const SET = {
+      formation_name: '4-3-3',
+      positions: [
+        {
+          player_id: 7,
+          position: 'GK',
+          jersey_number: 1,
+          display_name: 'Sam K',
+        },
+      ],
+    };
+
+    /** Route by URL: the match, its lineups, the rosters, the preview. */
+    const routes = ({
+      match = createMockMatch({ home_team_id: 1, away_team_id: 2 }),
+      lineups = {},
+      rosters = {},
+    } = {}) =>
+      vi.fn(url => {
+        const lineup = url.match(/\/lineup\/(\d+)/);
+        if (lineup) return Promise.resolve(lineups[lineup[1]] ?? null);
+        const roster = url.match(/\/teams\/(\d+)\/roster/);
+        if (roster)
+          return Promise.resolve({ roster: rosters[roster[1]] ?? [] });
+        if (url.includes('/live/events')) return Promise.resolve([]);
+        if (url.includes('/preview/')) {
+          return Promise.resolve({
+            home_team_recent: [],
+            away_team_recent: [],
+            common_opponents: [],
+            head_to_head: [],
+          });
+        }
+        return Promise.resolve(match);
+      });
+
+    const tab = w => w.find('[data-testid="tab-lineup"]');
+    const openLineups = async w => {
+      await tab(w).trigger('click');
+      await flushPromises();
+    };
+    const rosterCalls = () =>
+      mockAuthStore.apiRequest.mock.calls.filter(([u]) =>
+        u.includes('/roster')
       );
+
+    it('an admin always gets the tab, to set it', async () => {
+      mockAuthStore.apiRequest = routes();
       const wrapper = mountMatchDetailView();
       await flushPromises();
-
+      expect(tab(wrapper).text()).toBe('Lineups');
+      await openLineups(wrapper);
       expect(wrapper.find('[data-testid="lineup-section"]').exists()).toBe(
         true
       );
-      expect(wrapper.find('[data-testid="lineup-toggle"]').text()).toContain(
-        'Starting Lineup'
+      expect(wrapper.find('[data-testid="no-roster-message"]').exists()).toBe(
+        true
       );
     });
 
-    it('hides lineup section for non-manager users', async () => {
+    it('a fan sees no tab while no lineup is set — the usual state', async () => {
       mockAuthStore = createAuthenticatedUserStore();
-      mockAuthStore.apiRequest = vi.fn(() =>
-        Promise.resolve(createMockMatch())
-      );
+      mockAuthStore.apiRequest = routes();
       const wrapper = mountMatchDetailView();
       await flushPromises();
-
-      expect(wrapper.find('[data-testid="lineup-section"]').exists()).toBe(
-        false
-      );
+      expect(tab(wrapper).exists()).toBe(false);
+      expect(rosterCalls()).toHaveLength(0);
     });
 
-    it('hides lineup section for completed matches', async () => {
-      mockAuthStore.apiRequest = createMockApiRequestForMatch(
-        createCompletedMatch()
-      );
+    it('a fan sees a set lineup, read-only', async () => {
+      mockAuthStore = createAuthenticatedUserStore();
+      mockAuthStore.apiRequest = routes({ lineups: { 1: SET } });
       const wrapper = mountMatchDetailView();
       await flushPromises();
-
-      expect(wrapper.find('[data-testid="lineup-section"]').exists()).toBe(
+      await openLineups(wrapper);
+      expect(wrapper.find('[data-testid="lineup-formation"]').text()).toBe(
+        'Formation 4-3-3'
+      );
+      expect(wrapper.findComponent({ name: 'LineupManager' }).exists()).toBe(
         false
       );
-    });
-
-    it('hides lineup section for live matches', async () => {
-      mockAuthStore.apiRequest =
-        createMockApiRequestForMatch(createLiveMatch());
-      const wrapper = mountMatchDetailView();
-      await flushPromises();
-
-      expect(wrapper.find('[data-testid="lineup-section"]').exists()).toBe(
-        false
+      // The other team has none yet, and says so.
+      await wrapper.find('[data-testid="lineup-tab-away"]').trigger('click');
+      expect(wrapper.find('[data-testid="lineup-not-set"]').exists()).toBe(
+        true
       );
+      expect(rosterCalls()).toHaveLength(0);
     });
 
-    it('shows lineup section for team manager on their team match', async () => {
+    it('a team manager edits their own team and only reads the other', async () => {
       mockAuthStore = createTeamManagerAuthStore(1, 1);
-      const match = createMockMatch({
-        home_team_id: 1,
-        away_team_id: 2,
-      });
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve(match));
+      mockAuthStore.apiRequest = routes();
       const wrapper = mountMatchDetailView();
       await flushPromises();
-
-      expect(wrapper.find('[data-testid="lineup-section"]').exists()).toBe(
+      await openLineups(wrapper);
+      // Home is theirs: the editor path (no roster yet).
+      expect(wrapper.find('[data-testid="no-roster-home"]').exists()).toBe(
+        true
+      );
+      await wrapper.find('[data-testid="lineup-tab-away"]').trigger('click');
+      expect(wrapper.find('[data-testid="no-roster-away"]').exists()).toBe(
+        false
+      );
+      expect(wrapper.find('[data-testid="lineup-not-set"]').exists()).toBe(
         true
       );
     });
 
-    it('hides lineup section for team manager on unrelated match', async () => {
+    it('a team manager of neither team gets no tab', async () => {
       mockAuthStore = createTeamManagerAuthStore(99, 99);
+      mockAuthStore.apiRequest = routes();
+      const wrapper = mountMatchDetailView();
+      await flushPromises();
+      expect(tab(wrapper).exists()).toBe(false);
+    });
+
+    it('a club manager edits only their own club’s team', async () => {
+      const clubManager = club =>
+        createMockAuthStore({
+          state: { profile: { role: 'club_manager', club_id: club } },
+          isAdmin: { value: false },
+          isClubManager: { value: true },
+          userClubId: { value: club },
+        });
       const match = createMockMatch({
         home_team_id: 1,
         away_team_id: 2,
+        home_team_club: { id: 10, name: 'Home Club' },
+        away_team_club: { id: 20, name: 'Away Club' },
       });
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve(match));
-      const wrapper = mountMatchDetailView();
-      await flushPromises();
 
-      expect(wrapper.find('[data-testid="lineup-section"]').exists()).toBe(
+      mockAuthStore = clubManager(30);
+      mockAuthStore.apiRequest = routes({ match });
+      let wrapper = mountMatchDetailView();
+      await flushPromises();
+      expect(tab(wrapper).exists()).toBe(false);
+
+      mockAuthStore = clubManager(20);
+      mockAuthStore.apiRequest = routes({ match });
+      wrapper = mountMatchDetailView();
+      await flushPromises();
+      await openLineups(wrapper);
+      expect(wrapper.find('[data-testid="no-roster-home"]').exists()).toBe(
         false
+      );
+      await wrapper.find('[data-testid="lineup-tab-away"]').trigger('click');
+      expect(wrapper.find('[data-testid="no-roster-away"]').exists()).toBe(
+        true
       );
     });
 
-    it('lineup section is open by default and loads rosters automatically', async () => {
-      mockAuthStore.apiRequest = vi.fn(url => {
-        if (url.includes('/roster')) return Promise.resolve({ roster: [] });
-        if (url.includes('/lineup')) return Promise.resolve(null);
-        return Promise.resolve(createMockMatch());
-      });
-      const wrapper = mountMatchDetailView();
-      await flushPromises();
-
-      // Lineup section open by default; rosters auto-load → no-roster message visible
-      expect(wrapper.find('[data-testid="no-roster-message"]').exists()).toBe(
-        true
-      );
-
-      // Clicking the toggle collapses the section
-      await wrapper.find('[data-testid="lineup-toggle"]').trigger('click');
-      await flushPromises();
-
-      expect(wrapper.find('[data-testid="no-roster-message"]').exists()).toBe(
-        false
-      );
+    it('no tab on a completed or live match', async () => {
+      for (const m of [createCompletedMatch(), createLiveMatch()]) {
+        mockAuthStore.apiRequest = routes({ match: m, lineups: { 1: SET } });
+        const wrapper = mountMatchDetailView();
+        await flushPromises();
+        expect(tab(wrapper).exists()).toBe(false);
+      }
     });
   });
 });
