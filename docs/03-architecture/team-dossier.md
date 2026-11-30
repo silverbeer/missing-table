@@ -189,17 +189,21 @@ a 4xx (a past-season match, say) drops the Scouting tab and the usual tab choice
 applies. Each read carries a sequence number, so a late answer for a previous
 match is dropped, and a new match clears the last one's preview and matchup.
 
-**The tab reads as a tale of the tape (SB-1906).** `ScoutingHeadToHead` puts
-both teams side by side: name, crest, pro-academy tag and their **main table**
-(`primaryLine`: the league line — Homegrown, Academy or Pro Player Pathway —
-else the first conference), then one row each for position, W-D-L, goals for
-and goals against per game, and the Last 5 strip (`ScoutingFormStrip`, oldest
-to newest). Rows come from `utils/scoutingCompare.js` (`compareRows`), which
-marks the better side only when both have a value and they differ (more goals
-for, fewer against), with bars scaled to the larger of the two; an absent value
-is "—" and is never compared. A line under the rows says each team is measured
-in its own conference. Below, `ScoutingDossierColumn` holds each team's details:
-context labels, empty states, its other conferences ("Also plays", the Flex
-lines), key wins and stat-board badges; it renders nothing when a team has none
-of those. The conference name drops a league suffix the label already says
+**The tab reads as a tale of the tape (SB-1906), League and Flex alike
+(SB-1914).** `ScoutingHeadToHead` puts both teams side by side — name, crest,
+pro-academy tag — then two equal blocks: **League** (`leagueLine`: Homegrown,
+Academy or Pro Player Pathway) and **Flex** (`flexLine`: the Flex conference the
+team has played most in, the first listed on a tie). Flex is not secondary: a
+Flex conference winner goes to MLS NEXT Cup. Each block names each team's table
+and has one row each for position, W-D-L, goals for and goals against per game;
+a block shows when at least one team has that table, the other reading "No Flex
+table" and "—". Then the Last 5 strip (`ScoutingFormStrip`, oldest to newest).
+Rows come from `utils/scoutingCompare.js` (`scoutingSections`, `compareRows`),
+which marks the better side only when both have a value and they differ (more
+goals for, fewer against), with bars scaled to the larger of the two; an absent
+value is "—" and is never compared. A line under the rows says each team is
+measured in its own conference. Below, `ScoutingDossierColumn` holds each
+team's details: context labels, empty states, its other Flex conferences ("Also
+in Flex"), key wins and stat-board badges; it renders nothing when a team has
+none of those. A conference name drops a league suffix its label already says
 (`conferenceName`: "Northeast", not "Northeast (Pro Player Pathway)").

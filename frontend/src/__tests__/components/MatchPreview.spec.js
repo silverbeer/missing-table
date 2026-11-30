@@ -458,14 +458,19 @@ describe('MatchPreview — Scouting tab (SB-1782)', () => {
     const note = home.find('[data-testid="scouting-badges-note"]');
     expect(note.text()).toBe('Stat boards across all conferences');
     expect(note.attributes('title')).toContain('not a ranking');
-    // The away side has a Flex line too; the home side is Homegrown only.
-    const away = wrapper.find('[data-testid="scouting-away"]');
-    expect(away.find('[data-testid="scouting-conference-flex"]').exists()).toBe(
-      true
-    );
-    expect(home.find('[data-testid="scouting-conference-flex"]').exists()).toBe(
-      false
-    );
+    // Flex gets its own block, the same as League (SB-1914): the away side
+    // has a Flex table, the home side reads "—" in it.
+    const flexBlock = wrapper.find('[data-testid="scouting-section-flex"]');
+    expect(flexBlock.exists()).toBe(true);
+    const flexTables = flexBlock
+      .findAll('[data-testid="scouting-compare-table"]')
+      .map(t => text(t));
+    expect(flexTables).toEqual(['No Flex table', 'Turnpike']);
+    expect(
+      flexBlock
+        .findAll('[data-testid="scouting-compare-home-value"]')
+        .map(v => v.text())
+    ).toEqual(['—', '—', '—', '—']);
   });
 
   it('keeps a badge title in its own case but for the first letter', async () => {
