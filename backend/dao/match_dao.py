@@ -1024,6 +1024,8 @@ class MatchDAO(BaseDAO):
         recent_count: int = 5,
         include_test: bool = False,
         match_type_id: int | None = None,
+        home_age_group_id: int | None = None,
+        away_age_group_id: int | None = None,
     ) -> dict:
         """Get match preview data: recent form, common opponents, and head-to-head history.
 
@@ -1036,6 +1038,10 @@ class MatchDAO(BaseDAO):
             include_test: SB-591 test partition gate
             match_type_id: The previewed match's competition; a qualifying one
                 narrows recent form to qualifying competitions (SB-1346)
+            home_age_group_id / away_age_group_id: one team's own season age,
+                when it is not the match's: a pro academy's U15 side plays its
+                league at U16 (SB-1908). Recent form and common opponents read
+                each team at its own age; head-to-head keeps the match's cohort.
 
         Returns:
             Dict with home_team_recent, away_team_recent, common_opponents, head_to_head
@@ -1083,6 +1089,11 @@ class MatchDAO(BaseDAO):
                 "updated_at": match.get("updated_at"),
             }
 
+        team_ages = {
+            home_team_id: home_age_group_id or age_group_id,
+            away_team_id: away_age_group_id or age_group_id,
+        }
+
         def build_base_query(team_id: int):
             q = (
                 self.client.table(MATCHES_READ_RELATION)
@@ -1094,8 +1105,8 @@ class MatchDAO(BaseDAO):
                 q = q.eq("is_test", False)
             if season_id:
                 q = q.eq("season_id", season_id)
-            if age_group_id:
-                q = q.eq("age_group_id", age_group_id)
+            if team_ages.get(team_id):
+                q = q.eq("age_group_id", team_ages[team_id])
             return q
 
         def birth_year(age_group_name: str | None, season_name: str | None) -> int | None:

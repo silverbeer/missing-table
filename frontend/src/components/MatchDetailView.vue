@@ -926,14 +926,15 @@ export default {
         add('kickoff', 'Kickoff', formatLocalTime(m.scheduled_kickoff));
       }
       add('venue', 'Venue', m.location);
+      // Only what tells this match apart: the tournament, "Type: Tournament"
+      // and the season are already plain from the page around it (SB-1908).
       if (isTournament.value) {
-        add('tournament', 'Tournament', m.tournament_name);
         add('group', 'Group', m.tournament_group);
         add('round', 'Round', tournamentRoundLabel.value);
+      } else {
+        add('type', 'Type', m.match_type_name || 'League');
       }
-      add('type', 'Type', m.match_type_name || 'League');
       add('age', 'Age Group', m.age_group_name);
-      add('season', 'Season', m.season_name);
       add('league', 'League', leagueName.value);
       if (!isTournament.value && m.match_type_name !== 'Friendly') {
         add('division', 'Division', m.division_name);

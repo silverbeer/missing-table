@@ -368,13 +368,15 @@ describe('MatchDetailView', () => {
       expect(wrapper.text()).toContain('League');
     });
 
-    it('displays season name', async () => {
+    it('leaves the season out: the page around it already says it (SB-1908)', async () => {
       const match = createMockMatch({ season_name: '2025-2026' });
       mockAuthStore.apiRequest = vi.fn(() => Promise.resolve(match));
       const wrapper = mountMatchDetailView();
       await flushPromises();
 
-      expect(wrapper.text()).toContain('2025-2026');
+      expect(wrapper.find('[data-testid="match-meta-season"]').exists()).toBe(
+        false
+      );
     });
 
     it('displays age group', async () => {
@@ -476,9 +478,12 @@ describe('MatchDetailView', () => {
       expect(wrapper.find('[data-testid="match-meta-group"]').text()).toContain(
         'GA Cup Qualifier · Group G'
       );
-      expect(
-        wrapper.find('[data-testid="match-meta-tournament"]').text()
-      ).toContain('MLS NEXT Fest');
+      // Tournament, Type and Season are noise on a tournament match (SB-1908).
+      for (const key of ['tournament', 'type', 'season']) {
+        expect(wrapper.find(`[data-testid="match-meta-${key}"]`).exists()).toBe(
+          false
+        );
+      }
     });
 
     it('leaves out facts the match does not have, never blank', async () => {

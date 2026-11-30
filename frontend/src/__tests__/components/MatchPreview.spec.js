@@ -672,3 +672,41 @@ describe('MatchPreview — Scouting tab (SB-1782)', () => {
     expect(matchupCalls()).toHaveLength(0);
   });
 });
+
+describe('MatchPreview — each team’s form at its own age (SB-1908)', () => {
+  const previewCalls = () =>
+    apiRequest.mock.calls
+      .map(c => c[0])
+      .filter(u => u.includes('/api/matches/preview/'));
+  const q = url => Object.fromEntries(new URL(url).searchParams.entries());
+
+  it('rereads a pro academy’s form at its league age and says so', async () => {
+    const data = matchupOf();
+    data.home.dossier.age_group = { id: 16, name: 'U16' };
+    const wrapper = await mountScouting(
+      {
+        matchupData: data,
+        previewData: preview({ home_team_recent: [homeLoss] }),
+      },
+      { ageGroupId: 15 }
+    );
+
+    const last = q(previewCalls().at(-1));
+    expect(last.age_group_id).toBe('15');
+    expect(last.home_age_group_id).toBe('16');
+    expect(last.away_age_group_id).toBeUndefined();
+
+    await wrapper.find('[data-testid="tab-form"]').trigger('click');
+    expect(wrapper.find('[data-testid="home-form-age"]').text()).toContain(
+      'U16 results'
+    );
+    expect(wrapper.find('[data-testid="away-form-age"]').exists()).toBe(false);
+  });
+
+  it('reads once, at the match age, when both teams play it', async () => {
+    await mountScouting({ matchupData: matchupOf() }, { ageGroupId: 15 });
+    const calls = previewCalls();
+    expect(calls).toHaveLength(1);
+    expect(q(calls[0]).home_age_group_id).toBeUndefined();
+  });
+});
