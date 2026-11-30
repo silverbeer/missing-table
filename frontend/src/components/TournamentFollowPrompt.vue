@@ -10,64 +10,68 @@
   -->
   <section
     v-if="mode"
-    class="mb-3 rounded-xl border border-line bg-card px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2"
+    class="mb-3 rounded-xl border border-line bg-card px-4 py-3"
     :data-mode="mode"
     data-testid="tournament-follow-prompt"
   >
-    <svg
-      class="w-6 h-6 shrink-0 text-brand-600 dark:text-brand-300"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-    </svg>
-    <div class="flex-1 min-w-[220px]">
+    <!-- Stacked, not one wrapping row: on a phone the row broke into a bell
+         column, squeezed copy and a ragged action line (SB-1922). -->
+    <div class="flex items-start gap-2">
+      <svg
+        class="w-5 h-5 mt-px shrink-0 text-brand-600 dark:text-brand-300"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+      </svg>
       <p
-        class="m-0 text-sm font-bold text-fg"
+        class="m-0 flex-1 min-w-0 text-sm font-bold text-fg"
         data-testid="follow-prompt-title"
       >
         <template v-if="mode === 'team'">Follow {{ teamLabel }}</template>
         <template v-else>Follow your team</template>
       </p>
-      <p class="m-0 text-xs text-fg-muted">
-        Get the final score the moment it's in, plus kickoff and goals when the
-        match is live-scored.
-        <template v-if="mode === 'nudge'">
-          Search for your team, then tap Follow.
-        </template>
-      </p>
+      <button
+        v-if="mode === 'nudge'"
+        type="button"
+        class="w-11 h-11 -my-3 -mr-3 inline-flex items-center justify-center rounded-full text-fg-muted hover:text-fg"
+        aria-label="Dismiss"
+        data-testid="follow-prompt-dismiss"
+        @click="dismiss"
+      >
+        <span aria-hidden="true" class="text-lg leading-none">×</span>
+      </button>
     </div>
-    <FollowButton
-      v-if="mode === 'team'"
-      :team-id="team.team_id"
-      :team-name="team.name"
-      :age-group-id="ageGroupId"
-      variant="surface"
-    />
-    <button
-      type="button"
-      class="text-xs font-semibold text-brand-700 dark:text-brand-300 underline underline-offset-2 hover:no-underline"
-      data-testid="follow-prompt-settings"
-      @click="openNotificationSettings"
-    >
-      Notification settings
-    </button>
-    <button
-      v-if="mode === 'nudge'"
-      type="button"
-      class="w-11 h-11 -my-2 -mr-2 inline-flex items-center justify-center rounded-full text-fg-muted hover:text-fg"
-      aria-label="Dismiss"
-      data-testid="follow-prompt-dismiss"
-      @click="dismiss"
-    >
-      <span aria-hidden="true" class="text-lg leading-none">×</span>
-    </button>
+    <p class="m-0 mt-1 text-xs text-fg-muted">
+      Get the final score the moment it's in, plus kickoff and goals when the
+      match is live-scored.
+      <template v-if="mode === 'nudge'">
+        Search for your team, then tap Follow.
+      </template>
+    </p>
+    <div class="mt-2 flex flex-wrap items-start gap-x-4 gap-y-1">
+      <FollowButton
+        v-if="mode === 'team'"
+        :team-id="team.team_id"
+        :team-name="team.name"
+        :age-group-id="ageGroupId"
+        variant="surface"
+      />
+      <button
+        type="button"
+        class="min-h-11 inline-flex items-center text-xs font-semibold text-brand-700 dark:text-brand-300 underline underline-offset-2 hover:no-underline"
+        data-testid="follow-prompt-settings"
+        @click="openNotificationSettings"
+      >
+        Notification settings
+      </button>
+    </div>
   </section>
 </template>
 
