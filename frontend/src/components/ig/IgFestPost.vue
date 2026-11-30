@@ -96,7 +96,7 @@
         <div
           class="team team-name"
           data-testid="ig-home-name"
-          :style="{ fontSize: nameSize(homeTeamName, 46) }"
+          :style="{ fontSize: nameSize(homeTeamName, 60) }"
         >
           {{ homeTeamName }}
         </div>
@@ -117,7 +117,7 @@
         <div
           class="team team-name"
           data-testid="ig-away-name"
-          :style="{ fontSize: nameSize(awayTeamName, 46) }"
+          :style="{ fontSize: nameSize(awayTeamName, 60) }"
         >
           {{ awayTeamName }}
         </div>
@@ -265,11 +265,12 @@ export default {
   width: 1080px;
 }
 
+/* Sits on the horizon, clear of the date line below it. */
 .sun {
-  left: 340px;
+  left: 390px;
   top: 470px;
-  width: 400px;
-  height: 400px;
+  width: 300px;
+  height: 300px;
   border-radius: 50%;
   background: #f6b637;
   opacity: 0.9;
@@ -294,13 +295,14 @@ export default {
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
 }
 
+/* A solid gold badge, like the gold bar, not a thin outline. */
 .age-pill {
-  font-size: 36px;
-  line-height: 1;
-  padding: 10px 22px 12px;
-  border: 3px solid #e9d6b5;
-  border-radius: 999px;
-  background: rgba(20, 12, 30, 0.35);
+  font-size: 46px;
+  line-height: 1.25;
+  padding: 4px 26px;
+  border-radius: 14px;
+  background: #f6b637;
+  color: #1c1226;
 }
 
 .headline-eyebrow {
@@ -349,15 +351,21 @@ export default {
   font-size: 90px;
 }
 
+/* On a dark plate so it reads over any band or the sun. No max-height or
+   overflow clip: html2canvas draws condensed text lower than the browser
+   and the clip cut exported names in half. Length-based sizing keeps names
+   to two lines. */
 .team-name {
   margin-top: 18px;
-  line-height: 0.98;
-  max-height: 1.96em;
-  overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 18px;
+  border-radius: 12px;
+  background: rgba(20, 12, 30, 0.8);
+  line-height: 1.2;
   overflow-wrap: anywhere;
   text-align: center;
   color: #fff6e6;
-  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
 }
 
 .score {
@@ -377,16 +385,14 @@ export default {
   font-size: 110px;
 }
 
+/* Gold on the dark sky: the old near-black VS vanished into the purple. */
 .vs {
   height: 240px;
   display: flex;
   align-items: center;
-  font-size: 96px;
-  color: #1c1226;
-}
-
-.ig-fest-post--photo .vs {
+  font-size: 110px;
   color: #f6b637;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
 }
 
 .info {
@@ -400,6 +406,7 @@ export default {
   font-size: 64px;
   line-height: 1;
   color: #fff6e6;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
   white-space: nowrap;
 }
 
