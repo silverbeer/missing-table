@@ -16,6 +16,8 @@
     :blurb="blurb"
     :week-number="weekNumber"
     :matchup="template === 'fest' ? matchup : null"
+    :schedule="isSchedule ? schedule : null"
+    :format="isSchedule ? scheduleFormat : null"
   />
 </template>
 
@@ -29,6 +31,7 @@ import IgMotw from './ig/IgMotw.vue';
 import IgFest from './ig/IgFest.vue';
 import IgFestPhoto from './ig/IgFestPhoto.vue';
 import IgFestPost from './ig/IgFestPost.vue';
+import IgFestSchedule from './ig/IgFestSchedule.vue';
 
 const TEMPLATE_COMPONENTS = {
   overlay: IgOverlay,
@@ -43,6 +46,8 @@ const TEMPLATE_COMPONENTS = {
   // SB-1893. The rest of the Fest family: a photo Story and a square post.
   'fest-photo': IgFestPhoto,
   'fest-post': IgFestPost,
+  'fest-schedule': IgFestSchedule,
+  'fest-schedule-story': IgFestSchedule,
 };
 
 export const SHARE_CARD_TEMPLATES = Object.keys(TEMPLATE_COMPONENTS);
@@ -58,6 +63,7 @@ export default {
     IgFest,
     IgFestPhoto,
     IgFestPost,
+    IgFestSchedule,
   },
   props: {
     match: { type: Object, required: true },
@@ -89,6 +95,8 @@ export default {
     // SB-1883: GET /api/matches/{id}/matchup, for the fest template's stat
     // panels. Null while loading or when it failed.
     matchup: { type: Object, default: null },
+    // SB-1917: the Fest Team Schedule data, built by the share modal.
+    schedule: { type: Object, default: null },
   },
   setup(props) {
     const inner = ref(null);
@@ -113,7 +121,13 @@ export default {
       () => TEMPLATE_COMPONENTS[props.template] || IgOverlay
     );
 
-    return { inner, root, currentTemplate };
+    const isSchedule = computed(() =>
+      props.template.startsWith('fest-schedule')
+    );
+    const scheduleFormat = computed(() =>
+      props.template === 'fest-schedule-story' ? 'story' : 'post'
+    );
+    return { inner, root, currentTemplate, isSchedule, scheduleFormat };
   },
 };
 </script>

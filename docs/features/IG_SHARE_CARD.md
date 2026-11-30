@@ -31,6 +31,8 @@ persisted on the match for future reuse (e.g. SB-33 goal-scorers overlay).
 | **Fest Story** | MLS NEXT Fest matches only — 1080×1920 Instagram Story (see below) | Default for a Fest match (unless it is the MOTW pick) |
 | **Fest Photo** | MLS NEXT Fest matches only — 1080×1920 Story built around the visitor's photo (SB-1893) | — |
 | **Fest Post** | MLS NEXT Fest matches only — 1080×1080 feed post (SB-1893) | — |
+| **Schedule Post** | MLS NEXT Fest matches only — one team's whole Fest, 1080×1350 (4:5) feed post (SB-1917) | — |
+| **Schedule Story** | Same, 1080×1920 Story (SB-1917) | — |
 
 **A Fest match is offered only the Fest family** (SB-1893): Fest Story, Fest
 Photo, Fest Post — plus Match of the Week when the match is the pick. The
@@ -158,6 +160,38 @@ Unlike the Fest Story, both show the **score** in result mode.
 Readability (SB-1916): the age group is a solid gold badge, the Fest Post's
 **VS** is gold (it was near-black on the purple sky), its team names sit on a
 dark plate, and the sun sits on the horizon clear of the kickoff line.
+
+### Fest Team Schedule (SB-1917)
+
+Schedule Post (4:5) and Schedule Story (9:16): one team's Fest matches at the
+match's age group on one card. A **Team** toggle picks the home or away side
+(opens on the viewer's own team when it is the away side). Data:
+`GET /api/tournaments/{id}/matches?team_id=&age_group_id=` — no endpoint of
+its own.
+
+The card follows the Fest:
+
+| Phase | When | Shows |
+|---|---|---|
+| Preview | no match final | date, opponent crest, VS/@, kickoff chip (venue time), field |
+| In progress | some final | W/D/L chips with the score, record so far, the next match highlighted with NEXT |
+| Recap | every match final | final record and goals, **group finish** and **top scorers** |
+
+A live match shows a LIVE chip and does not count toward the record.
+Knockout rows carry their stage label; a shootout shows the penalties.
+More than 4 matches tighten the rows (`rowDensity`).
+
+Recap extras are fetched only for a recap and are absent, never zero:
+- **Group finish** ("1st in Showcase G4"): computed from the group's matches
+  (`?group=`) by points, goal difference, goals — only when every match in
+  the group is final.
+- **Top scorers**: goal events of the team's final matches
+  (`/api/matches/{id}/live/events`). Most teams log none; the line is then
+  left out.
+
+Logic: `frontend/src/utils/festSchedule.js` (pure, unit-tested). Card:
+`frontend/src/components/ig/IgFestSchedule.vue`. Knockout tournaments
+(GA Cup) may want a bracket card instead: SB-1918.
 
 ### Export: what the PNG gets that the preview doesn't (SB-1916)
 
