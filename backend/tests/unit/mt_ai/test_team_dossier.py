@@ -242,13 +242,18 @@ class TestPlayingUp:
         assert "playing_down" in r.flags and "playing_up" not in r.flags
         assert not any("playing_up" in f.id for f in r.facts)
 
-    def _academy_world(self, *, pro: bool):
-        """Team 40 plays its league at U16 only, and meets team 1 in a scraped U15 bracket."""
+    def _academy_world(self, *, pro: bool, u15_flex: bool = False):
+        """Team 40 plays its league at U16, and meets team 1 in a scraped U15 bracket.
+
+        `u15_flex` adds a U15 registration, as most academies carry for their
+        younger squad's Flex games.
+        """
         from dossier_fakes import DOSSIER_CLUBS, DOSSIER_TEAMS, club
         from motw_fakes import deps, reg
         from motw_fakes import team as motw_team
 
-        teams = [*DOSSIER_TEAMS, motw_team(40, reg(U16, NORTHEAST))]
+        regs = [reg(U16, NORTHEAST), *([reg(U15, EMPIRE)] if u15_flex else [])]
+        teams = [*DOSSIER_TEAMS, motw_team(40, *regs)]
         clubs = [*DOSSIER_CLUBS, club(40, pro=pro)]
         matches = [
             *dossier_matches(),
@@ -277,7 +282,21 @@ class TestPlayingUp:
         assert not r.context.league_age_up
         assert {"no_conference", "no_results"} <= set(r.flags)
 
-    def test_an_academy_registered_at_the_bracket_stays_there(self):
+    def test_an_academy_registered_at_u15_still_plays_its_league_at_u16(self):
+        """SB-1901: a U15 registration (Flex, the younger squad) does not keep it at U15."""
+        r = dossier(40, None, deps=self._academy_world(pro=True, u15_flex=True), for_match_id=660)
+        assert r.error is None
+        assert r.age_group.id == U16
+        assert [c.division.id for c in r.conferences] == [NORTHEAST]
+        assert r.context.league_age_up and not r.context.playing_down
+        assert "league_age_up" in r.flags
+
+    def test_a_club_registered_at_u15_and_u16_that_is_not_an_academy_stays_at_u15(self):
+        r = dossier(40, None, deps=self._academy_world(pro=False, u15_flex=True), for_match_id=660)
+        assert r.age_group.id == U15
+        assert not r.context.league_age_up
+
+    def test_an_academy_with_nothing_older_stays_at_the_bracket(self):
         r = dossier(PRO_A, None, for_match_id=610)
         assert r.age_group.id == U15
         assert not r.context.league_age_up

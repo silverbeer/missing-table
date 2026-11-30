@@ -84,17 +84,21 @@ registration at the bracket age and **exactly one** registration at a lower age
 is inferred to be playing up from it (`playing_up_inferred`). Two lower ages is
 not guessed.
 
-**Pro academies play their league a year up (SB-1900).** A pro academy
-(`clubs.pro_academy`) has no U15 registration: its U15-age side plays League
-(Pro Player Pathway) and Flex at U16. So when the match records no side age and
-a pro academy has **no registration at the bracket**, its nearest registration
-*above* the bracket is the side's age: the New England Revolution in a Fest U15
-bracket get their U16 tables and U16 results. This is `league_age_up`, not
-`playing_down` — the squad is not an older one, the league just sits a year up.
-The Scouting tab labels it "Pro academy · league at U16"; the fact id is
-`…:context:m<match>:league_age_up`. This check runs before the lower-age
-inference (academies are also registered at U13/U14). A pro academy registered
-at the bracket, and any club that is not an academy, is unchanged.
+**Pro academies play their league a year up (SB-1900, SB-1901).** Pro
+academies (`clubs.pro_academy`) do not play the U15 league: their U15-age side
+plays League (Pro Player Pathway) and Flex at U16. Many also carry a U15
+registration, but it holds only Flex games of their younger squad playing up.
+So when the match records no side age, **every** pro academy in a U15 bracket
+that is registered at U16 reads its U16 tables, whether it has a U15
+registration (Minnesota, CF Montreal, RBNY, …) or not (New England Revolution).
+The bracket → league age map is `PRO_ACADEMY_LEAGUE_AGE` (`{15: 16}`). At other
+brackets, an academy with **no registration at the bracket** uses its nearest
+registration *above* it. This is `league_age_up`, not `playing_down` — the squad
+is not an older one, the league just sits a year up. The Scouting tab labels it
+"Pro academy · league at U16"; the fact id is
+`…:context:m<match>:league_age_up`. These checks run before the lower-age
+inference (academies are also registered at U13/U14). A club that is not an
+academy is unchanged, as is an academy with nothing registered above the bracket.
 
 An `age_group_id` given with the match only picks the tables. It must agree with
 a recorded side age (else 400); where nothing is recorded, playing up derived

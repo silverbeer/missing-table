@@ -48,9 +48,10 @@ bracket is playing up, older is `playing_down` (no playing-up claim). Scraped
 tournament matches never record side ages, so a team with no registration at the
 bracket age and exactly one at a lower age is inferred to be playing up from it
 (`playing_up_inferred`). A pro academy has no registration at its own age:
-its sides play their league a year up, so with none at the bracket its nearest
-registration above is the side's age (`league_age_up`, not `playing_down`:
-SB-1900). An `age_group_id` given with the match only picks the
+its sides play their league a year up. In a U15 bracket every academy reads its
+U16 tables, registered at U15 (Flex only: the younger squad) or not (SB-1901);
+at other brackets, with none at the bracket, its nearest registration above is
+the side's age (`league_age_up`, not `playing_down`: SB-1900). An `age_group_id` given with the match only picks the
 tables: it must agree with a recorded side age (else invalid_args), and playing
 up derived from it is inferred. The match must be in the current season. The
 dossier describes the team at its season age: that is where its tables are.
@@ -283,6 +284,13 @@ def age_number(name: str | None) -> int | None:
     return int(digits) if digits else None
 
 
+# Bracket age → the age a pro academy's side of that age plays its league at.
+# Pro academies do not play the U15 league: their U15 side plays the U16 Pro
+# Player Pathway (and U16 Flex). A U15 registration is their U14 squad playing
+# up in Flex. Applied to every academy, registered at U15 or not (SB-1901).
+PRO_ACADEMY_LEAGUE_AGE: dict[int, int] = {15: 16}
+
+
 def detect_playing_up(
     match: dict, team_id: int, mappings: Iterable[dict], *, pro_academy: bool = False
 ) -> tuple[int, int, bool]:
@@ -291,8 +299,10 @@ def detect_playing_up(
     `mappings` are the team's visible registrations. A recorded side age is
     returned as is, younger or older: `age_direction` says which. Unrecorded, the
     season age is inferred: no registration at the bracket and exactly one below.
-    A pro academy with no registration at the bracket plays its league a year up
-    (SB-1900): its nearest registration above the bracket is that side's age.
+    A pro academy in a U15 bracket is at U16 whenever it is registered there,
+    even with a U15 registration (`PRO_ACADEMY_LEAGUE_AGE`, SB-1901). At other
+    brackets an academy with no registration at the bracket plays its league a
+    year up (SB-1900): its nearest registration above the bracket is the side's age.
     """
     bracket = match["age_group_id"]
     home_age, away_age = effective_side_age_groups(match)
@@ -300,9 +310,16 @@ def detect_playing_up(
     if side is not None and side != bracket:
         return side, bracket, True
     ages = {(m.get("age_groups") or {}).get("id"): (m.get("age_groups") or {}).get("name") for m in mappings}
+    bracket_n = age_number(match.get("age_group_name"))
+    league_n = PRO_ACADEMY_LEAGUE_AGE.get(bracket_n or 0)
+    if pro_academy and league_n:
+        # Every academy alike: a U15 registration holds only the younger
+        # squad's Flex games, never the U15 side's league (SB-1901).
+        league = next((a for a, name in ages.items() if a is not None and age_number(name) == league_n), None)
+        if league is not None:
+            return league, bracket, False
     if bracket in ages:
         return bracket, bracket, False
-    bracket_n = age_number(match.get("age_group_name"))
     if pro_academy and bracket_n:
         above = sorted(
             (n, a) for a, name in ages.items() if a is not None and (n := age_number(name)) and n > bracket_n
@@ -727,8 +744,8 @@ def get_team_dossier(
             bracket_ref = ages.get(bracket) or AgeGroupRef(id=bracket, name=str(match.get("age_group_name") or bracket))
             season_ref = ages.get(season_age) or AgeGroupRef(id=season_age, name=str(season_age))
             direction = age_direction(season_ref.name, bracket_ref.name)
-            # Older tables for a pro academy with no registration at the bracket:
-            # its league age, not an older squad (SB-1900).
+            # Older tables for a pro academy: its league age, not an older
+            # squad (SB-1900, SB-1901).
             league_up = team_is_pro and direction == "down" and not recorded and age_group_id is None
             context = DossierContext(
                 match_id=for_match_id,
