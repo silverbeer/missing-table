@@ -147,7 +147,7 @@ dossiers side by side for the preview's **Scouting** tab.
 | API | `GET /api/matches/{match_id}/matchup` — logged-in users only |
 | mt-mcp | `get_matchup` (read tier) |
 | Code | `backend/mt_tools/matchup.py` — `get_matchup(deps, match_id, *, viewer)` |
-| UI | `MatchPreview.vue` Scouting tab, one `match/ScoutingDossierColumn.vue` per side |
+| UI | `MatchPreview.vue` Scouting tab → `match/ScoutingHeadToHead.vue` (rows) + `match/ScoutingDossierColumn.vue` per side (details) |
 
 - **Sides.** `home` and `away` are each `{dossier, badges, badges_note}`, the
   dossier being `get_team_dossier(..., for_match_id=match_id)`, so it carries
@@ -188,3 +188,18 @@ Form, Common Opponents or Head-to-Head. A 5xx or network failure offers a retry;
 a 4xx (a past-season match, say) drops the Scouting tab and the usual tab choice
 applies. Each read carries a sequence number, so a late answer for a previous
 match is dropped, and a new match clears the last one's preview and matchup.
+
+**The tab reads as a tale of the tape (SB-1906).** `ScoutingHeadToHead` puts
+both teams side by side: name, crest, pro-academy tag and their **main table**
+(`primaryLine`: the league line — Homegrown, Academy or Pro Player Pathway —
+else the first conference), then one row each for position, W-D-L, goals for
+and goals against per game, and the Last 5 strip (`ScoutingFormStrip`, oldest
+to newest). Rows come from `utils/scoutingCompare.js` (`compareRows`), which
+marks the better side only when both have a value and they differ (more goals
+for, fewer against), with bars scaled to the larger of the two; an absent value
+is "—" and is never compared. A line under the rows says each team is measured
+in its own conference. Below, `ScoutingDossierColumn` holds each team's details:
+context labels, empty states, its other conferences ("Also plays", the Flex
+lines), key wins and stat-board badges; it renders nothing when a team has none
+of those. The conference name drops a league suffix the label already says
+(`conferenceName`: "Northeast", not "Northeast (Pro Player Pathway)").
