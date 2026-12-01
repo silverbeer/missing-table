@@ -693,7 +693,7 @@ describe('Fest scale — Match of the Day', () => {
     });
 
     expect(w.vm.viewedAgeGroupId).toBe(5);
-    expect(w.vm.todayMotds[0].liveMatch).toBe(null);
+    expect(w.vm.viewedMotds[0].liveMatch).toBe(null);
     const banner = w.find('[data-testid="motd-banner"]');
     expect(banner.exists()).toBe(true);
     expect(banner.text()).toContain('IFA');
