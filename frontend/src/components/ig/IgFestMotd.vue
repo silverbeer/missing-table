@@ -147,8 +147,14 @@
 
     <div class="abs gold-bar">
       <div>
-        <div class="gold-eyebrow">TRACK EVERY FEST SCORE</div>
-        <div class="anton gold-url">MISSINGTABLE.COM</div>
+        <!-- SB-1933: this card sends viewers to the Ranking tab, not the
+             scores, so it names it. -->
+        <div class="gold-eyebrow" data-testid="ig-motd-footer-eyebrow">
+          CROSS-CONFERENCE LEADERS · POWER RATING AFTER FEST
+        </div>
+        <div class="anton gold-url" data-testid="ig-motd-footer-url">
+          MISSINGTABLE.COM/RANKING
+        </div>
       </div>
       <div
         class="mt-logo"
@@ -533,23 +539,30 @@ export default {
   justify-content: space-between;
   padding: 0 64px;
   box-sizing: border-box;
+  gap: 24px;
 }
 
+/* The other Fest cards set 22px / 72px. This footer is longer (SB-1933).
+   Measured in a browser: Anton at 60px renders the URL ~880px wide, which
+   squeezed the logo. 50px (~735px) fits the 769px left of the 159px logo. */
 .gold-eyebrow {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: 5px;
+  letter-spacing: 3px;
+  white-space: nowrap;
 }
 
 .gold-url {
-  font-size: 72px;
+  font-size: 50px;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .mt-logo {
   /* 512×323 asset */
   height: 100px;
   width: 159px;
+  flex-shrink: 0;
   background-size: contain;
   background-position: center;
   background-repeat: no-repeat;

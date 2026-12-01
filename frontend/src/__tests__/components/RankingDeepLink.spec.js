@@ -1,0 +1,303 @@
+/**
+ * `/ranking?age=&league=` at the App level (SB-1933).
+ *
+ * Signed in, the link opens the Ranking tab's Leaderboards on that age group
+ * and league; values the panel does not offer are ignored. Signed out it
+ * goes through the login prompt and comes back to the same link, including
+ * across the Google sign-in round trip. Harness follows
+ * TournamentDeepLink.spec.js; history writes are faked to update both the
+ * pathname and the query of the plain-object window.location.
+ */
+
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
+import { reactive, ref } from 'vue';
+
+let mockAuthStore;
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => mockAuthStore }));
+vi.mock('@/config/api', () => ({
+  getApiBaseUrl: () => 'http://localhost:8000',
+}));
+vi.mock('@/faro', () => ({
+  recordPageView: vi.fn(),
+  recordInviteRequest: vi.fn(),
+  recordHttpRequest: vi.fn(),
+}));
+vi.mock('@/composables/usePwaUpdate', () => ({ usePwaUpdate: () => ({}) }));
+vi.mock('@/composables/useNotificationSetup', () => ({
+  useNotificationSetup: () => ({
+    ensureFollowsLoaded: vi.fn(),
+    shouldPromptUnprompted: { value: false },
+    open: vi.fn(),
+  }),
+}));
+
+const STUBS = {
+  AuthNav: true,
+  VersionFooter: true,
+  InstallBanner: true,
+  NotificationSetupGuide: true,
+  OfflineIndicator: true,
+  UpdateAvailablePrompt: true,
+  LeagueTable: true,
+  LandingPreview: true,
+  MatchDetailView: true,
+  LoginForm: { template: '<div data-testid="login-form-stub" />' },
+};
+
+const LEADERBOARDS = {
+  league: 'Homegrown',
+  age_group: { id: 5, name: 'U17' },
+  season: { id: 4, name: '2026-2027' },
+  boards: [],
+  unranked: [],
+  unranked_count: 0,
+  reason: 'Nothing played yet',
+};
+
+const routeApi = url => {
+  const path = new URL(url).pathname;
+  if (path === '/api/leaderboards') return Promise.resolve(LEADERBOARDS);
+  if (path === '/api/ai/status') return Promise.resolve({ enabled: false });
+  return Promise.resolve([]);
+};
+const apiRequest = vi.fn(routeApi);
+
+// Reactive, so signing in mid-test drives App's watchers as the real store.
+const makeStore = ({ signedIn }) => {
+  const session = signedIn ? { access_token: 'test-token' } : null;
+  const store = {
+    state: reactive({
+      loading: false,
+      error: null,
+      user: signedIn ? { id: 1 } : null,
+      session,
+      profile: signedIn ? { role: 'team-fan' } : null,
+    }),
+    isAuthenticated: ref(signedIn),
+    isAdmin: { value: false },
+    isTeamManager: { value: false },
+    isClubManager: { value: false },
+    canBrowseAll: { value: false },
+    userRole: { value: signedIn ? 'team-fan' : null },
+    // Plain ids: TournamentMatchCenter unrefs these.
+    userTeamId: null,
+    userClubId: null,
+    apiRequest,
+    initialize: vi.fn(() => Promise.resolve()),
+    handleOAuthCallback: vi.fn(),
+    clearError: vi.fn(),
+  };
+  store.signIn = () => {
+    store.state.user = { id: 1 };
+    store.state.session = { access_token: 'test-token' };
+    store.state.profile = { role: 'team-fan' };
+    store.userRole.value = 'team-fan';
+    store.isAuthenticated.value = true;
+  };
+  // Logout or an expired session: the session goes, and with it the tabs.
+  store.signOut = () => {
+    store.state.user = null;
+    store.state.session = null;
+    store.state.profile = null;
+    store.userRole.value = null;
+    store.isAuthenticated.value = false;
+  };
+  return store;
+};
+
+const setUrl = url => {
+  const q = url.indexOf('?');
+  window.location.pathname = q === -1 ? url : url.slice(0, q);
+  window.location.search = q === -1 ? '' : url.slice(q);
+};
+
+const fakeHistory = () => {
+  const set = (_s, _t, url) => setUrl(url);
+  return {
+    push: vi.spyOn(window.history, 'pushState').mockImplementation(set),
+    replace: vi.spyOn(window.history, 'replaceState').mockImplementation(set),
+  };
+};
+
+let wrapper = null;
+
+const mountApp = async (url, hash = '') => {
+  setUrl(url);
+  window.location.hash = hash;
+  const { default: App } = await import('@/App.vue');
+  wrapper = mount(App, { global: { stubs: STUBS } });
+  await flushPromises();
+  return wrapper;
+};
+
+const leaderboardRequests = () =>
+  apiRequest.mock.calls
+    .map(([url]) => url)
+    .filter(url => url.includes('/api/leaderboards'))
+    .map(url => new URL(url).searchParams);
+const activeTab = w =>
+  w
+    .findAll('nav[aria-label="Tabs"] button')
+    .find(b => b.classes().includes('border-brand-500'))
+    ?.text();
+const selected = (w, testid) =>
+  w.find(`[data-testid="${testid}"]`).classes().includes('bg-brand-500');
+
+describe('a ranking link', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    apiRequest.mockClear();
+    apiRequest.mockImplementation(routeApi);
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+    );
+    window.sessionStorage.clear();
+    fakeHistory();
+  });
+
+  afterEach(() => {
+    if (wrapper) wrapper.unmount();
+    wrapper = null;
+    vi.restoreAllMocks();
+    delete window.location.pathname;
+    delete window.location.hash;
+    window.location.search = '';
+    window.sessionStorage.clear();
+  });
+
+  it('signed in, opens the Ranking tab on that age group and league', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/ranking?age=U17&league=Homegrown');
+
+    expect(activeTab(w)).toBe('Ranking');
+    await vi.waitFor(() =>
+      expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
+    );
+    expect(selected(w, 'age-group-U17')).toBe(true);
+    expect(selected(w, 'age-group-U15')).toBe(false);
+    expect(selected(w, 'league-Homegrown')).toBe(true);
+    const [params] = leaderboardRequests();
+    expect(params.get('age_group')).toBe('U17');
+    expect(params.get('league')).toBe('Homegrown');
+    // The link's own query stays in the address bar.
+    expect(window.location.pathname).toBe('/ranking');
+    expect(window.location.search).toBe('?age=U17&league=Homegrown');
+    expect(w.find('.modal-overlay').exists()).toBe(false);
+  });
+
+  it('takes an age group in any case', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/ranking?age=u19');
+    await vi.waitFor(() =>
+      expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
+    );
+    expect(selected(w, 'age-group-U19')).toBe(true);
+  });
+
+  it('ignores values the leaderboards do not offer', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/ranking?age=U99&league=Nonsense');
+
+    expect(activeTab(w)).toBe('Ranking');
+    await vi.waitFor(() =>
+      expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
+    );
+    expect(selected(w, 'age-group-U15')).toBe(true);
+    expect(selected(w, 'league-Homegrown')).toBe(true);
+    const [params] = leaderboardRequests();
+    expect(params.get('age_group')).toBe('U15');
+    expect(params.get('league')).toBe('Homegrown');
+  });
+
+  it('plain /ranking opens the tab on the defaults', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/ranking');
+    expect(activeTab(w)).toBe('Ranking');
+    await vi.waitFor(() => expect(leaderboardRequests()).toHaveLength(1));
+    expect(leaderboardRequests()[0].get('age_group')).toBe('U15');
+  });
+
+  it('signed out, shows the login prompt, fetches nothing and keeps the link', async () => {
+    mockAuthStore = makeStore({ signedIn: false });
+    const w = await mountApp('/ranking?age=U17&league=Homegrown');
+
+    expect(w.find('.modal-overlay').exists()).toBe(true);
+    expect(w.find('[data-testid="login-form-stub"]').exists()).toBe(true);
+    expect(w.find('[data-testid="ranking-view"]').exists()).toBe(false);
+    expect(leaderboardRequests()).toHaveLength(0);
+    expect(window.location.pathname).toBe('/ranking');
+    expect(window.sessionStorage.getItem('mt_return_path')).toBe(
+      '/ranking?age=U17&league=Homegrown'
+    );
+  });
+
+  it('signing in from there lands on that board', async () => {
+    mockAuthStore = makeStore({ signedIn: false });
+    const w = await mountApp('/ranking?age=U17&league=Homegrown');
+
+    mockAuthStore.signIn();
+    await flushPromises();
+
+    expect(activeTab(w)).toBe('Ranking');
+    await vi.waitFor(() =>
+      expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
+    );
+    expect(selected(w, 'age-group-U17')).toBe(true);
+    expect(leaderboardRequests()[0].get('age_group')).toBe('U17');
+    expect(window.sessionStorage.getItem('mt_return_path')).toBe(null);
+  });
+
+  it('the Google sign-in round trip returns to the same link', async () => {
+    window.sessionStorage.setItem(
+      'mt_return_path',
+      '/ranking?age=U17&league=Homegrown'
+    );
+    mockAuthStore = makeStore({ signedIn: false });
+    mockAuthStore.handleOAuthCallback = vi.fn(async () => {
+      mockAuthStore.signIn();
+      return { success: true };
+    });
+    const w = await mountApp('/auth/callback', '#access_token=abc');
+
+    expect(activeTab(w)).toBe('Ranking');
+    expect(window.location.pathname).toBe('/ranking');
+    expect(window.location.search).toBe('?age=U17&league=Homegrown');
+    await vi.waitFor(() =>
+      expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
+    );
+    expect(selected(w, 'age-group-U17')).toBe(true);
+    expect(window.sessionStorage.getItem('mt_return_path')).toBe(null);
+  });
+
+  it('a stored return path that only starts with /ranking is ignored', async () => {
+    window.sessionStorage.setItem('mt_return_path', '/rankings-evil?age=U17');
+    mockAuthStore = makeStore({ signedIn: false });
+    mockAuthStore.handleOAuthCallback = vi.fn(async () => {
+      mockAuthStore.signIn();
+      return { success: true };
+    });
+    const w = await mountApp('/auth/callback', '#access_token=abc');
+
+    expect(window.location.pathname).toBe('/');
+    expect(activeTab(w)).toBe('Profile');
+  });
+
+  it('the Ranking tab sets /ranking, and leaving it goes back to /', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/');
+    expect(activeTab(w)).toBe('Table');
+
+    const tab = name =>
+      w.findAll('nav[aria-label="Tabs"] button').find(b => b.text() === name);
+    await tab('Ranking').trigger('click');
+    await flushPromises();
+    expect(activeTab(w)).toBe('Ranking');
+    expect(window.location.pathname).toBe('/ranking');
+
+    await tab('Table').trigger('click');
+    await flushPromises();
+    expect(activeTab(w)).toBe('Table');
+    expect(window.location.pathname).toBe('/');
+  });
+});

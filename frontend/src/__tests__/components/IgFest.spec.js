@@ -197,6 +197,14 @@ describe('IgFest', () => {
     expect(w.find('.crest-initials').exists()).toBe(true);
   });
 
+  it('keeps the Fest footer; only the Match of the Day card links to Ranking (SB-1933)', () => {
+    const text = mountFest().text();
+    expect(text).toContain('TRACK EVERY FEST SCORE');
+    expect(text).toContain('MISSINGTABLE.COM');
+    expect(text).not.toContain('MISSINGTABLE.COM/RANKING');
+    expect(text).not.toContain('CROSS-CONFERENCE LEADERS');
+  });
+
   it('still renders in result mode', () => {
     const w = mountFest({ mode: 'result' });
     expect(w.find('[data-template="fest"]').exists()).toBe(true);

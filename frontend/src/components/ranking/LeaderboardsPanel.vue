@@ -156,11 +156,25 @@ const LEAGUES = ['Homegrown'];
 const BOARD_ORDER = ['ppg', 'gf_pg', 'ga_pg', 'gd_pg', 'unbeaten', 'pro_wins'];
 const LIMIT = 20;
 
+const props = defineProps({
+  // The board a `/ranking?age=&league=` link asks for (SB-1933). A value
+  // this panel does not offer is ignored and the default stays.
+  initialAgeGroup: { type: String, default: null },
+  initialLeague: { type: String, default: null },
+});
 const emit = defineEmits(['navigate-to-team']);
 const authStore = useAuthStore();
 
-const selectedAgeGroup = ref('U15');
-const selectedLeague = ref('Homegrown');
+// Links are typed by hand as often as generated: "u17" is U17.
+const offered = (options, wanted) =>
+  options.find(o => o.toLowerCase() === String(wanted || '').toLowerCase());
+
+const selectedAgeGroup = ref(
+  offered(AGE_GROUPS, props.initialAgeGroup) || 'U15'
+);
+const selectedLeague = ref(
+  offered(LEAGUES, props.initialLeague) || 'Homegrown'
+);
 const selectedBoardKey = ref(BOARD_ORDER[0]);
 
 const plural = (n, word) => (n === 1 ? word : `${word}s`);
