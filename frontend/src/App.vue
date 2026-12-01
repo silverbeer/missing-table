@@ -327,7 +327,11 @@
 
           <!-- Ranking: cross-conference leaderboards (SB-1785) -->
           <div v-if="currentTab === 'ranking'" class="p-4">
-            <RankingView @navigate-to-team="handleNavigateToTeam" />
+            <RankingView
+              :initial-age-group="rankingFilters.ageGroup"
+              :initial-league="rankingFilters.league"
+              @navigate-to-team="handleNavigateToTeam"
+            />
           </div>
 
           <!-- QoP Rankings -->
@@ -452,10 +456,16 @@ import { useBlockedUsers } from './composables/useBlockedUsers';
 import { getApiBaseUrl } from './config/api';
 import { errorMessage } from './utils/apiError';
 import { parseTournamentPath } from './utils/tournamentRoute';
+import {
+  isRankingPath,
+  isRankingReturnPath,
+  parseRankingQuery,
+} from './utils/rankingRoute';
 import { recordPageView, recordInviteRequest } from './faro';
 
-// The tournaments path a signed-out visitor arrived on, kept across the
-// Google sign-in round trip, which returns to /auth/callback (SB-1767).
+// The tournaments path (SB-1767) or ranking link (SB-1933) a signed-out
+// visitor arrived on, kept across the Google sign-in round trip, which
+// returns to /auth/callback.
 const RETURN_PATH_KEY = 'mt_return_path';
 const storeReturnPath = path => {
   try {
@@ -468,8 +478,8 @@ const takeReturnPath = () => {
   try {
     const path = window.sessionStorage.getItem(RETURN_PATH_KEY);
     window.sessionStorage.removeItem(RETURN_PATH_KEY);
-    // Only ever a tournaments path — never an arbitrary stored URL.
-    return parseTournamentPath(path) ? path : null;
+    // Only ever a tournaments or ranking path — never an arbitrary stored URL.
+    return parseTournamentPath(path) || isRankingReturnPath(path) ? path : null;
   } catch {
     return null;
   }
@@ -613,6 +623,17 @@ export default {
     // is remembered so the Google sign-in round trip comes back to it.
     let openTournamentsOnLoad =
       parseTournamentPath(window.location.pathname) != null;
+    // /ranking?age=&league= opens the Ranking tab's Leaderboards on that
+    // board (SB-1933). Signed out it behaves as a tournaments link: the login
+    // prompt, and the link is remembered for the sign-in round trip.
+    let openRankingOnLoad = isRankingPath(window.location.pathname);
+    // What the link asked for; LeaderboardsPanel ignores values it lacks.
+    const rankingFilters = ref({ ageGroup: null, league: null });
+    const openRankingFromUrl = () => {
+      openRankingOnLoad = false;
+      rankingFilters.value = parseRankingQuery(window.location.search);
+      currentTab.value = 'ranking';
+    };
     // MT AI chat (SB-1500): the tab is listed only when the backend says the
     // feature is enabled for this deployment.
     const aiChatEnabled = ref(false);
@@ -888,11 +909,24 @@ export default {
     };
 
     // Watch for tab changes and record page views
-    watch(currentTab, newTab => {
+    watch(currentTab, (newTab, oldTab) => {
       recordPageView(newTab, {
         authenticated: authStore.isAuthenticated.value ? 'true' : 'false',
         user_role: authStore.userRole.value || 'anonymous',
       });
+      // As the Tournaments tab does (SB-1767): the address bar says /ranking
+      // while the Ranking tab is open, and goes back to / when it is left.
+      // A link's own ?age=&league= is kept.
+      const onRankingPath = isRankingPath(window.location.pathname);
+      if (newTab === 'ranking' && !onRankingPath) {
+        window.history.replaceState(null, '', '/ranking');
+      } else if (
+        oldTab === 'ranking' &&
+        newTab !== 'ranking' &&
+        onRankingPath
+      ) {
+        window.history.replaceState(null, '', '/');
+      }
     });
 
     // Initialize auth on app start
@@ -910,7 +944,11 @@ export default {
         const result = await authStore.handleOAuthCallback();
         const returnPath = takeReturnPath();
         if (result.success) {
-          if (returnPath) {
+          if (returnPath && isRankingReturnPath(returnPath)) {
+            // Signed in from a ranking link: back to that board.
+            window.history.replaceState(null, '', returnPath);
+            openRankingFromUrl();
+          } else if (returnPath) {
             // Signed in from a tournament link: back to that tournament.
             window.history.replaceState(null, '', returnPath);
             openTournamentsOnLoad = false;
@@ -937,6 +975,11 @@ export default {
       // The tab opens once someone signs in (the auth watcher below).
       if (openTournamentsOnLoad && !authStore.isAuthenticated.value) {
         storeReturnPath(window.location.pathname);
+        showLoginModal.value = true;
+      }
+      // A ranking link, signed out: the same, keeping its ?age=&league=.
+      if (openRankingOnLoad && !authStore.isAuthenticated.value) {
+        storeReturnPath(window.location.pathname + window.location.search);
         showLoginModal.value = true;
       }
 
@@ -1080,6 +1123,10 @@ export default {
             currentTab.value = 'match-center';
             takeReturnPath();
           }
+          if (openRankingOnLoad) {
+            openRankingFromUrl();
+            takeReturnPath();
+          }
         } else {
           aiChatEnabled.value = false;
           if (currentTab.value === 'chat') currentTab.value = 'table';
@@ -1182,6 +1229,7 @@ export default {
       managerRoles,
       tableFilters,
       matchesFilters,
+      rankingFilters,
       availableTabs,
       showLoginModal,
       showForgotPassword,

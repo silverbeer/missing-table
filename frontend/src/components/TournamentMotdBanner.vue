@@ -92,9 +92,23 @@
     </div>
 
     <!-- SB-1930: the Fest Match of the Day card. Opens the match with the
-         share modal already up, as the MOTW strip's share does. -->
-    <div v-if="canShare && isFest" class="mt-2.5 flex justify-end">
+         share modal already up, as the MOTW strip's share does.
+         SB-1933: the cross-conference leaders for this age group, on the
+         Ranking tab. A plain link: signed out, /ranking asks for a login
+         and comes back to it. -->
+    <div
+      v-if="rankingHref || (canShare && isFest)"
+      class="mt-2.5 flex flex-wrap items-center justify-end gap-x-4 gap-y-1"
+    >
+      <a
+        v-if="rankingHref"
+        :href="rankingHref"
+        class="text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline"
+        data-testid="motd-ranking-link"
+        >See the cross-conference leaders →</a
+      >
       <button
+        v-if="canShare && isFest"
         type="button"
         class="text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline"
         data-testid="motd-share"
@@ -109,6 +123,7 @@
 <script setup>
 import { computed } from 'vue';
 import { isFestTournament } from '@/utils/festCard';
+import { rankingPath } from '@/utils/rankingRoute';
 
 const props = defineProps({
   // `{ match_date, stage, stage_label, blurb, reasons, match }` from
@@ -152,6 +167,22 @@ const hasScore = computed(
 // name; the tournament payload's copy may not.
 const isFest = computed(
   () => isFestTournament(props.pick.match) || isFestTournament(match.value)
+);
+
+// The leaders link's league (SB-1933): the teams' own league when the match
+// says, else Homegrown — the league the leaderboards are built for.
+const league = computed(() => {
+  const home = match.value.home_team_league_name || null;
+  const away = match.value.away_team_league_name || null;
+  if (home && away) return home === away ? home : 'Homegrown';
+  return home || away || 'Homegrown';
+});
+
+// No age group, no board to point at: the link is left out.
+const rankingHref = computed(() =>
+  ageGroupName.value
+    ? rankingPath({ ageGroup: ageGroupName.value, league: league.value })
+    : ''
 );
 
 // null (never written) and [] (written, empty) both render no "Why" section;

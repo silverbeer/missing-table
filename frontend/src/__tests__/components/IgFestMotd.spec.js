@@ -214,6 +214,27 @@ describe('IgFestMotd', () => {
     expect(byTest(w, 'ig-motd-why').exists()).toBe(false);
   });
 
+  it('points the footer at the Ranking tab (SB-1933)', () => {
+    const w = mountMotd();
+    expect(byTest(w, 'ig-motd-footer-eyebrow').text()).toBe(
+      'CROSS-CONFERENCE LEADERS · POWER RATING AFTER FEST'
+    );
+    expect(byTest(w, 'ig-motd-footer-url').text()).toBe(
+      'MISSINGTABLE.COM/RANKING'
+    );
+    expect(w.text()).not.toContain('TRACK EVERY FEST SCORE');
+
+    // The longer URL is set smaller than the other Fest cards' 72px so it
+    // fits beside the logo at 1080px; jsdom has no layout, so read the CSS.
+    const here = dirname(fileURLToPath(import.meta.url));
+    const source = readFileSync(
+      resolve(here, '../../components/ig/IgFestMotd.vue'),
+      'utf8'
+    );
+    const size = source.match(/\.gold-url\s*\{[^}]*font-size:\s*(\d+)px/);
+    expect(Number(size[1])).toBeLessThanOrEqual(50);
+  });
+
   it('is not handed the pick by IgShareCard for another template', () => {
     const w = mount(IgShareCard, {
       props: {

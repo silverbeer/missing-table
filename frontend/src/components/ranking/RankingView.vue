@@ -53,6 +53,8 @@
     </aside>
     <LeaderboardsPanel
       v-if="activeSubTab === 'leaderboards'"
+      :initial-age-group="initialAgeGroup"
+      :initial-league="initialLeague"
       @navigate-to-team="$emit('navigate-to-team', $event)"
     />
     <PowerRatingPanel
@@ -68,6 +70,11 @@ import { useAuthStore } from '@/stores/auth';
 import LeaderboardsPanel from './LeaderboardsPanel.vue';
 import PowerRatingPanel from './PowerRatingPanel.vue';
 
+defineProps({
+  // From a `/ranking?age=&league=` link (SB-1933), for the Leaderboards.
+  initialAgeGroup: { type: String, default: null },
+  initialLeague: { type: String, default: null },
+});
 defineEmits(['navigate-to-team']);
 
 // Launch gate (SB-1809): the Power Rating waits for the Fest backtest

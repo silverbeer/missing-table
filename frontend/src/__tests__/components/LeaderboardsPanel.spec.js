@@ -160,6 +160,31 @@ describe('LeaderboardsPanel (SB-1785)', () => {
     expect(params.has('season')).toBe(false);
   });
 
+  it('opens on the age group and league a /ranking link asks for (SB-1933)', async () => {
+    routeApi();
+    const w = mount(LeaderboardsPanel, {
+      props: { initialAgeGroup: 'U17', initialLeague: 'homegrown' },
+    });
+    await flushPromises();
+    const params = new URL(boardsCalls()[0]).searchParams;
+    expect(params.get('age_group')).toBe('U17');
+    expect(params.get('league')).toBe('Homegrown');
+    expect(w.find('[data-testid="age-group-U17"]').classes()).toContain(
+      'bg-brand-500'
+    );
+  });
+
+  it('ignores an age group or league it does not offer (SB-1933)', async () => {
+    routeApi();
+    mount(LeaderboardsPanel, {
+      props: { initialAgeGroup: 'U13', initialLeague: 'Academy' },
+    });
+    await flushPromises();
+    const params = new URL(boardsCalls()[0]).searchParams;
+    expect(params.get('age_group')).toBe('U15');
+    expect(params.get('league')).toBe('Homegrown');
+  });
+
   it('renders the six per-game and record boards in order, and no totals', async () => {
     routeApi();
     const w = await mountPanel();
