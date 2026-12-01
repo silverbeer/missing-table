@@ -139,6 +139,15 @@ const motdRows = w =>
     .findAll('[data-testid="tournament-match-row"]')
     .filter(r => r.find('[data-variant="motd"]').exists());
 
+// Banners start closed (SB-1935): open every one before reading its body.
+const openBanners = async w => {
+  for (const t of w.findAll(
+    '[data-testid="motd-disclosure"][aria-expanded="false"]'
+  )) {
+    await t.trigger('click');
+  }
+};
+
 const clickDay = async (w, date) => {
   const chip = w.find(`[data-testid="day-chip"][data-date="${date}"]`);
   expect(chip.exists(), `day chip ${date}`).toBe(true);
@@ -167,6 +176,7 @@ describe('Match of the Day — the viewed day (SB-1929)', () => {
     expect(w.vm.selectedDay).toBe(TODAY);
     expect(motdRequests().at(-1).searchParams.get('date')).toBe(TODAY);
     expect(banners(w)).toHaveLength(1);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('Today decider');
     expect(bannerDay(w)).toContain('Today');
     expect(motdRows(w)).toHaveLength(1);
@@ -186,6 +196,7 @@ describe('Match of the Day — the viewed day (SB-1929)', () => {
     expect(after.at(-1).searchParams.get('date')).toBe(TOMORROW);
 
     expect(banners(w)).toHaveLength(1);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('Tomorrow decider');
     expect(banners(w)[0].text()).toContain('Bolts');
     expect(banners(w)[0].text()).not.toContain('IFA');
@@ -197,6 +208,7 @@ describe('Match of the Day — the viewed day (SB-1929)', () => {
     // And back.
     await clickDay(w, TODAY);
     expect(motdRequests().at(-1).searchParams.get('date')).toBe(TODAY);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('Today decider');
   });
 
@@ -206,6 +218,7 @@ describe('Match of the Day — the viewed day (SB-1929)', () => {
     expect(w.vm.selectedDay).toBe(TOMORROW);
     expect(motdRequests().at(-1).searchParams.get('date')).toBe(TOMORROW);
     expect(banners(w)).toHaveLength(1);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('Tomorrow decider');
   });
 
@@ -215,6 +228,7 @@ describe('Match of the Day — the viewed day (SB-1929)', () => {
     expect(motdRequests().length).toBeGreaterThan(0);
     expect(motdRequests().every(u => !u.searchParams.has('date'))).toBe(true);
     expect(banners(w)).toHaveLength(1);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('Today decider');
     expect(bannerDay(w)).toBe('· Today');
   });
@@ -247,6 +261,7 @@ describe('Match of the Day — a late answer (SB-1929)', () => {
 
     expect(w.vm.selectedDay).toBe(TODAY);
     expect(banners(w)).toHaveLength(1);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('Today decider');
     expect(motdRows(w)).toHaveLength(1);
     expect(motdRows(w)[0].text()).toContain('Cedar Stars');

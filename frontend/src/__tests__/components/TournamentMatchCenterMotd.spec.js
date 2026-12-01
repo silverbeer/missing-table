@@ -81,11 +81,21 @@ const motdRows = w =>
     .findAll('[data-testid="tournament-match-row"]')
     .filter(r => r.find('[data-variant="motd"]').exists());
 
+// Banners start closed (SB-1935): open every one before reading its body.
+const openBanners = async w => {
+  for (const t of w.findAll(
+    '[data-testid="motd-disclosure"][aria-expanded="false"]'
+  )) {
+    await t.trigger('click');
+  }
+};
+
 describe('TournamentMatchCenter — Match of the Day (SB-1560)', () => {
   it("shows today's pick in the banner and chips its row", async () => {
     const w = await mountWith({ picks: [pickFor(MATCHES[0])] });
     const banner = w.find('[data-testid="motd-banner"]');
     expect(banner.exists()).toBe(true);
+    await openBanners(w);
     expect(banner.text()).toContain('IFA');
     expect(banner.text()).toContain('Group A decider');
     expect(banner.findAll('[data-testid="motd-reason"]')).toHaveLength(1);

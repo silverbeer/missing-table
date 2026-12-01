@@ -27,10 +27,16 @@ const pick = (over = {}) => ({
 });
 
 const mountWith = props => mount(TournamentMotdBanner, { props });
+// Closed by default (SB-1935): open it to read the fixture and the Why list.
+const mountOpen = async props => {
+  const w = mountWith(props);
+  await w.find('[data-testid="motd-disclosure"]').trigger('click');
+  return w;
+};
 
 describe('TournamentMotdBanner', () => {
-  it('shows the fixture and no Why list when reasons are null', () => {
-    const w = mountWith({ pick: pick() });
+  it('shows the fixture and no Why list when reasons are null', async () => {
+    const w = await mountOpen({ pick: pick() });
     expect(w.find('[data-testid="motd-fixture"]').text()).toContain('IFA');
     expect(w.find('[data-testid="motd-fixture"]').text()).toContain(
       'Cedar Stars'
@@ -40,16 +46,16 @@ describe('TournamentMotdBanner', () => {
     expect(w.attributes('data-has-reasons')).toBe('false');
   });
 
-  it('shows no Why list when reasons are an empty array', () => {
-    const w = mountWith({
+  it('shows no Why list when reasons are an empty array', async () => {
+    const w = await mountOpen({
       pick: pick({ reasons: [], blurb: 'Group decider' }),
     });
     expect(w.find('[data-testid="motd-reasons"]').exists()).toBe(false);
     expect(w.find('[data-testid="motd-blurb"]').text()).toBe('Group decider');
   });
 
-  it('lists every reason when populated', () => {
-    const w = mountWith({
+  it('lists every reason when populated', async () => {
+    const w = await mountOpen({
       pick: pick({
         reasons: [{ text: 'Top two in Group A' }, { text: 'Both unbeaten' }],
       }),
@@ -61,14 +67,14 @@ describe('TournamentMotdBanner', () => {
     expect(w.attributes('data-has-reasons')).toBe('true');
   });
 
-  it('renders an unplayed match as "vs", never 0–0', () => {
-    const w = mountWith({ pick: pick() });
+  it('renders an unplayed match as "vs", never 0–0', async () => {
+    const w = await mountOpen({ pick: pick() });
     expect(w.find('[data-testid="motd-score"]').exists()).toBe(false);
     expect(w.find('[data-testid="motd-fixture"]').text()).not.toContain('0');
   });
 
-  it('prefers the live copy of the match for the score', () => {
-    const w = mountWith({
+  it('prefers the live copy of the match for the score', async () => {
+    const w = await mountOpen({
       pick: pick(),
       liveMatch: match({ home_score: 2, away_score: 1 }),
     });
@@ -82,7 +88,7 @@ describe('TournamentMotdBanner', () => {
   });
 
   it('emits select-match with the match when the fixture is clicked', async () => {
-    const w = mountWith({ pick: pick() });
+    const w = await mountOpen({ pick: pick() });
     await w.find('[data-testid="motd-fixture"]').trigger('click');
     expect(w.emitted('select-match')[0][0].id).toBe(501);
   });

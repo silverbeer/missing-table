@@ -118,6 +118,15 @@ const rows = w => w.findAll('[data-testid="tournament-match-row"]');
 const motdRows = w =>
   rows(w).filter(r => r.find('[data-variant="motd"]').exists());
 
+// Banners start closed (SB-1935): open every one before reading its body.
+const openBanners = async w => {
+  for (const t of w.findAll(
+    '[data-testid="motd-disclosure"][aria-expanded="false"]'
+  )) {
+    await t.trigger('click');
+  }
+};
+
 const clickButton = async (w, text) => {
   const button = w.findAll('button').find(b => b.text() === text);
   expect(button, `button "${text}"`).toBeTruthy();
@@ -130,6 +139,7 @@ describe('Match of the Day — the viewed age group (SB-1750)', () => {
     const w = await mountSmall();
     expect(w.vm.viewedAgeGroupId).toBe(null);
     expect(bannerAges(w)).toEqual(['U15', 'U16']);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('U15 decider');
     expect(banners(w)[1].text()).toContain('U16 decider');
   });
@@ -140,11 +150,13 @@ describe('Match of the Day — the viewed age group (SB-1750)', () => {
     await clickButton(w, 'U15');
     expect(w.vm.viewedAgeGroupId).toBe(U15.id);
     expect(bannerAges(w)).toEqual(['U15']);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('IFA');
     expect(banners(w)[0].text()).not.toContain('Bolts');
 
     await clickButton(w, 'U16');
     expect(bannerAges(w)).toEqual(['U16']);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('Bolts');
     expect(banners(w)[0].text()).not.toContain('IFA');
 
@@ -320,6 +332,7 @@ describe('Match of the Day — a paged tournament (SB-1750)', () => {
     expect(rows(w)).toHaveLength(1);
     expect(w.vm.viewedMotds.map(e => e.liveMatch)).toEqual([null]);
     expect(bannerAges(w)).toEqual(['U15']);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('IFA');
     expect(banners(w)[0].text()).toContain('Cedar Stars');
     expect(banners(w)[0].text()).toContain('U15 decider');
@@ -332,6 +345,7 @@ describe('Match of the Day — a paged tournament (SB-1750)', () => {
     await selectAge(w, U16);
     expect(w.vm.viewedAgeGroupId).toBe(U16.id);
     expect(bannerAges(w)).toEqual(['U16']);
+    await openBanners(w);
     expect(banners(w)[0].text()).toContain('Bolts');
     expect(banners(w)[0].text()).not.toContain('IFA');
 
@@ -363,6 +377,7 @@ describe('Match of the Day — a paged tournament (SB-1750)', () => {
       w.vm.selectedStage = 'ad_cup';
       await flushPromises();
       expect(stages()).toEqual(['AD Cup']);
+      await openBanners(w);
       expect(banners(w)[0].text()).toContain('AD Cup pick');
 
       w.vm.selectedStage = 'ga_cup_qualifier';
