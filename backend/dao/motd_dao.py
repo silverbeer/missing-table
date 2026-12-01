@@ -1,12 +1,18 @@
-"""Tournament Match of the Day — one editorial pick per tournament, day and age group (SB-1559, SB-1750).
+"""Tournament Match of the Day — one pick per tournament, day, age group and stage (SB-1559, SB-1750, SB-1927).
 
 The tournament sibling of MotwDAO. A multi-day event like MLS NEXT Fest has
 dozens of matches a day across six age groups, so the unit is (tournament,
 day, age group) rather than the calendar week. A single-age tournament has
 one slot a day, as it did before SB-1750.
 
-"Only one per slot" is the UNIQUE(tournament_id, match_date, age_group_id)
-constraint, not something this module remembers to check. Re-picking a slot
+SB-1927 adds the stage: a Fest day plays several competitions inside one age
+group (Showcase, AD Cup, GA Cup Qualifier), and each gets its own pick. The
+stage is the match's stage key from `match_stage_of` — the rule behind the
+Stage chips — or '' for a match with no round, so a tournament without
+stages keeps one slot a day per age group.
+
+"Only one per slot" is the UNIQUE(tournament_id, match_date, age_group_id,
+stage) constraint, not something this module remembers to check. Re-picking a slot
 is an upsert on that key; past days stay as rows.
 
 Reads never name the age_group_id column: a row without one takes its match's
@@ -25,11 +31,26 @@ from typing import Any
 import structlog
 
 from dao.base_dao import BaseDAO
+from dao.tournament_filters import match_stage_of
 
 logger = structlog.get_logger()
 
 TABLE = "tournament_match_of_the_day"
-SLOT_CONFLICT = "tournament_id,match_date,age_group_id"
+SLOT_CONFLICT = "tournament_id,match_date,age_group_id,stage"
+# The stage of a match with no round: one slot, stored as '' so UNIQUE holds.
+NO_STAGE = ""
+
+
+def stage_of(match: dict[str, Any]) -> tuple[str, str | None]:
+    """``(stage key, label)`` of a match: its slot's stage. ``(NO_STAGE, None)`` with no round.
+
+    Pure: the same `match_stage_of` the Stage chips filter on, so a pick's
+    stage and the chip a visitor taps always agree.
+    """
+    stage = match_stage_of(match.get("tournament_round"), match.get("tournament_group"))
+    if stage is None:
+        return NO_STAGE, None
+    return stage.key, stage.label
 
 
 class MotdPickError(ValueError):
@@ -57,13 +78,14 @@ def check_pick(
     tournament_id: int,
     match_date: str | None = None,
     age_group_id: int | None = None,
+    stage: str | None = None,
 ) -> str:
     """Validate that `match` can be featured for `tournament_id`; return its date.
 
-    Pure so the rule is testable without a database. `match_date` and
-    `age_group_id`, when the caller gives them, must agree with the match's
-    own — picking for a day or an age group and passing a match from a
-    different one is the mistake this catches.
+    Pure so the rule is testable without a database. `match_date`,
+    `age_group_id` and `stage`, when the caller gives them, must agree with
+    the match's own — picking for a day, an age group or a stage and passing
+    a match from a different one is the mistake this catches.
     """
     if match.get("tournament_id") != tournament_id:
         raise MotdPickError(f"Match {match.get('id')} is not in tournament {tournament_id}")
@@ -77,11 +99,22 @@ def check_pick(
         raise MotdPickError(f"Match {match.get('id')} has no age group, so it cannot be Match of the Day")
     if age_group_id is not None and match.get("age_group_id") != age_group_id:
         raise MotdPickError(f"Match {match.get('id')} is in age group {match.get('age_group_id')}, not {age_group_id}")
+    if stage is not None:
+        own_stage, _ = stage_of(match)
+        if stage != own_stage:
+            raise MotdPickError(f"Match {match.get('id')} is in stage {own_stage or '(none)'}, not {stage}")
     return own_date
 
 
-def _slot_order(pick: dict[str, Any]) -> tuple[str, int]:
-    return (str(pick["match_date"]), pick.get("age_group_id") or 0)
+def _slot_order(pick: dict[str, Any]) -> tuple[str, int, str]:
+    return (str(pick["match_date"]), pick.get("age_group_id") or 0, pick.get("stage") or "")
+
+
+def in_slot(pick: dict[str, Any], age_group_id: int | None, stage: str | None) -> bool:
+    """Whether a pick is in the named age group and stage; None names any."""
+    if age_group_id is not None and pick.get("age_group_id") != age_group_id:
+        return False
+    return stage is None or pick.get("stage") == stage
 
 
 class MotdDAO(BaseDAO):
@@ -108,22 +141,28 @@ class MotdDAO(BaseDAO):
             # with nothing in it.
             logger.info("MOTD row has no visible match", tournament_id=row["tournament_id"], match_id=row["match_id"])
             return None
+        own_stage, label = stage_of(match)
+        # A row written before SB-1927 stores no stage; report its match's.
+        stage = row.get("stage") or own_stage
         return {
             "tournament_id": row["tournament_id"],
             "match_date": row["match_date"],
             # A row written before SB-1750 has no age group of its own.
             "age_group_id": row.get("age_group_id") or match.get("age_group_id"),
             "age_group": match.get("age_group_name"),
+            "stage": stage,
+            "stage_label": label if stage == own_stage else None,
             "blurb": row.get("blurb"),
             "reasons": row.get("reasons"),
             "selected_by": row.get("selected_by"),
+            "selected_by_service": row.get("selected_by_service"),
             "created_at": row.get("created_at"),
             "updated_at": row.get("updated_at"),
             "match": match,
         }
 
     def list_for_day(self, tournament_id: int, match_date: str, *, include_test: bool = False) -> list[dict[str, Any]]:
-        """Every visible pick for one tournament day, by age group.
+        """Every visible pick for one tournament day, by age group then stage.
 
         Empty is the ordinary answer — most days start without a pick.
         """
@@ -147,21 +186,22 @@ class MotdDAO(BaseDAO):
         match_date: str,
         *,
         age_group_id: int | None = None,
+        stage: str | None = None,
         include_test: bool = False,
     ) -> dict[str, Any] | None:
         """The pick for one slot, or None when nobody picked.
 
-        With no age group, the day's first pick by age group: the only one a
-        single-age tournament has. With one, that age group's pick and never
-        another's.
+        Each of age group and stage narrows the day; the first remaining pick
+        (by age group, then stage) is the answer — the only one a single-age,
+        single-stage tournament has. A named age group or stage never yields
+        another's pick.
         """
         picks = self.list_for_day(tournament_id, match_date, include_test=include_test)
-        if age_group_id is not None:
-            picks = [p for p in picks if p["age_group_id"] == age_group_id]
+        picks = [p for p in picks if in_slot(p, age_group_id, stage)]
         return picks[0] if picks else None
 
     def list_for_tournament(self, tournament_id: int, *, include_test: bool = False) -> list[dict[str, Any]]:
-        """Every visible pick in a tournament, oldest day first, then by age group.
+        """Every visible pick in a tournament, oldest day first, then by age group and stage.
 
         Lets the tournament page choose "today" in the viewer's own timezone
         instead of the server guessing which day it is in Mesa.
@@ -183,14 +223,18 @@ class MotdDAO(BaseDAO):
         *,
         match_date: str | None = None,
         age_group_id: int | None = None,
+        stage: str | None = None,
         blurb: str | None = None,
         reasons: list[dict[str, Any]] | None = None,
         selected_by: str | None = None,
+        selected_by_service: str | None = None,
     ) -> dict[str, Any] | None:
-        """Pick a match for its tournament day and age group, replacing that slot's pick.
+        """Pick a match for its tournament day, age group and stage, replacing that slot's pick.
 
-        The slot comes from the match: picking a U16 match never touches the
-        U15 pick. `match_date` and `age_group_id` are guards only.
+        The slot comes from the match: picking a U16 AD Cup match never
+        touches the U15 pick or the U16 Showcase pick. `match_date`,
+        `age_group_id` and `stage` are guards only. A service account's pick
+        records `selected_by_service` with `selected_by` null (SB-1925).
 
         Returns None when the match does not exist (the endpoint's 404).
         Raises MotdPickError when it exists but cannot be this slot's pick,
@@ -200,16 +244,19 @@ class MotdDAO(BaseDAO):
         if match is None:
             return None
 
-        day = check_pick(match, tournament_id, match_date, age_group_id)
+        day = check_pick(match, tournament_id, match_date, age_group_id, stage)
         slot_age = match.get("age_group_id")
+        slot_stage, _ = stage_of(match)
         payload = {
             "tournament_id": tournament_id,
             "match_date": day,
             "age_group_id": slot_age,
+            "stage": slot_stage,
             "match_id": match_id,
             "blurb": blurb,
             "reasons": reasons,
             "selected_by": selected_by,
+            "selected_by_service": selected_by_service,
             "updated_at": "now()",
         }
         try:
@@ -218,14 +265,24 @@ class MotdDAO(BaseDAO):
             logger.exception("Could not set match of the day", tournament_id=tournament_id, match_id=match_id)
             raise MotdWriteError("Could not store match of the day") from e
 
-        pick = self.get_for_day(tournament_id, day, age_group_id=slot_age, include_test=True)
+        pick = self.get_for_day(tournament_id, day, age_group_id=slot_age, stage=slot_stage, include_test=True)
         if pick is None:
             logger.error("Match of the day not readable after write", tournament_id=tournament_id, match_id=match_id)
             raise MotdWriteError("Could not read back match of the day")
         return pick
 
-    def clear_day(self, tournament_id: int, match_date: str, *, age_group_id: int | None = None) -> int:
-        """Unpick a slot, or every slot of the day when no age group is named.
+    def clear_day(
+        self,
+        tournament_id: int,
+        match_date: str,
+        *,
+        age_group_id: int | None = None,
+        stage: str | None = None,
+    ) -> int:
+        """Unpick a slot, or every slot of the day that the age group and stage given match.
+
+        Neither named clears the whole day; an age group alone clears every
+        stage in it; a stage alone clears it in every age group.
 
         The number of picks that went away; 0 when none was there. Raises
         MotdWriteError when the delete itself failed, so a pick that is still
@@ -235,6 +292,8 @@ class MotdDAO(BaseDAO):
             query = self.client.table(TABLE).delete().eq("tournament_id", tournament_id).eq("match_date", match_date)
             if age_group_id is not None:
                 query = query.eq("age_group_id", age_group_id)
+            if stage is not None:
+                query = query.eq("stage", stage)
             return len(query.execute().data or [])
         except Exception as e:
             logger.exception(
@@ -242,5 +301,6 @@ class MotdDAO(BaseDAO):
                 tournament_id=tournament_id,
                 match_date=match_date,
                 age_group_id=age_group_id,
+                stage=stage,
             )
             raise MotdWriteError("Could not clear match of the day") from e

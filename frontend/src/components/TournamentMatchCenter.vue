@@ -945,7 +945,11 @@ import {
   venueTimeZone,
   zoneAbbreviation,
 } from '../utils/tournamentDays';
-import { pickAgeGroupId, picksForView } from '../utils/tournamentMotd';
+import {
+  pickAgeGroupId,
+  picksForView,
+  pickStage,
+} from '../utils/tournamentMotd';
 import {
   BRACKET_ROUNDS,
   KNOCKOUT_ROUNDS,
@@ -1281,19 +1285,27 @@ export default {
         console.error('Error fetching match of the day:', err);
       }
     };
-    // Today's picks for the age group on screen (SB-1750): one, or none —
-    // never another age group's. All Ages shows every pick for the day.
+    // Today's picks for the age group on screen (SB-1750) and, when a Stage
+    // chip is selected, that stage (SB-1927): never another age group's or
+    // stage's. With no chip, one banner per stage picked; All Ages shows
+    // every pick for the day. `stage=none` is the matches with no round,
+    // whose picks carry stage ''.
     // `liveMatch`: the tournament payload's copy is kept current by realtime;
     // the pick's embedded match is a snapshot from when it loaded, and all
     // there is when the match is not on the loaded page.
+    const viewedMotdStage = computed(() => {
+      const stage = tournamentMatches.selectedStage?.value ?? null;
+      return stage === 'none' ? '' : stage;
+    });
     const todayMotds = computed(() =>
       picksForView(motdPicks.value, {
         today: localDateKey(),
         ageGroupId: viewedAgeGroupId.value,
+        stage: viewedMotdStage.value,
       }).map((pick, i) => {
         const id = pick.match?.id;
         return {
-          key: `${pickAgeGroupId(pick) ?? 'none'}-${id ?? i}`,
+          key: `${pickAgeGroupId(pick) ?? 'none'}-${pickStage(pick)}-${id ?? i}`,
           pick,
           liveMatch:
             id == null

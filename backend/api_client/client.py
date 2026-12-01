@@ -1531,6 +1531,9 @@ class MissingTableClient:
         age_group_id: int | None = None,
         group: str | None = None,
         round: str | None = None,
+        on_date: str | None = None,
+        stage: str | None = None,
+        league: str | None = None,
         limit: int | None = None,
         offset: int | None = None,
     ) -> dict[str, Any]:
@@ -1543,6 +1546,9 @@ class MissingTableClient:
             "age_group_id": age_group_id,
             "group": group,
             "round": round,
+            "on_date": on_date,
+            "stage": stage,
+            "league": league,
             "limit": limit,
             "offset": offset,
         }
@@ -1686,18 +1692,24 @@ class MissingTableClient:
         return self._request("GET", f"/api/matches/{match_id}/matchup").json()
 
     def get_tournament_motd(
-        self, tournament_id: int, date: str | None = None, age_group_id: int | None = None
+        self,
+        tournament_id: int,
+        date: str | None = None,
+        age_group_id: int | None = None,
+        stage: str | None = None,
     ) -> dict[str, Any]:
         """One day's pick (``motd``, null when unpicked) or, without ``date``, every pick (``picks``).
 
-        ``age_group_id`` names the slot: that age group's pick for the day, or
-        only its picks in the list.
+        ``age_group_id`` and ``stage`` name the slot: that age group's (and
+        stage's) pick for the day, or only its picks in the list.
         """
         params: dict[str, Any] = {}
         if date:
             params["date"] = date
         if age_group_id is not None:
             params["age_group_id"] = age_group_id
+        if stage is not None:
+            params["stage"] = stage
         return self._request("GET", f"/api/tournaments/{tournament_id}/motd", params=params or None).json()
 
     def set_tournament_motd(
@@ -1707,15 +1719,18 @@ class MissingTableClient:
         *,
         match_date: str | None = None,
         age_group_id: int | None = None,
+        stage: str | None = None,
         blurb: str | None = None,
         reasons: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
-        """Feature a match for its tournament day and age group (admin). ``reasons`` None = not provided."""
+        """Feature a match for its tournament day, age group and stage (admin). ``reasons`` None = not provided."""
         body: dict[str, Any] = {"match_id": match_id}
         if match_date:
             body["match_date"] = match_date
         if age_group_id is not None:
             body["age_group_id"] = age_group_id
+        if stage is not None:
+            body["stage"] = stage
         if blurb is not None:
             body["blurb"] = blurb
         if reasons is not None:
@@ -1723,12 +1738,16 @@ class MissingTableClient:
         return self._request("POST", f"/api/admin/tournaments/{tournament_id}/motd", json_data=body).json()
 
     def clear_tournament_motd(
-        self, tournament_id: int, match_date: str, age_group_id: int | None = None
+        self, tournament_id: int, match_date: str, age_group_id: int | None = None, stage: str | None = None
     ) -> dict[str, Any]:
-        """Unpick a tournament day, or one age group's pick for it (admin). Idempotent."""
-        params = {"age_group_id": age_group_id} if age_group_id is not None else None
+        """Unpick a tournament day, or the slots the age group and stage name (admin). Idempotent."""
+        params: dict[str, Any] = {}
+        if age_group_id is not None:
+            params["age_group_id"] = age_group_id
+        if stage is not None:
+            params["stage"] = stage
         return self._request(
-            "DELETE", f"/api/admin/tournaments/{tournament_id}/motd/{match_date}", params=params
+            "DELETE", f"/api/admin/tournaments/{tournament_id}/motd/{match_date}", params=params or None
         ).json()
 
     # Ingest failures

@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from dao.motd_dao import MotdDAO, MotdPickError, MotdWriteError, check_pick
+from dao.motd_dao import MotdDAO, MotdPickError, MotdWriteError, check_pick, in_slot, stage_of
 
 FEST = 12
 U15 = 3
@@ -220,7 +220,9 @@ class TestSetForMatch:
         assert payload["tournament_id"] == FEST
         assert payload["reasons"] == [{"text": "y", "kind": None}]
         assert payload["age_group_id"] == U15
-        assert dao._table.upsert.call_args.kwargs["on_conflict"] == "tournament_id,match_date,age_group_id"
+        assert dao._table.upsert.call_args.kwargs["on_conflict"] == "tournament_id,match_date,age_group_id,stage"
+        # MATCH has no round: a tournament without stages keeps one slot (SB-1927).
+        assert payload["stage"] == ""
         assert result["match"]["id"] == 501
 
     def test_the_age_group_comes_from_the_match_when_none_is_passed(self):
@@ -294,3 +296,92 @@ class TestClearDay:
         with pytest.raises(MotdWriteError) as raised:
             dao.clear_day(FEST, "2026-12-04", age_group_id=U16)
         assert "age_group_id" not in str(raised.value)
+
+
+# SB-1927: Fest rows as stored in production (tournament 9, 2026-12-08, U16).
+U16_SHOWCASE_MATCH = {
+    **U16_MATCH,
+    "id": 601,
+    "tournament_round": "group_stage",
+    "tournament_group": "Fest - Showcase · Group 3",
+}
+U16_AD_CUP_MATCH = {**U16_MATCH, "id": 602, "tournament_round": "round_of_16", "tournament_group": "AD · Cup Bracket A"}
+U16_GA_CUP_MATCH = {
+    **U16_MATCH,
+    "id": 603,
+    "tournament_round": "round_of_16",
+    "tournament_group": "GA Cup Qualifier Bracket B",
+}
+U16_GA_GROUP_MATCH = {
+    **U16_MATCH,
+    "id": 604,
+    "tournament_round": "group_stage",
+    "tournament_group": "GA Cup Qualifier · Group A",
+}
+
+
+@pytest.mark.unit
+class TestStage:
+    """The slot's stage is the match's stage key, the one the Stage chips use (SB-1927)."""
+
+    def test_each_fest_competition_is_its_own_stage(self):
+        assert stage_of(U16_SHOWCASE_MATCH)[0] == "fest_showcase"
+        assert stage_of(U16_AD_CUP_MATCH) == ("ad_cup", "AD Cup")
+        assert stage_of(U16_GA_CUP_MATCH)[0] == "ga_cup_qualifier"
+
+    def test_a_competitions_group_play_and_knockout_share_one_stage(self):
+        assert stage_of(U16_GA_GROUP_MATCH)[0] == stage_of(U16_GA_CUP_MATCH)[0]
+
+    def test_a_match_with_no_round_has_no_stage(self):
+        assert stage_of(MATCH) == ("", None)
+
+    def test_a_mismatched_stage_guard_is_rejected(self):
+        with pytest.raises(MotdPickError, match="stage ad_cup, not showcase"):
+            check_pick(U16_AD_CUP_MATCH, FEST, stage="showcase")
+
+    def test_a_matching_stage_guard_passes(self):
+        assert check_pick(U16_AD_CUP_MATCH, FEST, stage="ad_cup") == "2026-12-04"
+
+    def test_in_slot_names_age_group_and_stage_independently(self):
+        pick = {"age_group_id": U16, "stage": "ad_cup"}
+        assert in_slot(pick, None, None)
+        assert in_slot(pick, U16, "ad_cup")
+        assert not in_slot(pick, U16, "fest_showcase")
+        assert not in_slot(pick, U15, "ad_cup")
+
+    def test_the_pick_is_written_to_its_matchs_stage(self):
+        row = {**U16_ROW, "match_id": 602, "stage": "ad_cup"}
+        dao = _dao(table_data=[row], match=U16_AD_CUP_MATCH)
+        result = dao.set_for_match(FEST, 602)
+        assert dao._table.upsert.call_args.args[0]["stage"] == "ad_cup"
+        assert result["stage"] == "ad_cup"
+        assert result["stage_label"] == "AD Cup"
+
+    def test_two_stages_in_one_age_group_are_both_listed(self):
+        matches = {601: U16_SHOWCASE_MATCH, 602: U16_AD_CUP_MATCH}
+        rows = [
+            {**U16_ROW, "id": 7, "match_id": 602, "stage": "ad_cup"},
+            {**U16_ROW, "id": 8, "match_id": 601, "stage": "fest_showcase"},
+        ]
+        dao = _dao(table_data=rows)
+        dao._match_dao.get_match_by_id.side_effect = lambda match_id, include_test=False: matches[match_id]
+        picks = dao.list_for_day(FEST, "2026-12-04")
+        assert [p["stage"] for p in picks] == ["ad_cup", "fest_showcase"]
+        assert dao.get_for_day(FEST, "2026-12-04", age_group_id=U16, stage="fest_showcase")["match"]["id"] == 601
+        assert dao.get_for_day(FEST, "2026-12-04", age_group_id=U16, stage="ga_cup_qualifier") is None
+
+    def test_a_row_from_before_the_migration_reports_its_matchs_stage(self):
+        dao = _dao(table_data=[{**U16_ROW, "match_id": 602}], match=U16_AD_CUP_MATCH)
+        assert dao.list_for_day(FEST, "2026-12-04")[0]["stage"] == "ad_cup"
+
+    def test_a_service_pick_records_the_service(self):
+        dao = _dao(table_data=[ROW])
+        dao.set_for_match(FEST, 501, selected_by_service="motd-agent")
+        payload = dao._table.upsert.call_args.args[0]
+        assert payload["selected_by_service"] == "motd-agent"
+        assert payload["selected_by"] is None
+
+    def test_clearing_a_stage_filters_on_it(self):
+        dao = _dao(table_data=[{"id": 7}])
+        assert dao.clear_day(FEST, "2026-12-04", age_group_id=U16, stage="ad_cup") == 1
+        dao._table.eq.assert_any_call("stage", "ad_cup")

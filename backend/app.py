@@ -37,6 +37,7 @@ from auth import (
     require_admin,
     require_admin_or_service_account,
     require_match_management_permission,
+    require_motd_editor,
     require_motw_editor,
     require_team_manager_or_admin,
     role_for_invite_type,
@@ -126,6 +127,7 @@ from dao.match_event_dao import MatchEventDAO
 from dao.match_type_dao import MatchTypeDAO
 from dao.moderation_dao import ModerationDAO
 from dao.motd_dao import MotdDAO, MotdPickError
+from dao.motd_dao import in_slot as motd_in_slot
 from dao.motw_dao import KEEP as MOTW_KEEP_REASONS
 from dao.motw_dao import POOLS as MOTW_POOLS
 from dao.motw_dao import MotwDAO, week_start_for
@@ -10158,7 +10160,7 @@ MotdReason = FeaturedReason
 
 
 class MotdPick(BaseModel):
-    """An admin's pick for one tournament day and age group."""
+    """A pick for one tournament day, age group and stage (SB-1927)."""
 
     match_id: int = Field(..., description="The match being featured; must belong to the tournament.")
     match_date: str | None = Field(
@@ -10167,6 +10169,11 @@ class MotdPick(BaseModel):
     age_group_id: int | None = Field(
         None,
         description="Optional guard: the age group being picked. Rejected if the match is in a different one.",
+    )
+    stage: str | None = Field(
+        None,
+        max_length=64,
+        description="Optional guard: the stage key being picked (e.g. ad_cup). Rejected if the match is in another.",
     )
     blurb: str | None = Field(None, max_length=280, description="Optional one-line headline.")
     reasons: list[MotdReason] | None = Field(
@@ -10188,9 +10195,10 @@ async def get_tournament_match_of_the_day(
     tournament_id: int,
     date: str | None = None,
     age_group_id: int | None = None,
+    stage: str | None = None,
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
-    """Match of the Day for a tournament (SB-1559), one per age group (SB-1750).
+    """Match of the Day for a tournament (SB-1559), one per age group (SB-1750) and stage (SB-1927).
 
     With `date`: `picks` is every age group's pick that day and `motd` is the
     one for `age_group_id` — or, with no age group, the day's first, which is
@@ -10201,6 +10209,9 @@ async def get_tournament_match_of_the_day(
     Without `date`: every pick in the tournament as `picks` (narrowed to
     `age_group_id` when given), so the page can choose "today" in the viewer's
     timezone rather than the server guessing which day it is at the venue.
+
+    `stage` narrows both the same way the age group does: `motd` is then the
+    pick for that stage, and never another stage's.
 
     An unknown tournament is 404, as is an inactive or test one for a viewer
     who cannot see it (SB-1768).
@@ -10217,18 +10228,14 @@ async def get_tournament_match_of_the_day(
         day = _iso_date(date, "date")
         try:
             picks = motd_dao.list_for_day(tournament_id, day, include_test=include_test)
-            if age_group_id is None:
-                motd = picks[0] if picks else None
-            else:
-                motd = next((p for p in picks if p.get("age_group_id") == age_group_id), None)
+            motd = next((p for p in picks if motd_in_slot(p, age_group_id, stage)), None)
             return {"tournament_id": tournament_id, "match_date": day, "motd": motd, "picks": picks}
         except Exception as e:
             logger.error(f"Error reading match of the day: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Could not read match of the day") from e
     try:
         picks = motd_dao.list_for_tournament(tournament_id, include_test=include_test)
-        if age_group_id is not None:
-            picks = [p for p in picks if p.get("age_group_id") == age_group_id]
+        picks = [p for p in picks if motd_in_slot(p, age_group_id, stage)]
         return {"tournament_id": tournament_id, "picks": picks}
     except Exception as e:
         logger.error(f"Error listing matches of the day: {e}", exc_info=True)
@@ -10239,14 +10246,17 @@ async def get_tournament_match_of_the_day(
 async def set_tournament_match_of_the_day(
     tournament_id: int,
     body: MotdPick,
-    current_user: dict[str, Any] = Depends(require_admin),
+    current_user: dict[str, Any] = Depends(require_motd_editor),
 ):
-    """Feature a match for its tournament day and age group, replacing that slot's pick (SB-1559, SB-1750).
+    """Feature a match for its tournament day, age group and stage, replacing that slot's pick.
 
-    The day and the age group come from the match itself, so another age
-    group's pick for the day is untouched. A match from another tournament, on
-    a different day than `match_date`, or in a different age group than
-    `age_group_id`, is a 400; an unknown match is a 404.
+    SB-1559, SB-1750, SB-1927. Admins, and the motd-agent's service account
+    (`manage_motd`, SB-1925).
+
+    The day, the age group and the stage come from the match itself, so
+    another slot's pick for the day is untouched. A match from another
+    tournament, or on a different day, age group or stage than the guards
+    name, is a 400; an unknown match is a 404.
     """
     try:
         result = motd_dao.set_for_match(
@@ -10254,9 +10264,12 @@ async def set_tournament_match_of_the_day(
             body.match_id,
             match_date=_iso_date(body.match_date, "match_date") if body.match_date else None,
             age_group_id=body.age_group_id,
+            stage=body.stage,
             blurb=body.blurb,
             reasons=[r.model_dump() for r in body.reasons] if body.reasons is not None else None,
             selected_by=current_user.get("user_id"),
+            # A service account has no user row: record which one picked (SB-1925).
+            selected_by_service=current_user.get("service_name"),
         )
         if result is None:
             raise HTTPException(status_code=404, detail=f"No match with id {body.match_id}")
@@ -10275,18 +10288,26 @@ async def clear_tournament_match_of_the_day(
     tournament_id: int,
     match_date: str,
     age_group_id: int | None = None,
+    stage: str | None = None,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
     """Unpick a tournament day (SB-1559). Idempotent, like the MOTW clear.
 
-    With `age_group_id`, only that age group's pick; without, every pick that
-    day (SB-1750). `cleared` is how many went away; a delete that failed is a
-    500, never `cleared: 0`.
+    `age_group_id` and `stage` each narrow what is cleared (SB-1750,
+    SB-1927); neither clears every pick that day. Admin only — the agent's
+    account picks but never clears. `cleared` is how many went away; a
+    delete that failed is a 500, never `cleared: 0`.
     """
     day = _iso_date(match_date, "match_date")
     try:
-        cleared = motd_dao.clear_day(tournament_id, day, age_group_id=age_group_id)
-        return {"tournament_id": tournament_id, "match_date": day, "age_group_id": age_group_id, "cleared": cleared}
+        cleared = motd_dao.clear_day(tournament_id, day, age_group_id=age_group_id, stage=stage)
+        return {
+            "tournament_id": tournament_id,
+            "match_date": day,
+            "age_group_id": age_group_id,
+            "stage": stage,
+            "cleared": cleared,
+        }
     except Exception as e:
         logger.error(f"Error clearing match of the day: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Could not clear match of the day") from e

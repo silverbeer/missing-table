@@ -342,4 +342,39 @@ describe('Match of the Day — a paged tournament (SB-1750)', () => {
 
     expect(motdRequests()).toHaveLength(before);
   });
+
+  // SB-1927: one age group, two competitions picked on the same day.
+  it('shows one banner per stage, and only the Stage chip one when a chip is selected', async () => {
+    const showcase = pickFor(U15_PICKED, 'Showcase pick', {
+      stage: 'fest_showcase',
+      stage_label: 'Fest - Showcase',
+    });
+    const adCup = pickFor(mkMatch(503, 'Bolts', 'Rush', U15), 'AD Cup pick', {
+      stage: 'ad_cup',
+      stage_label: 'AD Cup',
+    });
+    PICKS.splice(0, PICKS.length, showcase, adCup);
+    try {
+      const w = await mountFest();
+      const stages = () =>
+        banners(w).map(b => b.find('[data-testid="motd-stage"]').text());
+      expect(stages()).toEqual(['Fest - Showcase', 'AD Cup']);
+
+      w.vm.selectedStage = 'ad_cup';
+      await flushPromises();
+      expect(stages()).toEqual(['AD Cup']);
+      expect(banners(w)[0].text()).toContain('AD Cup pick');
+
+      w.vm.selectedStage = 'ga_cup_qualifier';
+      await flushPromises();
+      expect(banners(w)).toHaveLength(0);
+    } finally {
+      PICKS.splice(
+        0,
+        PICKS.length,
+        pickFor(U15_PICKED, 'U15 decider'),
+        pickFor(U16_PICKED, 'U16 decider')
+      );
+    }
+  });
 });

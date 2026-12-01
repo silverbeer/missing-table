@@ -282,7 +282,8 @@ mt ingest plan --teams fest.json -o plan.json  # read-only: which tournament nam
 mt ingest apply plan.json --dry-run    # applies only actions a reviewer marked "approved"; idempotent, admin
 mt ai gaps --days 30                   # what MT AI could not answer (not_found/ambiguous), admin
 mt mcp headers                         # auth headers for Claude Code's mt-mcp connection (never run visibly)
-mt tournament motd set -T 12 -m 501 -r "why"  # tournament Match of the Day (SB-1559), admin
+mt tournament motd candidates -T 9 -d 2026-12-02  # a day's matches by MOTD slot: age group + stage (SB-1927)
+mt tournament motd set -T 12 -m 501 -r "why"  # tournament Match of the Day (SB-1559), one per age group + stage, admin
 mt motw suggest --week 2026-11-14 --facts      # ranked Match of the Week candidates (SB-1551), admin
 ```
 

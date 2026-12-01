@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { pickAgeGroupId, picksForView } from '@/utils/tournamentMotd';
+import {
+  pickAgeGroupId,
+  picksForView,
+  pickStage,
+} from '@/utils/tournamentMotd';
 
 const TODAY = '2026-12-04';
 const TOMORROW = '2026-12-05';
@@ -109,5 +113,53 @@ describe('picksForView', () => {
     expect(picksForView(null, { today: TODAY })).toEqual([]);
     expect(picksForView(BOTH, {})).toEqual([]);
     expect(picksForView(BOTH)).toEqual([]);
+  });
+});
+
+// SB-1927: a Fest day plays several competitions inside one age group.
+describe('picksForView by stage', () => {
+  const SHOWCASE = pick(701, U16, TODAY, { stage: 'fest_showcase' });
+  const AD_CUP = pick(702, U16, TODAY, { stage: 'ad_cup' });
+  const U15_AD_CUP = pick(703, U15, TODAY, { stage: 'ad_cup' });
+  const DAY = [U15_AD_CUP, SHOWCASE, AD_CUP];
+
+  it('shows every stage picked for the age group when no Stage chip is selected', () => {
+    expect(ids(picksForView(DAY, { today: TODAY, ageGroupId: U16 }))).toEqual([
+      701, 702,
+    ]);
+  });
+
+  it("shows only the selected stage's pick, never another stage's", () => {
+    expect(
+      ids(picksForView(DAY, { today: TODAY, ageGroupId: U16, stage: 'ad_cup' }))
+    ).toEqual([702]);
+    expect(
+      picksForView(DAY, {
+        today: TODAY,
+        ageGroupId: U16,
+        stage: 'ga_cup_qualifier',
+      })
+    ).toEqual([]);
+  });
+
+  it('a stage under All Ages shows that stage in every age group', () => {
+    expect(ids(picksForView(DAY, { today: TODAY, stage: 'ad_cup' }))).toEqual([
+      703, 702,
+    ]);
+  });
+
+  it("a pick with no stage matches the 'no round' selection ('')", () => {
+    const plain = pick(501, U15);
+    expect(ids(picksForView([plain], { today: TODAY, stage: '' }))).toEqual([
+      501,
+    ]);
+  });
+});
+
+describe('pickStage', () => {
+  it("reads the pick's own stage, then its match's, else ''", () => {
+    expect(pickStage({ stage: 'ad_cup' })).toBe('ad_cup');
+    expect(pickStage({ match: { stage_key: 'showcase' } })).toBe('showcase');
+    expect(pickStage({ match: {} })).toBe('');
   });
 });

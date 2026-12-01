@@ -1258,7 +1258,10 @@ def tournament_remove_match(
     console.print(f"[green]Removed match #{match} from tournament #{tournament}[/green]")
 
 
-motd_app = typer.Typer(help="Tournament Match of the Day: one featured match per tournament, day and age group (admin)")
+motd_app = typer.Typer(
+    help="Tournament Match of the Day: one featured match per tournament, day, age group and stage (admin)"
+)
+_STAGE_HELP = "Stage key, as the Stage chips name it (e.g. showcase, ad_cup, ga_cup_qualifier)"
 tournament_app.add_typer(motd_app, name="motd")
 
 
@@ -1272,7 +1275,13 @@ def _print_motd(pick: dict[str, Any]) -> None:
     match = pick.get("match") or {}
     age = pick.get("age_group") or match.get("age_group_name")
     age_label = f"{age}  " if age else ""
-    console.print(f"[bold]{pick.get('match_date')}[/bold]  {age_label}#{match.get('id', '?')}  {_motd_teams(match)}")
+    stage = pick.get("stage_label") or pick.get("stage")
+    stage_label = f"[cyan]{stage}[/cyan] ({pick.get('stage')})  " if stage else ""
+    console.print(
+        f"[bold]{pick.get('match_date')}[/bold]  {age_label}{stage_label}#{match.get('id', '?')}  {_motd_teams(match)}"
+    )
+    if pick.get("selected_by_service"):
+        console.print(f"  [dim]picked by {pick['selected_by_service']}[/dim]")
     if pick.get("blurb"):
         console.print(f"  {pick['blurb']}")
     reasons = pick.get("reasons")
@@ -1288,20 +1297,25 @@ def tournament_motd_show(
     tournament: int = typer.Option(..., "--tournament", "-T", help="Tournament ID"),
     date: str = typer.Option(None, "--date", "-d", help="Day (YYYY-MM-DD); omit to list every pick"),
     age: str = typer.Option(None, "--age", "-a", help="Age group (e.g. U15); omit for every age group"),
+    stage: str = typer.Option(None, "--stage", "-s", help=_STAGE_HELP + "; omit for every stage"),
 ):
     """Show a day's Match of the Day picks, or every pick in the tournament."""
     client, _ = get_client()
     try:
         age_group_id = _resolve_age_group_id(client, age) if age else None
-        result = client.get_tournament_motd(tournament, date, age_group_id)
+        result = client.get_tournament_motd(tournament, date, age_group_id, stage)
     except APIError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1) from None
-    slot = f" ({age})" if age else ""
+    slot = f" ({' '.join(x for x in (age, stage) if x)})" if age or stage else ""
     if date:
-        # With an age group the answer is that slot's pick; without, every age group's.
-        one = [result["motd"]] if result.get("motd") else []
-        picks = one if age else result.get("picks") or one
+        # The day's picks narrowed to the age group and stage named, if any.
+        picks = [
+            p
+            for p in result.get("picks") or []
+            if (age_group_id is None or p.get("age_group_id") == age_group_id)
+            and (stage is None or p.get("stage") == stage)
+        ]
         if not picks:
             console.print(f"[yellow]No Match of the Day picked for {result.get('match_date')}{slot}.[/yellow]")
         for pick in picks:
@@ -1314,22 +1328,97 @@ def tournament_motd_show(
         _print_motd(pick)
 
 
+@motd_app.command("candidates")
+def tournament_motd_candidates(
+    tournament: int = typer.Option(..., "--tournament", "-T", help="Tournament ID"),
+    date: str = typer.Option(..., "--date", "-d", help="Day (YYYY-MM-DD)"),
+    age: str = typer.Option(None, "--age", "-a", help="Age group (e.g. U17); omit for every age group"),
+    stage: str = typer.Option(None, "--stage", "-s", help=_STAGE_HELP + "; omit for every stage"),
+    league: str = typer.Option(None, "--league", "-l", help="Only matches with a team in Homegrown or Academy"),
+    show: int = typer.Option(25, "--show", "-n", help="Matches listed per slot (counts are always complete)"),
+):
+    """A day's matches grouped by Match of the Day slot (age group + stage), with what is already picked.
+
+    Read-only. Pick one with `mt tournament motd set -T <id> -m <match id>`.
+    """
+    client, _ = get_client()
+    try:
+        age_group_id = _resolve_age_group_id(client, age) if age else None
+        matches: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            page = client.get_tournament_matches(
+                tournament,
+                age_group_id=age_group_id,
+                on_date=date,
+                stage=stage,
+                league=league,
+                limit=500,
+                offset=offset,
+            )
+            batch = page.get("matches") or []
+            matches.extend(batch)
+            offset += len(batch)
+            if not batch or offset >= int(page.get("total") or 0):
+                break
+        picked = client.get_tournament_motd(tournament, date).get("picks") or []
+    except APIError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1) from None
+
+    def age_of(m: dict[str, Any]) -> str:
+        return m.get("age_group_name") or (m.get("age_group") or {}).get("name") or "?"
+
+    slots: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    labels: dict[tuple[str, str], str] = {}
+    for m in matches:
+        key = (age_of(m), m.get("stage_key") or "")
+        slots.setdefault(key, []).append(m)
+        labels[key] = m.get("stage_label") or "(no stage)"
+    picks_by_slot = {(p.get("age_group") or "?", p.get("stage") or ""): p for p in picked}
+    if not slots:
+        console.print(f"[yellow]No matches in tournament #{tournament} on {date} for those filters.[/yellow]")
+        return
+    for key in sorted(slots):
+        rows = slots[key]
+        stage_key = key[1] or "(none)"
+        console.print(f"\n[bold]{key[0]} · {labels[key]}[/bold]  [dim]stage={stage_key}  {len(rows)} matches[/dim]")
+        pick = picks_by_slot.get(key)
+        if pick:
+            console.print(f"  [green]◆ picked #{(pick.get('match') or {}).get('id')}[/green]")
+        for m in rows[:show]:
+            group = m.get("stage_group") or m.get("tournament_group") or ""
+            console.print(f"  #{m.get('id')}  {_motd_teams(m)}  [dim]{group}[/dim]")
+        if len(rows) > show:
+            console.print(f"  [dim]… {len(rows) - show} more (narrow with -l/-s or raise -n)[/dim]")
+
+
 @motd_app.command("set")
 def tournament_motd_set(
     tournament: int = typer.Option(..., "--tournament", "-T", help="Tournament ID"),
     match: int = typer.Option(..., "--match", "-m", help="Match ID to feature (must be in the tournament)"),
     date: str = typer.Option(None, "--date", "-d", help="Guard: refuse unless the match is on this day"),
     age: str = typer.Option(None, "--age", "-a", help="Guard: refuse unless the match is in this age group"),
+    stage: str = typer.Option(None, "--stage", "-s", help="Guard: refuse unless the match is in this stage"),
     blurb: str = typer.Option(None, "--blurb", "-b", help="One-line headline"),
     reason: list[str] = typer.Option(None, "--reason", "-r", help="'Why this match' line; repeat for more (max 6)"),
 ):
-    """Feature a match as its day's Match of the Day for its age group, replacing that slot's pick."""
+    """Feature a match as its day's Match of the Day for its age group and stage, replacing that slot's pick.
+
+    The slot comes from the match: a U16 AD Cup pick never replaces the U16 Showcase pick.
+    """
     client, _ = get_client()
     reasons = [{"text": r} for r in reason] if reason else None
     try:
         age_group_id = _resolve_age_group_id(client, age) if age else None
         pick = client.set_tournament_motd(
-            tournament, match, match_date=date, age_group_id=age_group_id, blurb=blurb, reasons=reasons
+            tournament,
+            match,
+            match_date=date,
+            age_group_id=age_group_id,
+            stage=stage,
+            blurb=blurb,
+            reasons=reasons,
         )
     except APIError as e:
         console.print(f"[red]{e}[/red]")
@@ -1343,16 +1432,17 @@ def tournament_motd_clear(
     tournament: int = typer.Option(..., "--tournament", "-T", help="Tournament ID"),
     date: str = typer.Option(..., "--date", "-d", help="Day to unpick (YYYY-MM-DD)"),
     age: str = typer.Option(None, "--age", "-a", help="Age group to unpick (e.g. U15); omit to unpick every one"),
+    stage: str = typer.Option(None, "--stage", "-s", help=_STAGE_HELP + "; omit to unpick every stage"),
 ):
-    """Unpick a tournament day: one age group's pick, or every pick that day."""
+    """Unpick a tournament day: the picks the age group and stage name, or every pick that day."""
     client, _ = get_client()
     try:
         age_group_id = _resolve_age_group_id(client, age) if age else None
-        result = client.clear_tournament_motd(tournament, date, age_group_id)
+        result = client.clear_tournament_motd(tournament, date, age_group_id, stage)
     except APIError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1) from None
-    slot = f" ({age})" if age else ""
+    slot = f" ({' '.join(x for x in (age, stage) if x)})" if age or stage else ""
     cleared = int(result.get("cleared") or 0)
     if cleared:
         noun = "pick" if cleared == 1 else "picks"

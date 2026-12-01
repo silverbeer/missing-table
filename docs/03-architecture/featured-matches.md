@@ -7,13 +7,13 @@ call the same admin endpoints.
 | | Match of the Week (SB-1010) | Tournament Match of the Day (SB-1559) |
 |---|---|---|
 | Table | `match_of_the_week` | `tournament_match_of_the_day` |
-| One pick per | calendar week (Monday start), pool and age group (SB-1638) | tournament, day **and** age group (SB-1750) |
-| Uniqueness | `UNIQUE(week_start, pool, age_group_id)` | `UNIQUE(tournament_id, match_date, age_group_id)` |
-| Key derived from | the match's date → its Monday; its age group; its division → pool | the match's own date and age group |
+| One pick per | calendar week (Monday start), pool and age group (SB-1638) | tournament, day, age group **and** stage (SB-1750, SB-1927) |
+| Uniqueness | `UNIQUE(week_start, pool, age_group_id)` | `UNIQUE(tournament_id, match_date, age_group_id, stage)` |
+| Key derived from | the match's date → its Monday; its age group; its division → pool | the match's own date, age group and stage |
 | Extra fields | `blurb`, `reasons` (SB-1552) | `blurb`, `reasons` |
-| Read | `GET /api/motw?week_start=&age_group_id=&pool=` | `GET /api/tournaments/{id}/motd?date=&age_group_id=` |
+| Read | `GET /api/motw?week_start=&age_group_id=&pool=` | `GET /api/tournaments/{id}/motd?date=&age_group_id=&stage=` |
 | Write | `POST /api/admin/motw` | `POST /api/admin/tournaments/{id}/motd` |
-| Clear | `DELETE /api/admin/motw/{week_start}?age_group_id=&pool=` | `DELETE /api/admin/tournaments/{id}/motd/{date}?age_group_id=` |
+| Clear | `DELETE /api/admin/motw/{week_start}?age_group_id=&pool=` | `DELETE /api/admin/tournaments/{id}/motd/{date}?age_group_id=&stage=` |
 
 They are separate tables on purpose: MOTW's slot uniqueness and its pick ordinal
 ("Week 6") would both have to loosen to admit tournament rows.
@@ -96,6 +96,25 @@ over the MT AI `ToolDeps` protocols and public data only.
 
 ## Match of the Day specifics
 
+- **One pick per stage within an age group (SB-1927).** A Fest day plays several
+  competitions inside one age group — on 2026-12-08 U16 has the Showcase, the AD Cup
+  round of 16 and the GA Cup Qualifier — and each gets its own pick. The slot is
+  (tournament, day, age group, stage).
+- **The stage is the match's stage key**, from `match_stage_of` in
+  `dao/tournament_filters.py`: the competition its `tournament_group` names, else its
+  round. It is the same key the Stage chips filter on (`stage=`), so a pick and its
+  chip always agree. Fest 2026 keys: `showcase` (U17/U19 Showcase), `fest_showcase`
+  (U13–U16), `pro_player_pathway`, `ad_cup`, `ga_cup_qualifier` (group play, crossover
+  and brackets alike). A match with no round has stage `''`: a tournament without
+  stages keeps one pick per age group a day.
+- The stage always comes from the match, never the caller. Optional `stage` in the
+  POST body is a guard like `age_group_id`: a match in another stage is a **400**.
+- Every pick carries `stage` and `stage_label` ("AD Cup"). `GET ?stage=` narrows `picks`
+  and `motd` the way `age_group_id` does; a stage with no pick is `motd: null`, never
+  another stage's. `DELETE ?stage=` clears only that stage.
+- `mt tournament motd candidates -T <id> -d <day> [-a U16] [-s ad_cup] [-l Homegrown]`
+  lists a day's matches grouped by slot, with what is already picked. It is read-only.
+
 - **One pick per slot (SB-1750).** A slot is (tournament, day, age group). MLS NEXT Fest
   plays six age groups at once, so a Fest day holds up to six picks. SB-1559 started
   with one pick per tournament per day; a single-age tournament still has exactly that,
@@ -130,8 +149,11 @@ over the MT AI `ToolDeps` protocols and public data only.
 tournament, and again on each refresh. Picks are decoration: a failed fetch is
 logged and the page renders as if there were none.
 
-The banner follows the age group being viewed (SB-1750). Changing the age group only
-changes which of the loaded picks is shown; it does not fetch them again.
+The banner follows the age group being viewed (SB-1750) and the Stage chip (SB-1927).
+Changing either only changes which of the loaded picks is shown; it does not fetch them
+again. With no Stage chip selected, an age group shows one banner per stage that has a
+pick, each labelled with its stage ("U16 · AD Cup"). A chip shows only that stage's
+pick, or no banner.
 
 - **Banner** (`TournamentMotdBanner.vue`): today's pick only, where "today" is the
   viewer's local date (`localDateKey`), shown above every view (list, bracket,
@@ -157,17 +179,20 @@ changes which of the loaded picks is shown; it does not fetch them again.
 ## Picking by hand
 
 ```bash
+mt tournament motd candidates -T 12 -d 2026-12-04 -a U16   # the day's matches, by slot
 mt tournament motd show  -T 12                 # every pick in tournament 12
 mt tournament motd show  -T 12 -d 2026-12-04   # one day, every age group
 mt tournament motd show  -T 12 -d 2026-12-04 -a U16   # one slot
 mt tournament motd set   -T 12 -m 501 -b "Northeast leaders meet in the desert" \
                          -r "Both unbeaten in league play" -r "First ever meeting"
-mt tournament motd clear -T 12 -d 2026-12-04 -a U16   # one age group's pick
+mt tournament motd clear -T 12 -d 2026-12-04 -a U16 -s ad_cup   # one slot
+mt tournament motd clear -T 12 -d 2026-12-04 -a U16   # every stage of one age group
 mt tournament motd clear -T 12 -d 2026-12-04          # every pick that day
 ```
 
-`set` takes the age group from the match, so it needs no `-a`. `--date` and `--age` are
-guards: it refuses if the match is on a different day or in a different age group.
+`set` takes the age group and stage from the match, so it needs neither `-a` nor `-s`.
+`--date`, `--age` and `--stage` are guards: it refuses if the match is on a different
+day, in a different age group or in a different stage.
 `clear` says how many picks it removed.
 
 ### Deploying SB-1750
@@ -184,6 +209,26 @@ which is now NOT NULL. `scripts/restore_database.py` fills each one from the bac
 own `matches` rows (`fill_age_group_from_matches`), as the migration did. A pick whose
 match is not in the backup, or whose match has no age group, is not restored; the
 restore prints how many and counts them among the skipped records.
+
+### Deploying SB-1927
+
+`20261201120000_motd_per_stage.sql` adds `stage` (`NOT NULL DEFAULT ''`) and
+`selected_by_service`, and moves the unique key to the quadruple. As with SB-1750, run
+`./scripts/db_tools.sh migrate prod` **immediately before merging**: the old backend
+upserts on the triple, which no longer has a constraint. Production held no picks when
+it was written. A row with `stage = ''` whose match does have a stage reads back as its
+match's stage; the next pick for that slot writes the real key. A backup taken before
+the migration restores with the column default.
+
+## The motd-agent's account (SB-1925)
+
+Same shape as MOTW's below, with its own permission, `manage_motd`:
+`POST /api/admin/tournaments/{id}/motd` accepts admins and service accounts holding it
+(`auth.require_motd_editor`). `manage_motw` does not grant it. `DELETE` stays
+admin-only. A service pick records `selected_by_service` (e.g. `motd-agent`) with
+`selected_by` null. Mint the token as below with `--service-name motd-agent
+--permissions manage_motd`, and save it to 1Password `agents` as item `mt-motd-agent`
+(field `token`).
 
 ## The MOTW agent's account (SB-1553)
 
