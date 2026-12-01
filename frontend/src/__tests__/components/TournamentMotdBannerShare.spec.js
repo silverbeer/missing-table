@@ -23,26 +23,31 @@ const pick = (tournamentName = '2026 MLS NEXT Fest') => ({
 });
 
 const share = w => w.find('[data-testid="motd-share"]');
+// Closed by default (SB-1935): the share lives in the opened banner.
+const mountOpen = async props => {
+  const w = mount(TournamentMotdBanner, { props });
+  await w.find('[data-testid="motd-disclosure"]').trigger('click');
+  return w;
+};
 
 describe('TournamentMotdBanner share', () => {
   it('offers the share to a signed-in viewer of a Fest pick', async () => {
-    const w = mount(TournamentMotdBanner, {
-      props: { pick: pick(), canShare: true },
-    });
+    const w = await mountOpen({ pick: pick(), canShare: true });
     expect(share(w).exists()).toBe(true);
     await share(w).trigger('click');
     expect(w.emitted('share')[0][0].id).toBe(501);
     expect(w.emitted('select-match')).toBeUndefined();
   });
 
-  it('hides it from a visitor who is not signed in', () => {
-    const w = mount(TournamentMotdBanner, { props: { pick: pick() } });
+  it('hides it from a visitor who is not signed in', async () => {
+    const w = await mountOpen({ pick: pick() });
     expect(share(w).exists()).toBe(false);
   });
 
-  it('hides it outside the Fest, which has no Match of the Day card', () => {
-    const w = mount(TournamentMotdBanner, {
-      props: { pick: pick('2026 Generation adidas Cup'), canShare: true },
+  it('hides it outside the Fest, which has no Match of the Day card', async () => {
+    const w = await mountOpen({
+      pick: pick('2026 Generation adidas Cup'),
+      canShare: true,
     });
     expect(share(w).exists()).toBe(false);
   });

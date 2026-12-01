@@ -24,22 +24,27 @@ const pick = (matchOver = {}) => ({
   },
 });
 
-const link = props =>
-  mount(TournamentMotdBanner, { props }).find(
-    '[data-testid="motd-ranking-link"]'
-  );
+// Closed by default (SB-1935): the link lives in the opened banner.
+const mountOpen = async props => {
+  const w = mount(TournamentMotdBanner, { props });
+  await w.find('[data-testid="motd-disclosure"]').trigger('click');
+  return w;
+};
+
+const link = async props =>
+  (await mountOpen(props)).find('[data-testid="motd-ranking-link"]');
 
 describe('TournamentMotdBanner ranking link', () => {
-  it('links to the age group on the Ranking tab, Homegrown by default', () => {
-    const a = link({ pick: pick() });
+  it('links to the age group on the Ranking tab, Homegrown by default', async () => {
+    const a = await link({ pick: pick() });
     expect(a.exists()).toBe(true);
     expect(a.element.tagName).toBe('A');
     expect(a.text()).toBe('See the cross-conference leaders →');
     expect(a.attributes('href')).toBe('/ranking?age=U17&league=Homegrown');
   });
 
-  it("uses the teams' league when the match carries one", () => {
-    const a = link({
+  it("uses the teams' league when the match carries one", async () => {
+    const a = await link({
       pick: pick({
         home_team_league_name: 'Academy',
         away_team_league_name: 'Academy',
@@ -48,8 +53,8 @@ describe('TournamentMotdBanner ranking link', () => {
     expect(a.attributes('href')).toBe('/ranking?age=U17&league=Academy');
   });
 
-  it('falls back to Homegrown when the two teams are in different leagues', () => {
-    const a = link({
+  it('falls back to Homegrown when the two teams are in different leagues', async () => {
+    const a = await link({
       pick: pick({
         home_team_league_name: 'Academy',
         away_team_league_name: 'Homegrown',
@@ -58,24 +63,22 @@ describe('TournamentMotdBanner ranking link', () => {
     expect(a.attributes('href')).toBe('/ranking?age=U17&league=Homegrown');
   });
 
-  it('reads the age group name off a flat match too', () => {
-    const a = link({
+  it('reads the age group name off a flat match too', async () => {
+    const a = await link({
       pick: pick({ age_group: undefined, age_group_name: 'U15' }),
     });
     expect(a.attributes('href')).toBe('/ranking?age=U15&league=Homegrown');
   });
 
-  it('is shown to signed-out visitors as well, beside the share when signed in', () => {
-    expect(link({ pick: pick() }).exists()).toBe(true);
-    const w = mount(TournamentMotdBanner, {
-      props: { pick: pick(), canShare: true },
-    });
+  it('is shown to signed-out visitors as well, beside the share when signed in', async () => {
+    expect((await link({ pick: pick() })).exists()).toBe(true);
+    const w = await mountOpen({ pick: pick(), canShare: true });
     expect(w.find('[data-testid="motd-ranking-link"]').exists()).toBe(true);
     expect(w.find('[data-testid="motd-share"]').exists()).toBe(true);
   });
 
-  it('is left out when the pick has no age group', () => {
-    const a = link({ pick: pick({ age_group: null }) });
+  it('is left out when the pick has no age group', async () => {
+    const a = await link({ pick: pick({ age_group: null }) });
     expect(a.exists()).toBe(false);
   });
 });

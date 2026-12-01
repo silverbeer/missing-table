@@ -696,6 +696,8 @@ describe('Fest scale — Match of the Day', () => {
     expect(w.vm.viewedMotds[0].liveMatch).toBe(null);
     const banner = w.find('[data-testid="motd-banner"]');
     expect(banner.exists()).toBe(true);
+    // Closed by default (SB-1935); open it to read the fixture.
+    await banner.find('[data-testid="motd-disclosure"]').trigger('click');
     expect(banner.text()).toContain('IFA');
     expect(banner.text()).toContain('Cedar Stars');
     expect(banner.text()).toContain('Showcase opener');
