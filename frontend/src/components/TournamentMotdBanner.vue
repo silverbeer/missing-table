@@ -90,11 +90,25 @@
         </li>
       </ul>
     </div>
+
+    <!-- SB-1930: the Fest Match of the Day card. Opens the match with the
+         share modal already up, as the MOTW strip's share does. -->
+    <div v-if="canShare && isFest" class="mt-2.5 flex justify-end">
+      <button
+        type="button"
+        class="text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline"
+        data-testid="motd-share"
+        @click="$emit('share', match)"
+      >
+        Share to Instagram
+      </button>
+    </div>
   </section>
 </template>
 
 <script setup>
 import { computed } from 'vue';
+import { isFestTournament } from '@/utils/festCard';
 
 const props = defineProps({
   // `{ match_date, stage, stage_label, blurb, reasons, match }` from
@@ -104,9 +118,12 @@ const props = defineProps({
   // scores than the pick's snapshot, since realtime keeps the list current.
   liveMatch: { type: Object, default: null },
   dayLabel: { type: String, default: '' },
+  // Generating a share card is open to anyone signed in (SB-659): hidden,
+  // not shown-and-failing, for a logged-out visitor.
+  canShare: { type: Boolean, default: false },
 });
 
-defineEmits(['select-match']);
+defineEmits(['select-match', 'share']);
 
 const match = computed(() => props.liveMatch || props.pick.match || {});
 
@@ -129,6 +146,12 @@ const ageGroupName = computed(
 // Absent is not zero: an unplayed match shows "vs", never 0–0.
 const hasScore = computed(
   () => match.value.home_score != null && match.value.away_score != null
+);
+
+// The card is a Fest card. The pick's own match carries the tournament
+// name; the tournament payload's copy may not.
+const isFest = computed(
+  () => isFestTournament(props.pick.match) || isFestTournament(match.value)
 );
 
 // null (never written) and [] (written, empty) both render no "Why" section;

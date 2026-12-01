@@ -1113,3 +1113,143 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
     );
   });
 });
+
+describe('IgShareModal — Fest Match of the Day (SB-1930)', () => {
+  const festMatch = (over = {}) =>
+    createMockMatch({
+      id: 501,
+      tournament_id: 9,
+      tournament_name: '2026 MLS NEXT Fest',
+      tournament_round: 'group_stage',
+      tournament_location: 'Mesa, Arizona',
+      match_date: '2026-12-02',
+      ...over,
+    });
+  const pick = matchId => ({
+    match_date: '2026-12-02',
+    age_group: 'U14',
+    stage_label: 'Showcase',
+    blurb: 'The pick.',
+    reasons: [{ text: 'A reason' }],
+    match: { id: matchId },
+  });
+  // Routes the modal's requests: matchup, and the day's MOTD picks.
+  const api = picks =>
+    vi.fn(url => {
+      if (url.includes('/motd')) return Promise.resolve({ picks });
+      return Promise.resolve(null);
+    });
+  const offered = wrapper =>
+    wrapper.find('[data-testid="ig-template-fest-motd"]').exists();
+
+  beforeEach(async () => {
+    mockAuthStore = createMockAuthStore();
+    (await import('html2canvas')).default.mockClear();
+  });
+
+  it("looks up the day's picks for the match's tournament and date", async () => {
+    mockAuthStore.apiRequest = api([]);
+    mountModal({ match: festMatch() });
+    await flushPromises();
+    const urls = mockAuthStore.apiRequest.mock.calls.map(c => c[0]);
+    expect(urls).toContain(
+      'http://localhost:8000/api/tournaments/9/motd?date=2026-12-02'
+    );
+  });
+
+  it('is offered, and opens first, when the match is the pick', async () => {
+    mockAuthStore.apiRequest = api([pick(7), pick(501)]);
+    const wrapper = mountModal({ match: festMatch() });
+    await flushPromises();
+
+    const option = wrapper.find('[data-testid="ig-template-fest-motd"]');
+    expect(option.exists()).toBe(true);
+    expect(option.attributes('aria-checked')).toBe('true');
+    const card = wrapper.findComponent({ name: 'IgFestMotd' });
+    expect(card.props('motd').match.id).toBe(501);
+    expect(wrapper.find('[data-testid="ig-hint"]').text()).toContain(
+      '1080×1920'
+    );
+  });
+
+  it('is not offered when another match is the pick', async () => {
+    mockAuthStore.apiRequest = api([pick(7)]);
+    const wrapper = mountModal({ match: festMatch() });
+    await flushPromises();
+    expect(offered(wrapper)).toBe(false);
+    expect(
+      wrapper
+        .find('[data-testid="ig-template-fest"]')
+        .attributes('aria-checked')
+    ).toBe('true');
+  });
+
+  it('is not offered when the picks cannot be read', async () => {
+    mockAuthStore.apiRequest = vi.fn(url =>
+      url.includes('/motd')
+        ? Promise.reject(new Error('500'))
+        : Promise.resolve(null)
+    );
+    const wrapper = mountModal({ match: festMatch() });
+    await flushPromises();
+    expect(offered(wrapper)).toBe(false);
+    expect(wrapper.find('[data-testid="ig-upload-error"]').exists()).toBe(
+      false
+    );
+  });
+
+  it('is never looked up outside the Fest', async () => {
+    mockAuthStore.apiRequest = api([pick(501)]);
+    const wrapper = mountModal({
+      match: festMatch({ tournament_name: '2026 Generation adidas Cup' }),
+    });
+    await flushPromises();
+    expect(offered(wrapper)).toBe(false);
+    const urls = mockAuthStore.apiRequest.mock.calls.map(c => c[0]);
+    expect(urls.some(u => u.includes('/motd'))).toBe(false);
+  });
+
+  it('does not swap the card out from under a template already chosen', async () => {
+    let answer;
+    mockAuthStore.apiRequest = vi.fn(url =>
+      url.includes('/motd')
+        ? new Promise(r => {
+            answer = r;
+          })
+        : Promise.resolve(null)
+    );
+    const wrapper = mountModal({ match: festMatch() });
+    await flushPromises();
+    await wrapper
+      .find('[data-testid="ig-template-fest-post"]')
+      .trigger('click');
+    answer({ picks: [pick(501)] });
+    await flushPromises();
+
+    expect(offered(wrapper)).toBe(true);
+    expect(
+      wrapper
+        .find('[data-testid="ig-template-fest-post"]')
+        .attributes('aria-checked')
+    ).toBe('true');
+  });
+
+  it('captures the card at 1080×1920', async () => {
+    const html2canvas = (await import('html2canvas')).default;
+    mockAuthStore.apiRequest = api([pick(501)]);
+    const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await flushPromises();
+
+    expect(html2canvas).toHaveBeenCalledTimes(1);
+    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+      width: 1080,
+      height: 1920,
+      windowWidth: 1080,
+      windowHeight: 1920,
+    });
+    expect(wrapper.find('[data-template="fest-motd"]').exists()).toBe(true);
+  });
+});
