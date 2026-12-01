@@ -311,15 +311,16 @@
               </div>
             </template>
           </div>
-          <!-- Tournament Match of the Day (SB-1560): today's pick only, in
-               every view, for the age group being viewed (SB-1750). All Ages
+          <!-- Tournament Match of the Day (SB-1560): the pick for the day
+               being viewed — the day chip, else today (SB-1929) — in every
+               view, for the age group being viewed (SB-1750). All Ages
                stacks one banner per age group. No pick renders nothing. -->
           <TournamentMotdBanner
-            v-for="entry in todayMotds"
+            v-for="entry in viewedMotds"
             :key="entry.key"
             :pick="entry.pick"
             :live-match="entry.liveMatch"
-            day-label="Today"
+            :day-label="motdDayLabel"
             @select-match="viewMatch"
           />
           <!-- Match loading: the shape of what is coming, only while it is. -->
@@ -1271,25 +1272,47 @@ export default {
     // Picks are decoration on top of the schedule: a failed fetch leaves the
     // page as it would be with no picks, never on an error path.
     const motdPicks = ref([]);
+    // The day the banner follows (SB-1929): the open day chip. No chip — a
+    // tournament without days, or one team's every day — is null, and the
+    // banner falls back to the viewer's today.
+    const motdViewedDay = computed(() =>
+      tournamentMatches.teamMode.value
+        ? null
+        : (tournamentMatches.selectedDay.value ?? null)
+    );
+    const motdDay = computed(() => motdViewedDay.value ?? localDateKey());
+    const motdDayLabel = computed(
+      () => relativeDay(motdDay.value) || formatDayBand(motdDay.value)
+    );
+    // With a day open, only that day's picks are asked for, so the row chips
+    // are that day's too. Without one, every pick, as before.
     const fetchMotd = async id => {
       if (isUnmounted) return;
+      const day = motdViewedDay.value;
+      const url = new URL(`${getApiBaseUrl()}/api/tournaments/${id}/motd`);
+      if (day) url.searchParams.set('date', day);
       try {
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/tournaments/${id}/motd`,
-          { method: 'GET' }
-        );
-        // A late answer for a tournament the visitor has already left.
-        if (isUnmounted || selectedId.value !== id) return;
+        const data = await authStore.apiRequest(url.toString(), {
+          method: 'GET',
+        });
+        // A late answer for a tournament or day the visitor has already left.
+        if (
+          isUnmounted ||
+          selectedId.value !== id ||
+          motdViewedDay.value !== day
+        ) {
+          return;
+        }
         motdPicks.value = Array.isArray(data?.picks) ? data.picks : [];
       } catch (err) {
         console.error('Error fetching match of the day:', err);
       }
     };
-    // Today's picks for the age group on screen (SB-1750) and, when a Stage
-    // chip is selected, that stage (SB-1927): never another age group's or
-    // stage's. With no chip, one banner per stage picked; All Ages shows
-    // every pick for the day. `stage=none` is the matches with no round,
-    // whose picks carry stage ''.
+    // The viewed day's picks (SB-1929) for the age group on screen (SB-1750)
+    // and, when a Stage chip is selected, that stage (SB-1927): never another
+    // age group's or stage's. With no chip, one banner per stage picked; All
+    // Ages shows every pick for the day. `stage=none` is the matches with no
+    // round, whose picks carry stage ''.
     // `liveMatch`: the tournament payload's copy is kept current by realtime;
     // the pick's embedded match is a snapshot from when it loaded, and all
     // there is when the match is not on the loaded page.
@@ -1297,9 +1320,9 @@ export default {
       const stage = tournamentMatches.selectedStage?.value ?? null;
       return stage === 'none' ? '' : stage;
     });
-    const todayMotds = computed(() =>
+    const viewedMotds = computed(() =>
       picksForView(motdPicks.value, {
-        today: localDateKey(),
+        day: motdDay.value,
         ageGroupId: viewedAgeGroupId.value,
         stage: viewedMotdStage.value,
       }).map((pick, i) => {
@@ -1317,6 +1340,10 @@ export default {
     const motdMatchIds = computed(() =>
       motdPicks.value.map(p => p.match?.id).filter(id => id != null)
     );
+    // Another day opened: ask for that day's picks.
+    watch(motdViewedDay, () => {
+      if (selectedId.value != null) fetchMotd(selectedId.value);
+    });
 
     const selectTournament = async id => {
       if (isUnmounted) return;
@@ -2332,7 +2359,8 @@ export default {
       isKnockoutRound,
       loadMore: tournamentMatches.loadMore,
       reloadPage: tournamentMatches.reloadPage,
-      todayMotds,
+      viewedMotds,
+      motdDayLabel,
       motdMatchIds,
       viewMode,
       hasBracketRounds,

@@ -1,12 +1,14 @@
 /**
- * Tournament Match of the Day — which picks the page shows (SB-1750, SB-1927).
+ * Tournament Match of the Day — which picks the page shows (SB-1750, SB-1927,
+ * SB-1929).
  *
  * A pick is one per (tournament, day, age group, stage), so a multi-age
  * tournament can hold several for the same day, and so can one age group at
  * a Fest day that plays several competitions (Showcase, AD Cup, GA Cup
- * Qualifier). The banner follows what is being viewed: the age group, and
- * the Stage chip when one is selected — never another age group's or
- * another stage's pick.
+ * Qualifier). The banner follows what is being viewed: the day (the day
+ * chip, else today), the age group, and the Stage chip when one is
+ * selected — never another day's, another age group's or another stage's
+ * pick.
  */
 
 /**
@@ -34,8 +36,9 @@ export function pickStage(pick) {
  * The picks to show as banners, in the order the API returned them (by age
  * group, then stage, within a day).
  *
- * - `today`: the viewer's local date key (`localDateKey()`); only that day's
- *   picks are shown.
+ * - `day`: the date key being viewed — the selected day chip, or the
+ *   viewer's local today (`localDateKey()`) when there is none; only that
+ *   day's picks are shown.
  * - `ageGroupId`: the age group on screen. `null` is "All Ages": every pick
  *   for the day.
  * - `stage`: the Stage chip on screen. `null` is every stage: one banner per
@@ -45,13 +48,13 @@ export function pickStage(pick) {
  */
 export function picksForView(
   picks,
-  { today, ageGroupId = null, stage = null } = {}
+  { day, ageGroupId = null, stage = null } = {}
 ) {
-  if (!Array.isArray(picks) || !today) return [];
+  if (!Array.isArray(picks) || !day) return [];
   return picks.filter(
     p =>
       p &&
-      String(p.match_date).slice(0, 10) === today &&
+      String(p.match_date).slice(0, 10) === day &&
       (ageGroupId == null || pickAgeGroupId(p) === ageGroupId) &&
       (stage == null || pickStage(p) === stage)
   );

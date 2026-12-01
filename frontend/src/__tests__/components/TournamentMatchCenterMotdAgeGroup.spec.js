@@ -181,7 +181,7 @@ describe('Match of the Day — the viewed age group (SB-1750)', () => {
 
   it("passes the page's live copy of each picked match, per pick", async () => {
     const w = await mountSmall();
-    expect(w.vm.todayMotds.map(e => e.liveMatch)).toEqual([
+    expect(w.vm.viewedMotds.map(e => e.liveMatch)).toEqual([
       U15_PICKED,
       U16_PICKED,
     ]);
@@ -318,7 +318,7 @@ describe('Match of the Day — a paged tournament (SB-1750)', () => {
 
     // The picked U15 match (501) is not among the loaded rows.
     expect(rows(w)).toHaveLength(1);
-    expect(w.vm.todayMotds.map(e => e.liveMatch)).toEqual([null]);
+    expect(w.vm.viewedMotds.map(e => e.liveMatch)).toEqual([null]);
     expect(bannerAges(w)).toEqual(['U15']);
     expect(banners(w)[0].text()).toContain('IFA');
     expect(banners(w)[0].text()).toContain('Cedar Stars');
