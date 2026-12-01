@@ -56,6 +56,7 @@ persisted on the match for future reuse (e.g. SB-33 goal-scorers overlay).
 | **Schedule Story** | Same, 1080×1920 Story (SB-1917) | — |
 | **Team's Path** | Tournament matches with a round (not the Fest) — one team's road through a knockout tournament, 1080×1350 (SB-1918) | — |
 | **Path Story** | Same, 1080×1920 Story (SB-1918) | — |
+| **Match of the Day** | MLS NEXT Fest matches that are a tournament Match of the Day pick — 1080×1920 Story (SB-1930) | Default for the pick (unless it is the MOTW pick) |
 
 **A Fest match is offered only the Fest family** (SB-1893): Fest Story, Fest
 Photo, Fest Post — plus Match of the Week when the match is the pick. The
@@ -241,6 +242,32 @@ bracket.
 Logic: `frontend/src/utils/teamPath.js` (pure, unit-tested). Card:
 `frontend/src/components/ig/IgTeamPath.vue`, in the navy, white and red of
 the Tournament Round card.
+
+### Fest Match of the Day (SB-1930)
+
+A 1080×1920 Story for the match picked as Match of the Day for its age group
+and stage (`GET /api/tournaments/{id}/motd?date=`). Mesa Dusk, like the Fest
+Story: lockup and the day ("WED DEC 2") at the top, the "Match of the Day"
+heading and slot ("U17 · Pro Player Pathway"), both crests in a ring of the
+club's colour (Fest gold when the colour is unset or too dark —
+`isUsableAccent`), each team's conference and table place from the matchup
+endpoint, kickoff in venue time and group · field, then the pick's blurb and
+up to three reasons. A pick with no blurb and no reasons draws no panel; long
+copy is cut at a word (`clampCopy`).
+
+**When it is offered.** The modal reads the day's picks for a Fest match's
+tournament and date when it opens, and offers the card only if this match is
+one of them — opening on it, as MOTW does for its pick, unless a template has
+already been chosen. A failed read just leaves the card out.
+
+**Where from.** The match page's **Instagram** button, and **Share to
+Instagram** on the tournament page's Match of the Day banner (Fest picks,
+signed-in viewers), which opens the match with the share modal already up.
+
+Result mode draws the same card: there is no Match of the Day result design.
+
+Logic: `frontend/src/utils/festMotd.js`. Card:
+`frontend/src/components/ig/IgFestMotd.vue`.
 
 ### Export: what the PNG gets that the preview doesn't (SB-1916)
 

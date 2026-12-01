@@ -15,7 +15,8 @@
     :accent-preference="accentPreference"
     :blurb="blurb"
     :week-number="weekNumber"
-    :matchup="template === 'fest' ? matchup : null"
+    :matchup="template === 'fest' || isMotd ? matchup : null"
+    :motd="isMotd ? motd : null"
     :schedule="isSchedule ? schedule : null"
     :path="isPath ? path : null"
     :format="isSchedule || isPath ? cardFormat : null"
@@ -34,6 +35,7 @@ import IgFestPhoto from './ig/IgFestPhoto.vue';
 import IgFestPost from './ig/IgFestPost.vue';
 import IgFestSchedule from './ig/IgFestSchedule.vue';
 import IgTeamPath from './ig/IgTeamPath.vue';
+import IgFestMotd from './ig/IgFestMotd.vue';
 
 const TEMPLATE_COMPONENTS = {
   overlay: IgOverlay,
@@ -52,6 +54,8 @@ const TEMPLATE_COMPONENTS = {
   'fest-schedule-story': IgFestSchedule,
   'team-path': IgTeamPath,
   'team-path-story': IgTeamPath,
+  // SB-1930. Offered only when the Fest match is a Match of the Day pick.
+  'fest-motd': IgFestMotd,
 };
 
 export const SHARE_CARD_TEMPLATES = Object.keys(TEMPLATE_COMPONENTS);
@@ -69,6 +73,7 @@ export default {
     IgFestPost,
     IgFestSchedule,
     IgTeamPath,
+    IgFestMotd,
   },
   props: {
     match: { type: Object, required: true },
@@ -104,6 +109,8 @@ export default {
     schedule: { type: Object, default: null },
     // SB-1918: the Team's Path data, built by the share modal.
     path: { type: Object, default: null },
+    // SB-1930: the Match of the Day pick, from GET /api/tournaments/{id}/motd.
+    motd: { type: Object, default: null },
   },
   setup(props) {
     const inner = ref(null);
@@ -132,10 +139,19 @@ export default {
       props.template.startsWith('fest-schedule')
     );
     const isPath = computed(() => props.template.startsWith('team-path'));
+    const isMotd = computed(() => props.template === 'fest-motd');
     const cardFormat = computed(() =>
       props.template.endsWith('-story') ? 'story' : 'post'
     );
-    return { inner, root, currentTemplate, isSchedule, isPath, cardFormat };
+    return {
+      inner,
+      root,
+      currentTemplate,
+      isSchedule,
+      isPath,
+      isMotd,
+      cardFormat,
+    };
   },
 };
 </script>

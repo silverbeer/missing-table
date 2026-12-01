@@ -79,7 +79,7 @@
             :data-testid="`ig-template-${opt.value}`"
             class="ig-template-option"
             :class="{ 'ig-template-active': template === opt.value }"
-            @click="template = opt.value"
+            @click="chooseTemplate(opt.value)"
           >
             <span class="ig-template-label">{{ opt.label }}</span>
             <span class="ig-template-sub">{{ opt.sub }}</span>
@@ -233,6 +233,7 @@
               :matchup="matchup"
               :schedule="schedule"
               :path="path"
+              :motd="motdPick"
               data-testid="ig-preview-card"
             />
           </div>
@@ -306,6 +307,7 @@
         :matchup="matchup"
         :schedule="schedule"
         :path="path"
+        :motd="motdPick"
         data-testid="ig-capture-card"
       />
     </div>
@@ -325,6 +327,7 @@ import { isUsableAccent, MT_ACCENT } from '@/composables/useIgShareData';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import { isFestTournament } from '@/utils/festCard';
+import { motdPickFor } from '@/utils/festMotd';
 import { teamPath } from '@/utils/teamPath';
 import {
   groupFinish,
@@ -421,6 +424,15 @@ const TEMPLATES = [
     festOnly: true,
     teamCard: 'schedule',
   },
+  // SB-1930: the tournament Match of the Day. Like MOTW, only for the match
+  // that actually is the pick.
+  {
+    value: 'fest-motd',
+    label: 'Match of the Day',
+    sub: '9:16 · Daily pick',
+    festOnly: true,
+    motdOnly: true,
+  },
 ];
 
 // Cards about one team rather than this match: which kind each template is.
@@ -447,6 +459,7 @@ const CARD_SIZES = {
   'fest-schedule-story': { width: 1080, height: 1920 },
   'team-path': { width: 1080, height: 1350 },
   'team-path-story': { width: 1080, height: 1920 },
+  'fest-motd': { width: 1080, height: 1920 },
 };
 const SQUARE = { width: 1080, height: 1080 };
 
@@ -535,6 +548,44 @@ export default {
       } catch {
         if (request === matchupRequest) matchup.value = null;
       }
+    };
+
+    // SB-1930: this match's Match of the Day pick, when it is one. Looked up
+    // from the day's picks rather than passed in, so the card is offered
+    // wherever the share is opened from. A failure or no pick leaves it null
+    // and the card is simply not offered.
+    const motdPick = ref(null);
+    // Set once the visitor picks a template, so a pick that arrives late
+    // never swaps the card out from under them.
+    const templateChosen = ref(false);
+    let motdRequest = 0;
+    const loadMotd = async () => {
+      const m = props.match;
+      const request = ++motdRequest;
+      motdPick.value = null;
+      const day = String(m?.match_date || '').slice(0, 10);
+      if (!m?.id || !m.tournament_id || !day) return;
+      try {
+        const q = new URLSearchParams({ date: day });
+        const data = await authStore.apiRequest(
+          `${getApiBaseUrl()}/api/tournaments/${m.tournament_id}/motd?${q}`
+        );
+        if (request !== motdRequest) return;
+        motdPick.value = motdPickFor(data?.picks, m.id);
+        // The pick's own card wins, as the MOTW card does for its pick.
+        if (
+          motdPick.value &&
+          !templateChosen.value &&
+          template.value === 'fest'
+        )
+          template.value = 'fest-motd';
+      } catch {
+        if (request === motdRequest) motdPick.value = null;
+      }
+    };
+    const chooseTemplate = value => {
+      templateChosen.value = true;
+      template.value = value;
     };
 
     // SB-1917 / SB-1918: cards about one team — the Fest Team Schedule and
@@ -751,6 +802,7 @@ export default {
     const availableTemplates = computed(() =>
       TEMPLATES.filter(t => {
         if (t.motwOnly) return props.isMotw;
+        if (t.motdOnly) return isFest.value && !!motdPick.value;
         if (isFest.value) return !!t.festOnly;
         return !t.festOnly && (!t.tournamentOnly || hasTournamentRound.value);
       })
@@ -796,7 +848,13 @@ export default {
           : null;
         accentPreference.value =
           sideOption && !sideOption.disabled ? side : 'auto';
-        if (isFest.value) loadMatchup();
+        templateChosen.value = false;
+        if (isFest.value) {
+          loadMatchup();
+          loadMotd();
+        } else {
+          motdPick.value = null;
+        }
         // The viewer's own team first; otherwise the home side.
         scheduleSide.value = viewerSide.value === 'away' ? 'away' : 'home';
         scheduleCache.value = {};
@@ -985,6 +1043,7 @@ export default {
         localPhotoUrl.value,
         props.blurb,
         accentPreference.value,
+        motdPick.value,
       ],
       () => {
         preparedFile.value = null;
@@ -1048,6 +1107,8 @@ export default {
       needsPhotoHint,
       isFestTemplate,
       matchup,
+      motdPick,
+      chooseTemplate,
       accentPreference,
       accentOptions,
       unavailableAccentReason,

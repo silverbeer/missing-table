@@ -12,6 +12,7 @@
     <MatchDetailView
       :matchId="selectedMatchId"
       back-label="Back to tournament"
+      :auto-open-share="detailAutoShare"
       @back="handleBackFromMatchDetail"
     />
   </ModalOverlay>
@@ -322,6 +323,8 @@
             :live-match="entry.liveMatch"
             :day-label="motdDayLabel"
             @select-match="viewMatch"
+            :can-share="isSignedIn"
+            @share="shareMatch"
           />
           <!-- Match loading: the shape of what is coming, only while it is. -->
           <div
@@ -1033,10 +1036,20 @@ export default {
     // When set, MatchDetailView replaces the tournament page (same pattern
     // as MatchesView). Back button clears it.
     const selectedMatchId = ref(null);
+    // Set when the MOTD banner's share opened the match (SB-1930), so the
+    // share modal is already up, as from the MOTW strip.
+    const detailAutoShare = ref(false);
+    const isSignedIn = computed(() => !!unref(authStore.isAuthenticated));
     const viewMatch = match => {
+      detailAutoShare.value = false;
+      selectedMatchId.value = match.id;
+    };
+    const shareMatch = match => {
+      detailAutoShare.value = true;
       selectedMatchId.value = match.id;
     };
     const handleBackFromMatchDetail = () => {
+      detailAutoShare.value = false;
       selectedMatchId.value = null;
     };
 
@@ -2376,7 +2389,10 @@ export default {
       standingsGroup,
       standingsMatches,
       selectedMatchId,
+      detailAutoShare,
+      isSignedIn,
       viewMatch,
+      shareMatch,
       handleBackFromMatchDetail,
       showAgeChip,
     };
