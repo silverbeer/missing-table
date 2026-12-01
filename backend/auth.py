@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
+
 from supabase import Client
 
 load_dotenv()
@@ -654,6 +655,32 @@ def require_motw_editor(
 ) -> dict[str, Any]:
     """Require admin, or a service account with the `manage_motw` permission."""
     if not can_set_motw(current_user):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return current_user
+
+
+MANAGE_MOTD = "manage_motd"
+
+
+def can_set_motd(user: dict[str, Any] | None) -> bool:
+    """Admins, and service accounts granted `manage_motd` (SB-1925).
+
+    The tournament Match of the Day sibling of `can_set_motw`, with its own
+    grant: the motd-agent's account may pick a tournament's Match of the Day
+    and nothing else, and `manage_motw` does not imply it.
+    """
+    if not user:
+        return False
+    if user.get("role") == "admin":
+        return True
+    return user.get("role") == "service_account" and MANAGE_MOTD in (user.get("permissions") or [])
+
+
+def require_motd_editor(
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+) -> dict[str, Any]:
+    """Require admin, or a service account with the `manage_motd` permission."""
+    if not can_set_motd(current_user):
         raise HTTPException(status_code=403, detail="Admin access required")
     return current_user
 

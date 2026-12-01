@@ -1,7 +1,7 @@
-"""Match of the Day slots against the real table (SB-1750).
+"""Match of the Day slots against the real table (SB-1750, SB-1927).
 
-The unique (tournament_id, match_date, age_group_id) is what lets two age
-groups hold a pick on the same day; the unit tests mock the table and cannot
+The unique (tournament_id, match_date, age_group_id, stage) is what lets two
+age groups, or two stages of one age group, hold a pick on the same day; the unit tests mock the table and cannot
 see it. Needs local Supabase with the SB-1750 migration applied, and skips
 cleanly otherwise.
 """
@@ -36,9 +36,9 @@ def world():
         pytest.skip(f"Refusing to run against non-local Supabase: {conn.url}")
     client = conn.get_client()
     try:
-        client.table(TABLE).select("age_group_id").limit(1).execute()
+        client.table(TABLE).select("age_group_id,stage").limit(1).execute()
     except Exception:
-        pytest.skip(f"{TABLE}.age_group_id missing: apply the SB-1750 migration")
+        pytest.skip(f"{TABLE}.stage missing: apply the SB-1927 migration")
 
     def _ids(table: str, count: int) -> list[int]:
         rows = client.table(table).select("id").order("id").limit(count).execute().data
@@ -60,13 +60,13 @@ def world():
     tag = uuid.uuid4().hex[:8]
     day = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
     try:
-        tournament = _mk("tournaments", {"name": f"ZZ Motd Cup {tag}", "start_date": day})
+        tournament = _mk("tournaments", {"name": f"ZZ Motd Cup {tag}", "start_date": day, "season_id": season_id})
         club_a = _mk("clubs", {"name": f"ZZ Motd Club A {tag}"})
         club_b = _mk("clubs", {"name": f"ZZ Motd Club B {tag}"})
         home = _mk("teams", {"name": f"ZZ Motd Home {tag}", "club_id": club_a["id"]})
         away = _mk("teams", {"name": f"ZZ Motd Away {tag}", "club_id": club_b["id"]})
 
-        def _match(age_group_id: int) -> int:
+        def _match(age_group_id: int, round_key: str | None = None, group: str | None = None) -> int:
             return _mk(
                 "matches",
                 {
@@ -78,10 +78,20 @@ def world():
                     "match_type_id": match_type_id,
                     "tournament_id": tournament["id"],
                     "match_status": "scheduled",
+                    "tournament_round": round_key,
+                    "tournament_group": group,
                 },
             )["id"]
 
-        matches = {"a": _match(age_a), "a_other": _match(age_a), "b": _match(age_b)}
+        matches = {
+            "a": _match(age_a),
+            "a_other": _match(age_a),
+            "b": _match(age_b),
+            # SB-1927: one age group, two Fest competitions, same day.
+            "b_showcase": _match(age_b, "group_stage", "Fest - Showcase · Group 3"),
+            "b_ad_cup": _match(age_b, "round_of_16", "AD · Cup Bracket A"),
+            "b_ad_cup_other": _match(age_b, "round_of_16", "AD · Cup Bracket B"),
+        }
         # Raw inserts bypass the DAOs' invalidates_cache.
         clear_cache("mt:dao:matches:*")
 
@@ -138,3 +148,19 @@ def test_clearing_one_age_group_leaves_the_other(world):
     assert dao.clear_day(fest, day, age_group_id=world["age_a"]) == 1
     assert dao.get_for_day(fest, day, age_group_id=world["age_a"], include_test=True) is None
     assert dao.get_for_day(fest, day, age_group_id=world["age_b"], include_test=True)["match"]["id"] == world["b"]
+
+
+def test_two_stages_of_one_age_group_hold_a_pick_on_the_same_day(world):
+    dao, fest, day, age_b = world["dao"], world["tournament"], world["day"], world["age_b"]
+    dao.set_for_match(fest, world["b_showcase"])
+    dao.set_for_match(fest, world["b_ad_cup"])
+    dao.set_for_match(fest, world["b_ad_cup_other"])  # re-picks the AD Cup slot only
+
+    picks = dao.list_for_day(fest, day, include_test=True)
+    assert {p["stage"]: p["match"]["id"] for p in picks if p["age_group_id"] == age_b} == {
+        "fest_showcase": world["b_showcase"],
+        "ad_cup": world["b_ad_cup_other"],
+    }
+    assert dao.clear_day(fest, day, age_group_id=age_b, stage="ad_cup") == 1
+    remaining = dao.get_for_day(fest, day, age_group_id=age_b, include_test=True)
+    assert remaining["stage"] == "fest_showcase"

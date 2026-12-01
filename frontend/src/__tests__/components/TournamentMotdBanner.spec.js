@@ -87,3 +87,20 @@ describe('TournamentMotdBanner', () => {
     expect(w.emitted('select-match')[0][0].id).toBe(501);
   });
 });
+
+// SB-1927: two banners in one age group are told apart by their stage.
+describe('TournamentMotdBanner stage label', () => {
+  it('labels the pick with its age group and stage', () => {
+    const wrapper = mountWith({
+      pick: pick({ stage: 'ad_cup', stage_label: 'AD Cup' }),
+    });
+    expect(wrapper.find('[data-testid="motd-age"]').text()).toBe('U15');
+    expect(wrapper.find('[data-testid="motd-stage"]').text()).toBe('AD Cup');
+  });
+
+  it('shows no stage label for a tournament without stages', () => {
+    const wrapper = mountWith({ pick: pick() });
+    expect(wrapper.find('[data-testid="motd-stage"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="motd-age"]').text()).toBe('U15');
+  });
+});

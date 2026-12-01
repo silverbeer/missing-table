@@ -7,9 +7,10 @@
     <!--
       Tournament Match of the Day (SB-1560).
 
-      One pick per tournament, day and age group (SB-1750), shown only on the
-      day it is for; the page passes the pick for the age group being viewed,
-      or one banner per age group under All Ages. Unlike
+      One pick per tournament, day, age group (SB-1750) and stage (SB-1927),
+      shown only on the day it is for; the page passes the picks for the age
+      group and Stage chip being viewed, one banner each, labelled with the
+      stage ("AD Cup") so two banners in one age group are told apart. Unlike
       the Match of the Week strip, this one opens by default: a tournament page
       is the thing the visitor came for, and the pick is the day's headline.
 
@@ -27,10 +28,15 @@
         >· {{ dayLabel }}</span
       >
       <span
-        v-if="ageGroupName"
-        class="ml-auto text-xs font-medium text-fg-muted"
-        data-testid="motd-age"
-        >{{ ageGroupName }}</span
+        v-if="ageGroupName || stageLabel"
+        class="ml-auto text-xs font-medium text-fg-muted text-right"
+        ><span v-if="ageGroupName" data-testid="motd-age">{{
+          ageGroupName
+        }}</span
+        ><span v-if="ageGroupName && stageLabel" aria-hidden="true"> · </span
+        ><span v-if="stageLabel" data-testid="motd-stage">{{
+          stageLabel
+        }}</span></span
       >
     </div>
 
@@ -91,7 +97,8 @@
 import { computed } from 'vue';
 
 const props = defineProps({
-  // `{ match_date, blurb, reasons, match }` from GET /api/tournaments/{id}/motd.
+  // `{ match_date, stage, stage_label, blurb, reasons, match }` from
+  // GET /api/tournaments/{id}/motd.
   pick: { type: Object, required: true },
   // The tournament's own copy of the match, when the page has it: fresher
   // scores than the pick's snapshot, since realtime keeps the list current.
@@ -109,6 +116,12 @@ const homeName = computed(
 const awayName = computed(
   () => match.value.away_team?.name || match.value.away_team_name || 'TBD'
 );
+// The competition the pick is for (SB-1927); none for a tournament without
+// stages, where there is only one pick per age group a day.
+const stageLabel = computed(
+  () => props.pick.stage_label || match.value.stage_label || ''
+);
+
 const ageGroupName = computed(
   () => match.value.age_group?.name || match.value.age_group_name || ''
 );
