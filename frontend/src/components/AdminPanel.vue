@@ -105,6 +105,15 @@
           <AdminInviteRequests @approve="openInviteFromRequest" />
         </div>
 
+        <!-- Android app / iPhone beta requests (SB-1957) -->
+        <div
+          v-if="currentSection === 'app-access'"
+          class="p-3 sm:p-6"
+          data-testid="admin-section-app-access"
+        >
+          <AdminAppAccess />
+        </div>
+
         <!-- Channel Access Requests -->
         <div
           v-if="currentSection === 'channel-requests'"
@@ -299,6 +308,7 @@ import AdminGoals from './admin/AdminGoals.vue';
 import AdminInvites from './admin/AdminInvites.vue';
 import AdminSupportInbox from './admin/AdminSupportInbox.vue';
 import AdminChannelRequests from './admin/AdminChannelRequests.vue';
+import AdminAppAccess from './admin/AdminAppAccess.vue';
 import AdminClubNotifications from './admin/AdminClubNotifications.vue';
 import AdminInviteRequests from './admin/AdminInviteRequests.vue';
 import AdminPlayoffs from './admin/AdminPlayoffs.vue';
@@ -323,6 +333,7 @@ export default {
     AdminInvites,
     AdminSupportInbox,
     AdminChannelRequests,
+    AdminAppAccess,
     AdminClubNotifications,
     AdminInviteRequests,
     AdminPlayoffs,
@@ -342,6 +353,12 @@ export default {
       {
         id: 'invite-requests',
         name: 'Requests',
+        adminOnly: true,
+        category: 'access',
+      },
+      {
+        id: 'app-access',
+        name: 'App access',
         adminOnly: true,
         category: 'access',
       },

@@ -363,3 +363,54 @@ class TestInvitationEmailChannels:
         service, payloads = sent
         service.send_invitation("a@example.com", "ABCDEFGHJKLM", invite_type)
         assert "Community channels" not in payloads[0]["text"]
+
+
+class TestAndroidInvites:
+    """SB-1957: an invite from a request that asked for the Android app."""
+
+    def test_admin_endpoint_passes_android_through(self, api):
+        client, service, _ = api
+        resp = client.post("/api/invites/admin/club-fan", json={"club_id": 10, "android_user": True})
+        assert resp.status_code == 200
+        assert service.create_invitation.call_args.kwargs["android_user"] is True
+
+    def test_club_manager_cannot_set_android(self, api):
+        client, service, as_user = api
+        as_user(CLUB_MANAGER)
+        resp = client.post("/api/invites/club-manager/club-fan", json={"club_id": 10, "android_user": True})
+        assert resp.status_code == 403
+        service.create_invitation.assert_not_called()
+
+    def test_written_only_when_asked(self):
+        client = _supabase()
+        _create(client, email="a@example.com")
+        assert "android_user" not in _inserted(client)
+        client = _supabase()
+        _create(client, email="a@example.com", android_user=True)
+        assert _inserted(client)["android_user"] is True
+
+    def test_redeeming_marks_the_account(self):
+        from services.invite_service import InviteService, RedeemResult
+
+        client = MagicMock()
+        client.table.return_value.update.return_value.eq.return_value.eq.return_value.execute.return_value.data = [
+            {"id": "inv-1"}
+        ]
+        service = InviteService(client)
+        invitation = {"id": "inv-1", "invite_type": "club_fan", "android_user": True}
+        with patch.object(InviteService, "validate_invite_code", return_value=invitation):
+            assert service.redeem_invitation("ABCDEFGHJKLM", "u-1") is RedeemResult.REDEEMED
+        assert {"android_user": True} in _updates(client)
+
+    def test_a_plain_invite_does_not(self):
+        from services.invite_service import InviteService
+
+        client = MagicMock()
+        client.table.return_value.update.return_value.eq.return_value.eq.return_value.execute.return_value.data = [
+            {"id": "inv-1"}
+        ]
+        with patch.object(
+            InviteService, "validate_invite_code", return_value={"id": "inv-1", "invite_type": "club_fan"}
+        ):
+            InviteService(client).redeem_invitation("ABCDEFGHJKLM", "u-1")
+        assert {"android_user": True} not in _updates(client)

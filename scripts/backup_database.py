@@ -157,6 +157,7 @@ TABLES_TO_BACKUP = [
     "invite_requests",
     # Channel access requests (Telegram/Discord)
     "channel_access_requests",
+    "app_access_requests",
     # Users' own data (SB-1071): follows, preferences and push devices
     "user_team_follows",
     "user_bracket_follows",

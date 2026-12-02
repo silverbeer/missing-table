@@ -173,6 +173,7 @@ RESTORATION_ORDER = [
     "invitations",  # depends on clubs, teams, players
     "invite_requests",  # depends on auth.users
     "channel_access_requests",  # teams, user_profiles
+    "app_access_requests",  # user_profiles
     # 10. Users' own data — rows for users absent here are dropped
     "user_team_follows",  # teams
     "user_bracket_follows",  # tournaments, age_groups

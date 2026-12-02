@@ -219,6 +219,23 @@
           </div>
         </div>
 
+        <!-- Android app (admin only, SB-1957): signing up with the invite
+             marks the account an Android user, so the install link appears. -->
+        <div v-if="isAdmin" data-testid="invite-android-section">
+          <label class="inline-flex items-center gap-2 text-sm text-fg">
+            <input
+              v-model="newInvite.androidUser"
+              type="checkbox"
+              data-testid="invite-android-checkbox"
+              class="rounded border-line"
+            />
+            Android app
+          </label>
+          <p class="mt-1 text-xs text-fg-muted">
+            They get the "Install the Android app" link once they sign up.
+          </p>
+        </div>
+
         <!-- Note (Optional) -->
         <div>
           <label class="block text-sm font-medium text-fg mb-2"
@@ -1059,6 +1076,7 @@ const newInvite = ref({
   note: '',
   iosBeta: false,
   testflightEmail: '',
+  androidUser: false,
 });
 
 // Invite request this invite answers (SB-1312). `null` = not linked.
@@ -1150,6 +1168,10 @@ const createInvite = async () => {
               newInvite.value.testflightEmail || newInvite.value.email || null,
           }
         : {};
+    // Android app (SB-1957) is admin-only too; it rides with the beta fields.
+    if (isAdmin.value && newInvite.value.androidUser) {
+      iosBeta.android_user = true;
+    }
     // Link to the invite request it answers (SB-1312) - admin endpoints only.
     const link =
       isAdmin.value && linkedRequest.value
@@ -1232,6 +1254,7 @@ const createInvite = async () => {
       note: '',
       iosBeta: false,
       testflightEmail: '',
+      androidUser: false,
     };
 
     // Refresh invites list

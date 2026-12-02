@@ -19,6 +19,7 @@ export const invitePrefillFromRequest = request => ({
     email: request.email || '',
     note: request.name || '',
     iosBeta: Boolean(request.wants_ios_beta),
+    androidUser: Boolean(request.wants_android),
   },
 });
 

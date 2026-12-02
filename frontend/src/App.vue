@@ -184,6 +184,16 @@
                 />
                 Get the iPhone beta
               </label>
+              <!-- SB-1957: the Android app, which an admin enables. -->
+              <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  v-model="inviteRequest.wants_android"
+                  type="checkbox"
+                  data-testid="invite-android"
+                  class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                />
+                Get the Android app
+              </label>
               <!-- Honeypot field - hidden from humans, bots will fill it -->
               <div style="position: absolute; left: -9999px" aria-hidden="true">
                 <input
@@ -672,6 +682,7 @@ export default {
       team: '',
       reason: '',
       wants_ios_beta: false,
+      wants_android: false,
       website: '', // Honeypot field - bots will fill this
     });
     const inviteRequestSubmitting = ref(false);
@@ -888,6 +899,7 @@ export default {
             team: '',
             reason: '',
             wants_ios_beta: false,
+            wants_android: false,
             website: '',
           };
         } else {

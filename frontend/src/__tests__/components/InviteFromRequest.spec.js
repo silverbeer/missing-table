@@ -91,7 +91,12 @@ describe('invitePrefillFromRequest', () => {
   it('puts the email, the name (as the note) and the beta opt-in in the form', () => {
     expect(invitePrefillFromRequest(REQUEST)).toEqual({
       request: { id: 'req-1', name: 'Pat Fan', email: 'pat@example.com' },
-      form: { email: 'pat@example.com', note: 'Pat Fan', iosBeta: true },
+      form: {
+        email: 'pat@example.com',
+        note: 'Pat Fan',
+        iosBeta: true,
+        androidUser: false,
+      },
     });
   });
 

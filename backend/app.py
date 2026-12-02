@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 import r2_client
 from api.admin_attention import router as admin_attention_router
 from api.admin_emails import router as admin_emails_router
+from api.app_access import router as app_access_router
 from api.channel_members import router as channel_members_router
 from api.channel_requests import router as channel_requests_router
 from api.club_notifications import platforms_router as notification_platforms_router
@@ -415,6 +416,7 @@ def ensure_can_manage_player(user: dict[str, Any], player_id: str) -> None:
 app.include_router(invites_router)
 app.include_router(invite_requests_router)
 app.include_router(channel_requests_router)
+app.include_router(app_access_router)
 app.include_router(club_notifications_router)
 app.include_router(notification_platforms_router)
 app.include_router(notification_channels_router)
@@ -2334,6 +2336,7 @@ _DELETE_CASCADES = [
     ("user_notification_preferences", "user_id", "notification preferences"),
     ("team_manager_assignments", "user_id", "team manager assignments"),
     ("channel_access_requests", "user_id", "channel access requests"),
+    ("app_access_requests", "user_id", "app access requests"),
     ("channel_members", "user_id", "notification channel access"),
     ("ai_conversations", "user_id", "MT AI conversations"),
     ("user_blocks", "blocker_id", "users they blocked"),
@@ -2468,6 +2471,12 @@ async def delete_user(
                 detail="This account has sent support email and cannot be deleted.",
             )
 
+        # SB-1957: the iPhone beta testers from app access requests. Read now:
+        # the rows cascade away with the profile.
+        from services.app_access import AppAccessService, remove_testers
+
+        app_access_testers = AppAccessService(auth_service_client).testflight_tester_ids(user_id)
+
         # Delete from auth.users
         try:
             auth_service_client.auth.admin.delete_user(user_id)
@@ -2481,6 +2490,7 @@ async def delete_user(
         # An iPhone beta tester leaves the TestFlight group with the account
         # (SB-1314). Best effort: logs, never raises.
         InviteService(auth_service_client).remove_testflight_for_user(user_id)
+        remove_testers(app_access_testers)
 
         # Invalidate cached user list so subsequent queries reflect the deletion
         from dao.base_dao import clear_cache

@@ -55,13 +55,15 @@ class AdminAttentionDAO(BaseDAO):
         channel_requests = self._count_pending_channel_requests()
         support_inbox = EmailThreadsDAO(self.connection_holder).unread_count_for_attention()
         content_reports = self._count_pending_content_reports()
+        app_access = self._count_pending_app_access()
 
-        total = invite_requests + channel_requests + support_inbox + content_reports
+        total = invite_requests + channel_requests + support_inbox + content_reports + app_access
         return {
             "invite_requests": invite_requests,
             "channel_requests": channel_requests,
             "support_inbox": support_inbox,
             "content_reports": content_reports,
+            "app_access_requests": app_access,
             "total": total,
         }
 
@@ -72,6 +74,24 @@ class AdminAttentionDAO(BaseDAO):
             .eq("status", "pending")
             .execute()
         )
+        return response.count or 0
+
+    def _count_pending_app_access(self) -> int:
+        """Android app / iPhone beta requests waiting for a decision (SB-1957).
+
+        0 when the count fails, so the badge still shows the other queues
+        (and before the table's migration reaches an environment).
+        """
+        try:
+            response = (
+                self.client.table("app_access_requests")
+                .select("id", count="exact")
+                .eq("status", "pending")
+                .execute()
+            )
+        except Exception:
+            logger.warning("Could not count app access requests")
+            return 0
         return response.count or 0
 
     def _count_pending_content_reports(self) -> int:
