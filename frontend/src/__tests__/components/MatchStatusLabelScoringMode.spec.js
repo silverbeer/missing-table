@@ -46,7 +46,9 @@ describe('every other status is unchanged', () => {
     ['forfeit', 'Forfeit'],
     ['cancelled', 'Cancelled'],
     ['postponed', 'Postponed'],
-    ['tbd', 'TBD'],
+    // SB-1958: the scraper's 'tbd' is not shown raw; with no kickoff time
+    // it reads as a fixture still to come.
+    ['tbd', 'Scheduled'],
   ])('%s reads %s', (status, text) => {
     expect(label({ status }).text()).toBe(text);
   });

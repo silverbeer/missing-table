@@ -285,6 +285,35 @@ export function isMissingResult(match, now = new Date()) {
   return startOfDay(date) < startOfDay(now);
 }
 
+// SB-1958: how long after kickoff an unscored match stops reading "In
+// Progress" and starts reading "Awaiting score". Youth matches run 80–90
+// minutes plus half time; two hours covers a late start.
+export const AWAITING_SCORE_AFTER_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * What a scheduled/tbd match is, for its label (SB-1958). The stored status
+ * stays the scraper's; this reads it with the kickoff time and the score:
+ *
+ *   'final'        — a score is posted, whatever the status says
+ *   'scheduled'    — before kickoff, or no kickoff time known
+ *   'in_progress'  — kicked off, under two hours ago, no score
+ *   'awaiting'     — over two hours since kickoff, same day, no score
+ *   'not_reported' — the match day has passed with no score (SB-889)
+ *
+ * null for any other status (live, completed, forfeit, cancelled,
+ * postponed): those keep their own label.
+ */
+export function unresolvedPhase(match, now = new Date()) {
+  if (!match || !UNRESOLVED_STATUSES.includes(match.match_status)) return null;
+  if (match.home_score != null && match.away_score != null) return 'final';
+  if (isMissingResult(match, now)) return 'not_reported';
+  const kickoff = Date.parse(match.scheduled_kickoff || '');
+  if (Number.isNaN(kickoff)) return 'scheduled';
+  const t = now.getTime();
+  if (t < kickoff) return 'scheduled';
+  return t < kickoff + AWAITING_SCORE_AFTER_MS ? 'in_progress' : 'awaiting';
+}
+
 /**
  * Does this match involve the signed-in user's club or team?
  *

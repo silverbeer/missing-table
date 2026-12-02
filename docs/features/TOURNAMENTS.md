@@ -278,6 +278,25 @@ Championships. **This makes the gap legible; it does not fill it.** Those
 matches are still absent from games-played and standings, since only
 `live` / `completed` / `forfeit` count towards season stats.
 
+### On the day itself (SB-1958)
+
+Within the match day, a `scheduled` / `tbd` match is labelled from its kickoff
+time and score by `unresolvedPhase(match, now)`. The stored status stays the
+scraper's, so the raw `TBD` is never shown.
+
+| When | Label |
+|---|---|
+| A score is posted (both sides), whatever the status | **Final** |
+| Before kickoff, or no kickoff time | **Scheduled** (the match list shows the kickoff time instead) |
+| From kickoff to 2 h after, no score | **In Progress** (amber) |
+| More than 2 h after kickoff, still that day, no score | **Awaiting score** (muted) |
+| The day has passed | **Not reported** (above) |
+
+`MatchStatusLabel` takes `kickoff`, `homeScore` and `awayScore`, and re-reads
+the time once a minute (`useMinuteClock`), so an open page moves from In
+Progress to Awaiting score on its own. Matches being live-scored keep their
+pulsing **Live**.
+
 ## Highlighting the viewer's club
 
 `isMyMatch(match, { clubId, teamId })` drives the amber left rail on a row, the

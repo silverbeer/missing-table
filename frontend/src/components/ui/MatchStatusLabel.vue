@@ -23,7 +23,8 @@
 
 <script setup>
 import { computed } from 'vue';
-import { isMissingResult } from '../../utils/tournamentStatus';
+import { useMinuteClock } from '../../composables/useMinuteClock';
+import { unresolvedPhase } from '../../utils/tournamentStatus';
 
 /**
  * What state a match is in — and nothing else (SB-886).
@@ -48,7 +49,15 @@ const props = defineProps({
   // stale one, so it keeps the plain status — back-compat for any caller with
   // no date to hand.
   matchDate: { type: String, default: null },
+  // SB-1958: with the kickoff time and the score, a scheduled/tbd match reads
+  // "In Progress" once it kicks off, "Awaiting score" two hours on, and
+  // "Final" as soon as a score is posted — never the scraper's raw "TBD".
+  kickoff: { type: String, default: null },
+  homeScore: { type: Number, default: null },
+  awayScore: { type: Number, default: null },
 });
+
+const now = useMinuteClock();
 
 const STATUSES = {
   completed: { label: 'Final', tone: 'text-green-600 dark:text-green-400' },
@@ -64,9 +73,30 @@ const STATUSES = {
   tbd: { label: 'TBD', tone: 'text-fg-muted' },
 };
 
-const missingResult = computed(() =>
-  isMissingResult({ match_status: props.status, match_date: props.matchDate })
+const phase = computed(() =>
+  unresolvedPhase(
+    {
+      match_status: props.status,
+      match_date: props.matchDate,
+      scheduled_kickoff: props.kickoff,
+      home_score: props.homeScore,
+      away_score: props.awayScore,
+    },
+    now.value
+  )
 );
+
+const missingResult = computed(() => phase.value === 'not_reported');
+
+const PHASES = {
+  final: STATUSES.completed,
+  scheduled: STATUSES.scheduled,
+  in_progress: {
+    label: 'In Progress',
+    tone: 'text-amber-600 dark:text-amber-400',
+  },
+  awaiting: { label: 'Awaiting score', tone: 'text-fg-muted' },
+};
 
 const isUnderWay = computed(
   () => props.status === 'live' || props.status === 'in_progress'
@@ -79,6 +109,7 @@ const isLiveScored = computed(
 );
 
 const entry = computed(() => {
+  if (phase.value && PHASES[phase.value]) return PHASES[phase.value];
   if (isUnderWay.value && !isLiveScored.value) {
     return { label: 'In Progress', tone: 'text-amber-600 dark:text-amber-400' };
   }

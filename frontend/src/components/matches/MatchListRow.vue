@@ -81,6 +81,9 @@
         :status="match.match_status"
         :scoring-mode="match.scoring_mode"
         :match-date="match.match_date"
+        :kickoff="match.scheduled_kickoff"
+        :home-score="match.home_score"
+        :away-score="match.away_score"
       />
 
       <span
@@ -129,7 +132,8 @@ import { computed } from 'vue';
 import ClubLogo from '../shared/ClubLogo.vue';
 import MatchStatusLabel from '../ui/MatchStatusLabel.vue';
 import { useLongPress } from '../../composables/useLongPress';
-import { isMissingResult } from '../../utils/tournamentStatus';
+import { useMinuteClock } from '../../composables/useMinuteClock';
+import { isMissingResult, unresolvedPhase } from '../../utils/tournamentStatus';
 import { competitionChip } from '../../utils/competitions';
 
 /**
@@ -212,6 +216,7 @@ const sides = computed(() => {
 });
 
 const missingResult = computed(() => isMissingResult(props.match));
+const now = useMinuteClock();
 
 /**
  * A fixture still to come says when, not "Scheduled" — the word adds nothing
@@ -222,7 +227,9 @@ const missingResult = computed(() => isMissingResult(props.match));
  */
 const kickoffLabel = computed(() => {
   if (missingResult.value) return '';
-  if (!['scheduled', 'tbd'].includes(props.match.match_status)) return '';
+  // Only before kickoff (SB-1958): from then on the status says what is
+  // happening — In Progress, Awaiting score, Final.
+  if (unresolvedPhase(props.match, now.value) !== 'scheduled') return '';
   const iso = props.match.scheduled_kickoff;
   if (!iso) return '';
   const d = new Date(iso);
