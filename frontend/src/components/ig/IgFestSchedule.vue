@@ -122,7 +122,7 @@
           :data-status="row.status"
         >
           <div class="when">
-            <div class="dow">{{ row.day }}</div>
+            <div v-if="row.day" class="dow">{{ row.day }}</div>
             <div class="anton date">{{ row.date }}</div>
           </div>
           <div
@@ -142,6 +142,13 @@
           <div class="anton chip" :class="chipClass(row)" data-testid="fs-chip">
             {{ chipText(row) }}
           </div>
+        </div>
+        <!-- Club Day (SB-1953): a day with more matches than the card holds
+             says how many it left out rather than splitting the card. -->
+        <div v-if="schedule.more > 0" class="more" data-testid="fs-more">
+          +{{ schedule.more }} more
+          {{ schedule.more === 1 ? 'match' : 'matches' }}
+          on missingtable.com
         </div>
       </div>
     </div>
@@ -245,7 +252,7 @@ export default {
 
     const chipText = row => {
       if (row.status === 'final')
-        return `${row.result.letter} ${row.result.score}`;
+        return `${row.result.letter} ${row.result.score}`.trim();
       if (row.status === 'live') return `LIVE ${row.result.score}`;
       if (row.isNext) return 'NEXT';
       return row.time || 'TBD';
@@ -559,6 +566,13 @@ export default {
 .row--next {
   background: rgba(246, 182, 55, 0.16);
   border-color: #f6b637;
+}
+.more {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #f6b637;
 }
 .when {
   display: flex;

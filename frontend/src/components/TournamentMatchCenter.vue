@@ -201,8 +201,27 @@
                league toggle, then a Filters button, the active choices and
                the team search (SB-1870). A team's schedule swaps all of it
                for one clearable chip. -->
+          <!-- Club Day (SB-1953): one club's day across every age and stage,
+               in place of the filters and the list. -->
+          <TournamentClubDay
+            v-if="clubView && viewMode === 'list' && !matchesLoading"
+            :tournament-id="selected.id"
+            :location="selected.location || null"
+            :club="clubView.club"
+            :day="clubView.day"
+            :days="filterDays"
+            :today="tournamentToday"
+            @close="onCloseClubDay"
+            @update:day="onClubDay"
+            @select-match="viewMatch"
+          />
           <div
-            v-if="isLargeTournament && viewMode === 'list' && !matchesLoading"
+            v-if="
+              isLargeTournament &&
+              viewMode === 'list' &&
+              !matchesLoading &&
+              !clubView
+            "
             class="sticky top-0 z-30 -mx-2 sm:-mx-4 px-2 sm:px-4 pt-1 pb-2 mb-3 bg-card border-b border-line shadow-[0_6px_12px_-10px_rgba(0,0,0,0.35)] space-y-1.5"
             data-testid="tournament-sticky-bar"
           >
@@ -260,6 +279,16 @@
                   {{ ag.name }}
                 </button>
               </div>
+              <!-- Every team of this club on one day (SB-1953). -->
+              <button
+                v-if="selectedTeamClub"
+                type="button"
+                class="shrink-0 h-9 px-3 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                data-testid="tournament-club-day-open"
+                @click="onOpenClubDay(selectedTeamClub)"
+              >
+                All {{ selectedTeamClub.name }} teams by day
+              </button>
               <TournamentTeamSearch
                 class="shrink-0 sm:ml-auto"
                 :tournament-id="selected.id"
@@ -317,7 +346,7 @@
                view, for the age group being viewed (SB-1750). All Ages
                stacks one banner per age group. No pick renders nothing. -->
           <TournamentMotdBanner
-            v-for="entry in viewedMotds"
+            v-for="entry in clubView ? [] : viewedMotds"
             :key="entry.key"
             :pick="entry.pick"
             :live-match="entry.liveMatch"
@@ -340,7 +369,9 @@
             ></div>
           </div>
 
-          <template v-else-if="selected.matches && viewMode === 'list'">
+          <template
+            v-else-if="selected.matches && viewMode === 'list' && !clubView"
+          >
             <!-- Age group filter -->
             <div
               v-if="!isLargeTournament && availableAgeGroups.length > 1"
@@ -918,6 +949,8 @@ import TournamentChip from './ui/TournamentChip.vue';
 import TournamentIndex from './TournamentIndex.vue';
 import TournamentLeagueToggle from './TournamentLeagueToggle.vue';
 import TournamentTeamSearch from './TournamentTeamSearch.vue';
+import TournamentClubDay from './TournamentClubDay.vue';
+import { clubFromTeam } from '@/utils/clubDay';
 import TournamentFollowPrompt from './TournamentFollowPrompt.vue';
 import ClubLogo from './shared/ClubLogo.vue';
 import { parseTournamentPath, tournamentPath } from '../utils/tournamentRoute';
@@ -974,6 +1007,7 @@ const TEAM_FILTER_THRESHOLD = 8;
 export default {
   name: 'TournamentMatchCenter',
   components: {
+    TournamentClubDay,
     TournamentBracket,
     TournamentStandings,
     MatchDetailView,
@@ -1023,6 +1057,8 @@ export default {
     const isLargeTournament = tournamentMatches.isLarge;
 
     const teamFilter = ref('');
+    // SB-1953: { club, day } while one club's day is open, else null.
+    const clubView = ref(null);
     const ageGroupFilter = ref(null);
 
     // ── view mode + bracket / standings selectors ──
@@ -1268,8 +1304,18 @@ export default {
       }
       if (route.id === selectedId.value) {
         // Same tournament, another day or filter: put that view back.
+        const view = readTournamentQuery(window.location?.search);
+        if (view.clubId) {
+          const club =
+            clubView.value?.club?.id === view.clubId
+              ? clubView.value.club
+              : { id: view.clubId, name: '', logo_url: null };
+          clubView.value = { club, day: view.day || clubDayDefault() };
+          return;
+        }
+        clubView.value = null;
         tournamentMatches
-          .applyView(readTournamentQuery(window.location?.search))
+          .applyView(view)
           .then(() => syncViewUrl('replaceState'))
           .catch(err => console.error('Error restoring the view:', err));
         return;
@@ -1382,8 +1428,21 @@ export default {
       if (!hasTournamentView(wanted)) {
         wanted = rememberedTournamentView(viewMemory.load(), id);
       }
+      // A `?club=` link opens that club's day (SB-1953); the list underneath
+      // loads its own day so closing the club view lands somewhere sensible.
+      const wantedClub = wanted?.clubId ?? null;
+      clubView.value = null;
       try {
-        await tournamentMatches.load(summary, wanted);
+        await tournamentMatches.load(
+          summary,
+          wantedClub ? { day: wanted.day } : wanted
+        );
+        if (wantedClub && selectedId.value === id) {
+          clubView.value = {
+            club: { id: wantedClub, name: '', logo_url: null },
+            day: wanted.day || clubDayDefault(),
+          };
+        }
         // The address bar says what actually opened, not what was asked.
         if (selectedId.value === id) syncViewUrl('replaceState');
       } catch (err) {
@@ -1723,7 +1782,12 @@ export default {
     const viewPath = () => {
       if (selectedId.value == null) return null;
       let query = '';
-      if (isLargeTournament.value && teamMode.value) {
+      if (clubView.value) {
+        query = tournamentQueryString({
+          day: clubView.value.day,
+          clubId: clubView.value.club.id,
+        });
+      } else if (isLargeTournament.value && teamMode.value) {
         query = tournamentQueryString({
           ageGroupId: tournamentMatches.selectedAgeGroupId.value,
           teamId: selectedTeam.value.team_id,
@@ -1770,7 +1834,8 @@ export default {
     // tournament must not overwrite what they picked on this one (SB-1905).
     function rememberView() {
       const path = viewPath();
-      if (!path || !isLargeTournament.value) return;
+      // A club's day is a link to share, not a view to reopen on (SB-1953).
+      if (!path || !isLargeTournament.value || clubView.value) return;
       const at = path.indexOf('?');
       const view = readTournamentQuery(at === -1 ? '' : path.slice(at));
       viewMemory.save(tournamentViewToRemember(view, selectedId.value));
@@ -1805,6 +1870,50 @@ export default {
       );
     });
     const onClearTeam = () => changeView(() => tournamentMatches.clearTeam());
+
+    // ── Club Day (SB-1953) ──
+    // One club's matches on one day, every age and stage. Opened from a
+    // team's schedule or a `?club=&day=` link; its own fetch, so the list's
+    // filters and paging are left as they were. `clubView` is declared with
+    // the page state above.
+    // The selected team's club: from the search result, else from a match
+    // side (a deep-linked team carries only its id).
+    const selectedTeamClub = computed(() => {
+      const team = selectedTeam.value;
+      if (!team) return null;
+      const fromTeam = clubFromTeam(team);
+      if (fromTeam) return fromTeam;
+      for (const m of selected.value?.matches ?? []) {
+        for (const side of ['home', 'away']) {
+          const club = m[`${side}_team_club`];
+          if (m[`${side}_team`]?.id === team.team_id && club?.id != null) {
+            return { id: club.id, name: club.name, logo_url: club.logo_url };
+          }
+        }
+      }
+      return null;
+    });
+    // The day a club view opens on: the open day chip, else today when the
+    // tournament plays then, else its first day.
+    const clubDayDefault = () => {
+      const days = filterDays.value.map(d => d.date);
+      if (selectedDay.value) return selectedDay.value;
+      if (days.includes(tournamentToday.value)) return tournamentToday.value;
+      return days[0] || tournamentToday.value;
+    };
+    const onOpenClubDay = (club, day = null) => {
+      clubView.value = { club, day: day || clubDayDefault() };
+      syncViewUrl('pushState');
+    };
+    const onClubDay = day => {
+      if (!clubView.value) return;
+      clubView.value = { ...clubView.value, day };
+      syncViewUrl('pushState');
+    };
+    const onCloseClubDay = () => {
+      clubView.value = null;
+      syncViewUrl('pushState');
+    };
 
     // ── who is viewing ──
     // A parent follows a club across age groups, so club is the primary
@@ -2345,6 +2454,11 @@ export default {
       teamAges,
       teamAgeId,
       onClearTeam,
+      clubView,
+      selectedTeamClub,
+      onOpenClubDay,
+      onClubDay,
+      onCloseClubDay,
       teamMode,
       selectedTeam,
       teamAgeName,

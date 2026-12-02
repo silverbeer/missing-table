@@ -89,6 +89,7 @@ describe('URL query', () => {
       league: 'Academy',
       stage: 'showcase',
       teamId: 88,
+      clubId: 44,
     };
     const qs = tournamentQueryString(view);
     expect(qs).toContain('gstage=round_of_16');
@@ -111,8 +112,19 @@ describe('URL query', () => {
         league: null,
         stage: null,
         teamId: null,
+        clubId: null,
       }
     );
+  });
+
+  it("reads one club's day (SB-1953)", () => {
+    const qs = tournamentQueryString({ day: '2026-12-02', clubId: 44 });
+    expect(qs).toBe('?day=2026-12-02&club=44');
+    expect(readTournamentQuery(qs)).toMatchObject({
+      day: '2026-12-02',
+      clubId: 44,
+    });
+    expect(readTournamentQuery('?club=ifa').clubId).toBeNull();
   });
 
   it('reads gstage only with a group, and only a stage key', () => {
@@ -460,7 +472,12 @@ describe('remembered tournament view (SB-1905)', () => {
 
   it('round-trips for the same tournament, never with a day', () => {
     const saved = { ...tournamentViewToRemember(view, 9), savedAt: 1 };
-    expect(rememberedTournamentView(saved, 9)).toEqual({ ...view, day: null });
+    // A club's day is never remembered: it reopens as the plain view.
+    expect(rememberedTournamentView(saved, 9)).toEqual({
+      ...view,
+      day: null,
+      clubId: null,
+    });
   });
 
   it('is empty for another tournament, nothing saved, or an empty view', () => {
