@@ -90,6 +90,47 @@ class TestBuildMatchFinalEvent:
         )
         assert event["body"] == "Jefferson Cup · U15 · Northeast · 2026-11-09"
 
+    @pytest.mark.parametrize(
+        ("group", "round_key", "body"),
+        [
+            ("Showcase · Group 12", "group_stage", "U17 · Showcase · Group 12"),
+            ("GA Cup Qualifier · Group C", "group_stage", "U17 · GA Cup Qualifier · Group C"),
+            ("AD Cup Bracket A", "round_of_16", "U17 · AD Cup Bracket A · Round of 16"),
+            ("Pro Player Pathway", "showcase", "U17 · Pro Player Pathway"),
+            ("GA Cup Qualifier", "placement_final", "U17 · GA Cup Qualifier · Placement Final"),
+            ("Bracket A", None, "U17 · Bracket A"),
+        ],
+    )
+    def test_a_tournament_stage_says_where_in_the_event_without_name_or_date(self, configured, group, round_key, body):
+        # SB-1961: the Fest channel is the context; the stage is the news.
+        event = build_match_final_event(
+            {
+                **MATCH,
+                "tournament_name": "2026 MLS NEXT Fest",
+                "tournament_id": 9,
+                "age_group_name": "U17",
+                "division_name": None,
+                "tournament_group": group,
+                "tournament_round": round_key,
+            }
+        )
+        assert event["body"] == body
+        assert event["tags"]["tournament"] == "2026 MLS NEXT Fest"
+
+    def test_penalties_follow_the_stage(self, configured):
+        event = build_match_final_event(
+            {
+                **MATCH,
+                "home_score": 1,
+                "away_score": 1,
+                "home_penalty_score": 5,
+                "away_penalty_score": 4,
+                "tournament_group": "AD Cup Bracket B",
+                "tournament_round": "final",
+            }
+        )
+        assert event["body"] == "U15 · AD Cup Bracket B · Final\nPenalties 5\u20134"
+
     def test_penalties_are_shown_when_both_are_stored(self, configured):
         event = build_match_final_event(
             {**MATCH, "home_score": 1, "away_score": 1, "home_penalty_score": 4, "away_penalty_score": 3}
@@ -215,6 +256,22 @@ class TestThroughSbNotify:
             "America/New_York",
         )
         assert {str(level) for level in quiet.levels} == {"info", "warn", "error", "critical"}
+
+    def test_a_fest_score_posts_as_a_two_line_feed_item(self, discord):
+        # SB-1961: compact sink, stage in the body, no marker or footer.
+        assert load_config(CHART_CONFIG).sinks["discord-mls-next-fest"].format == "compact"
+        fest = {
+            **self.FEST,
+            "age_group_name": "U17",
+            "division_name": None,
+            "tournament_group": "Showcase · Group 12",
+            "tournament_round": "group_stage",
+        }
+        with self._at(12):
+            emit_match_final(fest)
+        assert [post["content"] for post in discord] == [
+            "**IFA 2\u20131 NEFC**\nU17 · Showcase · Group 12 · [Match](https://missingtable.com/?matchId=7)"
+        ]
 
     def test_a_fest_score_posts_once_and_the_dedupe_key_drops_a_repeat(self, discord):
         hostile = {**self.FEST, "home_team_name": "@everyone FC"}
