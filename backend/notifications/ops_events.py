@@ -21,6 +21,8 @@ from typing import TYPE_CHECKING
 import structlog
 from sb_notify import notify
 
+from dao.tournament_filters import humanize_round
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -31,6 +33,9 @@ SOURCE = "mt-backend"
 MATCH_FINAL_KIND = "mt.match_final"
 # An en dash, as a score is typeset.
 SCORE_DASH = "\u2013"
+
+# Rounds a tournament group already names: "Showcase · Group 12" says group stage.
+_ROUNDS_THE_GROUP_NAMES = {"group_stage", "showcase"}
 
 # The match DAO fills unknown joins with "Unknown"; that says nothing to a reader.
 _ABSENT = {"", "unknown"}
@@ -62,6 +67,14 @@ def _match_date(match: dict) -> str | None:
     return date[:10] if date else None
 
 
+def _round_label(match: dict) -> str | None:
+    """A knockout round as people say it ("Round of 16"), or None."""
+    key = _present(match.get("tournament_round"))
+    if not key or key in _ROUNDS_THE_GROUP_NAMES:
+        return None
+    return humanize_round(key)
+
+
 def build_match_final_event(match: dict) -> dict | None:
     """The notify() fields for a final score, or None if the row has no score.
 
@@ -77,13 +90,20 @@ def build_match_final_event(match: dict) -> dict | None:
     home = _present(match.get("home_team_name")) or "Home team"
     away = _present(match.get("away_team_name")) or "Away team"
 
-    competition = _present(match.get("tournament_name")) or _present(match.get("match_type_name"))
-    details = [
-        competition,
-        _present(match.get("age_group_name")),
-        _present(match.get("division_name")),
-        _match_date(match),
-    ]
+    group = _present(match.get("tournament_group"))
+    if group:
+        # A tournament match with a stage: say where in the event it was
+        # played (SB-1961). The tournament and the day are the channel's
+        # context, so they would only repeat on every post.
+        details = [_present(match.get("age_group_name")), group, _round_label(match)]
+    else:
+        competition = _present(match.get("tournament_name")) or _present(match.get("match_type_name"))
+        details = [
+            competition,
+            _present(match.get("age_group_name")),
+            _present(match.get("division_name")),
+            _match_date(match),
+        ]
     body = " · ".join(part for part in details if part) or None
     home_pens, away_pens = match.get("home_penalty_score"), match.get("away_penalty_score")
     if home_pens is not None and away_pens is not None:
