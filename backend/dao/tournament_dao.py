@@ -17,6 +17,7 @@ from dao.tournament_filters import (
     build_filters_payload,
     build_schedule_facets,
     build_team_index,
+    club_match_filter,
     conference_divisions,
     conference_match_filter,
     empty_page,
@@ -26,6 +27,7 @@ from dao.tournament_filters import (
     match_sides,
     match_stage,
     normalize_team_query,
+    page_order_ids,
     search_team_index,
     stage_needs_groups,
     stage_query_filter,
@@ -401,6 +403,7 @@ class TournamentDAO(BaseDAO):
         league: str | None = None,
         team_id: int | None = None,
         stage: str | None = None,
+        club_id: int | None = None,
     ) -> dict:
         """One page of a tournament's matches: ``{matches, total, limit, offset}``.
 
@@ -445,6 +448,9 @@ class TournamentDAO(BaseDAO):
             "team_id": team_id,
             "stage_filter": stage_filter,
         }
+        if club_id is not None:
+            ids = self._club_match_ids(club_id, league=league, **filters)
+            return self._league_page(ids, limit, offset, tournament_id)
         if league is not None:
             ids = self._league_match_ids(league=league, stage=stage, **filters)
             return self._league_page(ids, limit, offset, tournament_id)
@@ -593,6 +599,36 @@ class TournamentDAO(BaseDAO):
             )
         )
         return league_match_ids(rows, placed)
+
+    def _club_team_ids(self, club_id: int) -> list[int]:
+        """Ids of the club's teams; [] for a club with none (or no such club)."""
+        rows = self.client.table("teams").select("id").eq("club_id", club_id).execute().data or []
+        return [r["id"] for r in rows]
+
+    def _club_match_ids(self, club_id: int, *, league: str | None, **filters) -> list[int]:
+        """Ids of the matches the filters select with either side one of the club's teams (SB-1953).
+
+        Uncached: a club's matches are a few dozen across a whole event, and
+        the Club Day view asks for one day of them. With ``league`` too, only
+        the sides placed in that league count, as on the league path.
+        """
+        either = club_match_filter(self._club_team_ids(club_id))
+        if either is None:
+            return []
+        rows = self._read_all(
+            lambda: self._filter_tournament_matches(
+                self.client.table(MATCHES_READ_RELATION).select(_PAGE_ORDER_SELECT), **filters
+            ).or_(either)
+        )
+        if league is None:
+            return page_order_ids(rows)
+        placed = {
+            (r["team_id"], r["age_group_id"])
+            for r in self._league_team_ages(
+                filters["tournament_id"], filters["age_group_id"], filters["include_test"], filters["on_date"], league
+            )
+        }
+        return league_match_ids(rows, placed) if placed else []
 
     def _league_page(self, ids: list[int], limit: int, offset: int, tournament_id: int) -> dict:
         """One page cut from a league's ordered ids; only that page's rows are fetched.

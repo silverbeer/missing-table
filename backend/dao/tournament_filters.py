@@ -129,6 +129,7 @@ class MatchFilters:
     league: str | None = None
     team_id: int | None = None
     stage: str | None = None
+    club_id: int | None = None
     satisfiable: bool = True
 
 
@@ -159,6 +160,7 @@ def resolve_match_filters(
     league: str | None = None,
     team_id: str | int | None = None,
     stage: str | None = None,
+    club_id: str | int | None = None,
 ) -> MatchFilters:
     """Decide which filters apply to a matches request.
 
@@ -179,6 +181,8 @@ def resolve_match_filters(
     # A team id is a positive Postgres integer too.
     team, team_ok = parse_age_group_id(team_id)
     stage_key, stage_ok = parse_stage(stage)
+    # A club id too (SB-1953).
+    club, club_ok = parse_age_group_id(club_id)
     return MatchFilters(
         age_group_id=age_id,
         group=None if _blank(group) else group,
@@ -188,7 +192,8 @@ def resolve_match_filters(
         league=league_name,
         team_id=team,
         stage=stage_key,
-        satisfiable=age_ok and round_ok and day_ok and conf_ok and league_ok and team_ok and stage_ok,
+        club_id=club,
+        satisfiable=age_ok and round_ok and day_ok and conf_ok and league_ok and team_ok and stage_ok and club_ok,
     )
 
 
@@ -470,17 +475,34 @@ def league_match_ids(rows: list[dict], placed: set[tuple[int, int]]) -> list[int
     Page order is the paged endpoint's: day, then kickoff, then id, with a
     missing day or kickoff last as Postgres sorts nulls ascending.
     """
-    hits = [row for row in rows if _row_sides(row) & placed]
-    hits.sort(
+    return page_order_ids([row for row in rows if _row_sides(row) & placed])
+
+
+def page_order_ids(rows: list[dict]) -> list[int]:
+    """Ids of ``rows`` in page order: day, then kickoff, then id, nulls last."""
+    hits = sorted(
+        rows,
         key=lambda r: (
             r.get("match_date") is None,
             r.get("match_date") or "",
             r.get("scheduled_kickoff") is None,
             r.get("scheduled_kickoff") or "",
             r["id"],
-        )
+        ),
     )
     return [row["id"] for row in hits]
+
+
+def club_match_filter(team_ids: list[int] | set[int] | tuple[int, ...]) -> str | None:
+    """The PostgREST ``or=`` keeping matches where either side is one of a club's teams (SB-1953).
+
+    None for a club with no teams: the caller answers that with an empty page,
+    since an empty filter would select everything.
+    """
+    ids = ",".join(str(int(t)) for t in sorted(set(team_ids)))
+    if not ids:
+        return None
+    return f"home_team_id.in.({ids}),away_team_id.in.({ids})"
 
 
 def build_league_options(

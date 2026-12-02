@@ -681,6 +681,26 @@ without leaving team mode; in the search results each of its age chips opens
 the team straight at that age. A one-age team shows neither. Any facet the API
 does not send hides its control.
 
+**Club Day (SB-1953)**: every match one club plays on one day, across all its
+ages and stages — the "IFA today" / "IFA results" view.
+- **Opening it**: in team mode, "All <club> teams by day" beside the chip; or a
+  link, `?day=2026-12-08&club=13`.
+- **Data**: it asks `/matches?club_id=&on_date=` (every team whose
+  `teams.club_id` is the club, either side, no age) with its own fetch, so the
+  list's filters and paging are untouched. Closing the chip puts the list back.
+- **Layout**: rows in kickoff order with age, the club's team, opponent and
+  kickoff or result. Stage headers (`stage_label`, the Stage chips' rule) only
+  when the day has more than one stage.
+- **Empty day**: "No matches for <club> on <day>", with no share button.
+- **Share day**: opens the Club Day card (IG_SHARE_CARD.md).
+- **Not remembered**: a club's day is a link to share, not a view the page
+  reopens on (SB-1905).
+
+`club_id` on `/matches`:
+- Not an id: 200 with no matches. A club with no teams: an empty page.
+- With `league` too, only sides placed in that league count.
+- Uncached: a club's matches are a few dozen per event.
+
 ### Endpoints
 
 All four — `/matches`, `/filters`, `/teams` and the detail endpoint

@@ -9266,6 +9266,7 @@ async def get_tournament_matches(
     stage: str | None = Query(
         None, description="Only this stage: a round key, or the competition a group names; 'none' for no round"
     ),
+    club_id: str | None = Query(None, description="Only matches with one of this club's teams, either side"),
     limit: int = Query(tournament_filters.DEFAULT_LIMIT, description="Page size (max 500)"),
     offset: int = Query(0, description="Matches to skip"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -9276,8 +9277,9 @@ async def get_tournament_matches(
     size. A filter value that cannot match (an age group that is not an id, an
     unknown round, a date that is not a day, a conference with no teams, a
     league other than Homegrown or Academy or one the conference is not in, a
-    team that is not an id, a stage that is not a round key) is 200 with no
-    matches, never the unfiltered list (league, team_id, stage: SB-1870). An
+    team or club that is not an id, a stage that is not a round key, a club
+    with no teams) is 200 with no matches, never the unfiltered list (league,
+    team_id, stage: SB-1870; club_id: SB-1953). An
     unknown tournament is 404, as is an inactive or test one for a viewer who
     cannot see it (SB-1768); a tournament with no matches is 200 and empty.
     """
@@ -9296,6 +9298,7 @@ async def get_tournament_matches(
             league=league,
             team_id=team_id,
             stage=stage,
+            club_id=club_id,
         )
         if not filters.satisfiable:
             return tournament_filters.empty_page(limit, offset)
@@ -9312,6 +9315,7 @@ async def get_tournament_matches(
             league=filters.league,
             team_id=filters.team_id,
             stage=filters.stage,
+            club_id=filters.club_id,
         )
     except HTTPException:
         raise

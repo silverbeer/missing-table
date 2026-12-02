@@ -56,6 +56,7 @@ persisted on the match for future reuse (e.g. SB-33 goal-scorers overlay).
 | **Schedule Story** | Same, 1080×1920 Story (SB-1917) | — |
 | **Team's Path** | Tournament matches with a round (not the Fest) — one team's road through a knockout tournament, 1080×1350 (SB-1918) | — |
 | **Path Story** | Same, 1080×1920 Story (SB-1918) | — |
+| **Club Day** | One club's matches on one Fest day, every age and stage, 1080×1350 — from the Club Day view's "Share day", not this modal (SB-1953) | — |
 | **Match of the Day** | MLS NEXT Fest matches that are a tournament Match of the Day pick — 1080×1920 Story (SB-1930) | Default for the pick (unless it is the MOTW pick) |
 
 **A Fest match is offered only the Fest family** (SB-1893): Fest Story, Fest
@@ -216,6 +217,19 @@ Recap extras are fetched only for a recap and are absent, never zero:
 Logic: `frontend/src/utils/festSchedule.js` (pure, unit-tested). Card:
 `frontend/src/components/ig/IgFestSchedule.vue`. Knockout tournaments
 (GA Cup) may want a bracket card instead: SB-1918.
+
+**Club Day (SB-1953)** is this card given a club's day instead of a team's Fest:
+- **Rows**: `utils/clubDay.js` builds `scheduleRows`-shaped rows. The age group
+  stands where the date goes, the pill shows the day ("WED DEC 8"), and the
+  stage is each row's sub line.
+- **Phases**: preview, then progress, then recap, as for a team. The record
+  leaves out a match between two of the club's own teams; that row keeps its
+  score with no W/D/L.
+- **No carousel**: the most any club played in one day at Fest 2026 is 7
+  (NEFC, Dec 8). The card holds 8 rows; past that it shows 7 and "+N more
+  matches on missingtable.com".
+- **Saving**: its own small modal, `IgClubDayModal.vue`, does the same
+  share-sheet / download as the match modal.
 
 ### Team's Path (SB-1918)
 

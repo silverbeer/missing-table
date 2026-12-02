@@ -76,7 +76,8 @@ const positiveInt = value => {
  * The view a tournament URL's query asks for:
  * `?day=2026-12-02&age=3&league=homegrown&conf=12&stage=showcase&group=HD%20·%20A`
  * (plus `gstage=<stage>` when the group is an option of several stages),
- * or one team's schedule, `?age=3&team=88`. Anything malformed is dropped
+ * or one team's schedule, `?age=3&team=88`, or one club's day,
+ * `?day=2026-12-02&club=44` (SB-1953). Anything malformed is dropped
  * rather than guessed at, so a hand-edited link still opens.
  */
 export function readTournamentQuery(search) {
@@ -99,6 +100,7 @@ export function readTournamentQuery(search) {
     league: leagueFromParam(params.get('league')),
     stage: stage ? stage : null,
     teamId: positiveInt(params.get('team')),
+    clubId: positiveInt(params.get('club')),
   };
 }
 
@@ -112,6 +114,7 @@ export function tournamentQueryString({
   league = null,
   stage = null,
   teamId = null,
+  clubId = null,
 } = {}) {
   const params = new URLSearchParams();
   if (day) params.set('day', day);
@@ -122,6 +125,7 @@ export function tournamentQueryString({
   if (group) params.set('group', group);
   if (group && groupStage) params.set('gstage', groupStage);
   if (teamId != null) params.set('team', teamId);
+  if (clubId != null) params.set('club', clubId);
   const s = params.toString();
   return s ? `?${s}` : '';
 }
