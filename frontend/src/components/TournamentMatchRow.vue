@@ -75,6 +75,9 @@
             :status="match.match_status"
             :scoring-mode="match.scoring_mode"
             :match-date="match.match_date"
+            :kickoff="match.scheduled_kickoff"
+            :home-score="match.home_score"
+            :away-score="match.away_score"
           />
         </span>
         <button
@@ -266,7 +269,12 @@ import {
   ROUND_LABELS_SHORT as ROUND_LABELS,
   SHOOTOUT_ROUNDS,
 } from '../utils/tournamentRounds';
-import { SCORED_STATUSES, isMyMatch } from '../utils/tournamentStatus';
+import {
+  SCORED_STATUSES,
+  isMyMatch,
+  unresolvedPhase,
+} from '../utils/tournamentStatus';
+import { useMinuteClock } from '../composables/useMinuteClock';
 import { formatKickoff } from '../utils/tournamentDays';
 
 const props = defineProps({
@@ -524,10 +532,15 @@ const isUnderWay = computed(() =>
 const isLiveScored = computed(
   () => isUnderWay.value && props.match.scoring_mode === 'live'
 );
+// SB-1958: a scheduled/tbd match read with its kickoff and score.
+const now = useMinuteClock();
+const phase = computed(() => unresolvedPhase(props.match, now.value));
 const statusPillClass = computed(() => {
   if (isLiveScored.value) return 'bg-red-50 dark:bg-red-950/60';
-  if (isUnderWay.value) return 'bg-amber-50 dark:bg-amber-950/60';
-  if (props.match.match_status === 'completed') {
+  if (isUnderWay.value || phase.value === 'in_progress') {
+    return 'bg-amber-50 dark:bg-amber-950/60';
+  }
+  if (props.match.match_status === 'completed' || phase.value === 'final') {
     return 'bg-green-50 dark:bg-green-950/50';
   }
   return 'bg-surface-alt';
