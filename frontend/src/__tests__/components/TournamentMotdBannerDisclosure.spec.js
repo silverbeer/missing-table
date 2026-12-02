@@ -51,7 +51,7 @@ describe('TournamentMotdBanner — closed by default', () => {
     expect(toggle(w).attributes('aria-expanded')).toBe('false');
   });
 
-  it('teases the stage when the pick has one', () => {
+  it('names the stage once, beside a plain teaser (SB-1943)', () => {
     const w = mount(TournamentMotdBanner, {
       props: {
         pick: pick({
@@ -60,7 +60,7 @@ describe('TournamentMotdBanner — closed by default', () => {
         }),
       },
     });
-    expect(teaser(w)).toBe('See the Pro Player Pathway MOTD');
+    expect(teaser(w)).toBe('See the pick');
     expect(w.find('[data-testid="motd-stage"]').text()).toBe(
       'Pro Player Pathway'
     );
@@ -68,7 +68,7 @@ describe('TournamentMotdBanner — closed by default', () => {
 
   it('teases plainly without a stage', () => {
     const w = mount(TournamentMotdBanner, { props: { pick: pick() } });
-    expect(teaser(w)).toBe('See the MOTD');
+    expect(teaser(w)).toBe('See the pick');
     expect(w.find('[data-testid="motd-stage"]').exists()).toBe(false);
   });
 

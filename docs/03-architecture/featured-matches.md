@@ -173,6 +173,25 @@ pick, or no banner.
   copy of the match, which realtime keeps current; when the match is not on the loaded
   page (usual in a large tournament) the banner uses the match embedded in the pick.
   An unplayed match shows "vs", never 0–0.
+
+  **Opened (SB-1943)**:
+  - **Stats panel**: both teams side by side, with table place, short conference name,
+    W-D-L, pts/game and the last 5 as `ScoutingFormStrip` chips. It reads
+    `/api/matches/{id}/matchup`, the endpoint the Match Preview uses, on first open,
+    so the form agrees with every other screen.
+  - **Which table**: a Pro Player Pathway pick uses the pathway table, anything else the
+    league table, falling back to whichever has results.
+  - **No table**: a team without one shows "— not in a table", never 0.
+  - **Headline**: "Both top 3 in their conference" (or "Both lead…") appears only when
+    both places say so.
+  - **Copy**:
+    - The stage is named once, in the strip, by its full name, even on phones.
+    - The blurb and reasons lose "(Pro Player Pathway)" tails and a "<Stage> MOTD:"
+      prefix.
+    - A reason that only names the slot ("U17 Pro Player Pathway") is dropped.
+    - When the panel is drawn, table-place and "last N results" reasons are dropped
+      too. The agent-side copy fix is SB-1944.
+  - **Phones** (≤640px) show the first reason, with the rest behind "N more ▾".
 - **List**: every picked match (any day) carries an amber `◆ Match of the Day` chip.
 - **Bracket**: every picked match gets an amber ring.
 
