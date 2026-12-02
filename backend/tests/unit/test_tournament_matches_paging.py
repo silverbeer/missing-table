@@ -585,6 +585,7 @@ class TestMatchesEndpoint:
             "league": None,
             "team_id": None,
             "stage": None,
+            "club_id": None,
         }
 
     def test_filters_are_passed_to_the_dao(self, client):
