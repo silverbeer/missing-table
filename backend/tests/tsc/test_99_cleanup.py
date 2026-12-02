@@ -19,7 +19,8 @@ Cleanup order (FK-safe):
 Invitations are cancelled before the users who created them are deleted: a fan
 or player invite belongs to the club or team manager, and once that account is
 gone nothing can list it again. They used to be left behind entirely — 16 had
-accumulated in production by 2026-09-16 (SB-1092).
+accumulated in production by 2026-09-16 (SB-1092). Only the run's own invites
+and plain fixtures are touched: the admin is the real admin (SB-1962).
 
 Authentication borrows the journey run's token (tests/fixtures/tsc/session.py).
 Logging in again is what broke this: login is 5 per minute per IP and the run
@@ -33,7 +34,7 @@ import os
 import pytest
 
 from api_client.exceptions import APIError, NotFoundError
-from tests.fixtures.tsc import EntityRegistry, TSCClient, TSCConfig
+from tests.fixtures.tsc import EntityRegistry, TSCClient, TSCConfig, is_journey_invite
 
 
 class TestCleanup:
@@ -100,22 +101,27 @@ class TestCleanup:
         self,
         tsc_client: TSCClient,
         entity_registry: EntityRegistry,
+        tsc_config: TSCConfig,
         existing_admin_credentials: tuple[str, str],
     ):
-        """Cancel every invitation this run created, plus any the admin still holds.
+        """Cancel every invitation this run created, plus earlier runs' leftovers.
 
         First, because an invitation belongs to whoever created it: fan and
         player invites are the club and team manager's, and those accounts are
         deleted in phase 08b. Cancel them after that and they are unreachable —
         which is how 16 of them accumulated in production (SB-1092).
+
+        Leftovers are only the admin's pending invites that are plainly journey
+        fixtures (`is_journey_invite`). The admin is the real admin, so the rest
+        are invitations to real people: cancelling "everything pending" killed
+        three of them in production on 2026-11-28 (SB-1962).
         """
         self._ensure_authenticated(tsc_client, existing_admin_credentials)
 
         invite_ids = list(entity_registry.get_pending_invite_ids())
-        # Anything the admin created in an earlier run that never got cancelled.
         try:
             for invite in tsc_client.client.get_my_invites(status="pending"):
-                if invite.get("id") and invite["id"] not in invite_ids:
+                if invite.get("id") and invite["id"] not in invite_ids and is_journey_invite(invite, tsc_config.prefix):
                     invite_ids.append(invite["id"])
         except APIError as e:
             print(f"  Could not list the admin's invites: {e}")

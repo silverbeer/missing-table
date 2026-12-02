@@ -192,7 +192,7 @@ def emit_match_final_by_id(match_id: int, load_match: Callable[[int], dict | Non
 # --- admin queue events (SB-1959) ------------------------------------------------
 #
 # A new invite request or app access request is someone waiting on the admin.
-# Routed (chart config) to Slack #mt-admin-picks in real time, beside the
+# Routed (chart config) to Slack #mt-admin-new-users in real time, beside the
 # Telegram/Discord pings in invite_request_alerts.py.
 
 INVITE_REQUEST_KIND = "mt.invite_request"

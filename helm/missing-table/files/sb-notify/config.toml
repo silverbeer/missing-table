@@ -25,7 +25,7 @@ sinks = ["discord-mls-next-fest"]
 quiet_hours = false
 
 # New invite requests and app access requests (SB-1959): someone is waiting
-# on the admin, so they post to Slack #mt-admin-picks at once, any hour.
+# on the admin, so they post to Slack #mt-admin-new-users at once, any hour.
 # The webhook is an incoming webhook for that channel, from AWS SM property
 # sb_notify_slack_admin_webhook via ESO. Until it exists each send fails with
 # a log line; nothing is held, as the route has no quiet hours.

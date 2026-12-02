@@ -28,6 +28,41 @@ def invite_code_ref(code: str | None) -> str:
     return hashlib.sha256(code.encode("utf-8", "surrogatepass")).hexdigest()[:8]
 
 
+# How long an invitation stays open (SB-1962). Seven days was too short: a
+# parent may see the email a week later, and a dead code means a new invite.
+INVITE_EXPIRES_IN_DAYS = 30
+
+# A cancelled invitation (an admin's or manager's, or a cleanup's) is recorded
+# as such, not as "expired": the two look alike in the admin list otherwise,
+# and on 2026-11-28 three cancelled invites were taken for timeouts (SB-1962).
+STATUS_CANCELLED = "cancelled"
+REOPENABLE_STATUSES = ("expired", STATUS_CANCELLED)
+
+
+def resend_update(invitation: dict, now: datetime) -> dict:
+    """What a Resend must change on an invitation before emailing it (SB-1962).
+
+    Pending: nothing - the same code, the same expiry. Expired or cancelled:
+    back to pending with a fresh window, so the code in the email works again
+    (and the one in any earlier email, which is the same code). Used: refused,
+    since a code is single-use.
+
+    Raises:
+        ValueError: no email address, or the invitation was used.
+    """
+    if not invitation.get("email"):
+        raise ValueError("This invitation has no email address")
+    status = invitation.get("status")
+    if status == "pending":
+        return {}
+    if status in REOPENABLE_STATUSES:
+        return {
+            "status": "pending",
+            "expires_at": (now + timedelta(days=INVITE_EXPIRES_IN_DAYS)).isoformat(),
+        }
+    raise ValueError(f"This invitation is already {status}")
+
+
 class RedeemResult(Enum):
     """How a redemption ended (SB-1864).
 
@@ -131,7 +166,7 @@ class InviteService:
         email: str | None = None,
         player_id: int | None = None,
         jersey_number: int | None = None,
-        expires_in_days: int = 7,
+        expires_in_days: int = INVITE_EXPIRES_IN_DAYS,
         note: str | None = None,
         season_id: int | None = None,
         ios_beta: bool = False,
@@ -378,22 +413,25 @@ class InviteService:
         return self._add_to_testflight(invitation, invitation.get("testflight_email"))
 
     def resend_email(self, invite_id: str) -> bool:
-        """Send a pending invitation's email again (admin resend, SB-1392).
+        """Send an invitation's email again (admin resend, SB-1392, SB-1962).
 
-        Returns whether the provider accepted it.
+        A pending invite is emailed as it is. An expired or cancelled one is
+        reopened first - pending, with a fresh expiry - so its code works
+        again (`resend_update`). Returns whether the provider accepted it.
 
         Raises:
             LookupError: invitation missing.
-            ValueError: no email on the invitation, or it is no longer pending.
+            ValueError: no email on the invitation, or it was used.
         """
         response = self.supabase.table("invitations").select("*").eq("id", invite_id).execute()
         if not response.data:
             raise LookupError("Invitation not found")
         invitation = response.data[0]
-        if not invitation.get("email"):
-            raise ValueError("This invitation has no email address")
-        if invitation.get("status") != "pending":
-            raise ValueError(f"This invitation is already {invitation.get('status')}")
+        update = resend_update(invitation, datetime.now(UTC))
+        if update:
+            self.supabase.table("invitations").update(update).eq("id", invite_id).execute()
+            invitation.update(update)
+            logger.info(f"Invitation {invite_id} reopened for resend until {update['expires_at']}")
 
         from services.email_service import EmailService
 
@@ -1161,8 +1199,10 @@ class InviteService:
             if invitation["status"] != "pending":
                 return False
 
-            # Update status to expired
-            response = self.supabase.table("invitations").update({"status": "expired"}).eq("id", invite_id).execute()
+            # Recorded as cancelled, not expired (SB-1962).
+            response = (
+                self.supabase.table("invitations").update({"status": STATUS_CANCELLED}).eq("id", invite_id).execute()
+            )
 
             if response.data:
                 logger.info(f"Invitation {invite_id} cancelled by user {user_id}")
