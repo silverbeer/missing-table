@@ -177,7 +177,7 @@ async def create_invite_request(request: Request, payload: InviteRequestCreate, 
                 payload.wants_ios_beta,
                 payload.wants_android,
             )
-            # Slack #mt-admin-picks via sb-notify (SB-1959).
+            # Slack #mt-admin-new-users via sb-notify (SB-1959).
             background_tasks.add_task(
                 emit_invite_request,
                 payload.name,

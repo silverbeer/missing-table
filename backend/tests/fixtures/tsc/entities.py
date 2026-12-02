@@ -10,6 +10,26 @@ from typing import Any
 from urllib.parse import urlparse
 
 
+def is_journey_invite(invite: dict[str, Any], prefix: str) -> bool:
+    """Whether an invitation the admin holds was made by a journey run.
+
+    The cleanup logs in as the real admin, so "every pending invite the admin
+    holds" includes invites sent to real people. That swept three of them in
+    production on 2026-11-28 (SB-1962). Only an invite that is unmistakably a
+    fixture qualifies: addressed to example.com (RFC 2606, which the journey
+    signs up with and no real person uses), or tied to a club or team carrying
+    the run's prefix. An invite with neither is left alone.
+    """
+    email = (invite.get("email") or "").strip().lower()
+    if email.endswith("@example.com"):
+        return True
+    for key in ("clubs", "teams"):
+        name = ((invite.get(key) or {}).get("name") or "").lower()
+        if prefix and name.startswith(prefix.lower()):
+            return True
+    return False
+
+
 def get_env_key(base_url: str) -> str:
     """
     Generate environment key from base_url.

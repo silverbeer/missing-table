@@ -560,7 +560,7 @@ async def retry_invite_testflight(invite_id: str, current_user=Depends(get_curre
 
 @router.post("/admin/{invite_id}/resend-email")
 async def resend_invite_email(invite_id: str, current_user=Depends(get_current_user_required)):
-    """Send a pending invitation's email again (admin only, SB-1392)."""
+    """Send an invitation's email again; reopens an expired or cancelled one (admin only, SB-1392, SB-1962)."""
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Only admins can resend invitation emails")
 
@@ -582,7 +582,7 @@ async def resend_invite_email(invite_id: str, current_user=Depends(get_current_u
 )
 async def get_my_invitations(
     current_user=Depends(get_current_user_required),
-    status: str | None = Query(None, pattern="^(pending|used|expired)$"),
+    status: str | None = Query(None, pattern="^(pending|used|expired|cancelled)$"),
 ):
     """Get all invitations created by the current user"""
     supabase = service_client

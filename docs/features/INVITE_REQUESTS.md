@@ -64,7 +64,7 @@ access** (`AdminAppAccess.vue`). Pending requests count in the admin nav dot.
 ## Alerts
 
 A new invite request or app access request notifies the admin in three ways:
-- **Slack #mt-admin-picks (SB-1959):** sb-notify events `mt.invite_request` and
+- **Slack #mt-admin-new-users (SB-1959):** sb-notify events `mt.invite_request` and
   `mt.app_access_request` (`notifications/ops_events.py`). They are routed in
   `helm/missing-table/files/sb-notify/config.toml` to the `slack-mt-admin` sink,
   with `quiet_hours = false`, so they post at once at any hour. The webhook is
@@ -80,7 +80,8 @@ A new invite request or app access request notifies the admin in three ways:
 | Row | Actions |
 |-----|---------|
 | Approved, linked invite still pending | **Resend invite** — `POST /api/invites/admin/{invite_id}/resend-email` re-sends the same code |
-| Approved, linked invite used/expired | none |
+| Approved, linked invite expired or cancelled | **Reopen & resend** — same endpoint: the invite goes back to pending for 30 days, then the same code is emailed (SB-1962) |
+| Approved, linked invite used | none |
 | Rejected or already a user | **Reset** to pending (no email) |
 
 Rows approved before SB-1392 with no invite were repaired by migration
@@ -97,6 +98,25 @@ to any address, touching no request — preview it before a real Reject.
 
 Email failures are logged and never fail the action; the row shows the linked
 invite's code, status and TestFlight state.
+
+## Invite lifetime, cancel and resend (SB-1962)
+
+- **An invite is open for 30 days** (`INVITE_EXPIRES_IN_DAYS`; it was 7, which
+  parents who read email late kept missing).
+- **A cancel says `cancelled`**, shown grey, apart from a timeout (`expired`, red).
+  Before SB-1962 a cancel wrote `expired`, so older rows can't tell the two apart.
+- **Admin → Invites has Resend** on every unused invite with an email (table,
+  mobile card and detail modal). A pending invite is emailed as it is. An expired
+  or cancelled one is reopened (pending, 30 days from now) and then emailed;
+  its code is unchanged, so an earlier email's link works again. A used invite
+  can't be resent. The rule is `resend_update` in `services/invite_service.py`,
+  mirrored for the buttons by `frontend/src/utils/inviteResend.js`.
+- **The journey suite never touches real invites.** Its prod cleanup
+  (`tests/tsc/test_99_cleanup.py`) logs in as the real admin. It used to cancel
+  every pending invite that admin held, which killed three real invites on
+  2026-11-28. It now cancels only the invites its run recorded, plus leftovers
+  that are plainly fixtures (`is_journey_invite`): addressed to `@example.com`,
+  or tied to a club or team carrying the run's prefix.
 
 ## Code
 

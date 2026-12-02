@@ -230,7 +230,7 @@
                 </span>
                 <div class="flex gap-3">
                   <button
-                    v-if="request.invitation?.status === 'pending'"
+                    v-if="canResendRequest(request)"
                     data-testid="resend-invite"
                     :disabled="resendingIds.has(request.id)"
                     class="text-blue-600 hover:text-blue-800 font-medium disabled:text-fg-muted"
@@ -239,7 +239,9 @@
                     {{
                       resendingIds.has(request.id)
                         ? 'Sending…'
-                        : 'Resend invite'
+                        : request.invitation?.status === 'pending'
+                          ? 'Resend invite'
+                          : 'Reopen & resend'
                     }}
                   </button>
                   <!-- A linked request's invitation exists; it can't be undone here. -->
@@ -274,6 +276,7 @@ import { ref, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../../config/api';
 import { linkedInviteSummary } from '../../utils/inviteRequests';
+import { canResendInvite, resendConfirmText } from '../../utils/inviteResend';
 
 // "Approve" hands the request to AdminPanel, which opens the invite form
 // pre-filled from it (SB-1312). Sending that invite is what approves the
@@ -334,9 +337,15 @@ const sendTestRejectionEmail = async () => {
   }
 };
 
-// Re-send the linked invitation's email (e.g. the requester missed it).
+// The linked invitation, addressed to the requester (SB-1962).
+const requestInvite = request =>
+  request.invitation ? { ...request.invitation, email: request.email } : null;
+const canResendRequest = request => canResendInvite(requestInvite(request));
+
+// Re-send the linked invitation's email (e.g. the requester missed it). An
+// expired or cancelled one is reopened for 30 days first (SB-1962).
 const resendInviteEmail = async request => {
-  if (!confirm(`Resend the invite email to ${request.email}?`)) return;
+  if (!confirm(resendConfirmText(requestInvite(request)))) return;
   resendingIds.value.add(request.id);
   // Trigger reactivity by reassigning the Set.
   resendingIds.value = new Set(resendingIds.value);

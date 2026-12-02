@@ -429,7 +429,7 @@ class TestEachFinalScorePathEmitsOnce:
 
 @pytest.mark.unit
 class TestAdminRequestsToSlack:
-    """SB-1959: new invite / app access requests post to Slack #mt-admin-picks at any hour."""
+    """SB-1959: new invite / app access requests post to Slack #mt-admin-new-users at any hour."""
 
     SLACK_WEBHOOK = "https://hooks.slack.com/services/T000TEST/B000TEST/xxxxTESTxxxx"  # pragma: allowlist secret (fake)
 

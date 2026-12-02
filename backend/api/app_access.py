@@ -92,7 +92,7 @@ async def request_app_access(
         raise HTTPException(status_code=500, detail="Could not send your request. Try again.") from None
     who = current_user.get("display_name") or current_user.get("username") or "A user"
     background_tasks.add_task(notify_admins, format_app_access_alert(str(who), payload.platform))
-    # Slack #mt-admin-picks via sb-notify (SB-1959).
+    # Slack #mt-admin-new-users via sb-notify (SB-1959).
     background_tasks.add_task(emit_app_access_request, str(who), payload.platform)
     return service.summary(uid)
 

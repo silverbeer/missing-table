@@ -373,6 +373,7 @@
           <option value="pending">Pending</option>
           <option value="used">Used</option>
           <option value="expired">Expired</option>
+          <option value="cancelled">Cancelled</option>
         </select>
       </div>
 
@@ -388,11 +389,7 @@
               invite.invite_code
             }}</span>
             <span
-              :class="{
-                'bg-yellow-100 text-yellow-800': invite.status === 'pending',
-                'bg-green-100 text-green-800': invite.status === 'used',
-                'bg-red-100 text-red-800': invite.status === 'expired',
-              }"
+              :class="inviteStatusClass(invite.status)"
               class="px-2 py-1 text-xs rounded-full"
             >
               {{ invite.status }}
@@ -460,10 +457,25 @@
             </p>
           </div>
           <div
-            class="mt-2 pt-2 border-t border-line"
-            v-if="invite.status === 'pending'"
+            class="mt-2 pt-2 border-t border-line flex gap-4"
+            v-if="invite.status === 'pending' || canResend(invite)"
           >
             <button
+              v-if="canResend(invite)"
+              type="button"
+              data-testid="resend-invite-button"
+              class="text-blue-600 hover:text-blue-900 text-sm font-medium disabled:text-fg-muted"
+              :disabled="resendingInviteId === invite.id"
+              @click="resendInvite(invite)"
+            >
+              {{
+                resendingInviteId === invite.id
+                  ? 'Sending…'
+                  : resendLabel(invite)
+              }}
+            </button>
+            <button
+              v-if="invite.status === 'pending'"
               @click="cancelInvite(invite.id)"
               class="text-red-600 hover:text-red-900 text-sm font-medium"
             >
@@ -621,12 +633,7 @@
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
                 <span
-                  :class="{
-                    'bg-yellow-100 text-yellow-800':
-                      invite.status === 'pending',
-                    'bg-green-100 text-green-800': invite.status === 'used',
-                    'bg-red-100 text-red-800': invite.status === 'expired',
-                  }"
+                  :class="inviteStatusClass(invite.status)"
                   class="px-2 py-1 text-xs rounded-full"
                 >
                   {{ invite.status }}
@@ -671,6 +678,20 @@
                     @click="openInviteDetail(invite)"
                   >
                     View
+                  </button>
+                  <button
+                    v-if="canResend(invite)"
+                    type="button"
+                    data-testid="resend-invite-button"
+                    class="text-blue-600 hover:text-blue-900 font-medium disabled:text-fg-muted"
+                    :disabled="resendingInviteId === invite.id"
+                    @click="resendInvite(invite)"
+                  >
+                    {{
+                      resendingInviteId === invite.id
+                        ? 'Sending…'
+                        : resendLabel(invite)
+                    }}
                   </button>
                   <button
                     v-if="invite.status === 'pending'"
@@ -755,14 +776,7 @@
               </dt>
               <dd class="mt-1">
                 <span
-                  :class="{
-                    'bg-yellow-100 text-yellow-800':
-                      selectedInvite.status === 'pending',
-                    'bg-green-100 text-green-800':
-                      selectedInvite.status === 'used',
-                    'bg-red-100 text-red-800':
-                      selectedInvite.status === 'expired',
-                  }"
+                  :class="inviteStatusClass(selectedInvite.status)"
                   class="px-2 py-1 text-xs rounded-full"
                 >
                   {{ selectedInvite.status }}
@@ -929,6 +943,20 @@
 
           <div class="px-6 py-4 border-t border-line flex justify-end gap-2">
             <button
+              v-if="canResend(selectedInvite)"
+              type="button"
+              data-testid="modal-resend-invite-button"
+              class="px-4 py-2 text-sm rounded-md border border-blue-300 text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              :disabled="resendingInviteId === selectedInvite.id"
+              @click="resendInvite(selectedInvite)"
+            >
+              {{
+                resendingInviteId === selectedInvite.id
+                  ? 'Sending…'
+                  : resendLabel(selectedInvite)
+              }}
+            </button>
+            <button
               v-if="selectedInvite.status === 'pending'"
               type="button"
               class="px-4 py-2 text-sm rounded-md border border-red-300 text-red-700 hover:bg-red-50"
@@ -959,6 +987,12 @@ import {
   inviteDeliveryChip,
   inviteDeliveryHint,
 } from '../../utils/inviteDelivery';
+import {
+  canResendInvite,
+  inviteStatusClass,
+  resendConfirmText,
+  resendLabel,
+} from '../../utils/inviteResend';
 
 const props = defineProps({
   // From an invite request (SB-1312): { request: {id, name, email}, form }
@@ -985,6 +1019,7 @@ const copyButtonText = ref('Copy Message');
 const selectedInvite = ref(null);
 // Invite whose TestFlight add is being retried (SB-1314).
 const retryingTestflightId = ref(null);
+const resendingInviteId = ref(null);
 
 const openInviteDetail = invite => {
   selectedInvite.value = invite;
@@ -1286,6 +1321,36 @@ const cancelInvite = async inviteId => {
   } catch (error) {
     console.error('Error cancelling invite:', error);
     alert('Failed to cancel invite. Please try again.');
+  }
+};
+
+// Resend an invite's email; an expired or cancelled one is reopened for 30
+// days first, so its code works again (SB-1962). Admin only, like the endpoint.
+const canResend = invite => isAdmin.value && canResendInvite(invite);
+
+const resendInvite = async invite => {
+  if (!confirm(resendConfirmText(invite))) return;
+  resendingInviteId.value = invite.id;
+  try {
+    const response = await fetch(
+      `${getApiBaseUrl()}/api/invites/admin/${invite.id}/resend-email`,
+      { method: 'POST', headers: authStore.getAuthHeaders() }
+    );
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.detail || response.statusText);
+    }
+    alert(`Sent the invite to ${invite.email}.`);
+    await fetchInvites();
+    if (selectedInvite.value?.id === invite.id) {
+      selectedInvite.value =
+        invites.value.find(i => i.id === invite.id) || null;
+    }
+  } catch (err) {
+    console.error('Resend invite failed:', err);
+    alert(`Failed to resend: ${err.message}`);
+  } finally {
+    resendingInviteId.value = null;
   }
 };
 
