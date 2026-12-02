@@ -3716,20 +3716,42 @@ def team_alias_add(
     alias: str = typer.Option(..., "--alias", "-a", help="String that should resolve to this team"),
     kind: str = typer.Option("feed_variant", "--kind", "-k", help="feed_variant | former_name"),
     source: str = typer.Option("mlssoccer.com", "--source", "-s", help="Which feed uses this spelling"),
+    league: str | None = typer.Option(
+        None,
+        "--league",
+        "-l",
+        help="Scope the alias to one league (e.g. Academy), so it only applies to that league's messages",
+    ),
 ):
     """Record a string that should resolve to this team.
 
     Makes a rename durable: once the old name is recorded, a stale feed
     carrying it resolves to the renamed team instead of creating a second one.
+
+    --league scopes the alias (SB-1652): an Academy-scoped 'Dallas Hornets'
+    can point at the club's Academy team while the bare name still belongs to
+    its Homegrown team. Without it the alias is refused when the name already
+    resolves anywhere.
     """
     client, _ = get_client()
     if kind not in ("feed_variant", "former_name"):
         console.print("[red]--kind must be feed_variant or former_name[/red]")
         raise typer.Exit(1)
 
+    league_id = None
+    if league is not None:
+        wanted = league.strip().casefold()
+        leagues = _api(client.get_leagues)
+        league_id = next((lg["id"] for lg in leagues if (lg.get("name") or "").strip().casefold() == wanted), None)
+        if league_id is None:
+            names = ", ".join(sorted(lg.get("name") or "" for lg in leagues))
+            console.print(f"[red]Unknown league {league!r}.[/red] Known: {names}")
+            raise typer.Exit(1)
+
     current = _api(resolve_team, client, team)
-    _api(client.add_team_alias, current["id"], external_name=alias, source=source, kind=kind)
-    console.print(f"[green]{alias!r} now resolves to[/green] {current.get('name')} (#{current['id']})")
+    _api(client.add_team_alias, current["id"], external_name=alias, source=source, kind=kind, league_id=league_id)
+    scope = f" in {league}" if league_id is not None else ""
+    console.print(f"[green]{alias!r} now resolves{scope} to[/green] {current.get('name')} (#{current['id']})")
 
 
 @alias_app.command("list")

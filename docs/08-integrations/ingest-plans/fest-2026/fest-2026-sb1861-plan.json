@@ -1,0 +1,648 @@
+{
+  "plan_id": "plan-20261202T234219-54ea2c4f",
+  "generated_at": "2026-12-02T23:42:19+00:00",
+  "generated_by": "tom",
+  "environment": "prod",
+  "database": "4c58d15d2bed",
+  "inputs": {
+    "teams": "fest.json",
+    "brackets": "brackets.json"
+  },
+  "review": "Nothing here is applied as generated. Set \"status\" to \"approved\" on each action to apply, and fill in whatever a \"needs_review\" action asks for first.",
+  "report": {
+    "entries": 1886,
+    "sides": {
+      "Academy": {
+        "entries": 1101,
+        "resolved": 1079,
+        "ambiguous": 0,
+        "missing": {
+          "total": 22,
+          "alias_fixable": 0,
+          "needs_create": 22,
+          "unknown": 0
+        },
+        "unknown_league": 0,
+        "unknown_age_group": 0,
+        "resolver": {
+          "wrong_side": 20,
+          "missing": 2
+        }
+      },
+      "Homegrown": {
+        "entries": 710,
+        "resolved": 706,
+        "ambiguous": 0,
+        "missing": {
+          "total": 4,
+          "alias_fixable": 0,
+          "needs_create": 4,
+          "unknown": 0
+        },
+        "unknown_league": 0,
+        "unknown_age_group": 0,
+        "resolver": {
+          "wrong_side": 0,
+          "missing": 4
+        }
+      },
+      "no hint": {
+        "entries": 75,
+        "resolved": 75,
+        "ambiguous": 0,
+        "missing": {
+          "total": 0,
+          "alias_fixable": 0,
+          "needs_create": 0,
+          "unknown": 0
+        },
+        "unknown_league": 0,
+        "unknown_age_group": 0,
+        "resolver": {
+          "wrong_side": 0,
+          "missing": 0
+        }
+      }
+    },
+    "matches": {
+      "total": 2516,
+      "would_land": 2454,
+      "would_land_after_plan": 2516
+    },
+    "conferences": {
+      "placed": [
+        {
+          "league": "Academy",
+          "conference": "Carolinas",
+          "teams": 1,
+          "registrations": 1
+        },
+        {
+          "league": "Academy",
+          "conference": "Southern California",
+          "teams": 4,
+          "registrations": 18
+        }
+      ],
+      "unplaced": 4,
+      "unknown": []
+    },
+    "ambiguous": [],
+    "unknown": [],
+    "actions": {
+      "alias": {
+        "proposed": 0,
+        "needs_review": 0
+      },
+      "create_team": {
+        "proposed": 5,
+        "needs_review": 4
+      }
+    }
+  },
+  "actions": [
+    {
+      "id": "a001",
+      "type": "create_team",
+      "status": "approved",
+      "reason": "'Los Angeles Sports Club' is team 952 on the other side; Los Angeles Sports Club has no Academy team.",
+      "external_name": "Los Angeles Sports Club",
+      "league": "Academy",
+      "club_id": 461,
+      "club_name": "Los Angeles Sports Club",
+      "new_club_name": null,
+      "team_name": "Los Angeles Sports Club Academy",
+      "age_groups": [
+        "U13",
+        "U14",
+        "U15",
+        "U16",
+        "U17",
+        "U19"
+      ],
+      "placements": [
+        {
+          "age_group": "U13",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U14",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U15",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U16",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U17",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U19",
+          "league": "Academy",
+          "conference": "Southern California"
+        }
+      ],
+      "fixes": [
+        {
+          "name": "Los Angeles Sports Club",
+          "age_group": "U17",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Los Angeles Sports Club",
+          "age_group": "U19",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Los Angeles Sports Club",
+          "age_group": "U14",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Los Angeles Sports Club",
+          "age_group": "U16",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Los Angeles Sports Club",
+          "age_group": "U15",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Los Angeles Sports Club",
+          "age_group": "U13",
+          "league": "Academy",
+          "status": "wrong_side"
+        }
+      ]
+    },
+    {
+      "id": "a002",
+      "type": "create_team",
+      "status": "approved",
+      "reason": "'Los Angeles Bulls Soccer Club' is team 951 on the other side; Los Angeles Bulls Soccer Club has no Academy team.",
+      "external_name": "Los Angeles Bulls Soccer Club",
+      "league": "Academy",
+      "club_id": 460,
+      "club_name": "Los Angeles Bulls Soccer Club",
+      "new_club_name": null,
+      "team_name": "Los Angeles Bulls Soccer Club Academy",
+      "age_groups": [
+        "U13",
+        "U14",
+        "U15",
+        "U17",
+        "U19"
+      ],
+      "placements": [
+        {
+          "age_group": "U13",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U14",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U15",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U17",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U19",
+          "league": "Academy",
+          "conference": "Southern California"
+        }
+      ],
+      "fixes": [
+        {
+          "name": "Los Angeles Bulls Soccer Club",
+          "age_group": "U17",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Los Angeles Bulls Soccer Club",
+          "age_group": "U19",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Los Angeles Bulls Soccer Club",
+          "age_group": "U14",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Los Angeles Bulls Soccer Club",
+          "age_group": "U15",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Los Angeles Bulls Soccer Club",
+          "age_group": "U13",
+          "league": "Academy",
+          "status": "wrong_side"
+        }
+      ]
+    },
+    {
+      "id": "a003",
+      "type": "create_team",
+      "status": "approved",
+      "reason": "'LA Surf Soccer Club' is team 948 on the other side; LA Surf Soccer Club has no Academy team.",
+      "external_name": "LA Surf Soccer Club",
+      "league": "Academy",
+      "club_id": 457,
+      "club_name": "LA Surf Soccer Club",
+      "new_club_name": null,
+      "team_name": "LA Surf Soccer Club Academy",
+      "age_groups": [
+        "U15",
+        "U16",
+        "U17",
+        "U19"
+      ],
+      "placements": [
+        {
+          "age_group": "U15",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U16",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U17",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U19",
+          "league": "Academy",
+          "conference": "Southern California"
+        }
+      ],
+      "fixes": [
+        {
+          "name": "LA Surf Soccer Club",
+          "age_group": "U17",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "LA Surf Soccer Club",
+          "age_group": "U19",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "LA Surf Soccer Club",
+          "age_group": "U16",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "LA Surf Soccer Club",
+          "age_group": "U15",
+          "league": "Academy",
+          "status": "wrong_side"
+        }
+      ]
+    },
+    {
+      "id": "a004",
+      "type": "create_team",
+      "status": "approved",
+      "reason": "'Charlotte Independence Soccer Club' is team 935 on the other side; Charlotte Independence Soccer Club has no Academy team.",
+      "external_name": "Charlotte Independence Soccer Club",
+      "league": "Academy",
+      "club_id": 444,
+      "club_name": "Charlotte Independence Soccer Club",
+      "new_club_name": null,
+      "team_name": "Charlotte Independence Soccer Club Academy",
+      "age_groups": [
+        "U17",
+        "U19"
+      ],
+      "placements": [
+        {
+          "age_group": "U19",
+          "league": "Academy",
+          "conference": "Carolinas"
+        }
+      ],
+      "fixes": [
+        {
+          "name": "Charlotte Independence Soccer Club",
+          "age_group": "U17",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "Charlotte Independence Soccer Club",
+          "age_group": "U19",
+          "league": "Academy",
+          "status": "wrong_side"
+        }
+      ]
+    },
+    {
+      "id": "a005",
+      "type": "create_team",
+      "status": "approved",
+      "reason": "'FC Golden State Force' is team 942 on the other side; FC Golden State Force has no Academy team.",
+      "external_name": "FC Golden State Force",
+      "league": "Academy",
+      "club_id": 451,
+      "club_name": "FC Golden State Force",
+      "new_club_name": null,
+      "team_name": "FC Golden State Force Academy",
+      "age_groups": [
+        "U13",
+        "U14",
+        "U17"
+      ],
+      "placements": [
+        {
+          "age_group": "U13",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U14",
+          "league": "Academy",
+          "conference": "Southern California"
+        },
+        {
+          "age_group": "U17",
+          "league": "Academy",
+          "conference": "Southern California"
+        }
+      ],
+      "fixes": [
+        {
+          "name": "FC Golden State Force",
+          "age_group": "U17",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "FC Golden State Force",
+          "age_group": "U14",
+          "league": "Academy",
+          "status": "wrong_side"
+        },
+        {
+          "name": "FC Golden State Force",
+          "age_group": "U13",
+          "league": "Academy",
+          "status": "wrong_side"
+        }
+      ]
+    },
+    {
+      "id": "a006",
+      "type": "create_team",
+      "status": "needs_review",
+      "reason": "MT has no team or club named 'Best of West'. Needs review: MT has no team by this name: check the near matches before creating one.",
+      "external_name": "Best of West",
+      "league": "Homegrown",
+      "club_id": null,
+      "club_name": null,
+      "new_club_name": "Best of West",
+      "team_name": "Best of West",
+      "age_groups": [
+        "U17",
+        "U19"
+      ],
+      "placements": [],
+      "near_matches": [
+        {
+          "team_id": 18,
+          "team_name": "FC Westchester",
+          "club_id": 162
+        },
+        {
+          "team_id": 125,
+          "team_name": "IFA West",
+          "club_id": 1
+        },
+        {
+          "team_id": 20,
+          "team_name": "The Island FC West",
+          "club_id": 160
+        },
+        {
+          "team_id": 421,
+          "team_name": "West Florida Flames",
+          "club_id": 150
+        },
+        {
+          "team_id": 422,
+          "team_name": "Weston FC",
+          "club_id": 151
+        }
+      ],
+      "fixes": [
+        {
+          "name": "Best of West",
+          "age_group": "U17",
+          "league": "Homegrown",
+          "status": "missing"
+        },
+        {
+          "name": "Best of West",
+          "age_group": "U19",
+          "league": "Homegrown",
+          "status": "missing"
+        }
+      ]
+    },
+    {
+      "id": "a007",
+      "type": "create_team",
+      "status": "needs_review",
+      "reason": "MT has no team or club named 'Best of East'. Needs review: MT has no team by this name: check the near matches before creating one.",
+      "external_name": "Best of East",
+      "league": "Homegrown",
+      "club_id": null,
+      "club_name": null,
+      "new_club_name": "Best of East",
+      "team_name": "Best of East",
+      "age_groups": [
+        "U17",
+        "U19"
+      ],
+      "placements": [],
+      "near_matches": [
+        {
+          "team_id": 896,
+          "team_name": "The Island FC East",
+          "club_id": 406
+        },
+        {
+          "team_id": 1005,
+          "team_name": "Dallas Hornets East",
+          "club_id": 512
+        },
+        {
+          "team_id": 1007,
+          "team_name": "Eastern Iowa United",
+          "club_id": 515
+        },
+        {
+          "team_id": 1008,
+          "team_name": "Eastshore Alliance F\u00fatbol Club",
+          "club_id": 516
+        },
+        {
+          "team_id": 1117,
+          "team_name": "Washington East Surf SC",
+          "club_id": 625
+        }
+      ],
+      "fixes": [
+        {
+          "name": "Best of East",
+          "age_group": "U17",
+          "league": "Homegrown",
+          "status": "missing"
+        },
+        {
+          "name": "Best of East",
+          "age_group": "U19",
+          "league": "Homegrown",
+          "status": "missing"
+        }
+      ]
+    },
+    {
+      "id": "a008",
+      "type": "create_team",
+      "status": "needs_review",
+      "reason": "MT has no team or club named 'Best of West'. Needs review: MT has no team by this name: check the near matches before creating one; action a006 proposes the same new team, 'Best of West'; action a006 proposes the same new club, 'Best of West'.",
+      "external_name": "Best of West",
+      "league": "Academy",
+      "club_id": null,
+      "club_name": null,
+      "new_club_name": "Best of West",
+      "team_name": "Best of West",
+      "age_groups": [
+        "U19"
+      ],
+      "placements": [],
+      "near_matches": [
+        {
+          "team_id": 18,
+          "team_name": "FC Westchester",
+          "club_id": 162
+        },
+        {
+          "team_id": 125,
+          "team_name": "IFA West",
+          "club_id": 1
+        },
+        {
+          "team_id": 20,
+          "team_name": "The Island FC West",
+          "club_id": 160
+        },
+        {
+          "team_id": 421,
+          "team_name": "West Florida Flames",
+          "club_id": 150
+        },
+        {
+          "team_id": 422,
+          "team_name": "Weston FC",
+          "club_id": 151
+        }
+      ],
+      "fixes": [
+        {
+          "name": "Best of West",
+          "age_group": "U19",
+          "league": "Academy",
+          "status": "missing"
+        }
+      ]
+    },
+    {
+      "id": "a009",
+      "type": "create_team",
+      "status": "needs_review",
+      "reason": "MT has no team or club named 'Best of East'. Needs review: MT has no team by this name: check the near matches before creating one; action a007 proposes the same new team, 'Best of East'; action a007 proposes the same new club, 'Best of East'.",
+      "external_name": "Best of East",
+      "league": "Academy",
+      "club_id": null,
+      "club_name": null,
+      "new_club_name": "Best of East",
+      "team_name": "Best of East",
+      "age_groups": [
+        "U19"
+      ],
+      "placements": [],
+      "near_matches": [
+        {
+          "team_id": 896,
+          "team_name": "The Island FC East",
+          "club_id": 406
+        },
+        {
+          "team_id": 1005,
+          "team_name": "Dallas Hornets East",
+          "club_id": 512
+        },
+        {
+          "team_id": 1007,
+          "team_name": "Eastern Iowa United",
+          "club_id": 515
+        },
+        {
+          "team_id": 1008,
+          "team_name": "Eastshore Alliance F\u00fatbol Club",
+          "club_id": 516
+        },
+        {
+          "team_id": 1117,
+          "team_name": "Washington East Surf SC",
+          "club_id": 625
+        }
+      ],
+      "fixes": [
+        {
+          "name": "Best of East",
+          "age_group": "U19",
+          "league": "Academy",
+          "status": "missing"
+        }
+      ]
+    }
+  ]
+}

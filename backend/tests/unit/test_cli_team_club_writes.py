@@ -63,6 +63,7 @@ def _client():
     client.update_club_profile.return_value = {"id": 19, "name": "Red Bull New York"}
     client.add_team_alias.return_value = {"success": True}
     client.get_team_aliases.return_value = {"aliases": []}
+    client.get_leagues.return_value = [{"id": 1, "name": "Homegrown"}, {"id": 2, "name": "Academy"}]
     return client
 
 
@@ -298,6 +299,31 @@ class TestAliasCommands:
         kwargs = client.add_team_alias.call_args.kwargs
         assert kwargs["external_name"] == "New York Red Bulls"
         assert kwargs["kind"] == "former_name"
+
+    def test_unscoped_alias_sends_no_league(self):
+        client = _client()
+        result = _run(["team", "alias", "add", "34", "--alias", "X"], client)
+
+        assert result.exit_code == 0, result.output
+        assert client.add_team_alias.call_args.kwargs["league_id"] is None
+
+    def test_league_scopes_the_alias(self):
+        # SB-1861: Fest's bare 'Dallas Hornets' must reach the Academy team
+        # while the Homegrown team keeps the unscoped name.
+        client = _client()
+        result = _run(["team", "alias", "add", "34", "--alias", "Dallas Hornets", "--league", "academy"], client)
+
+        assert result.exit_code == 0, result.output
+        assert client.add_team_alias.call_args.kwargs["league_id"] == 2
+        assert "in academy" in result.output
+
+    def test_unknown_league_is_refused(self):
+        client = _client()
+        result = _run(["team", "alias", "add", "34", "--alias", "X", "--league", "Flexx"], client)
+
+        assert result.exit_code == 1
+        assert "Unknown league" in result.output
+        client.add_team_alias.assert_not_called()
 
     def test_rejects_an_invented_kind(self):
         # kind is constrained in the database; failing here beats a 500.
