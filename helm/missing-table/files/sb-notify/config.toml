@@ -1,6 +1,6 @@
 # sb-notify routing for the MT backend (SB-1849, SB-1853). Mounted from the
 # sb-notify ConfigMap at $SB_NOTIFY_CONFIG when sbNotify.enabled is true.
-# Destinations are secrets: each sink names only the env var that holds it,
+# No destination is in this file: each sink names only the env var that holds it,
 # populated from missing-table-secrets (ESO in prod).
 # backend/tests/unit/test_ops_events.py loads this file, so a broken route
 # fails CI rather than the feed.
@@ -19,6 +19,20 @@ destination_env = "SB_NOTIFY_DISCORD_FEST_WEBHOOK"
 match = { kind = ["mt.match_final"], tags = { tournament_id = "9" } }
 sinks = ["discord-mls-next-fest"]
 # A community feed, not an alert: post late games in real time.
+quiet_hours = false
+
+# New invite requests and app access requests (SB-1959): someone is waiting
+# on the admin, so they post to Slack #mt-admin-picks at once, any hour.
+# The webhook is an incoming webhook for that channel, from AWS SM property
+# sb_notify_slack_admin_webhook via ESO. Until it exists each send fails with
+# a log line; nothing is held, as the route has no quiet hours.
+[sinks.slack-mt-admin]
+type = "slack"
+destination_env = "SB_NOTIFY_SLACK_ADMIN_WEBHOOK"
+
+[[routes]]
+match = { kind = ["mt.invite_request", "mt.app_access_request"] }
+sinks = ["slack-mt-admin"]
 quiet_hours = false
 
 # Operator feed of every final score in Slack. Enable once the webhook is in

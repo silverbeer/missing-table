@@ -61,6 +61,20 @@ access** (`AdminAppAccess.vue`). Pending requests count in the admin nav dot.
   - `POST /api/app-access/requests` — `409` with the reason when the request makes no sense.
   - Admin: `GET /api/app-access/admin/requests?status=`, and `POST .../{id}/approve|decline|testflight/retry`.
 
+## Alerts
+
+A new invite request or app access request notifies the admin in three ways:
+- **Slack #mt-admin-picks (SB-1959):** sb-notify events `mt.invite_request` and
+  `mt.app_access_request` (`notifications/ops_events.py`). They are routed in
+  `helm/missing-table/files/sb-notify/config.toml` to the `slack-mt-admin` sink,
+  with `quiet_hours = false`, so they post at once at any hour. The webhook is
+  `SB_NOTIFY_SLACK_ADMIN_WEBHOOK`, from secret key `sb-notify-slack-admin-webhook`
+  (AWS SM property `sb_notify_slack_admin_webhook` via ESO). Until it is set,
+  each send fails with a log line and nothing is held.
+- **Telegram / Discord:** `notifications/invite_request_alerts.py` (SB-1313), only
+  when `MT_ADMIN_TELEGRAM_CHAT_ID` or `MT_ADMIN_DISCORD_WEBHOOK_URL` is set.
+- **The admin nav dot:** pending counts for both queues.
+
 ## After review
 
 | Row | Actions |
