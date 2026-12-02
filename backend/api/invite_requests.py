@@ -21,6 +21,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from auth import get_current_user_required
 from dao.match_dao import SupabaseConnection as DbConnectionHolder
 from notifications.invite_request_alerts import notify_new_invite_request
+from notifications.ops_events import emit_invite_request
 from rate_limiter import RATE_LIMITS, rate_limit
 from services.email_service import EmailService
 
@@ -171,6 +172,14 @@ async def create_invite_request(request: Request, payload: InviteRequestCreate, 
             # Ping admins after the response is sent; never fails the request.
             background_tasks.add_task(
                 notify_new_invite_request,
+                payload.name,
+                payload.team,
+                payload.wants_ios_beta,
+                payload.wants_android,
+            )
+            # Slack #mt-admin-picks via sb-notify (SB-1959).
+            background_tasks.add_task(
+                emit_invite_request,
                 payload.name,
                 payload.team,
                 payload.wants_ios_beta,

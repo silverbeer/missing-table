@@ -167,3 +167,86 @@ def emit_match_final_by_id(match_id: int, load_match: Callable[[int], dict | Non
         logger.info("ops_events.skipped", kind=MATCH_FINAL_KIND, match_id=match_id, reason="match_not_found")
         return
     emit_match_final(match)
+
+
+# --- admin queue events (SB-1959) ------------------------------------------------
+#
+# A new invite request or app access request is someone waiting on the admin.
+# Routed (chart config) to Slack #mt-admin-picks in real time, beside the
+# Telegram/Discord pings in invite_request_alerts.py.
+
+INVITE_REQUEST_KIND = "mt.invite_request"
+APP_ACCESS_REQUEST_KIND = "mt.app_access_request"
+_APP_NAMES = {"android": "the Android app", "ios": "the iPhone beta"}
+
+
+def _base_url() -> str:
+    return os.getenv("APP_BASE_URL", "https://missingtable.com").rstrip("/")
+
+
+def build_invite_request_event(
+    name: str, team: str | None, wants_ios_beta: bool = False, wants_android: bool = False
+) -> dict:
+    """The notify() fields for a new invite request. Names are typed by the public: plain text."""
+    who = _present(name) or "Someone"
+    wants = [label for flag, label in ((wants_ios_beta, "iPhone beta"), (wants_android, "Android app")) if flag]
+    body = " · ".join(part for part in (_present(team) and f"Team: {_present(team)}", *wants) if part) or None
+    return {
+        "source": SOURCE,
+        "kind": INVITE_REQUEST_KIND,
+        "level": "info",
+        "title": f"New invite request: {who}",
+        "body": body,
+        "links": [("Review (Admin → Requests)", f"{_base_url()}/")],
+        "tags": {"ios_beta": "yes" if wants_ios_beta else "no", "android": "yes" if wants_android else "no"},
+    }
+
+
+def build_app_access_event(user: str, platform: str) -> dict:
+    """The notify() fields for a signed-in user asking for an app (SB-1957)."""
+    who = _present(user) or "A user"
+    return {
+        "source": SOURCE,
+        "kind": APP_ACCESS_REQUEST_KIND,
+        "level": "info",
+        "title": f"{who} asked for {_APP_NAMES.get(platform, 'an app')}",
+        "body": None,
+        "links": [("Review (Admin → App access)", f"{_base_url()}/")],
+        "tags": {"platform": platform},
+    }
+
+
+def _send(kind: str, fields: dict) -> None:
+    if not is_enabled():
+        _log_dormant_once()
+        return
+    try:
+        result = notify(**fields)
+        logger.info(
+            "ops_events.sent",
+            kind=kind,
+            status=str(result.status),
+            reason=str(result.reason) if result.reason else None,
+        )
+    except Exception as exc:
+        logger.warning("ops_events.failed", kind=kind, error_type=type(exc).__name__)
+
+
+def emit_invite_request(name: str, team: str | None, wants_ios_beta: bool = False, wants_android: bool = False) -> None:
+    """Send one `mt.invite_request` event. Never raises."""
+    try:
+        fields = build_invite_request_event(name, team, wants_ios_beta, wants_android)
+    except Exception as exc:
+        logger.warning("ops_events.failed", kind=INVITE_REQUEST_KIND, error_type=type(exc).__name__)
+        return
+    _send(INVITE_REQUEST_KIND, fields)
+
+
+def emit_app_access_request(user: str, platform: str) -> None:
+    """Send one `mt.app_access_request` event. Never raises."""
+    try:
+        fields = build_app_access_event(user, platform)
+    except Exception as exc:
+        logger.warning("ops_events.failed", kind=APP_ACCESS_REQUEST_KIND, error_type=type(exc).__name__)
+        return
+    _send(APP_ACCESS_REQUEST_KIND, fields)

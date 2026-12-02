@@ -202,7 +202,11 @@ class TestThroughSbNotify:
 
     def test_chart_config_routes_fest_scores_to_discord_in_real_time(self):
         config = load_config(CHART_CONFIG)
-        assert [(route.sinks, route.quiet_hours) for route in config.routes] == [(("discord-mls-next-fest",), False)]
+        assert [(route.sinks, route.quiet_hours) for route in config.routes] == [
+            (("discord-mls-next-fest",), False),
+            (("slack-mt-admin",), False),
+        ]
+        assert config.sinks["slack-mt-admin"].destination_env == "SB_NOTIFY_SLACK_ADMIN_WEBHOOK"
         assert config.sinks["discord-mls-next-fest"].destination_env == "SB_NOTIFY_DISCORD_FEST_WEBHOOK"
         quiet = config.quiet_hours
         assert (quiet.start.isoformat(), quiet.end.isoformat(), quiet.timezone) == (
@@ -364,3 +368,73 @@ class TestEachFinalScorePathEmitsOnce:
         assert self._clock("start_halftime", live).status_code == 200
         fanout.notify.assert_called_once()
         sent.assert_not_called()
+
+
+@pytest.mark.unit
+class TestAdminRequestsToSlack:
+    """SB-1959: new invite / app access requests post to Slack #mt-admin-picks at any hour."""
+
+    SLACK_WEBHOOK = "https://hooks.slack.com/services/T000TEST/B000TEST/xxxxTESTxxxx"  # pragma: allowlist secret (fake)
+
+    @pytest.fixture
+    def slack(self, monkeypatch, tmp_path):
+        monkeypatch.setenv(CONFIG_ENV, str(CHART_CONFIG))
+        monkeypatch.setenv("SB_NOTIFY_STATE", str(tmp_path / "state.db"))
+        monkeypatch.setenv("SB_NOTIFY_SLACK_ADMIN_WEBHOOK", self.SLACK_WEBHOOK)
+        posts = []
+
+        def post(self, url, json=None, **kwargs):
+            posts.append((url, json))
+            return httpx.Response(200, text="ok", request=httpx.Request("POST", url))
+
+        monkeypatch.setattr(httpx.Client, "post", post)
+        return posts
+
+    def _at(self, hour):
+        stamp = datetime(2026, 11, 9, (hour + 5) % 24, tzinfo=UTC).timestamp()
+        return patch("sb_notify.router.time.time", return_value=stamp)
+
+    def test_an_invite_request_posts_at_once_even_at_night(self, slack):
+        from notifications.ops_events import emit_invite_request
+
+        with self._at(23), patch.object(ops_events, "logger") as log:
+            emit_invite_request("Pat Lee", "IFA", wants_ios_beta=False, wants_android=True)
+        assert [c.kwargs["status"] for c in log.info.call_args_list] == ["delivered"]
+        assert len(slack) == 1
+        url, payload = slack[0]
+        assert url == self.SLACK_WEBHOOK
+        text = json.dumps(payload)
+        assert "Pat Lee" in text and "Android app" in text and "IFA" in text
+        assert self.SLACK_WEBHOOK not in json.dumps([c.kwargs for c in log.info.call_args_list], default=str)
+
+    def test_an_app_access_request_posts(self, slack):
+        from notifications.ops_events import emit_app_access_request
+
+        with self._at(15):
+            emit_app_access_request("Pat Lee", "ios")
+        assert len(slack) == 1
+        assert "the iPhone beta" in json.dumps(slack[0][1])
+
+    def test_without_the_webhook_it_never_raises(self, monkeypatch, tmp_path):
+        from notifications.ops_events import emit_invite_request
+
+        monkeypatch.setenv(CONFIG_ENV, str(CHART_CONFIG))
+        monkeypatch.setenv("SB_NOTIFY_STATE", str(tmp_path / "state.db"))
+        monkeypatch.delenv("SB_NOTIFY_SLACK_ADMIN_WEBHOOK", raising=False)
+        emit_invite_request("Pat", None)
+
+    def test_dormant_without_config(self, monkeypatch):
+        from notifications.ops_events import emit_app_access_request
+
+        monkeypatch.delenv(CONFIG_ENV, raising=False)
+        with patch.object(ops_events, "notify") as notify:
+            emit_app_access_request("Pat", "android")
+        notify.assert_not_called()
+
+    def test_event_fields_degrade_per_field(self):
+        from notifications.ops_events import build_invite_request_event
+
+        fields = build_invite_request_event("  ", None)
+        assert fields["title"] == "New invite request: Someone"
+        assert fields["body"] is None
+        assert fields["kind"] == "mt.invite_request"
