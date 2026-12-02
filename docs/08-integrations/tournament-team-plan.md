@@ -397,8 +397,10 @@ select count(*) from matches where home_team_id = <id> or away_team_id = <id>;
 
 If that is not zero, do not delete. **Repoint instead**: delete the plan's
 alias so the name fails again, plan again, and approve an `alias` action
-pointing at the right team (`mt team alias add` cannot do this — it makes
-aliases with no league). Then move or re-scrape the matches, and delete the
+pointing at the right team, or add it directly with
+`mt team alias add <team> -a "<name>" --league Academy` (SB-1861; without
+`--league` the alias has no league and is refused when the name already
+resolves elsewhere). Then move or re-scrape the matches, and delete the
 wrong team only when nothing references it.
 
 ### Order

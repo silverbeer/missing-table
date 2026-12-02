@@ -1,0 +1,173 @@
+{
+  "plan_id": "plan-20261202T234219-54ea2c4f",
+  "environment": "prod",
+  "database": "4c58d15d2bed",
+  "batches": [
+    {
+      "batch": 1,
+      "applied_at": "2026-12-02T23:42:41+00:00",
+      "actions": [
+        {
+          "id": "a001",
+          "type": "create_team",
+          "external_name": "Los Angeles Sports Club",
+          "outcome": "applied",
+          "ids": {
+            "club_id": 461,
+            "team_id": 1359,
+            "team_created": true,
+            "mapping_ids": [
+              3925,
+              3926,
+              3927,
+              3928,
+              3929,
+              3930
+            ],
+            "alias_id": 111
+          },
+          "steps": [
+            "create team 'Los Angeles Sports Club Academy' (Academy)",
+            "register in Academy Southern California (U13)",
+            "register in Academy Southern California (U14)",
+            "register in Academy Southern California (U15)",
+            "register in Academy Southern California (U16)",
+            "register in Academy Southern California (U17)",
+            "register in Academy Southern California (U19)",
+            "alias 'Los Angeles Sports Club' (Academy) → 'Los Angeles Sports Club Academy'"
+          ]
+        },
+        {
+          "id": "a002",
+          "type": "create_team",
+          "external_name": "Los Angeles Bulls Soccer Club",
+          "outcome": "applied",
+          "ids": {
+            "club_id": 460,
+            "team_id": 1360,
+            "team_created": true,
+            "mapping_ids": [
+              3931,
+              3932,
+              3933,
+              3934,
+              3935
+            ],
+            "alias_id": 112
+          },
+          "steps": [
+            "create team 'Los Angeles Bulls Soccer Club Academy' (Academy)",
+            "register in Academy Southern California (U13)",
+            "register in Academy Southern California (U14)",
+            "register in Academy Southern California (U15)",
+            "register in Academy Southern California (U17)",
+            "register in Academy Southern California (U19)",
+            "alias 'Los Angeles Bulls Soccer Club' (Academy) → 'Los Angeles Bulls Soccer Club Academy'"
+          ]
+        },
+        {
+          "id": "a003",
+          "type": "create_team",
+          "external_name": "LA Surf Soccer Club",
+          "outcome": "applied",
+          "ids": {
+            "club_id": 457,
+            "team_id": 1361,
+            "team_created": true,
+            "mapping_ids": [
+              3936,
+              3937,
+              3938,
+              3939
+            ],
+            "alias_id": 113
+          },
+          "steps": [
+            "create team 'LA Surf Soccer Club Academy' (Academy)",
+            "register in Academy Southern California (U15)",
+            "register in Academy Southern California (U16)",
+            "register in Academy Southern California (U17)",
+            "register in Academy Southern California (U19)",
+            "alias 'LA Surf Soccer Club' (Academy) → 'LA Surf Soccer Club Academy'"
+          ]
+        },
+        {
+          "id": "a004",
+          "type": "create_team",
+          "external_name": "Charlotte Independence Soccer Club",
+          "outcome": "applied",
+          "ids": {
+            "club_id": 444,
+            "team_id": 1362,
+            "team_created": true,
+            "mapping_ids": [
+              3940
+            ],
+            "alias_id": 114
+          },
+          "steps": [
+            "create team 'Charlotte Independence Soccer Club Academy' (Academy)",
+            "register in Academy Carolinas (U19)",
+            "alias 'Charlotte Independence Soccer Club' (Academy) → 'Charlotte Independence Soccer Club Academy'"
+          ]
+        },
+        {
+          "id": "a005",
+          "type": "create_team",
+          "external_name": "FC Golden State Force",
+          "outcome": "applied",
+          "ids": {
+            "club_id": 451,
+            "team_id": 1363,
+            "team_created": true,
+            "mapping_ids": [
+              3941,
+              3942,
+              3943
+            ],
+            "alias_id": 115
+          },
+          "steps": [
+            "create team 'FC Golden State Force Academy' (Academy)",
+            "register in Academy Southern California (U13)",
+            "register in Academy Southern California (U14)",
+            "register in Academy Southern California (U17)",
+            "alias 'FC Golden State Force' (Academy) → 'FC Golden State Force Academy'"
+          ]
+        }
+      ],
+      "failures_closed": [
+        {
+          "id": 811,
+          "raw_name": "Los Angeles Sports Club",
+          "league": "Academy",
+          "team_id": 1359
+        },
+        {
+          "id": 910,
+          "raw_name": "Charlotte Independence Soccer Club",
+          "league": "Academy",
+          "team_id": 1362
+        },
+        {
+          "id": 852,
+          "raw_name": "FC Golden State Force",
+          "league": "Academy",
+          "team_id": 1363
+        },
+        {
+          "id": 882,
+          "raw_name": "LA Surf Soccer Club",
+          "league": "Academy",
+          "team_id": 1361
+        },
+        {
+          "id": 814,
+          "raw_name": "Los Angeles Bulls Soccer Club",
+          "league": "Academy",
+          "team_id": 1360
+        }
+      ]
+    }
+  ]
+}
