@@ -88,26 +88,75 @@
           <span v-else class="text-sm font-medium text-fg-muted">vs</span>
           <span>{{ awayName }}</span>
         </div>
-        <p
-          v-if="pick.blurb"
-          class="mt-0.5 text-sm text-fg"
-          data-testid="motd-blurb"
-        >
-          {{ pick.blurb }}
+        <p v-if="blurb" class="mt-0.5 text-sm text-fg" data-testid="motd-blurb">
+          {{ blurb }}
         </p>
       </button>
 
-      <div v-if="hasReasons" class="mt-2.5" data-testid="motd-reasons">
+      <!--
+        SB-1943: both teams side by side — table place, record, points per
+        game and last 5 — from the matchup endpoint the Match Preview reads,
+        so every screen shows the same form. Fetched on first open; while it
+        loads, or if it fails, the panel is simply not there.
+      -->
+      <div v-if="tape" class="motd-tape" data-testid="motd-tape">
+        <p
+          v-if="tapeHeadline"
+          class="motd-tape-headline"
+          data-testid="motd-tape-headline"
+        >
+          {{ tapeHeadline }}
+        </p>
+        <div class="motd-tape-grid">
+          <div
+            v-for="(s, i) in [tape.home, tape.away]"
+            :key="i"
+            class="motd-side"
+            :class="{ 'motd-side--away': i === 1 }"
+            :data-testid="i === 0 ? 'motd-tape-home' : 'motd-tape-away'"
+          >
+            <span class="motd-side-name">{{
+              i === 0 ? homeName : awayName
+            }}</span>
+            <span v-if="s.position" class="motd-side-rank"
+              >{{ ordinal(s.position)
+              }}<small
+                >{{ s.tableSize ? ` of ${s.tableSize}` : ''
+                }}{{ s.conference ? ` · ${s.conference}` : '' }}</small
+              ></span
+            >
+            <span v-else class="motd-side-rank motd-side-rank--none"
+              >—<small> not in a table</small></span
+            >
+            <span v-if="s.record || s.ppg" class="motd-side-stats"
+              >{{ s.record }}{{ s.record && s.ppg ? ' · ' : ''
+              }}{{ s.ppg ? `${s.ppg} pts/game` : '' }}</span
+            >
+            <ScoutingFormStrip
+              v-if="s.form.length"
+              :form="s.form"
+              :align="i === 1 ? 'end' : 'start'"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div
+        v-if="reasons.length"
+        class="mt-2.5"
+        :class="{ 'motd-reasons--all': allReasons }"
+        data-testid="motd-reasons"
+      >
         <h4
           class="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200 mb-1"
         >
-          Why this is the Match of the Day
+          Why this match
         </h4>
         <ul class="space-y-0.5">
           <li
-            v-for="(reason, i) in pick.reasons"
+            v-for="(reason, i) in reasons"
             :key="i"
-            class="flex gap-2 text-sm text-fg"
+            class="motd-reason flex gap-2 text-sm text-fg"
             data-testid="motd-reason"
           >
             <span
@@ -115,9 +164,19 @@
               aria-hidden="true"
               >▸</span
             >
-            <span>{{ reason.text }}</span>
+            <span>{{ reason }}</span>
           </li>
         </ul>
+        <!-- Phones show the first reason; the rest are one tap away. -->
+        <button
+          v-if="reasons.length > 1 && !allReasons"
+          type="button"
+          class="motd-more text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline"
+          data-testid="motd-more-reasons"
+          @click="allReasons = true"
+        >
+          {{ reasons.length - 1 }} more ▾
+        </button>
       </div>
 
       <!-- SB-1930: the Fest Match of the Day card. Opens the match with the
@@ -151,8 +210,17 @@
 </template>
 
 <script setup>
-import { computed, ref, useId } from 'vue';
-import { isFestTournament } from '@/utils/festCard';
+import { computed, ref, useId, watch } from 'vue';
+import ScoutingFormStrip from '@/components/match/ScoutingFormStrip.vue';
+import { getApiBaseUrl } from '@/config/api';
+import { useAuthStore } from '@/stores/auth';
+import { isFestTournament, ordinal } from '@/utils/festCard';
+import {
+  motdBannerReasons,
+  motdTape,
+  motdTapeHeadline,
+  tidyMotdCopy,
+} from '@/utils/festMotd';
 import { rankingPath } from '@/utils/rankingRoute';
 
 const props = defineProps({
@@ -208,7 +276,8 @@ const state = computed(() => {
 const teaser = computed(() => {
   if (state.value === 'live') return 'Being played right now — see it';
   if (state.value === 'final') return 'Played — see the result';
-  return stageLabel.value ? `See the ${stageLabel.value} MOTD` : 'See the MOTD';
+  // The stage sits right beside the teaser; it is not said twice (SB-1943).
+  return 'See the pick';
 });
 const shortTeaser = computed(() => {
   if (state.value === 'live') return 'Live — see it';
@@ -248,6 +317,51 @@ const rankingHref = computed(() =>
 const hasReasons = computed(
   () => Array.isArray(props.pick.reasons) && props.pick.reasons.length > 0
 );
+
+// SB-1943: the stats panel. Loaded the first time the banner opens, once per
+// match; a failure leaves it null and the banner reads as before.
+const matchup = ref(null);
+let matchupFor = null;
+const loadMatchup = async () => {
+  const id = match.value.id;
+  if (!id || matchupFor === id) return;
+  matchupFor = id;
+  try {
+    const data = await useAuthStore().apiRequest(
+      `${getApiBaseUrl()}/api/matches/${id}/matchup`
+    );
+    if (matchupFor === id) matchup.value = data || null;
+  } catch {
+    if (matchupFor === id) matchup.value = null;
+  }
+};
+watch(
+  [expanded, () => match.value.id],
+  ([open]) => {
+    if (open) loadMatchup();
+  },
+  { immediate: true }
+);
+
+const tape = computed(() =>
+  motdTape(matchup.value, props.pick.stage || match.value.stage_key)
+);
+const tapeHeadline = computed(() => motdTapeHeadline(tape.value));
+
+// The copy without what the header and panel already say: no stage tails or
+// "<Stage> MOTD:" prefix, no slot-only reason, no table-place or last-N line
+// beside a drawn panel.
+const blurb = computed(() =>
+  props.pick.blurb ? tidyMotdCopy(props.pick.blurb, stageLabel.value) : ''
+);
+const reasons = computed(() =>
+  motdBannerReasons(props.pick.reasons, {
+    ageGroup: ageGroupName.value,
+    stageLabel: stageLabel.value,
+    tapeShown: !!tape.value,
+  })
+);
+const allReasons = ref(false);
 </script>
 
 <style scoped>
@@ -389,6 +503,78 @@ const hasReasons = computed(
   overflow-wrap: anywhere;
 }
 
+/* SB-1943: the two teams' stats panel. */
+.motd-tape {
+  margin-top: 10px;
+  padding: 8px 0;
+  border-top: 1px solid rgb(var(--color-line));
+  border-bottom: 1px solid rgb(var(--color-line));
+}
+
+.motd-tape-headline {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b45309;
+}
+
+:global(.dark .motd-tape-headline) {
+  color: #f59e0b;
+}
+
+.motd-tape-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.motd-side {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  min-width: 0;
+}
+
+.motd-side--away {
+  justify-items: end;
+  text-align: right;
+}
+
+.motd-side-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: rgb(var(--color-fg));
+}
+
+.motd-side-rank {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: rgb(var(--color-fg));
+}
+
+.motd-side-rank small {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgb(var(--color-fg-muted));
+}
+
+.motd-side-rank--none {
+  color: rgb(var(--color-fg-muted));
+}
+
+.motd-side-stats {
+  font-size: 12px;
+  color: rgb(var(--color-fg-muted));
+  white-space: nowrap;
+}
+
+/* The "more" link is for phones only; wider screens list every reason. */
+.motd-more {
+  display: none;
+  margin-top: 4px;
+}
+
 /* Phones: the age group (the filter above already says it) and the day go
    first, the eyebrow and teaser take their short forms. */
 @media (max-width: 400px) {
@@ -420,6 +606,28 @@ const hasReasons = computed(
   .motd-body {
     padding-left: 16px;
     padding-right: 12px;
+  }
+
+  .motd-side-rank {
+    font-size: 17px;
+  }
+
+  /* The stage is the strip's label: it keeps its full name ("Pro Player
+     Pathway") and an upcoming pick's teaser gives way to it; "Live" and
+     "See result" stay. */
+  .motd[data-state='upcoming'] .motd-teaser-short {
+    display: none;
+  }
+}
+
+/* Phones (SB-1943): the first reason, the rest behind "more". */
+@media (max-width: 640px) {
+  div:not(.motd-reasons--all) > ul > .motd-reason:nth-child(n + 2) {
+    display: none;
+  }
+
+  .motd-more {
+    display: inline;
   }
 }
 </style>

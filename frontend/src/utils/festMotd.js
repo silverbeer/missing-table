@@ -102,3 +102,127 @@ export function motdCopySizes(blurb, reasons = []) {
   if (chars <= 260) return { blurb: 40, reason: 34 };
   return { blurb: 36, reason: 31 };
 }
+
+// --- The banner's stats panel and copy (SB-1943) -----------------------------
+
+const isFiniteNum = v => typeof v === 'number' && Number.isFinite(v);
+
+/** "Homegrown Southeast (Pro Player Pathway)" → "Southeast" (the league word
+ * goes too: both teams' tables are named in the same league here). */
+export function shortConference(name) {
+  return (
+    String(name ?? '')
+      .replace(/\s*\([^)]*\)\s*$/, '')
+      .replace(/^(Homegrown|Academy)\s+/, '')
+      .trim() || null
+  );
+}
+
+/**
+ * The conference table a MOTD side is judged in: for a Pro Player Pathway
+ * pick the pathway table, else the league table — whichever has results,
+ * so a pro academy's empty league row never hides its pathway record.
+ */
+function motdConference(conferences, stage) {
+  const withResults = (conferences || []).filter(
+    c => c && !c.no_results && (c.kind === 'league' || c.kind === 'pathway')
+  );
+  const order =
+    stage === 'pro_player_pathway'
+      ? ['pathway', 'league']
+      : ['league', 'pathway'];
+  for (const kind of order) {
+    const hit = withResults.find(c => c.kind === kind);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * One side of `/api/matches/{id}/matchup` reduced to the banner's stats
+ * panel. Absent is null, never 0: a team with no table has no rank, record
+ * or points per game, and an empty form is [].
+ */
+export function motdTapeSide(side, stage) {
+  const dossier = side && !side.error ? side.dossier : null;
+  const usable = dossier && !dossier.error ? dossier : null;
+  const conf = motdConference(usable?.conferences, stage);
+  const record =
+    conf && [conf.wins, conf.draws, conf.losses].every(isFiniteNum)
+      ? `${conf.wins}-${conf.draws}-${conf.losses}`
+      : null;
+  return {
+    conference: conf ? shortConference(conf.division?.name) : null,
+    position: conf && isFiniteNum(conf.position) ? conf.position : null,
+    tableSize: conf && isFiniteNum(conf.table_size) ? conf.table_size : null,
+    record,
+    ppg: conf && isFiniteNum(conf.ppg) ? conf.ppg.toFixed(2) : null,
+    // Newest first, as the API sends it; ScoutingFormStrip flips it.
+    form: (usable?.form || [])
+      .filter(f => ['W', 'D', 'L'].includes(f?.result))
+      .slice(0, 5),
+  };
+}
+
+/** Both sides, or null when the matchup has neither (nothing to draw). */
+export function motdTape(matchup, stage) {
+  if (!matchup || matchup.error) return null;
+  const home = motdTapeSide(matchup.home, stage);
+  const away = motdTapeSide(matchup.away, stage);
+  const empty = s => !s.conference && !s.form.length;
+  return empty(home) && empty(away) ? null : { home, away };
+}
+
+/** Drop the conference "(Pro Player Pathway)" tails and a "<Stage> MOTD: "
+ * prefix: the banner's header already names the stage. */
+export function tidyMotdCopy(text, stageLabel = '') {
+  let s = String(text ?? '').replace(/\s*\((?:Pro Player Pathway)\)/g, '');
+  if (stageLabel) {
+    const esc = stageLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    s = s.replace(new RegExp(`^${esc}\\s+MOTD:\\s*`, 'i'), '');
+  }
+  return s
+    .replace(/^MOTD:\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const POSITION_LINE = /:\s*\d+(?:st|nd|rd|th) of \d+ in /i;
+const FORM_LINE = /'s last \d+ results:/i;
+
+/**
+ * The reasons worth a line beside the header and the stats panel: a reason
+ * that only names the slot ("U17 Pro Player Pathway") goes, and, when the
+ * panel is drawn, so do table-place and last-N lines it already shows.
+ * Returns tidied texts.
+ */
+export function motdBannerReasons(
+  reasons,
+  { ageGroup = '', stageLabel = '', tapeShown = false } = {}
+) {
+  if (!Array.isArray(reasons)) return [];
+  const slot = `${ageGroup} ${stageLabel}`.trim().toLowerCase();
+  return reasons
+    .map(r => tidyMotdCopy(typeof r === 'string' ? r : r?.text, stageLabel))
+    .filter(Boolean)
+    .filter(
+      t =>
+        t.toLowerCase() !== slot && t.toLowerCase() !== stageLabel.toLowerCase()
+    )
+    .filter(t => !tapeShown || !(POSITION_LINE.test(t) || FORM_LINE.test(t)));
+}
+
+/**
+ * The line over the stats panel that says why the pair stands out, from the
+ * tables alone: "Both lead their conference" / "Both top 3 in their
+ * conference". Null when either place is unknown or either is outside the top
+ * three — never a guess.
+ */
+export function motdTapeHeadline(tape) {
+  const a = tape?.home?.position;
+  const b = tape?.away?.position;
+  if (!a || !b) return null;
+  if (a === 1 && b === 1) return 'Both lead their conference';
+  if (a <= 3 && b <= 3) return 'Both top 3 in their conference';
+  return null;
+}
