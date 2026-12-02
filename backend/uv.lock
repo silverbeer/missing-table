@@ -1956,7 +1956,7 @@ requires-dist = [
     { name = "rich", specifier = ">=13.7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.8.0" },
     { name = "safety", marker = "extra == 'dev'", specifier = ">=3.2.0" },
-    { name = "sb-notify", git = "https://github.com/silverbeer/sb-notify?tag=v0.2.0" },
+    { name = "sb-notify", git = "https://github.com/silverbeer/sb-notify?tag=v0.3.0" },
     { name = "slowapi", specifier = ">=0.1.9" },
     { name = "structlog", specifier = ">=25.4.0" },
     { name = "supabase", specifier = ">=2.10.0" },
@@ -3492,8 +3492,8 @@ wheels = [
 
 [[package]]
 name = "sb-notify"
-version = "0.2.0"
-source = { git = "https://github.com/silverbeer/sb-notify?tag=v0.2.0#96a1a5f3ff38f7eab4bc6c24e69a92e2fc84ee3f" }
+version = "0.3.0"
+source = { git = "https://github.com/silverbeer/sb-notify?tag=v0.3.0#9ff0dcbe068299a074cd3ca40871500c34e4804d" }
 dependencies = [
     { name = "httpx" },
     { name = "tzdata" },
