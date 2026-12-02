@@ -136,6 +136,7 @@ class InviteService:
         season_id: int | None = None,
         ios_beta: bool = False,
         testflight_email: str | None = None,
+        android_user: bool = False,
     ) -> dict:
         """
         Create a new invitation
@@ -157,6 +158,8 @@ class InviteService:
                 (SB-1314). Admin-only; the API layer enforces that.
             testflight_email: Apple Account email for TestFlight. Defaults to
                 ``email`` - the two often differ.
+            android_user: Signing up with the invite marks the account an
+                Android user (SB-1957). Admin-only; the API layer enforces that.
 
         Returns:
             Created invitation record
@@ -259,6 +262,8 @@ class InviteService:
             if ios_beta:
                 invitation_data["testflight_email"] = testflight_email
                 invitation_data["testflight_status"] = "pending"
+            if android_user:
+                invitation_data["android_user"] = True
 
             response = self.supabase.table("invitations").insert(invitation_data).execute()
 
@@ -734,6 +739,14 @@ class InviteService:
                 f"Invitation {invite_code_ref(code)} redeemed by user {user_id}, but its follow-up failed: {e}",
                 exc_info=True,
             )
+
+        # SB-1957: an invite made from a request that asked for the Android
+        # app marks the account, so the install link simply appears.
+        if invitation.get("android_user"):
+            try:
+                self.supabase.table("user_profiles").update({"android_user": True}).eq("id", user_id).execute()
+            except Exception as e:
+                logger.error(f"Invitation {invite_code_ref(code)}: could not mark user {user_id} an Android user: {e}")
 
         return RedeemResult.REDEEMED
 

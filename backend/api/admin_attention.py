@@ -50,6 +50,7 @@ class AttentionCounts(BaseModel):
     channel_requests: int
     support_inbox: int
     content_reports: int
+    app_access_requests: int = 0
     total: int
 
 

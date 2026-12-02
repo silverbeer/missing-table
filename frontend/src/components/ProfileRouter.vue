@@ -47,6 +47,9 @@
       <!-- Account preferences (universal, SB-1286) -->
       <PreferencesCard />
 
+      <!-- Ask for the Android app / iPhone beta (universal, SB-1957) -->
+      <AppAccessCard />
+
       <!-- Support and blocked chat users (universal, SB-1324) -->
       <SupportSafetyCard />
 
@@ -94,6 +97,7 @@ import FanProfile from './profiles/FanProfile.vue';
 import NotificationsCard from './notifications/NotificationsCard.vue';
 import PreferencesCard from './profiles/PreferencesCard.vue';
 import SupportSafetyCard from './profiles/SupportSafetyCard.vue';
+import AppAccessCard from './profiles/AppAccessCard.vue';
 
 export default {
   name: 'ProfileRouter',
@@ -106,6 +110,7 @@ export default {
     NotificationsCard,
     PreferencesCard,
     SupportSafetyCard,
+    AppAccessCard,
   },
   emits: ['logout', 'switch-tab'],
   setup(props, { emit }) {

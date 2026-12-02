@@ -39,7 +39,7 @@ else:
 router = APIRouter(prefix="/api/invite-requests", tags=["invite-requests"])
 
 # Embedded through invite_requests.invitation_id (SB-1312)
-LINKED_INVITATION_COLUMNS = "id, invite_code, invite_type, status, testflight_status, testflight_error"
+LINKED_INVITATION_COLUMNS = "id, invite_code, invite_type, status, testflight_status, testflight_error, android_user"
 
 
 # Pydantic models
@@ -51,6 +51,7 @@ class InviteRequestCreate(BaseModel):
     team: str | None = Field(None, max_length=255, description="Team or club affiliation")
     reason: str | None = Field(None, description="Reason for wanting to join")
     wants_ios_beta: bool = Field(False, description="Requester wants the iPhone beta")
+    wants_android: bool = Field(False, description="Requester wants the Android app (SB-1957)")
     website: str | None = Field(None, description="Honeypot field - should be empty")
 
 
@@ -63,6 +64,7 @@ class LinkedInvitation(BaseModel):
     status: str
     testflight_status: str | None = None
     testflight_error: str | None = None
+    android_user: bool = False
 
 
 class InviteRequestResponse(BaseModel):
@@ -74,6 +76,7 @@ class InviteRequestResponse(BaseModel):
     team: str | None
     reason: str | None
     wants_ios_beta: bool = False
+    wants_android: bool = False
     status: str
     created_at: datetime
     updated_at: datetime
@@ -157,6 +160,7 @@ async def create_invite_request(request: Request, payload: InviteRequestCreate, 
                     "team": payload.team,
                     "reason": payload.reason,
                     "wants_ios_beta": payload.wants_ios_beta,
+                    "wants_android": payload.wants_android,
                     "status": "pending",
                 }
             )
@@ -170,6 +174,7 @@ async def create_invite_request(request: Request, payload: InviteRequestCreate, 
                 payload.name,
                 payload.team,
                 payload.wants_ios_beta,
+                payload.wants_android,
             )
             return {
                 "success": True,
@@ -191,6 +196,7 @@ async def list_invite_requests(
     current_user=Depends(get_current_user_required),
     status: str | None = Query(None, pattern="^(pending|approved|rejected|existing_user)$"),
     ios_beta: bool | None = Query(None, description="Filter by the iPhone-beta opt-in"),
+    android: bool | None = Query(None, description="Filter by the Android-app opt-in (SB-1957)"),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ):
@@ -215,6 +221,9 @@ async def list_invite_requests(
 
         if ios_beta is not None:
             query = query.eq("wants_ios_beta", ios_beta)
+
+        if android is not None:
+            query = query.eq("wants_android", android)
 
         result = query.execute()
 

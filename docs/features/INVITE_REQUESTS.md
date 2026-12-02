@@ -10,7 +10,7 @@ A pending request has three actions.
 
 | Action | What happens | Email the requester gets |
 |--------|--------------|--------------------------|
-| **Approve** | Opens **Invites** with the form pre-filled from the request (email, name as the note, iPhone beta if they asked). The admin picks the invite type and club/team and creates the invite. Creating it sends `invite_request_id`, which marks the request `approved` and links it (`invitation_id`). | The invitation, with its code (plus TestFlight steps for iPhone beta) |
+| **Approve** | Opens **Invites** with the form pre-filled from the request (email, name as the note, iPhone beta and Android app if they asked). The admin picks the invite type and club/team and creates the invite. Creating it sends `invite_request_id`, which marks the request `approved` and links it (`invitation_id`). | The invitation, with its code (plus TestFlight steps for iPhone beta) |
 | **Reject** | `PUT /api/invite-requests/{id}/status` → `rejected` | A short "not approved right now" note — once; rejecting an already-rejected request sends nothing |
 | **Already a user** | `PUT /api/invite-requests/{id}/status` → `existing_user` (SB-1408). For a requester who already has an account — e.g. asking again to get the iPhone beta. Closes the request; no invite. Add them to TestFlight by hand. | None |
 
@@ -24,6 +24,42 @@ and an invitation needs a real invite type and club/team.
 
 **Don't link** on the pre-filled form creates the invite without approving the
 request — it stays pending.
+
+### The Android app (SB-1957)
+
+The form has **Get the Android app** beside the iPhone beta. Its request:
+- stores `wants_android`, shows an **Android** badge, and can be filtered with **Android only**;
+- pre-ticks **Android app** on the invite form.
+
+That invite carries `invitations.android_user`. Signing up with it sets
+`user_profiles.android_user`, and the footer's "Install the Android app" link
+appears (SB-1460). There is no second admin step. The option is admin-only,
+like the iPhone beta: the manager endpoints refuse it with a 403.
+
+## Existing users: Profile → App access (SB-1957)
+
+A signed-in user asks for either app from the **App access** card on their
+profile (`AppAccessCard.vue`). Admins decide under **Admin → Access → App
+access** (`AdminAppAccess.vue`). Pending requests count in the admin nav dot.
+
+| | User asks | Admin approves |
+|---|---|---|
+| **Android app** | One tap | `user_profiles.android_user = true`. The card's Install button and the footer link appear on the user's next page load. |
+| **iPhone beta** | With their Apple Account email (the account email is the default) | The email is added to the TestFlight external group (`testflight_client`, SB-1314), and Apple emails them. The outcome is stored on the request. A failure never fails the approval: the row shows it with **Retry TestFlight**. |
+
+- **Rules** (`services/app_access.py`, pure):
+  - One pending request per user and app.
+  - A declined request can be asked again.
+  - Nobody can ask for what they already have.
+  - Android access is the profile flag, however it was set.
+  - iPhone access is an approved request that TestFlight took.
+- **Data**: `app_access_requests`, with RLS on and no policies; the API is the trust gate.
+  - The table is in the backup and restore registries and the delete-user cascade.
+  - Deleting a user also removes their TestFlight testers from these requests. The tester ids are read before the rows cascade away.
+- **API**:
+  - `GET /api/app-access/me`
+  - `POST /api/app-access/requests` — `409` with the reason when the request makes no sense.
+  - Admin: `GET /api/app-access/admin/requests?status=`, and `POST .../{id}/approve|decline|testflight/retry`.
 
 ## After review
 
@@ -54,5 +90,7 @@ invite's code, status and TestFlight state.
 - `backend/api/invites.py` — `_require_linkable_invite_request`, `_link_invite_request`, `resend-email`
 - `backend/services/email_service.py` — `send_invitation`, `send_invite_request_rejection`
 - `frontend/src/utils/inviteRequests.js` — request → invite-form prefill
+- `backend/api/app_access.py`, `backend/services/app_access.py` — Profile → App access (SB-1957)
+- `frontend/src/components/profiles/AppAccessCard.vue`, `admin/AdminAppAccess.vue`, `utils/appAccess.js`
 - Tests: `backend/tests/unit/test_invite_request_review.py`, `test_invite_request_link.py`,
   `frontend/src/__tests__/components/InviteFromRequest.spec.js`

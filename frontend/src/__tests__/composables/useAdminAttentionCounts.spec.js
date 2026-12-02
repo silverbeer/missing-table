@@ -61,6 +61,7 @@ describe('useAdminAttentionCounts.fetchCounts', () => {
       channel_requests: 1,
       support_inbox: 2,
       content_reports: 4,
+      app_access_requests: 0,
     });
   });
 

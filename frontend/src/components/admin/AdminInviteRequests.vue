@@ -19,6 +19,16 @@
           />
           iPhone beta only
         </label>
+        <label class="flex items-center gap-2 text-sm text-fg">
+          <input
+            v-model="androidOnly"
+            type="checkbox"
+            data-testid="android-filter"
+            class="h-4 w-4 rounded border-line"
+            @change="fetchRequests"
+          />
+          Android only
+        </label>
         <select
           v-model="statusFilter"
           @change="fetchRequests"
@@ -71,8 +81,8 @@
       <h3 class="text-lg font-medium text-fg mb-2">No invite requests</h3>
       <p class="text-fg-muted">
         {{
-          statusFilter || iosBetaOnly
-            ? `No ${[statusFilter, iosBetaOnly && 'iPhone beta'].filter(Boolean).join(' ')} requests found.`
+          statusFilter || iosBetaOnly || androidOnly
+            ? `No ${[statusFilter, iosBetaOnly && 'iPhone beta', androidOnly && 'Android'].filter(Boolean).join(' ')} requests found.`
             : 'No one has requested an invite yet.'
         }}
       </p>
@@ -132,6 +142,13 @@
                 class="inline-block mt-1 px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800"
               >
                 iPhone beta
+              </span>
+              <span
+                v-if="request.wants_android"
+                data-testid="android-badge"
+                class="inline-block mt-1 ml-1 px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-800"
+              >
+                Android
               </span>
             </td>
             <td class="px-4 py-4 text-sm text-fg-muted">
@@ -274,6 +291,7 @@ const loading = ref(false);
 const error = ref(null);
 const statusFilter = ref('');
 const iosBetaOnly = ref(false);
+const androidOnly = ref(false);
 // Track per-row "resend in flight" so we can disable the button while the
 // POST is pending. Set works fine without a deep reactive wrapper.
 const resendingIds = ref(new Set());
@@ -376,6 +394,7 @@ const fetchRequests = async () => {
     const params = new URLSearchParams();
     if (statusFilter.value) params.set('status', statusFilter.value);
     if (iosBetaOnly.value) params.set('ios_beta', 'true');
+    if (androidOnly.value) params.set('android', 'true');
     const query = params.toString();
     const url = `${getApiBaseUrl()}/api/invite-requests${query ? `?${query}` : ''}`;
 

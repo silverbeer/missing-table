@@ -21,6 +21,7 @@ const breakdown = ref({
   channel_requests: 0,
   support_inbox: 0,
   content_reports: 0,
+  app_access_requests: 0,
 });
 const lastError = ref(null);
 
@@ -53,6 +54,7 @@ export function useAdminAttentionCounts() {
         channel_requests: data.channel_requests || 0,
         support_inbox: data.support_inbox || 0,
         content_reports: data.content_reports || 0,
+        app_access_requests: data.app_access_requests || 0,
       };
       total.value = data.total || 0;
       lastError.value = null;
@@ -98,6 +100,11 @@ export function useAdminAttentionCounts() {
     if (b.content_reports > 0) {
       parts.push(
         `${b.content_reports} content report${b.content_reports === 1 ? '' : 's'}`
+      );
+    }
+    if (b.app_access_requests > 0) {
+      parts.push(
+        `${b.app_access_requests} app access request${b.app_access_requests === 1 ? '' : 's'}`
       );
     }
     return parts.length ? parts.join(' · ') : 'No items need attention';

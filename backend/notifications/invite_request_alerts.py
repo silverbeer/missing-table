@@ -46,7 +46,7 @@ def _defang(value: str) -> str:
     return value.replace("@", "@​")
 
 
-def format_invite_request_alert(name: str, team: str | None, wants_ios_beta: bool) -> str:
+def format_invite_request_alert(name: str, team: str | None, wants_ios_beta: bool, wants_android: bool = False) -> str:
     base_url = os.getenv("APP_BASE_URL", "https://missingtable.com").rstrip("/")
     lines = [
         "📬 New MT invite request",
@@ -55,17 +55,45 @@ def format_invite_request_alert(name: str, team: str | None, wants_ios_beta: boo
     ]
     if wants_ios_beta:
         lines.append("iPhone beta: yes")
+    if wants_android:
+        lines.append("Android app: yes")
     # The admin panel has no URL deep link; Requests is its first section.
     lines.append(f"Review: {base_url}/ (Admin → Requests)")
     return "\n".join(lines)
 
 
-def notify_new_invite_request(name: str, team: str | None, wants_ios_beta: bool = False) -> int:
+def notify_new_invite_request(
+    name: str, team: str | None, wants_ios_beta: bool = False, wants_android: bool = False
+) -> int:
     """Ping each configured admin destination. Returns how many sends succeeded.
 
     Never raises: this runs after the requester already has their response,
     and a broken ping must not turn into a failed request or a noisy task.
     """
+    try:
+        content = format_invite_request_alert(name, team, wants_ios_beta, wants_android)
+    except Exception:
+        logger.exception("Could not format invite request alert")
+        return 0
+    return notify_admins(content)
+
+
+def format_app_access_alert(user: str, platform: str) -> str:
+    """A signed-in user asked for the Android app or the iPhone beta (SB-1957)."""
+    base_url = os.getenv("APP_BASE_URL", "https://missingtable.com").rstrip("/")
+    what = "the iPhone beta" if platform == "ios" else "the Android app"
+    return "\n".join(
+        [
+            "📱 New app access request",
+            f"User: {_defang(user)}",
+            f"Wants: {what}",
+            f"Review: {base_url}/ (Admin → App access)",
+        ]
+    )
+
+
+def notify_admins(content: str) -> int:
+    """Send ``content`` to each configured admin destination; how many succeeded. Never raises."""
     destinations = _admin_destinations()
     if not destinations:
         logger.info(
@@ -73,12 +101,6 @@ def notify_new_invite_request(name: str, team: str | None, wants_ios_beta: bool 
             TELEGRAM_CHAT_ID_ENV,
             DISCORD_WEBHOOK_ENV,
         )
-        return 0
-
-    try:
-        content = format_invite_request_alert(name, team, wants_ios_beta)
-    except Exception:
-        logger.exception("Could not format invite request alert")
         return 0
 
     sent = 0

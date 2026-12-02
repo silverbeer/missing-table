@@ -49,6 +49,7 @@ class TestAttentionCountsEndpoint:
             "channel_requests": 1,
             "support_inbox": 2,
             "content_reports": 4,
+            "app_access_requests": 0,
             "total": 10,
         }
 
@@ -112,6 +113,7 @@ class TestAdminAttentionDAO:
             patch.object(dao, "_count_pending_invite_requests", return_value=3),
             patch.object(dao, "_count_pending_channel_requests", return_value=1),
             patch.object(dao, "_count_pending_content_reports", return_value=4),
+            patch.object(dao, "_count_pending_app_access", return_value=0),
             patch(
                 "dao.admin_attention_dao.EmailThreadsDAO"
             ) as mock_email_threads_cls,
@@ -124,6 +126,7 @@ class TestAdminAttentionDAO:
             "channel_requests": 1,
             "support_inbox": 2,
             "content_reports": 4,
+            "app_access_requests": 0,
             "total": 10,
         }
 
@@ -133,6 +136,7 @@ class TestAdminAttentionDAO:
             patch.object(dao, "_count_pending_invite_requests", return_value=0),
             patch.object(dao, "_count_pending_channel_requests", return_value=0),
             patch.object(dao, "_count_pending_content_reports", return_value=0),
+            patch.object(dao, "_count_pending_app_access", return_value=0),
             patch(
                 "dao.admin_attention_dao.EmailThreadsDAO"
             ) as mock_email_threads_cls,
@@ -144,6 +148,7 @@ class TestAdminAttentionDAO:
             "channel_requests": 0,
             "support_inbox": 0,
             "content_reports": 0,
+            "app_access_requests": 0,
             "total": 0,
         }
 

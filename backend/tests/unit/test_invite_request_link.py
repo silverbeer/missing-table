@@ -257,7 +257,8 @@ class TestRequestList:
         assert resp.status_code == 200
         row = resp.json()[0]
         assert row["invitation_id"] == "inv-1"
-        assert row["invitation"] == invitation
+        # android_user (SB-1957) defaults to false for an invite without it.
+        assert row["invitation"] == {**invitation, "android_user": False}
         select = db.table.return_value.select.call_args.args[0]
         assert "invitation:invitations(" in select
         assert "testflight_status" in select

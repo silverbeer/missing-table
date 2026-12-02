@@ -60,6 +60,9 @@ def _refuse_ios_beta(request: BaseModel) -> None:
     endpoints refuse the option rather than silently dropping it."""
     if getattr(request, "ios_beta", False):
         raise HTTPException(status_code=403, detail="Only admins can create iPhone beta invites")
+    # The Android app is the same: who gets it is an admin's call (SB-1460, SB-1957).
+    if getattr(request, "android_user", False):
+        raise HTTPException(status_code=403, detail="Only admins can create Android app invites")
 
 
 def _refuse_invite_request_link(request: BaseModel) -> None:
@@ -128,6 +131,8 @@ class CreateInviteRequest(BaseModel):
     # iPhone beta (SB-1314) - admin endpoints only; manager endpoints refuse it.
     ios_beta: bool = False
     testflight_email: str | None = Field(None, max_length=255)  # Defaults to email
+    # Android app (SB-1957) - admin endpoints only, as ios_beta.
+    android_user: bool = False
     # Invite request this invite answers (SB-1312) - admin endpoints only.
     invite_request_id: UUID | None = None
 
@@ -139,6 +144,8 @@ class CreateClubManagerInviteRequest(BaseModel):
     # iPhone beta (SB-1314) - admin endpoints only; manager endpoints refuse it.
     ios_beta: bool = False
     testflight_email: str | None = Field(None, max_length=255)  # Defaults to email
+    # Android app (SB-1957) - admin endpoints only, as ios_beta.
+    android_user: bool = False
     # Invite request this invite answers (SB-1312) - admin endpoints only.
     invite_request_id: UUID | None = None
 
@@ -215,6 +222,7 @@ async def create_club_manager_invite(
             email=request.email,
             note=request.note,
             ios_beta=request.ios_beta,
+            android_user=request.android_user,
             testflight_email=request.testflight_email,
         )
         _link_invite_request(request.invite_request_id, invitation, user_id)
@@ -259,6 +267,7 @@ async def create_team_manager_invite(request: CreateInviteRequest, current_user=
             email=request.email,
             note=request.note,
             ios_beta=request.ios_beta,
+            android_user=request.android_user,
             testflight_email=request.testflight_email,
         )
         _link_invite_request(request.invite_request_id, invitation, user_id)
@@ -296,6 +305,7 @@ async def create_club_fan_invite_admin(
             email=request.email,
             note=request.note,
             ios_beta=request.ios_beta,
+            android_user=request.android_user,
             testflight_email=request.testflight_email,
         )
         _link_invite_request(request.invite_request_id, invitation, user_id)
@@ -332,6 +342,7 @@ async def create_team_fan_invite_admin(request: CreateInviteRequest, current_use
             email=request.email,
             note=request.note,
             ios_beta=request.ios_beta,
+            android_user=request.android_user,
             testflight_email=request.testflight_email,
         )
         _link_invite_request(request.invite_request_id, invitation, user_id)
@@ -379,6 +390,7 @@ async def create_team_player_invite_admin(
             season_id=request.season_id,
             note=request.note,
             ios_beta=request.ios_beta,
+            android_user=request.android_user,
             testflight_email=request.testflight_email,
         )
         _link_invite_request(request.invite_request_id, invitation, user_id)

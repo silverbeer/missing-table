@@ -255,6 +255,7 @@ class InviteRequestCreate(BaseModel):
     team: str | None = Field(None, max_length=255, description="Team or club affiliation")
     reason: str | None = Field(None, description="Reason for wanting to join")
     wants_ios_beta: bool = Field(False, description="Requester wants the iPhone beta")
+    wants_android: bool = Field(False, description="Requester wants the Android app (SB-1957)")
     website: str | None = Field(None, description="Honeypot field - should be empty")
 
 
