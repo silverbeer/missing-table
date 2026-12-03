@@ -117,6 +117,7 @@ from dao import tournament_filters
 from dao.ai_conversation_dao import AIConversationDAO
 from dao.audit_dao import AuditDAO
 from dao.club_dao import ClubDAO, versioned_url
+from dao.conference_standings import build_conference_standings, parse_conference_league
 from dao.coverage_dao import CoverageDAO
 from dao.exceptions import DuplicateRecordError
 from dao.ingest_failures_dao import CONFLICT_KINDS, IngestFailuresDAO
@@ -9407,6 +9408,52 @@ async def search_tournament_teams(
     except Exception as e:
         logger.exception("Error searching tournament teams", tournament_id=tournament_id)
         raise HTTPException(status_code=500, detail="Could not search tournament teams") from e
+
+
+@app.get("/api/tournaments/{tournament_id}/conference-standings")
+async def get_tournament_conference_standings(
+    tournament_id: int,
+    league: str = Query(..., description="homegrown, academy or ppp (Pro Player Pathway)"),
+    age_group_id: str | None = Query(None, description="Only this age group; every age group when absent"),
+    team_id: str | None = Query(None, description="Name the conference this team plays for, to highlight it"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Conference-vs-conference standings of one league at a tournament (logged-in, SB-1971).
+
+    Each row is a conference, treated like a team, counting only matches
+    between two different conferences of ``league``. Returns ``{league,
+    label, conferences: [{id, name, mp, w, d, l, gf, ga, gd, pts, ppg}],
+    coverage: {counted, total, same_conference, other_league, unplaced,
+    qualifier, to_play}, team_conference_id}``; ``ppg`` is null for a
+    conference with no counted match, never zero.
+
+    A league other than homegrown, academy or ppp is 400. An age group or
+    team that is not an id is 200 with an empty table, as on the match
+    filters. An unknown tournament is 404, as is an inactive or test one for a
+    viewer who cannot see it (SB-1768).
+    """
+    parsed_league = parse_conference_league(league)
+    if parsed_league is None:
+        raise HTTPException(status_code=400, detail="league must be homegrown, academy or ppp")
+    try:
+        include_test = viewer_sees_test_content(current_user)
+        _visible_tournament_or_404(tournament_id, current_user)
+        age_id, age_ok = tournament_filters.parse_age_group_id(age_group_id)
+        team, team_ok = tournament_filters.parse_age_group_id(team_id)
+        if not age_ok:
+            return build_conference_standings([], [], [], parsed_league) | {"team_conference_id": None}
+        return tournament_dao.get_conference_standings(
+            tournament_id,
+            league=parsed_league,
+            age_group_id=age_id,
+            include_test=include_test,
+            team_id=team if team_ok else None,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Error computing conference standings", tournament_id=tournament_id)
+        raise HTTPException(status_code=500, detail="Could not load conference standings") from e
 
 
 @app.get("/api/admin/teams/lookup")

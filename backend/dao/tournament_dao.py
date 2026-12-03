@@ -11,6 +11,7 @@ import structlog
 from postgrest.exceptions import APIError
 
 from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, dao_cache, invalidates_cache
+from dao.conference_standings import build_conference_standings, team_conference_id
 from dao.tournament_filters import (
     DEFAULT_LIMIT,
     TEAM_SEARCH_DEFAULT_LIMIT,
@@ -139,6 +140,13 @@ _READ_PAGE = 1000
 _SIDE_SELECT = (
     "id, match_date, age_group_id, home_team_id, away_team_id, home_age_group_id, away_age_group_id,"
     " tournament_round, tournament_group"
+)
+
+# The match columns the conference standings are computed from (SB-1971):
+# both sides, the result and what competition the match belongs to.
+_RESULT_SELECT = (
+    "id, age_group_id, home_team_id, away_team_id, home_age_group_id, away_age_group_id,"
+    " home_score, away_score, match_status, tournament_group"
 )
 
 # The match columns a league page is cut from: the page order and both sides.
@@ -870,6 +878,50 @@ class TournamentDAO(BaseDAO):
 
         def query():
             q = self.client.table(MATCHES_READ_RELATION).select(_SIDE_SELECT).eq("tournament_id", tournament_id)
+            if not include_test:
+                q = q.eq("is_test", False)
+            if age_group_id is not None:
+                q = q.eq("age_group_id", age_group_id)
+            return q
+
+        return self._read_all(query)
+
+    def get_conference_standings(
+        self,
+        tournament_id: int,
+        *,
+        league: str,
+        age_group_id: int | None = None,
+        include_test: bool = False,
+        team_id: int | None = None,
+    ) -> dict:
+        """Conference-vs-conference standings of one league (SB-1971).
+
+        See ``build_conference_standings``. ``age_group_id`` None takes every
+        age group, each side at its own. With ``team_id`` the payload names
+        the conference that team plays for at ``age_group_id``
+        (``team_conference_id``), so the page can highlight it; None when it
+        plays for none or no age group was given.
+        """
+        rows = self._tournament_result_rows(tournament_id, age_group_id, include_test)
+        conferences = self._conferences()
+        ages = sorted({age for _, age in match_sides(rows)} | ({age_group_id} if age_group_id is not None else set()))
+        placements = [p for age in ages for p in self._conference_placements(age)]
+        payload = build_conference_standings(rows, conferences, placements, league)
+        payload["team_conference_id"] = (
+            team_conference_id(conferences, placements, team_id, age_group_id) if team_id is not None else None
+        )
+        return payload
+
+    @dao_cache(
+        "tournaments:results:{tournament_id}:age{age_group_id}:test{include_test}",
+        ttl=TOURNAMENT_SCORE_CACHE_TTL,
+    )
+    def _tournament_result_rows(self, tournament_id: int, age_group_id: int | None, include_test: bool) -> list[dict]:
+        """Both sides, the score, status and group of each match (SB-1971)."""
+
+        def query():
+            q = self.client.table(MATCHES_READ_RELATION).select(_RESULT_SELECT).eq("tournament_id", tournament_id)
             if not include_test:
                 q = q.eq("is_test", False)
             if age_group_id is not None:
