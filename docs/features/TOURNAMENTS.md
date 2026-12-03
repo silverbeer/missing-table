@@ -191,19 +191,28 @@ revisit is the one that just ended.
 
 ## Announcements
 
-An admin can give a tournament one line — "Every MLS NEXT Fest match scored
-live" — in the Announcement field of the admin tournament form (SB-1797).
+An admin can give a tournament up to five announcements — "Every MLS NEXT Fest
+match scored live", "New: Conferences view…" — in the Announcements list of
+the admin tournament form (SB-1797, SB-1973). Each page load shows **one** of
+them, picked at random; it stays put for the visit.
 
-- **Storage.** `tournaments.announcement`, nullable `TEXT`, 1–160 characters
-  (CHECK constraint, migration `20261127120000_add_tournament_announcement.sql`).
-  `NULL` means none. It is in `TOURNAMENT_SELECT` (`tournament_dao.py`), so
-  `GET /api/tournaments`, `GET /api/tournaments/{id}` and
-  `GET /api/admin/tournaments` all return it.
+- **Storage.** `tournaments.announcement`, nullable `TEXT`: one message per
+  line, at most 5 lines, each at most 160 characters (CHECK
+  `tournaments_announcement_check`, migrations
+  `20261127120000_add_tournament_announcement.sql` and
+  `20261203120000_tournament_announcement_lines.sql`). `NULL` means none. A
+  single line is still valid. It is in `TOURNAMENT_SELECT`
+  (`tournament_dao.py`), so `GET /api/tournaments`, `GET /api/tournaments/{id}`
+  and `GET /api/admin/tournaments` all return it.
 - **Writing it.** `POST` / `PUT /api/admin/tournaments[/{id}]` accept
-  `announcement` (max 160, else 422). The value is trimmed. On `PUT`, omitting
-  the field (or `null`) leaves it unchanged and an empty or whitespace-only
-  string clears it to `NULL` — the admin form always sends the field, so
-  emptying the input clears it.
+  `announcement`; more than 5 non-blank lines, or any line over 160
+  characters, is 422 (`dao/tournament_announcement.py`). Lines are trimmed and
+  blank ones dropped. On `PUT`, omitting the field (or `null`) leaves it
+  unchanged and an empty or whitespace-only string clears it to `NULL`. The
+  admin form edits a list — one input per line, Add (up to 5) and Remove — and
+  always sends the field, joined by newlines, so removing every line clears it.
+- **Which line.** `announcementText` (`useTournamentAnnouncements.js`) picks
+  with one random draw per page load shared by every announcement on the page.
 - **Where it shows.** A one-line accent callout on the tournament's card in the
   season index (`tournament-card-announcement`), and a strip directly under
   the hero card's status ribbon (`tournament-announcement`). The strip is its
@@ -215,8 +224,8 @@ live" — in the Announcement field of the admin tournament form (SB-1797).
   an accent dot on the Tournaments tab while any active tournament carries an
   announcement this browser has not seen. Opening the tab marks every current
   announcement seen in localStorage (`mt_seen_announcements`, a list of
-  `<tournament_id>:<hash of text>`), so an edited announcement shows the dot
-  again. A failed fetch shows no dot.
+  `<tournament_id>:<hash of text>`, the hash over every line, not just the
+  one shown), so editing any line shows the dot again. A failed fetch shows no dot.
 
 ## Absent is not zero
 

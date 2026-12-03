@@ -130,3 +130,55 @@ class TestDaoWrites:
         from dao.tournament_dao import TOURNAMENT_SELECT
 
         assert "announcement" in [c.strip() for c in TOURNAMENT_SELECT.split(",")]
+
+
+# ── Several lines, one shown per page load (SB-1973) ────────────────────────
+
+
+class TestLines:
+    def test_lines_are_stripped_and_blanks_dropped(self):
+        from dao.tournament_announcement import announcement_lines, normalize_announcement
+
+        assert announcement_lines(" One \n\n  \nTwo") == ["One", "Two"]
+        assert normalize_announcement(" One \r\n\nTwo ") == "One\nTwo"
+        assert normalize_announcement(" \n ") is None
+        assert normalize_announcement(None) is None
+
+    def test_five_full_lines_are_accepted(self, client):
+        http, dao = client
+        text = "\n".join(["x" * 160] * 5)
+        assert http.post("/api/admin/tournaments", json={**CREATE, "announcement": text}).status_code == 201
+        assert dao.create_tournament.call_args.kwargs["announcement"] == text
+
+    def test_six_lines_is_422(self, client):
+        http, dao = client
+        r = http.put("/api/admin/tournaments/7", json={"announcement": "\n".join(["a"] * 6)})
+        assert r.status_code == 422
+        dao.update_tournament.assert_not_called()
+
+    def test_one_long_line_among_short_is_422(self, client):
+        http, dao = client
+        r = http.post("/api/admin/tournaments", json={**CREATE, "announcement": "short\n" + "x" * 161})
+        assert r.status_code == 422
+        dao.create_tournament.assert_not_called()
+
+    def test_blank_lines_do_not_count_toward_five(self, client):
+        http, _ = client
+        text = "a\n\nb\n\nc\n\nd\n\ne"
+        assert http.put("/api/admin/tournaments/7", json={"announcement": text}).status_code == 200
+
+    def test_dao_writes_lines_normalized(self, dao):
+        table = dao.client.table.return_value
+        dao.update_tournament(7, announcement=" One \n\n Two ")
+        assert table.update.call_args.args[0] == {"announcement": "One\nTwo"}
+
+    def test_migration_check_matches_the_limits(self):
+        from pathlib import Path
+
+        from dao.tournament_announcement import MAX_LINE_LENGTH, MAX_LINES
+
+        sql = (
+            Path(__file__).resolve().parents[3] / "supabase/migrations/20261203120000_tournament_announcement_lines.sql"
+        ).read_text()
+        assert f"{{{MAX_LINE_LENGTH + 1},}}" in sql
+        assert f"<= {MAX_LINES}" in sql

@@ -22,12 +22,33 @@ export const SEEN_STORAGE_KEY = 'mt_seen_announcements';
 // Enough for every tournament of a few seasons; the oldest fall off.
 const MAX_SEEN = 100;
 
-/** The announcement to show, or null. Blank is absent, never placeholder. */
-export function announcementText(tournament) {
+/**
+ * The announcement's messages, one per line (SB-1973). Blank lines are
+ * dropped; blank is absent, never placeholder.
+ */
+export function announcementLines(tournament) {
   const text = tournament?.announcement;
-  if (typeof text !== 'string') return null;
-  const trimmed = text.trim();
-  return trimmed || null;
+  if (typeof text !== 'string') return [];
+  return text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean);
+}
+
+// One draw per page load: every announcement on the page picks with it, so a
+// line stays put for the visit and the next load may show another (SB-1973).
+let loadSeed = Math.random();
+
+/** Tests only: fix the page-load draw, in [0, 1). */
+export function setAnnouncementSeed(seed) {
+  loadSeed = seed;
+}
+
+/** The one announcement line to show on this page load, or null. */
+export function announcementText(tournament) {
+  const lines = announcementLines(tournament);
+  if (lines.length === 0) return null;
+  return lines[Math.floor(loadSeed * lines.length) % lines.length];
 }
 
 /** Short, stable hash (djb2, base 36). Not security: only change detection. */
@@ -41,7 +62,8 @@ export function hashText(text) {
 
 /** The seen-list key of a tournament's announcement, or null if it has none. */
 export function announcementKey(tournament) {
-  const text = announcementText(tournament);
+  // The whole text, not the line shown: editing any line is news.
+  const text = announcementLines(tournament).join('\n');
   if (!text || tournament?.id == null) return null;
   return `${tournament.id}:${hashText(text)}`;
 }

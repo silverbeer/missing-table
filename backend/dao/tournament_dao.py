@@ -12,6 +12,7 @@ from postgrest.exceptions import APIError
 
 from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, dao_cache, invalidates_cache
 from dao.conference_standings import build_conference_standings, team_conference_id
+from dao.tournament_announcement import normalize_announcement
 from dao.tournament_filters import (
     DEFAULT_LIMIT,
     TEAM_SEARCH_DEFAULT_LIMIT,
@@ -1099,7 +1100,7 @@ class TournamentDAO(BaseDAO):
             description: Free text notes (optional)
             age_group_ids: Age groups for the tournament (optional)
             is_active: Controls public visibility (default True)
-            announcement: One-line announcement (optional; blank = none)
+            announcement: Announcement lines, one message each (optional; blank = none)
 
         Returns:
             Created tournament record with age_groups list
@@ -1116,8 +1117,8 @@ class TournamentDAO(BaseDAO):
             data["location"] = location
         if description:
             data["description"] = description
-        if announcement and announcement.strip():
-            data["announcement"] = announcement.strip()
+        if normalize_announcement(announcement):
+            data["announcement"] = normalize_announcement(announcement)
 
         try:
             response = self.client.table("tournaments").insert(data).execute()
@@ -1147,7 +1148,8 @@ class TournamentDAO(BaseDAO):
         """Update tournament fields. Only provided (non-None) fields are changed.
 
         age_group_ids replaces all existing age group links when provided.
-        announcement is stripped; a blank string clears it to NULL (SB-1797),
+        announcement is normalized (stripped lines, blanks dropped, SB-1973); a
+        blank string clears it to NULL (SB-1797),
         since None already means "leave unchanged".
         """
         updates: dict = {}
@@ -1168,7 +1170,7 @@ class TournamentDAO(BaseDAO):
         if logo_url is not None:
             updates["logo_url"] = logo_url
         if announcement is not None:
-            updates["announcement"] = announcement.strip() or None
+            updates["announcement"] = normalize_announcement(announcement)
 
         try:
             if updates:

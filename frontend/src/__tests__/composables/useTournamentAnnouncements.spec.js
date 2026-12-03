@@ -13,6 +13,8 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({}) }));
 import {
   useTournamentAnnouncements,
   announcementText,
+  announcementLines,
+  setAnnouncementSeed,
   announcementKey,
   hashText,
   SEEN_STORAGE_KEY,
@@ -51,6 +53,36 @@ describe('announcementText', () => {
     expect(announcementText({ announcement: null })).toBe(null);
     expect(announcementText({})).toBe(null);
     expect(announcementText(null)).toBe(null);
+  });
+});
+
+describe('rotation (SB-1973)', () => {
+  const ROTATING = { id: 6, announcement: 'One\n  \n Two \nThree' };
+
+  it('splits into trimmed lines, blanks dropped', () => {
+    expect(announcementLines(ROTATING)).toEqual(['One', 'Two', 'Three']);
+    expect(announcementLines({ announcement: null })).toEqual([]);
+  });
+
+  it('shows one line, picked by the page-load draw', () => {
+    setAnnouncementSeed(0);
+    expect(announcementText(ROTATING)).toBe('One');
+    setAnnouncementSeed(0.5);
+    expect(announcementText(ROTATING)).toBe('Two');
+    setAnnouncementSeed(0.99);
+    expect(announcementText(ROTATING)).toBe('Three');
+  });
+
+  it('a single line is always that line', () => {
+    setAnnouncementSeed(0.99);
+    expect(announcementText({ announcement: 'Only' })).toBe('Only');
+  });
+
+  it('the key covers every line, not just the one shown', () => {
+    setAnnouncementSeed(0);
+    const edited = { ...ROTATING, announcement: 'One\nTwo\nChanged' };
+    expect(announcementText(edited)).toBe(announcementText(ROTATING));
+    expect(announcementKey(edited)).not.toBe(announcementKey(ROTATING));
   });
 });
 
