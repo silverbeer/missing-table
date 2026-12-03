@@ -1095,3 +1095,22 @@ def team_league(conferences: list[dict], placements: list[dict], team_id: int, a
         if p.get("team_id") == team_id and p.get("age_group_id") in age_ids and p.get("division_id") in league_of
     }
     return leagues.pop() if len(leagues) == 1 else None
+
+
+def side_leagues(match: dict, conferences: list[dict], placements: list[dict]) -> dict:
+    """``{home_team_league, away_team_league}`` of one match row (SB-1968).
+
+    Each side's one league at the match's age group ("Homegrown" /
+    "Academy"), None when it is placed in neither or both. A club with
+    several teams at one age (IFA, IFA Academy, IFA West) plays them in
+    different showcases; this is how the Club Day card tells them apart.
+    """
+    age_id = (match.get("age_group") or {}).get("id") or match.get("age_group_id")
+    ages = {age_id} if age_id is not None else set()
+    out = {}
+    for side in ("home", "away"):
+        team_id = (match.get(f"{side}_team") or {}).get("id")
+        out[f"{side}_team_league"] = (
+            team_league(conferences, placements, team_id, ages) if team_id is not None and ages else None
+        )
+    return out

@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
-from dao.tournament_filters import club_match_filter, page_order_ids, resolve_match_filters
+from dao.tournament_filters import club_match_filter, page_order_ids, resolve_match_filters, side_leagues
 from tests.unit.test_tournament_league_stage_team import (  # noqa: F401 (fixtures)
     CONFERENCES,
     PLACEMENTS,
@@ -50,12 +50,42 @@ class TestPure:
         assert (f.club_id, f.on_date, f.satisfiable) == (44, "2026-12-02", True)
 
 
+class TestSideLeagues:
+    """SB-1968: which league each side plays in, so a club's teams are told apart."""
+
+    def _m(self, home, away, age=U15):
+        return {"age_group": {"id": age}, "home_team": {"id": home}, "away_team": {"id": away}}
+
+    def test_each_side_gets_its_league_at_the_match_age(self):
+        assert side_leagues(self._m(1, 2), CONFERENCES, PLACEMENTS) == {
+            "home_team_league": "Homegrown",
+            "away_team_league": "Academy",
+        }
+
+    def test_unplaced_or_other_age_is_none(self):
+        out = side_leagues(self._m(1, 3, age=999), CONFERENCES, PLACEMENTS)
+        assert out == {"home_team_league": None, "away_team_league": None}
+
+    def test_a_row_with_no_teams_is_none(self):
+        out = side_leagues({"age_group": {"id": U15}}, CONFERENCES, PLACEMENTS)
+        assert out == {"home_team_league": None, "away_team_league": None}
+
+
 def _page_rows(*ids):
     return [{"id": i, "home_team": {}, "away_team": {}} for i in ids]
 
 
+@pytest.fixture
+def no_placements(dao):
+    with (
+        patch.object(type(dao), "_conferences", return_value=CONFERENCES),
+        patch.object(type(dao), "_conference_placements", return_value=PLACEMENTS),
+    ):
+        yield
+
+
 class TestDao:
-    def test_club_day_reads_the_clubs_teams_then_its_matches_that_day(self, dao):
+    def test_club_day_reads_the_clubs_teams_then_its_matches_that_day(self, dao, no_placements):
         teams_q, ids_q, page_q = _wire(
             dao,
             [{"id": 3}, {"id": 7}],
@@ -72,7 +102,30 @@ class TestDao:
         assert page_q.in_args == [("id", [10, 11])]
         assert out["total"] == 2
 
-    def test_a_club_with_no_teams_is_an_empty_page_without_reading_matches(self, dao):
+    def test_club_day_rows_carry_each_sides_league(self, dao, no_placements):
+        page = [
+            {"id": 1, "age_group": {"id": U15}, "home_team": {"id": 1}, "away_team": {"id": 3}},
+            {"id": 2, "age_group": {"id": U15}, "home_team": {"id": 4}, "away_team": {"id": 2}},
+        ]
+        _wire(dao, [{"id": 1}, {"id": 2}], [_row(1, 1, 3), _row(2, 4, 2)], page)
+        out = dao.get_tournament_matches(9, club_id=44)
+        assert [(m["home_team_league"], m["away_team_league"]) for m in out["matches"]] == [
+            ("Homegrown", None),
+            (None, "Academy"),
+        ]
+
+    def test_a_placement_lookup_failure_still_shows_the_day(self, dao):
+        _wire(
+            dao,
+            [{"id": 1}],
+            [_row(1, 1, 3)],
+            [{"id": 1, "age_group": {"id": U15}, "home_team": {"id": 1}, "away_team": {"id": 3}}],
+        )
+        with patch.object(type(dao), "_conferences", side_effect=RuntimeError("down")):
+            out = dao.get_tournament_matches(9, club_id=44)
+        assert out["matches"][0]["home_team_league"] is None
+
+    def test_a_club_with_no_teams_is_an_empty_page_without_reading_matches(self, dao, no_placements):
         (teams_q,) = _wire(dao, [])
         out = dao.get_tournament_matches(9, club_id=44)
         assert out["matches"] == [] and out["total"] == 0

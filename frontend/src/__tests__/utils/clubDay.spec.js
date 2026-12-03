@@ -236,3 +236,61 @@ describe('clubDayLabel / clubFromTeam', () => {
     expect(clubFromTeam({ team_id: 1 })).toBeNull();
   });
 });
+
+// SB-1968: IFA fields three U17 teams at Fest — IFA (Homegrown), IFA Academy
+// and IFA West (Academy). Each row says which team played, and in which
+// league's showcase.
+describe('clubDayRows: which of the club’s teams', () => {
+  const ifaClub = { id: 1, name: 'IFA', logo_url: null };
+  const day = [
+    {
+      ...match({ home: { id: 10, name: 'IFA' }, homeClub: ifaClub }),
+      home_team_league: 'Homegrown',
+      away_team_league: 'Homegrown',
+    },
+    {
+      ...match({
+        home: { id: 20, name: 'Queen City Mutiny FC Academy' },
+        homeClub: club(300, 'Queen City'),
+        away: { id: 11, name: 'IFA Academy' },
+        awayClub: ifaClub,
+        kickoff: '2026-12-02T17:00:00Z',
+      }),
+      home_team_league: 'Academy',
+      away_team_league: 'Academy',
+    },
+    {
+      ...match({
+        home: { id: 12, name: 'IFA West' },
+        homeClub: ifaClub,
+        kickoff: '2026-12-02T18:00:00Z',
+      }),
+      home_team_league: 'Academy',
+      away_team_league: null,
+    },
+  ];
+
+  it('labels each row with the team and its league’s stage', () => {
+    const rows = clubDayRows(day, 1);
+    expect(rows.map(r => r.label)).toEqual([
+      'IFA · HG Showcase',
+      'IFA Academy · AD Showcase',
+      'IFA West · AD Showcase',
+    ]);
+    expect(rows.map(r => r.league)).toEqual(['HG', 'AD', 'AD']);
+  });
+
+  it('a team in no league (or both) keeps the plain stage', () => {
+    const [row] = clubDayRows([{ ...day[0], home_team_league: null }], 1);
+    expect(row.stageLine).toBe('Showcase');
+    expect(row.label).toBe('IFA · Showcase');
+  });
+
+  it('the league is the club’s side, not the opponent’s', () => {
+    const [row] = clubDayRows(
+      [{ ...day[1], home_team_league: 'Homegrown' }],
+      1
+    );
+    expect(row.league).toBe('AD');
+  });
+});

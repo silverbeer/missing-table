@@ -236,9 +236,12 @@ export default {
 
     const subLine = row => {
       const parts = [];
-      if (row.stage) parts.push(row.stage);
+      // Club Day rows (SB-1968) name the club's team and league instead.
+      if (row.label) parts.push(row.label);
+      else if (row.stage) parts.push(row.stage);
+      // A result needs no "Final": the chip already shows it (SB-1968).
       if (row.status === 'final') {
-        parts.push(row.result?.pens ? `Final · ${row.result.pens}` : 'Final');
+        if (row.result?.pens) parts.push(row.result.pens);
       } else if (row.status === 'live') {
         parts.push('Live now');
       } else if (row.isNext && row.time) {

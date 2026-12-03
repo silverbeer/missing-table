@@ -112,7 +112,25 @@ describe('IgFestSchedule (SB-1917)', () => {
         }),
       ],
     });
-    expect(w.find('.sub').text()).toBe('Round of 16 · Final · 4–3 pens');
+    expect(w.find('.sub').text()).toBe('Round of 16 · 4–3 pens');
+  });
+
+  it('a result says no "Final": the chip shows it (SB-1968)', () => {
+    const w = mountCard({ phase: 'recap', rows: [final(1, 'W', '5–0')] });
+    expect(w.find('.sub').text()).not.toContain('Final');
+  });
+
+  it('a Club Day row leads with its team and league (SB-1968)', () => {
+    const w = mountCard({
+      phase: 'recap',
+      rows: [
+        final(1, 'W', '4–0', {
+          stage: 'Showcase',
+          label: 'IFA West · AD Showcase',
+        }),
+      ],
+    });
+    expect(w.find('.sub').text()).toBe('IFA West · AD Showcase');
   });
 
   it('story shows the big record; the post does not', () => {
