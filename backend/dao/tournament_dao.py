@@ -29,6 +29,7 @@ from dao.tournament_filters import (
     normalize_team_query,
     page_order_ids,
     search_team_index,
+    side_leagues,
     stage_needs_groups,
     stage_query_filter,
     team_league,
@@ -450,7 +451,7 @@ class TournamentDAO(BaseDAO):
         }
         if club_id is not None:
             ids = self._club_match_ids(club_id, league=league, **filters)
-            return self._league_page(ids, limit, offset, tournament_id)
+            return self._with_side_leagues(self._league_page(ids, limit, offset, tournament_id))
         if league is not None:
             ids = self._league_match_ids(league=league, stage=stage, **filters)
             return self._league_page(ids, limit, offset, tournament_id)
@@ -629,6 +630,24 @@ class TournamentDAO(BaseDAO):
             )
         }
         return league_match_ids(rows, placed) if placed else []
+
+    def _with_side_leagues(self, page: dict) -> dict:
+        """Add each side's league to a club day's matches (SB-1968).
+
+        A lookup failure leaves both None and is logged: the day still
+        shows, its rows just cannot say which showcase.
+        """
+        matches = page.get("matches") or []
+        try:
+            conferences = self._conferences()
+            ages = sorted({(m.get("age_group") or {}).get("id") for m in matches} - {None})
+            placements = [p for age in ages for p in self._conference_placements(age)]
+        except Exception:
+            logger.exception("Error fetching team placements for a club day")
+            conferences, placements = [], []
+        for m in matches:
+            m.update(side_leagues(m, conferences, placements))
+        return page
 
     def _league_page(self, ids: list[int], limit: int, offset: int, tournament_id: int) -> dict:
         """One page cut from a league's ordered ids; only that page's rows are fetched.

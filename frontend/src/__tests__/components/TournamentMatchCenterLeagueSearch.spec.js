@@ -203,6 +203,10 @@ const lastMatchesQuery = () => query(requests('/matches').at(-1));
 beforeEach(() => {
   nextId = 1;
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  // The fixtures' "today" is before the event. Pin the clock there, or the
+  // suite fails on any real day the fixture tournament spans (Dec 2026).
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-28T17:00:00Z'));
 });
 afterEach(() => {
   vi.useRealTimers();

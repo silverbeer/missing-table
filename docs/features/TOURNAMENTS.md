@@ -719,6 +719,9 @@ ages and stages — the "IFA today" / "IFA results" view.
 - Not an id: 200 with no matches. A club with no teams: an empty page.
 - With `league` too, only sides placed in that league count.
 - Uncached: a club's matches are a few dozen per event.
+- Each match carries `home_team_league` / `away_team_league` ("Homegrown",
+  "Academy" or None) so the view and card can say which of the club's teams
+  played (SB-1968). A placement lookup failure leaves them None, not a 500.
 
 ### Endpoints
 

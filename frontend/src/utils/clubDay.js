@@ -6,6 +6,7 @@
  * Schedule card (IgFestSchedule, SB-1917) drawn with a club's day in it.
  */
 import { festKickoff } from './festCard';
+import { leagueBadge } from './tournamentDays';
 import {
   opponentInitials,
   rowDensity,
@@ -49,13 +50,24 @@ export function clubDayRows(matches, clubId, tournamentLocation = null) {
     const [row] = scheduleRows([m], ours?.id, tournamentLocation);
     if (!row) continue;
     const age = ageOf(m);
+    const stage = m.stage_label || row.stage || null;
+    // SB-1968: a club can field several teams at one age (IFA, IFA Academy,
+    // IFA West), each in its own league's showcase. The row names the team
+    // and the league so the card says which one played.
+    const league = leagueBadge(
+      side === 'away' ? m.away_team_league : m.home_team_league
+    );
+    const stageLine = [league, stage].filter(Boolean).join(' ') || null;
     const out = {
       ...row,
       day: '',
       date: age || '—',
       ageGroup: age,
       team: ours?.name || null,
-      stage: m.stage_label || row.stage || null,
+      league,
+      stage,
+      stageLine,
+      label: [ours?.name, stageLine].filter(Boolean).join(' · ') || null,
       stageKey: m.stage_key || '',
       isNext: false,
     };

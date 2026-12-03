@@ -199,7 +199,7 @@ The card follows the Fest:
 | Phase | When | Shows |
 |---|---|---|
 | Preview | no match final | date, opponent crest, VS/@, kickoff chip (venue time), field |
-| In progress | some final | W/D/L chips with the score, record so far, the next match highlighted with NEXT |
+| In progress | some final | W/D/L chips with the score (the sub line says no "Final": the chip does, SB-1968), record so far, the next match highlighted with NEXT |
 | Recap | every match final | final record and goals, **group finish** and **top scorers** |
 
 A live match shows a LIVE chip and does not count toward the record.
@@ -222,6 +222,12 @@ Logic: `frontend/src/utils/festSchedule.js` (pure, unit-tested). Card:
 - **Rows**: `utils/clubDay.js` builds `scheduleRows`-shaped rows. The age group
   stands where the date goes, the pill shows the day ("WED DEC 8"), and the
   stage is each row's sub line.
+- **Which team** (SB-1968): a club can field several teams at one age (IFA,
+  IFA Academy, IFA West at U17). Each row's sub line names the club's team
+  and its league's stage — "IFA West · AD Showcase". The league is the
+  team's conference placement at that age (`home_team_league` /
+  `away_team_league` on the club-day matches); a team in no league, or both,
+  keeps the plain stage.
 - **Phases**: preview, then progress, then recap, as for a team. The record
   leaves out a match between two of the club's own teams; that row keeps its
   score with no W/D/L.

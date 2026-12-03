@@ -100,9 +100,10 @@
                   {{ row.opponent.name }}
                 </span>
                 <span
-                  v-if="!section.label && row.stage"
+                  v-if="row.stageLine && (!section.label || row.league)"
                   class="block truncate text-xs text-fg-muted"
-                  >{{ row.stage }}</span
+                  data-testid="club-day-row-stage"
+                  >{{ row.stageLine }}</span
                 >
               </span>
               <span
