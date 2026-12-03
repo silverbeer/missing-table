@@ -14,7 +14,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Quer
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials
 from gotrue.errors import AuthApiError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 import r2_client
 from api.admin_attention import router as admin_attention_router
@@ -141,6 +141,8 @@ from dao.qop_rankings_dao import QoPRankingsDAO
 from dao.roster_dao import RosterDAO
 from dao.season_dao import SeasonDAO
 from dao.team_dao import TeamDAO
+from dao.tournament_announcement import MAX_TEXT_LENGTH as ANNOUNCEMENT_MAX_TEXT_LENGTH
+from dao.tournament_announcement import announcement_error
 from dao.tournament_dao import VALID_ROUNDS, TournamentDAO, tournament_visible
 
 
@@ -9130,6 +9132,14 @@ async def get_audit_summary(
 # =============================================================================
 
 
+def _validate_announcement(value: str | None) -> str | None:
+    """Reject an announcement the tournaments_announcement_check would (SB-1973)."""
+    error = announcement_error(value)
+    if error:
+        raise ValueError(error)
+    return value
+
+
 class TournamentCreate(BaseModel):
     name: str
     season_id: int
@@ -9139,8 +9149,11 @@ class TournamentCreate(BaseModel):
     description: str | None = None
     age_group_ids: list[int] = []
     is_active: bool = True
-    # One line on a phone (SB-1797); blank = none.
-    announcement: str | None = Field(None, max_length=160)
+    # Up to 5 lines, each one line on a phone; one is shown per page load
+    # (SB-1797, SB-1973). Blank = none.
+    announcement: str | None = Field(None, max_length=ANNOUNCEMENT_MAX_TEXT_LENGTH)
+
+    _check_announcement = field_validator("announcement")(_validate_announcement)
 
 
 class TournamentUpdate(BaseModel):
@@ -9152,8 +9165,11 @@ class TournamentUpdate(BaseModel):
     description: str | None = None
     age_group_ids: list[int] | None = None
     is_active: bool | None = None
-    # None leaves it unchanged; a blank string clears it (SB-1797).
-    announcement: str | None = Field(None, max_length=160)
+    # None leaves it unchanged; a blank string clears it (SB-1797). Lines as
+    # on create (SB-1973).
+    announcement: str | None = Field(None, max_length=ANNOUNCEMENT_MAX_TEXT_LENGTH)
+
+    _check_announcement = field_validator("announcement")(_validate_announcement)
 
 
 class TournamentMatchCreate(BaseModel):

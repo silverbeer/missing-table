@@ -1,9 +1,10 @@
 /**
- * AdminTournaments.vue — the announcement field (SB-1797).
+ * AdminTournaments.vue — the announcements list (SB-1797, SB-1973).
  *
- * One line, at most 160 characters. It is always sent on save, trimmed; an
- * empty field is sent as "" so the server clears it (None would mean
- * "leave unchanged").
+ * Up to 5 lines, each at most 160 characters; the page shows one per page
+ * load. Always sent on save as one text, trimmed lines joined by newlines,
+ * blanks dropped; none is sent as "" so the server clears it (None would
+ * mean "leave unchanged").
  */
 
 import { describe, it, expect, vi } from 'vitest';
@@ -60,9 +61,7 @@ describe('AdminTournaments — announcement', () => {
     expect(w.find('[data-testid="tournament-announcement-count"]').text()).toBe(
       `${LINE.length}/160`
     );
-    expect(w.text()).toContain(
-      'One line shown on the tournament card and banner. Leave empty for none.'
-    );
+    expect(w.text()).toContain('one per page load');
   });
 
   it('sends the edited announcement, trimmed, on update', async () => {
@@ -113,5 +112,56 @@ describe('AdminTournaments — announcement', () => {
     await flushPromises();
 
     expect(sent('POST').announcement).toBe(LINE);
+  });
+
+  it('opens a stored rotation as one input per line', async () => {
+    const w = await mountAdmin();
+    w.vm.openEditTournament({ ...FEST, announcement: 'One\nTwo\nThree' });
+    await flushPromises();
+    const inputs = w.findAll('[data-testid="tournament-announcement-input"]');
+    expect(inputs.map(i => i.element.value)).toEqual(['One', 'Two', 'Three']);
+  });
+
+  it('adds and removes lines, and sends them joined', async () => {
+    const w = await mountAdmin();
+    w.vm.openEditTournament(FEST);
+    await flushPromises();
+    await w
+      .find('[data-testid="tournament-announcement-add"]')
+      .trigger('click');
+    await w
+      .find('[data-testid="tournament-announcement-add"]')
+      .trigger('click');
+    const inputs = w.findAll('[data-testid="tournament-announcement-input"]');
+    await inputs[1].setValue('  Second  ');
+    // The third stays blank: it is dropped, not sent as an empty line.
+    await w.vm.saveTournament();
+    await flushPromises();
+    expect(sent('PUT').announcement).toBe(`${LINE}\nSecond`);
+    expect(sent('PUT').announcements).toBeUndefined();
+  });
+
+  it('stops offering Add at five lines', async () => {
+    const w = await mountAdmin();
+    w.vm.openEditTournament({ ...FEST, announcement: 'a\nb\nc\nd\ne' });
+    await flushPromises();
+    expect(w.find('[data-testid="tournament-announcement-add"]').exists()).toBe(
+      false
+    );
+  });
+
+  it('removing the last line leaves one empty input and clears it', async () => {
+    const w = await mountAdmin();
+    w.vm.openEditTournament(FEST);
+    await flushPromises();
+    await w
+      .find('[data-testid="tournament-announcement-remove"]')
+      .trigger('click');
+    const inputs = w.findAll('[data-testid="tournament-announcement-input"]');
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0].element.value).toBe('');
+    await w.vm.saveTournament();
+    await flushPromises();
+    expect(sent('PUT').announcement).toBe('');
   });
 });
