@@ -263,8 +263,17 @@ describe('Fest scale — a groups-plus-finals age group (U13)', () => {
     const w = await mountGroups();
     expect(buttonTexts(w)).not.toContain('Bracket');
     expect(buttonTexts(w)).not.toContain('Standings');
-    expect(buttonTexts(w)).not.toContain('List');
     expect(w.vm.viewMode).toBe('list');
+  });
+
+  it('offers List and Conferences, computed on the server (SB-1971)', async () => {
+    const w = await mountGroups();
+    expect(buttonTexts(w)).toContain('List');
+    expect(buttonTexts(w)).toContain('Conferences');
+    await w.find('[data-testid="view-conferences"]').trigger('click');
+    await flushPromises();
+    expect(w.vm.viewMode).toBe('conferences');
+    expect(w.find('[data-testid="conference-standings"]').exists()).toBe(true);
   });
 
   it('has no "All Ages" chip and no team filter', async () => {

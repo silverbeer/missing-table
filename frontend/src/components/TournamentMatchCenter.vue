@@ -139,10 +139,11 @@
               <!-- View toggle: List always shown; Bracket / Standings shown
                    based on match round shape. Neither is offered for a large
                    tournament: both are built from every match at once, which
-                   a paged tournament never holds (SB-1749). -->
+                   a paged tournament never holds (SB-1749). Conferences is
+                   offered only there: the server computes it (SB-1971). -->
               <div
                 v-if="
-                  !isLargeTournament && (hasBracketRounds || hasStandingsRounds)
+                  isLargeTournament || hasBracketRounds || hasStandingsRounds
                 "
                 class="inline-flex rounded-md border border-line bg-card p-0.5 shrink-0"
               >
@@ -159,7 +160,7 @@
                   List
                 </button>
                 <button
-                  v-if="hasBracketRounds"
+                  v-if="!isLargeTournament && hasBracketRounds"
                   type="button"
                   @click="viewMode = 'bracket'"
                   :class="[
@@ -172,7 +173,7 @@
                   Bracket
                 </button>
                 <button
-                  v-if="hasStandingsRounds"
+                  v-if="!isLargeTournament && hasStandingsRounds"
                   type="button"
                   @click="viewMode = 'standings'"
                   :class="[
@@ -183,6 +184,20 @@
                   ]"
                 >
                   Standings
+                </button>
+                <button
+                  v-if="isLargeTournament"
+                  type="button"
+                  data-testid="view-conferences"
+                  @click="viewMode = 'conferences'"
+                  :class="[
+                    'px-3 py-1 text-xs font-medium rounded transition-colors',
+                    viewMode === 'conferences'
+                      ? 'bg-brand-600 text-white'
+                      : 'text-fg-muted hover:text-fg',
+                  ]"
+                >
+                  Conferences
                 </button>
               </div>
             </template>
@@ -925,6 +940,17 @@
 
             <TournamentStandings :matches="standingsMatches" />
           </template>
+
+          <!-- ── Conferences view (SB-1971) ── -->
+          <TournamentConferenceStandings
+            v-else-if="viewMode === 'conferences'"
+            :key="selected.id"
+            :tournament-id="selected.id"
+            :age-groups="filterAgeGroups || []"
+            :initial-age-group-id="viewedAgeGroupId"
+            :initial-league="selectedLeague"
+            :my-team-id="myTeamId"
+          />
         </div>
       </template>
     </template>
@@ -938,6 +964,7 @@ import { useFilterMemory } from '@/composables/useFilterMemory';
 import { getApiBaseUrl } from '../config/api';
 import TournamentBracket from './TournamentBracket.vue';
 import TournamentStandings from './TournamentStandings.vue';
+import TournamentConferenceStandings from './TournamentConferenceStandings.vue';
 import MatchDetailView from './MatchDetailView.vue';
 import ModalOverlay from './ui/ModalOverlay.vue';
 import TournamentHeroCard from './TournamentHeroCard.vue';
@@ -1010,6 +1037,7 @@ export default {
     TournamentClubDay,
     TournamentBracket,
     TournamentStandings,
+    TournamentConferenceStandings,
     MatchDetailView,
     ModalOverlay,
     TournamentHeroCard,

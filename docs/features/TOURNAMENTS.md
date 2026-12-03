@@ -23,6 +23,8 @@ are fetched — and whether the tournament is too big to fetch at once — lives
 | `TournamentDayStrip.vue` | The day strip of a large tournament: one chip per day, prev / next (SB-1865) |
 | `TournamentLeagueToggle.vue` | All · Homegrown · Academy segmented control, always in the sticky bar (SB-1870) |
 | `TournamentTeamSearch.vue` | "Find a club or team" combobox over `/teams`; full-screen on phones (SB-1870) |
+| `TournamentConferenceStandings.vue` | The Conferences view of a large tournament: conference vs conference over `/conference-standings`, Homegrown · Academy · Pro Player Pathway (SB-1971) |
+| `utils/conferenceStandings.js` | Pure: league options, PPP name shortening, the coverage sentence |
 | `utils/tournamentDays.js` | Pure: default day, the view query, league / stage group narrowing, venue time zone, time slots |
 | `TournamentHeroCard.vue` | Status ribbon, identity, "your next match", quick stats |
 | `TournamentMatchRow.vue` | One match card — every list row on the page: crests, names, per-team score, status pill, pitch (`location`, when the feed sent one) |
@@ -914,6 +916,53 @@ is logged and the rest of the response still answers `200`. These fields are
 computed in the DAO from the matches and `team_mappings` (read past the row
 cap in pages), not by `tournament_filter_facets`, so they need no migration and
 are present when `facets_available` is `false`.
+
+**`GET /api/tournaments/{id}/conference-standings?league=<l>&age_group_id=<id>&team_id=<id>`**
+(SB-1971) — conference vs conference. Each row is a conference, treated like
+a team, counting only finished (`completed`, `forfeit`) matches between two
+**different** conferences of `league`:
+
+| `league` | Conferences |
+|---|---|
+| `homegrown` | Homegrown divisions, **without** the Pro Player Pathway ones |
+| `academy` | Academy divisions |
+| `ppp` | The four "(… Pro Player Pathway)" Homegrown divisions |
+
+A side plays for the one conference `team_mappings` place it in at its own age
+group (a team playing up: its own, not the match's). Placed in both an
+ordinary Homegrown and a PPP conference, it plays for the PPP one; in two
+of any other kind, it is ambiguous and treated as unplaced, never guessed.
+
+```json
+{
+  "league": "homegrown", "label": "Homegrown",
+  "conferences": [
+    {"id": 1, "name": "Northeast", "mp": 16, "w": 8, "d": 3, "l": 5,
+     "gf": 25, "ga": 20, "gd": 5, "pts": 27, "ppg": 1.69}
+  ],
+  "coverage": {"counted": 55, "total": 62, "same_conference": 0, "other_league": 6,
+               "unplaced": 1, "qualifier": 0, "to_play": 107},
+  "team_conference_id": 1
+}
+```
+
+- Sorted by **`ppg`**, not points: conferences send different numbers of teams.
+  A conference with teams here but no counted match has `mp: 0` and
+  `ppg: null` — no rate, not a rate of zero.
+- `coverage` is the denominator: of the finished matches with a side in the
+  league, how many are counted and why the rest are not — the opponent plays
+  for another league (`other_league`), is in no conference (`unplaced`), is in
+  the same conference, or the match is in the **GA Cup qualifier** (its
+  `tournament_group` starts with "GA Cup Qualifier": a separate pro-academy
+  competition, left out whoever plays in it). `to_play` counts countable
+  matches not finished yet.
+- `team_conference_id` names the conference `team_id` plays for at
+  `age_group_id`, so the page can highlight it; `null` without an age group.
+- An unknown `league` is 400. An `age_group_id` that is not an id is an empty
+  table; a `team_id` that is not one is ignored. Hidden tournaments are 404 as
+  everywhere (SB-1768).
+- Pure rules in `backend/dao/conference_standings.py`; the results read is
+  cached for `TOURNAMENT_SCORE_CACHE_TTL` (60 s).
 
 **`GET /api/tournaments/{id}/teams?q=<text>&limit=20`** (SB-1870) — the team
 search behind the page's typeahead. Teams that appear in this tournament's
