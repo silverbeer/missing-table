@@ -70,7 +70,9 @@ async function mountWith(motdResponse) {
     return Promise.resolve(null);
   });
   const wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: {
+      stubs: { MatchDetailView: true, TournamentConferenceStandings: true },
+    },
   });
   await flushPromises();
   return wrapper;
