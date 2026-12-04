@@ -974,7 +974,7 @@ of any other kind, it is ambiguous and treated as unplaced, never guessed.
      "gf": 25, "ga": 20, "gd": 5, "pts": 27, "ppg": 1.69}
   ],
   "coverage": {"counted": 55, "total": 62, "same_conference": 0, "other_league": 6,
-               "unplaced": 1, "qualifier": 0, "to_play": 107},
+               "unplaced": 1, "to_play": 107},
   "team_conference_id": 1
 }
 ```
@@ -984,11 +984,17 @@ of any other kind, it is ambiguous and treated as unplaced, never guessed.
   `ppg: null` — no rate, not a rate of zero.
 - `coverage` is the denominator: of the finished matches with a side in the
   league, how many are counted and why the rest are not — the opponent plays
-  for another league (`other_league`), is in no conference (`unplaced`), is in
-  the same conference, or the match is in the **GA Cup qualifier** (its
-  `tournament_group` starts with "GA Cup Qualifier": a separate pro-academy
-  competition, left out whoever plays in it). `to_play` counts countable
-  matches not finished yet.
+  for another league (`other_league`), is in no conference (`unplaced`), or
+  is in the same conference. `to_play` counts countable matches not finished
+  yet.
+- **GA Cup qualifier** matches (`tournament_group` starting with "GA Cup
+  Qualifier") count like any other (SB-1988). The U16 qualifier's elite
+  academies play for their own conferences. The U15 qualifier is pro
+  academies, which have no conference at U15: in a qualifier match, a team
+  placed in a Pro Player Pathway conference at **any** age plays for that one
+  (one in two different Pathway conferences is not guessed), so those matches
+  count in the PPP table. A club with no Pathway placement (the MLS NEXT Pro
+  clubs, which are not flagged `pro_academy`) keeps its own conference.
 - `team_conference_id` names the conference `team_id` plays for at
   `age_group_id`, so the page can highlight it; `null` without an age group.
 - An unknown `league` is 400. An `age_group_id` that is not an id is an empty

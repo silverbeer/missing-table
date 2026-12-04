@@ -30,7 +30,6 @@ export function coverageSentence(coverage, label) {
     same_conference: same = 0,
     other_league: other = 0,
     unplaced = 0,
-    qualifier = 0,
     to_play: toPlay = 0,
   } = coverage;
 
@@ -45,7 +44,6 @@ export function coverageSentence(coverage, label) {
     if (other) left.push(`${other} against another league`);
     if (unplaced) left.push(`${unplaced} against a team in no conference`);
     if (same) left.push(`${same} within one conference`);
-    if (qualifier) left.push(`${qualifier} in the GA Cup qualifier`);
     if (left.length) parts.push(`Left out: ${left.join(', ')}.`);
   }
   if (toPlay) {

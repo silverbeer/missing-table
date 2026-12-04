@@ -34,8 +34,10 @@ LEAGUE_LABELS = {
 # replace the name test later without touching the rules.
 _PPP_MARKER = "pro player pathway"
 
-# The pro-academy GA Cup qualifier is played at Fest but is its own
-# competition; its results say nothing about a conference.
+# The GA Cup qualifier (SB-1988): its matches count like any other, but a
+# pro academy plays it at an age where it has no conference (U15), so in a
+# qualifier match a team placed in a Pro Player Pathway conference at any age
+# plays for that one.
 _QUALIFIER_PREFIX = "ga cup qualifier"
 
 # Only these results count, as for season stats (SB-671). Live is not final.
@@ -107,6 +109,20 @@ def side_conferences(conferences: list[dict], placements: list[dict]) -> dict[tu
     return out
 
 
+def pathway_conferences(conferences: list[dict], ppp_placements: list[dict]) -> dict[int, int]:
+    """``team_id`` -> the one Pro Player Pathway conference it is placed in, at any age.
+
+    A team placed in two different Pathway conferences is left out rather
+    than guessed.
+    """
+    ppp_ids = {c["id"] for c in conferences if is_ppp_conference(c)}
+    found: dict[int, set[int]] = {}
+    for p in ppp_placements:
+        if p.get("division_id") in ppp_ids and p.get("team_id") is not None:
+            found.setdefault(p["team_id"], set()).add(p["division_id"])
+    return {team: next(iter(ids)) for team, ids in found.items() if len(ids) == 1}
+
+
 def _side(row: dict, side: str) -> tuple[int, int] | None:
     team_id = row.get(f"{side}_team_id")
     age_id = row.get(f"{side}_age_group_id") or row.get("age_group_id")
@@ -161,6 +177,7 @@ def build_conference_standings(
     conferences: list[dict],
     placements: list[dict],
     league: str,
+    ppp_placements: list[dict] | None = None,
 ) -> dict:
     """The selected league's conferences as a standings table, with its coverage.
 
@@ -173,13 +190,27 @@ def build_conference_standings(
     - ``coverage``: of the finished matches with a side in ``league``
       (``total``), how many the table counts and why the rest are left out:
       ``same_conference``, ``other_league`` (the opponent plays for another
-      league's conference), ``unplaced`` (a side in no conference, or in two),
-      ``qualifier`` (GA Cup qualifier); plus ``to_play``, matches between two
-      of the league's conferences not finished yet.
+      league's conference), ``unplaced`` (a side in no conference, or in two);
+      plus ``to_play``, matches between two of the league's conferences not
+      finished yet.
+
+    GA Cup qualifier matches count (SB-1988). In one, a side whose team
+    ``ppp_placements`` put in a Pro Player Pathway conference at any age plays
+    for that conference — the U15 qualifier is pro academies, which have no
+    conference at U15; every other side plays for its own conference.
     """
     league_of = {c["id"]: conference_league(c) for c in conferences}
     by_id = {c["id"]: c for c in conferences}
     plays_for = side_conferences(conferences, placements)
+    pathway = pathway_conferences(conferences, ppp_placements or [])
+
+    def conference_of(row: dict, side: str) -> int | None:
+        key = _side(row, side)
+        if key is None:
+            return None
+        if is_qualifier(row) and key[0] in pathway:
+            return pathway[key[0]]
+        return plays_for.get(key)
 
     table: dict[int, dict] = {}
     coverage = {
@@ -188,13 +219,11 @@ def build_conference_standings(
         "same_conference": 0,
         "other_league": 0,
         "unplaced": 0,
-        "qualifier": 0,
         "to_play": 0,
     }
 
     for row in rows:
-        sides = (_side(row, "home"), _side(row, "away"))
-        confs = [plays_for.get(s) if s is not None else None for s in sides]
+        confs = [conference_of(row, "home"), conference_of(row, "away")]
         in_league = [c is not None and league_of.get(c) == league for c in confs]
         if not any(in_league):
             continue
@@ -208,7 +237,7 @@ def build_conference_standings(
         finished = (
             status in COUNTED_STATUSES and row.get("home_score") is not None and row.get("away_score") is not None
         )
-        countable = all(in_league) and confs[0] != confs[1] and not is_qualifier(row)
+        countable = all(in_league) and confs[0] != confs[1]
 
         if not finished:
             if countable and status in _TO_PLAY_STATUSES:
@@ -216,9 +245,7 @@ def build_conference_standings(
             continue
 
         coverage["total"] += 1
-        if is_qualifier(row):
-            coverage["qualifier"] += 1
-        elif None in confs:
+        if None in confs:
             coverage["unplaced"] += 1
         elif not all(in_league):
             coverage["other_league"] += 1

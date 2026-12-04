@@ -9,6 +9,7 @@ from dao.conference_standings import (
     conference_league,
     is_qualifier,
     parse_conference_league,
+    pathway_conferences,
     side_conferences,
     team_conference_id,
 )
@@ -153,7 +154,7 @@ class TestCounting:
     def test_playing_up_uses_the_sides_own_age_group(self):
         row = match(10, 40, 2, 0, age=U15)
         row["away_age_group_id"] = U17
-        placements = PLACEMENTS + [place(40, SW, age=U17)]
+        placements = [*PLACEMENTS, place(40, SW, age=U17)]
         result = standings([row], placements=placements)
         assert row_of(result, SW)["l"] == 1
 
@@ -172,12 +173,6 @@ class TestExclusions:
         result = standings([match(10, 99, 5, 0)])
         assert row_of(result, NE)["mp"] == 0
         assert result["coverage"]["unplaced"] == 1
-
-    def test_qualifier_is_left_out_even_between_two_conferences(self):
-        result = standings([match(10, 20, 4, 0, group="GA Cup Qualifier · Group C")])
-        assert row_of(result, NE)["mp"] == 0
-        assert result["coverage"]["qualifier"] == 1
-        assert result["coverage"]["counted"] == 0
 
     def test_matches_with_no_side_in_the_league_are_not_in_its_coverage(self):
         result = standings([match(60, 70, 1, 0)])
@@ -246,6 +241,7 @@ class TestDao:
         dao = TournamentDAO.__new__(TournamentDAO)
         dao._tournament_result_rows = MagicMock(return_value=[match(10, 20, 1, 0)])
         dao._conferences = MagicMock(return_value=CONFERENCES)
+        dao._ppp_placements = MagicMock(return_value=[])
         dao._conference_placements = MagicMock(
             side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
         )
@@ -333,3 +329,46 @@ class TestEndpoint:
 
         app_module.app.dependency_overrides.clear()
         assert TestClient(app_module.app).get(PATH, params={"league": "homegrown"}).status_code == 401
+
+
+class TestGaCupQualifier:
+    """SB-1988: qualifier matches count; U15 pro academies play for their Pathway conference."""
+
+    GROUP = "GA Cup Qualifier · Group C"
+    # Pro academies 50 (Northeast PPP at U17) and 51 (Central PPP at U17), in no
+    # conference at U15; 52 a pro academy placed in Northeast Homegrown at U15
+    # as well (NYCFC's case); 53 an MLS NEXT Pro club, Homegrown only.
+    PPP = [place(50, NE_PPP, U17), place(51, CEN_PPP, U17), place(52, NE_PPP, U17)]
+    PLACEMENTS = [*PLACEMENTS, place(52, NE), place(53, FL)]
+
+    def table(self, rows, league):
+        return build_conference_standings(rows, CONFERENCES, self.PLACEMENTS, league, ppp_placements=self.PPP)
+
+    def test_u15_pro_academies_count_for_their_pathway_conference(self):
+        result = self.table([match(50, 51, 2, 1, group=self.GROUP)], "ppp")
+        assert row_of(result, NE_PPP)["w"] == 1
+        assert row_of(result, CEN_PPP)["l"] == 1
+        assert result["coverage"]["counted"] == 1
+
+    def test_the_pathway_beats_a_homegrown_placement_in_a_qualifier(self):
+        result = self.table([match(52, 51, 0, 0, group=self.GROUP)], "ppp")
+        assert row_of(result, NE_PPP)["d"] == 1
+        assert self.table([match(52, 51, 0, 0, group=self.GROUP)], "homegrown")["coverage"]["total"] == 0
+
+    def test_outside_a_qualifier_the_same_team_plays_for_its_own_conference(self):
+        result = self.table([match(52, 20, 1, 0)], "homegrown")
+        assert row_of(result, NE)["w"] == 1
+
+    def test_a_club_with_no_pathway_keeps_its_conference(self):
+        result = self.table([match(53, 50, 0, 3, group=self.GROUP)], "homegrown")
+        assert result["coverage"]["other_league"] == 1
+        assert row_of(result, FL)["mp"] == 0
+
+    def test_u16_qualifier_counts_by_conference(self):
+        result = self.table([match(10, 20, 2, 0, group="GA Cup Qualifier Bracket C")], "homegrown")
+        assert row_of(result, NE)["w"] == 1
+        assert "qualifier" not in result["coverage"]
+
+    def test_two_pathway_conferences_is_not_guessed(self):
+        ppp = [place(60, NE_PPP, U17), place(60, CEN_PPP, 19)]
+        assert pathway_conferences(CONFERENCES, ppp) == {}
