@@ -101,7 +101,7 @@
         </div>
         <p
           v-if="!isPlayer"
-          class="-mt-2 text-xs text-gray-500"
+          class="-mt-2 text-xs text-fg-muted"
           data-testid="invite-fan-hint"
         >
           Pick an age group if you follow one team.
@@ -134,22 +134,22 @@
           placeholder="Tell us about your interest in Missing Table"
         ></textarea>
       </div>
-      <label class="flex items-center gap-2 text-sm text-gray-700">
+      <label class="flex items-center gap-2 text-sm text-fg">
         <input
           v-model="form.wants_ios_beta"
           type="checkbox"
           data-testid="invite-ios-beta"
-          class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+          class="h-4 w-4 rounded border-line bg-surface-alt text-brand-600 focus:ring-brand-500"
         />
         Get the iPhone beta
       </label>
       <!-- SB-1957: the Android app, which an admin enables. -->
-      <label class="flex items-center gap-2 text-sm text-gray-700">
+      <label class="flex items-center gap-2 text-sm text-fg">
         <input
           v-model="form.wants_android"
           type="checkbox"
           data-testid="invite-android"
-          class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+          class="h-4 w-4 rounded border-line bg-surface-alt text-brand-600 focus:ring-brand-500"
         />
         Get the Android app
       </label>
@@ -168,13 +168,13 @@
           type="submit"
           :disabled="submitting"
           data-testid="invite-submit"
-          class="flex-1 bg-brand-600 text-white py-2 rounded-md font-semibold hover:bg-brand-700 transition-colors disabled:opacity-50"
+          class="flex-1 bg-brand-600 text-white py-2 rounded-md font-semibold hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400 transition-colors disabled:opacity-50"
         >
           {{ submitting ? 'Submitting...' : 'Submit Request' }}
         </button>
         <button
           type="button"
-          class="px-4 py-2 text-gray-600 hover:text-gray-800"
+          class="px-4 py-2 text-fg-muted hover:text-fg"
           @click="emit('cancel')"
         >
           Cancel
@@ -186,7 +186,9 @@
       data-testid="invite-request-message"
       :class="[
         'mt-4 p-3 rounded-md text-sm',
-        success ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800',
+        success
+          ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200'
+          : 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
       ]"
     >
       {{ message }}
@@ -219,14 +221,15 @@ const success = ref(false);
 
 const isPlayer = computed(() => form.value.requester_role === 'player');
 
-const labelClass = 'block text-sm font-medium text-gray-700 mb-1';
+// Theme tokens: the light-only grays went dim in dark mode (SB-2011).
+const labelClass = 'block text-sm font-semibold text-fg mb-1';
 const inputClass =
-  'w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'w-full px-3 py-2 bg-surface-alt text-fg placeholder:text-fg-muted border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500';
 const choiceClass = active => [
   'flex-1 px-3 py-2 rounded-md border text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
   active
-    ? 'bg-brand-600 border-brand-600 text-white'
-    : 'border-gray-300 text-gray-700 hover:border-brand-400',
+    ? 'bg-brand-600 border-brand-600 text-white shadow-sm dark:bg-brand-500 dark:border-brand-500'
+    : 'bg-surface-alt border-line text-fg hover:border-brand-400',
 ];
 
 // A fan's level is optional, so a second tap clears it.

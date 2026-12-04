@@ -123,8 +123,8 @@
             <button @click="showInviteRequestModal = false" class="modal-close">
               ×
             </button>
-            <h3 class="text-xl font-bold text-gray-800 mb-4">Request Invite</h3>
-            <p class="text-gray-600 mb-4">
+            <h3 class="text-xl font-bold text-fg mb-2">Request Invite</h3>
+            <p class="text-fg-muted mb-5">
               Missing Table is currently invite-only. Please provide your
               information and we'll reach out when spots are available.
             </p>
