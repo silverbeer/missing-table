@@ -12,7 +12,7 @@ import structlog
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, EmailStr, Field
 
-from supabase import create_client
+from dao.supabase_client import create_supabase_client
 
 logger = structlog.get_logger(__name__)
 
@@ -31,7 +31,7 @@ service_key = os.getenv("SUPABASE_SERVICE_KEY")
 
 # Create service role client for operations that bypass RLS
 if service_key:
-    service_client = create_client(supabase_url, service_key)
+    service_client = create_supabase_client(supabase_url, service_key)
 else:
     # Fallback to regular connection if service key not available
     db_conn_holder_obj = DbConnectionHolder()

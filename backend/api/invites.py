@@ -17,8 +17,8 @@ logger = structlog.get_logger(__name__)
 
 from auth import get_current_user_required
 from dao.match_dao import SupabaseConnection as DbConnectionHolder
+from dao.supabase_client import create_supabase_client
 from services import InviteService, TeamManagerService
-from supabase import create_client
 
 _service_client = None
 
@@ -36,7 +36,7 @@ def _get_service_client():
         supabase_url = os.getenv("SUPABASE_URL", "")
         service_key = os.getenv("SUPABASE_SERVICE_KEY")
         if supabase_url and service_key:
-            _service_client = create_client(supabase_url, service_key)
+            _service_client = create_supabase_client(supabase_url, service_key)
         else:
             # Fallback to regular connection if service key not available
             _service_client = DbConnectionHolder().client

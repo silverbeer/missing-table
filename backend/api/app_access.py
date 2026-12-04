@@ -15,7 +15,7 @@ import structlog
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from supabase import create_client
+from dao.supabase_client import create_supabase_client
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -31,7 +31,7 @@ logger = structlog.get_logger(__name__)
 # are the trust gate — a user only ever reads and writes their own rows.
 _supabase_url = os.getenv("SUPABASE_URL", "")
 _service_key = os.getenv("SUPABASE_SERVICE_KEY")
-_client = create_client(_supabase_url, _service_key) if _service_key else DbConnectionHolder().client
+_client = create_supabase_client(_supabase_url, _service_key) if _service_key else DbConnectionHolder().client
 
 
 def get_service() -> AppAccessService:
