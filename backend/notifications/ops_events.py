@@ -54,6 +54,10 @@ BLOWOUT_MARGIN = 4
 BLOWOUT_TAG = "\U0001f4a5 Blowout"  # collision
 GOAL_FEST_GOALS = 7
 GOAL_FEST_TAG = "\U0001f386 Goal fest"  # fireworks
+# A cup bracket's final gets the trophy (SB-2014). Only `final`: a
+# placement final decides a place, not the cup.
+FINAL_ROUND = "final"
+TROPHY_MARK = "\U0001f3c6"  # trophy
 
 _dormant_logged = False
 
@@ -119,18 +123,36 @@ def _score_tags(home_score: int, away_score: int) -> list[str]:
     return tags
 
 
-def _feed_title(home: str, away: str, home_score: int, away_score: int) -> tuple[str, str]:
+def _feed_round(match: dict) -> str | None:
+    """The round label, with the trophy on a final (SB-2014)."""
+    label = _round_label(match)
+    if label and _present(match.get("tournament_round")) == FINAL_ROUND:
+        return f"{TROPHY_MARK} {label}"
+    return label
+
+
+def _feed_title(match: dict, home: str, away: str, home_score: int, away_score: int) -> tuple[str, str]:
     """``(title, score)``: winner first behind a ball; a draw keeps home first
     behind a handshake (SB-2002). The score is the part of the title the
-    Discord feed shows boxed (SB-2010)."""
-    if home_score == away_score:
+    Discord feed shows boxed (SB-2010).
+
+    A final's winner gets the trophy instead of the ball, and a final drawn
+    and settled on penalties has a winner too: the shootout's (SB-2014)."""
+    is_final = _present(match.get("tournament_round")) == FINAL_ROUND
+    home_won, away_won = home_score > away_score, away_score > home_score
+    if is_final and not (home_won or away_won):
+        home_pens, away_pens = match.get("home_penalty_score"), match.get("away_penalty_score")
+        if home_pens is not None and away_pens is not None and home_pens != away_pens:
+            home_won, away_won = home_pens > away_pens, away_pens > home_pens
+    mark = TROPHY_MARK if is_final else WIN_MARK
+    if home_won:
         score = f"{home_score}{SCORE_DASH}{away_score}"
-        return f"{DRAW_MARK} {home} {score} {away}", score
-    if home_score > away_score:
-        score = f"{home_score}{SCORE_DASH}{away_score}"
-        return f"{WIN_MARK} {home} {score} {away}", score
-    score = f"{away_score}{SCORE_DASH}{home_score}"
-    return f"{WIN_MARK} {away} {score} {home}", score
+        return f"{mark} {home} {score} {away}", score
+    if away_won:
+        score = f"{away_score}{SCORE_DASH}{home_score}"
+        return f"{mark} {away} {score} {home}", score
+    score = f"{home_score}{SCORE_DASH}{away_score}"
+    return f"{DRAW_MARK} {home} {score} {away}", score
 
 
 def build_match_final_event(match: dict) -> dict | None:
@@ -165,10 +187,10 @@ def build_match_final_event(match: dict) -> dict | None:
         details = [
             f"{dot} {age}" if dot and age else age,
             group,
-            _round_label(match),
+            _feed_round(match),
             *_score_tags(home_score, away_score),
         ]
-        title, highlight = _feed_title(home, away, home_score, away_score)
+        title, highlight = _feed_title(match, home, away, home_score, away_score)
         pens_prefix = f"{PENS_MARK} "
     else:
         competition = _present(match.get("tournament_name")) or _present(match.get("match_type_name"))
