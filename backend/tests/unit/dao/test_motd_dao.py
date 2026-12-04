@@ -55,8 +55,16 @@ def _dao(table_data=None, table_error=None, match=MATCH):
     if table_error:
         table.execute.side_effect = table_error
 
+    # The cup-finals read (SB-1989) goes to the matches relation: none here,
+    # so these tests see only stored picks. tests/unit/dao/test_motd_finals.py
+    # covers finals.
+    finals = MagicMock()
+    for method in ("select", "eq"):
+        getattr(finals, method).return_value = finals
+    finals.execute.return_value = MagicMock(data=[])
+
     dao.client = MagicMock()
-    dao.client.table.return_value = table
+    dao.client.table.side_effect = lambda name: table if name == "tournament_match_of_the_day" else finals
     dao._table = table
 
     match_dao = MagicMock()

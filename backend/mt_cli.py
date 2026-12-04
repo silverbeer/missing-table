@@ -1328,6 +1328,23 @@ def tournament_motd_show(
         _print_motd(pick)
 
 
+_MOTD_ROUND_TAGS = {
+    "final": "FINAL",
+    "semifinal": "SF",
+    "third_place": "3RD",
+    "quarterfinal": "QF",
+    "round_of_16": "R16",
+}
+# Deepest round first; anything not a knockout round after them, in list order.
+_MOTD_ROUND_ORDER = ("final", "semifinal", "third_place", "quarterfinal", "round_of_16", "round_of_32")
+
+
+def _motd_round_rank(match: dict[str, Any]) -> int:
+    """Sort key for Match of the Day candidates: a final first, a group game last (SB-1989)."""
+    round_key = match.get("tournament_round") or ""
+    return _MOTD_ROUND_ORDER.index(round_key) if round_key in _MOTD_ROUND_ORDER else len(_MOTD_ROUND_ORDER)
+
+
 @motd_app.command("candidates")
 def tournament_motd_candidates(
     tournament: int = typer.Option(..., "--tournament", "-T", help="Tournament ID"),
@@ -1375,7 +1392,9 @@ def tournament_motd_candidates(
         key = (age_of(m), m.get("stage_key") or "")
         slots.setdefault(key, []).append(m)
         labels[key] = m.get("stage_label") or "(no stage)"
-    picks_by_slot = {(p.get("age_group") or "?", p.get("stage") or ""): p for p in picked}
+    picks_by_slot: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for p in picked:
+        picks_by_slot.setdefault((p.get("age_group") or "?", p.get("stage") or ""), []).append(p)
     if not slots:
         console.print(f"[yellow]No matches in tournament #{tournament} on {date} for those filters.[/yellow]")
         return
@@ -1383,12 +1402,15 @@ def tournament_motd_candidates(
         rows = slots[key]
         stage_key = key[1] or "(none)"
         console.print(f"\n[bold]{key[0]} · {labels[key]}[/bold]  [dim]stage={stage_key}  {len(rows)} matches[/dim]")
-        pick = picks_by_slot.get(key)
-        if pick:
-            console.print(f"  [green]◆ picked #{(pick.get('match') or {}).get('id')}[/green]")
-        for m in rows[:show]:
+        for pick in picks_by_slot.get(key, []):
+            how = "auto: cup final" if pick.get("auto") else "picked"
+            console.print(f"  [green]◆ {how} #{(pick.get('match') or {}).get('id')}[/green]")
+        # Deepest knockout round first (SB-1989): a final outranks a group game.
+        for m in sorted(rows, key=_motd_round_rank)[:show]:
             group = m.get("stage_group") or m.get("tournament_group") or ""
-            console.print(f"  #{m.get('id')}  {_motd_teams(m)}  [dim]{group}[/dim]")
+            tag = _MOTD_ROUND_TAGS.get(m.get("tournament_round") or "")
+            tag_text = f"[bold yellow]{tag}[/bold yellow]  " if tag else ""
+            console.print(f"  #{m.get('id')}  {tag_text}{_motd_teams(m)}  [dim]{group}[/dim]")
         if len(rows) > show:
             console.print(f"  [dim]… {len(rows) - show} more (narrow with -l/-s or raise -n)[/dim]")
 

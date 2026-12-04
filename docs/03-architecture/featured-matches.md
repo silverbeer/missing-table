@@ -114,6 +114,16 @@ over the MT AI `ToolDeps` protocols and public data only.
   another stage's. `DELETE ?stage=` clears only that stage.
 - `mt tournament motd candidates -T <id> -d <day> [-a U16] [-s ad_cup] [-l Homegrown]`
   lists a day's matches grouped by slot, with what is already picked. It is read-only.
+  Within a slot the deepest knockout round lists first, tagged FINAL / SF / 3RD / QF /
+  R16 (SB-1989), and every pick in the slot is shown as `picked` or `auto: cup final`.
+- **Cup finals feature themselves (SB-1989).** On its day, every match on round
+  `final` is a Match of the Day for its bracket with nobody picking it: the `GET`
+  reads add it as a pick with `auto: true`, no picker, and a blurb such as
+  "U17 AD Cup final · Bracket A". Nothing is stored. Two brackets of one stage (AD Cup
+  Bracket A and B) share a slot, so a final day shows both finals — the banner
+  already stacks every pick of a slot. A stored pick stays first in its slot and is
+  the slot's `motd`; a final someone also picked is listed once, as the stored pick.
+  A failed read of the finals is logged and the stored picks still show.
 
 - **One pick per slot (SB-1750).** A slot is (tournament, day, age group). MLS NEXT Fest
   plays six age groups at once, so a Fest day holds up to six picks. SB-1559 started
