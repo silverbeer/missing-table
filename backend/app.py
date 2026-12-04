@@ -29,6 +29,7 @@ from api.invites import router as invites_router
 from api.moderation import router as moderation_router
 from api.notification_channels import router as notification_channels_router
 from api.push import router as push_router
+from api.share_cards import router as share_cards_router
 from api.webhooks_email import router as webhooks_email_router
 from auth import (
     AuthManager,
@@ -425,6 +426,7 @@ app.include_router(notification_platforms_router)
 app.include_router(notification_channels_router)
 app.include_router(channel_members_router)
 app.include_router(push_router)
+app.include_router(share_cards_router)  # SB-2008
 app.include_router(webhooks_email_router)
 app.include_router(admin_emails_router)
 app.include_router(admin_attention_router)
