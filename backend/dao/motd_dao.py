@@ -30,7 +30,7 @@ from typing import Any
 
 import structlog
 
-from dao.base_dao import BaseDAO
+from dao.base_dao import MATCHES_READ_RELATION, BaseDAO
 from dao.tournament_filters import match_stage_of
 
 logger = structlog.get_logger()
@@ -106,8 +106,69 @@ def check_pick(
     return own_date
 
 
-def _slot_order(pick: dict[str, Any]) -> tuple[str, int, str]:
-    return (str(pick["match_date"]), pick.get("age_group_id") or 0, pick.get("stage") or "")
+def _slot_order(pick: dict[str, Any]) -> tuple[str, int, str, bool, int]:
+    # Within a slot a stored pick comes first: it is the slot's `motd`, and an
+    # automatic final (SB-1989) is shown beside it, never in its place.
+    return (
+        str(pick["match_date"]),
+        pick.get("age_group_id") or 0,
+        pick.get("stage") or "",
+        bool(pick.get("auto")),
+        (pick.get("match") or {}).get("id") or 0,
+    )
+
+
+# The knockout round that features itself (SB-1989): a cup final is its day's
+# Match of the Day for its bracket with nobody picking it.
+AUTO_ROUND = "final"
+
+
+def final_pick(match: dict[str, Any]) -> dict[str, Any] | None:
+    """A cup final as an automatic Match of the Day pick, or None when it cannot be one.
+
+    Pure. The pick has the stored picks' shape, with ``auto`` True and no
+    picker, and a blurb naming the age group, the stage and the bracket —
+    "U17 AD Cup final · Bracket A". A match that is not a final, or that has
+    no day or age group, is not one.
+    """
+    if match.get("tournament_round") != AUTO_ROUND:
+        return None
+    day = str(match.get("match_date") or "")[:10]
+    if not day or match.get("age_group_id") is None:
+        return None
+    stage, label = stage_of(match)
+    parsed = match_stage_of(match.get("tournament_round"), match.get("tournament_group"))
+    bracket = parsed.group if parsed is not None else None
+    age = match.get("age_group_name")
+    # A final in no competition has the round itself as its stage label.
+    stage_name = label if label and label.casefold() != AUTO_ROUND else None
+    head = " ".join(part for part in (age, stage_name) if part)
+    blurb = f"{head} final" if head else "Final"
+    if bracket:
+        blurb += f" · {bracket}"
+    return {
+        "tournament_id": match.get("tournament_id"),
+        "match_date": day,
+        "age_group_id": match.get("age_group_id"),
+        "age_group": age,
+        "stage": stage,
+        "stage_label": label,
+        "blurb": blurb,
+        "reasons": [{"text": "Cup final"}],
+        "selected_by": None,
+        "selected_by_service": None,
+        "auto": True,
+        "created_at": None,
+        "updated_at": None,
+        "match": match,
+    }
+
+
+def with_finals(picks: list[dict[str, Any]], finals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Stored picks plus every final not already one of them, in slot order (SB-1989)."""
+    picked = {(p.get("match") or {}).get("id") for p in picks}
+    extra = [f for f in finals if (f.get("match") or {}).get("id") not in picked]
+    return sorted([*picks, *extra], key=_slot_order)
 
 
 def in_slot(pick: dict[str, Any], age_group_id: int | None, stage: str | None) -> bool:
@@ -158,8 +219,37 @@ class MotdDAO(BaseDAO):
             "selected_by_service": row.get("selected_by_service"),
             "created_at": row.get("created_at"),
             "updated_at": row.get("updated_at"),
+            "auto": False,
             "match": match,
         }
+
+    def _finals(self, tournament_id: int, *, match_date: str | None, include_test: bool) -> list[dict[str, Any]]:
+        """The tournament's cup finals as automatic picks (SB-1989), on one day or every day.
+
+        A failed read is logged and yields none: the stored picks still show.
+        """
+        try:
+            query = (
+                self.client.table(MATCHES_READ_RELATION)
+                .select("id")
+                .eq("tournament_id", tournament_id)
+                .eq("tournament_round", AUTO_ROUND)
+            )
+            if match_date is not None:
+                query = query.eq("match_date", match_date)
+            if not include_test:
+                query = query.eq("is_test", False)
+            ids = [r["id"] for r in (query.execute().data or [])]
+        except Exception:
+            logger.exception("Could not read cup finals", tournament_id=tournament_id, match_date=match_date)
+            return []
+        out = []
+        for match_id in ids:
+            match = self.match_dao.get_match_by_id(match_id, include_test=include_test)
+            pick = final_pick(match) if match is not None else None
+            if pick is not None:
+                out.append(pick)
+        return out
 
     def list_for_day(self, tournament_id: int, match_date: str, *, include_test: bool = False) -> list[dict[str, Any]]:
         """Every visible pick for one tournament day, by age group then stage.
@@ -175,10 +265,11 @@ class MotdDAO(BaseDAO):
                 .execute()
             )
             picks = (self._hydrate(row, include_test=include_test) for row in (response.data or []))
-            return sorted((p for p in picks if p is not None), key=_slot_order)
+            stored = [p for p in picks if p is not None]
         except Exception:
             logger.exception("Could not read match of the day", tournament_id=tournament_id, match_date=match_date)
-            return []
+            stored = []
+        return with_finals(stored, self._finals(tournament_id, match_date=match_date, include_test=include_test))
 
     def get_for_day(
         self,
@@ -214,7 +305,8 @@ class MotdDAO(BaseDAO):
             logger.exception("Could not list matches of the day", tournament_id=tournament_id)
             return []
         picks = (self._hydrate(row, include_test=include_test) for row in (response.data or []))
-        return sorted((p for p in picks if p is not None), key=_slot_order)
+        stored = [p for p in picks if p is not None]
+        return with_finals(stored, self._finals(tournament_id, match_date=None, include_test=include_test))
 
     def set_for_match(
         self,
