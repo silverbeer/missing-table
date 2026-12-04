@@ -23,6 +23,8 @@ are fetched — and whether the tournament is too big to fetch at once — lives
 | `TournamentDayStrip.vue` | The day strip of a large tournament: one chip per day, prev / next (SB-1865) |
 | `TournamentLeagueToggle.vue` | All · Homegrown · Academy segmented control, always in the sticky bar (SB-1870) |
 | `TournamentTeamSearch.vue` | "Find a club or team" combobox over `/teams`; full-screen on phones (SB-1870) |
+| `TournamentLargeBracket.vue` | The Bracket view of a large tournament: lists `/brackets`, loads one bracket's matches, opens the viewer's team's bracket and tints its path (SB-1986) |
+| `utils/tournamentBrackets.js` | Pure: which age and bracket a large tournament's Bracket view opens on |
 | `TournamentConferenceStandings.vue` | The Conferences view of a large tournament: conference vs conference over `/conference-standings`, Homegrown · Academy · Pro Player Pathway (SB-1971) |
 | `utils/conferenceStandings.js` | Pure: league options, PPP name shortening, the coverage sentence |
 | `utils/tournamentDays.js` | Pure: default day, the view query, league / stage group narrowing, venue time zone, time slots |
@@ -925,6 +927,28 @@ is logged and the rest of the response still answers `200`. These fields are
 computed in the DAO from the matches and `team_mappings` (read past the row
 cap in pages), not by `tournament_filter_facets`, so they need no migration and
 are present when `facets_available` is `false`.
+
+**`GET /api/tournaments/{id}/brackets?age_group_id=<id>`** (SB-1986) — a large
+tournament's knockout brackets. One entry per age group and
+`tournament_group` with matches on knockout rounds (`round_of_32` …
+`final`, `third_place`); a showcase or group stage is not a bracket, nor is a
+knockout match with no group.
+
+```json
+{"brackets": [
+  {"age_group_id": 5, "group": "AD · Cup Bracket A",
+   "rounds": ["round_of_16", "quarterfinal", "semifinal", "final"],
+   "first_round": "round_of_16", "matches": 15, "team_ids": [11, 12, …]}
+]}
+```
+
+Built from the same cached side rows as `/filters`. The page then loads one
+bracket with `/matches?age_group_id=&group=<group>&limit=200` (a bracket is at
+most 31 matches) and draws it with `TournamentBracket.vue`. Bracket is
+therefore offered on a large tournament, unlike Standings: it opens on the
+viewer's team's bracket (`team_ids`), else the list view's age group, else the
+first, and tints the team's rows in every round (`highlightTeamId`). A slot
+whose round is not drawn yet reads **TBD**.
 
 **`GET /api/tournaments/{id}/conference-standings?league=<l>&age_group_id=<id>&team_id=<id>`**
 (SB-1971) — conference vs conference. Each row is a conference, treated like

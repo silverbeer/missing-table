@@ -33,6 +33,7 @@ ROUTES = [
     ("/api/tournaments/1/motd", {}),
     ("/api/tournaments/1/teams", {"q": "ifa"}),
     ("/api/tournaments/1/conference-standings", {"league": "homegrown"}),
+    ("/api/tournaments/1/brackets", {}),
     ("/api/qop-rankings", {"division_id": 1, "age_group_id": 1}),
 ]
 
@@ -131,6 +132,7 @@ TOURNAMENT_ROUTES = [
     "/api/tournaments/1/motd",
     "/api/tournaments/1/teams",
     "/api/tournaments/1/conference-standings?league=homegrown",
+    "/api/tournaments/1/brackets",
 ]
 
 
@@ -141,6 +143,7 @@ def _hidden_tournament(app_module, row):
     dao.get_tournament_matches.return_value = {"matches": [], "total": 0, "limit": 200, "offset": 0}
     dao.get_tournament_filters.return_value = {"facets_available": True, "age_groups": [], "groups": []}
     dao.search_tournament_teams.return_value = []
+    dao.get_tournament_brackets.return_value = []
     dao.get_conference_standings.return_value = {"league": "homegrown", "conferences": [], "coverage": {}}
     app_module.motd_dao.list_for_tournament.return_value = []
 

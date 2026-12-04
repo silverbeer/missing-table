@@ -9426,6 +9426,40 @@ async def search_tournament_teams(
         raise HTTPException(status_code=500, detail="Could not search tournament teams") from e
 
 
+@app.get("/api/tournaments/{tournament_id}/brackets")
+async def get_tournament_brackets(
+    tournament_id: int,
+    age_group_id: str | None = Query(None, description="Only this age group's brackets"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """A tournament's knockout brackets (logged-in, SB-1986).
+
+    Returns ``{brackets: [{age_group_id, group, rounds, first_round, matches,
+    team_ids}]}``: one per age group and ``tournament_group`` with matches on
+    knockout rounds. The page lists them, then loads one bracket's matches
+    with ``/matches?age_group_id=&group=``. ``brackets: []`` means the
+    tournament (or age group) has no knockout bracket. An age group that is
+    not an id is 200 with none. An unknown tournament is 404, as is an
+    inactive or test one for a viewer who cannot see it (SB-1768).
+    """
+    try:
+        include_test = viewer_sees_test_content(current_user)
+        _visible_tournament_or_404(tournament_id, current_user)
+        age_id, age_ok = tournament_filters.parse_age_group_id(age_group_id)
+        if not age_ok:
+            return {"brackets": []}
+        return {
+            "brackets": tournament_dao.get_tournament_brackets(
+                tournament_id, age_group_id=age_id, include_test=include_test
+            )
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Error listing tournament brackets", tournament_id=tournament_id)
+        raise HTTPException(status_code=500, detail="Could not load tournament brackets") from e
+
+
 @app.get("/api/tournaments/{tournament_id}/conference-standings")
 async def get_tournament_conference_standings(
     tournament_id: int,

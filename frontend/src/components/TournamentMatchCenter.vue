@@ -139,8 +139,10 @@
               <!-- View toggle: List always shown; Bracket / Standings shown
                    based on match round shape. Neither is offered for a large
                    tournament: both are built from every match at once, which
-                   a paged tournament never holds (SB-1749). Conferences is
-                   offered only there: the server computes it (SB-1971). -->
+                   a paged tournament never holds (SB-1749) — except Bracket,
+                   which there loads one bracket at a time (SB-1986).
+                   Conferences is offered only there: the server computes it
+                   (SB-1971). -->
               <div
                 v-if="
                   isLargeTournament || hasBracketRounds || hasStandingsRounds
@@ -160,7 +162,7 @@
                   List
                 </button>
                 <button
-                  v-if="!isLargeTournament && hasBracketRounds"
+                  v-if="isLargeTournament || hasBracketRounds"
                   type="button"
                   @click="viewMode = 'bracket'"
                   :class="[
@@ -775,6 +777,17 @@
             </div>
           </template>
           <!-- ── Bracket view ── -->
+          <!-- ── Large tournament: one bracket at a time (SB-1986) ── -->
+          <TournamentLargeBracket
+            v-else-if="isLargeTournament && viewMode === 'bracket'"
+            :key="`bracket-${selected.id}`"
+            :tournament-id="selected.id"
+            :age-groups="filterAgeGroups || []"
+            :initial-age-group-id="viewedAgeGroupId"
+            :my-team-id="myTeamId"
+            :motd-match-ids="motdMatchIds"
+            @select-match="viewMatch"
+          />
           <template v-else-if="selected.matches && viewMode === 'bracket'">
             <!-- Selectors: age group + bracket group -->
             <div
@@ -965,6 +978,7 @@ import { getApiBaseUrl } from '../config/api';
 import TournamentBracket from './TournamentBracket.vue';
 import TournamentStandings from './TournamentStandings.vue';
 import TournamentConferenceStandings from './TournamentConferenceStandings.vue';
+import TournamentLargeBracket from './TournamentLargeBracket.vue';
 import MatchDetailView from './MatchDetailView.vue';
 import ModalOverlay from './ui/ModalOverlay.vue';
 import TournamentHeroCard from './TournamentHeroCard.vue';
@@ -1038,6 +1052,7 @@ export default {
     TournamentBracket,
     TournamentStandings,
     TournamentConferenceStandings,
+    TournamentLargeBracket,
     MatchDetailView,
     ModalOverlay,
     TournamentHeroCard,

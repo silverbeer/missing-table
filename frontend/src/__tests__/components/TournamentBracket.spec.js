@@ -52,8 +52,8 @@ describe('TournamentBracket', () => {
   it('pads not-yet-loaded later-round slots with placeholders', () => {
     const matches = [mkMatch(1, 'round_of_32', 'Team A', 'Team B')];
     const wrapper = mount(TournamentBracket, { props: { matches } });
-    // No R16/QF/SF/Final loaded -> those slots fall back to "—".
-    expect(wrapper.text()).toContain('—');
+    // No R16/QF/SF/Final loaded -> those slots read "TBD" (SB-1986).
+    expect(wrapper.text()).toContain('TBD');
   });
 
   it('emits match-click with the match when a round_of_16 cell is clicked', async () => {
