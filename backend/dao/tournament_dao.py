@@ -11,7 +11,7 @@ import structlog
 from postgrest.exceptions import APIError
 
 from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, dao_cache, invalidates_cache
-from dao.conference_standings import build_conference_standings, team_conference_id
+from dao.conference_standings import build_conference_standings, is_ppp_conference, team_conference_id
 from dao.tournament_announcement import normalize_announcement
 from dao.tournament_brackets import build_bracket_options
 from dao.tournament_filters import (
@@ -919,7 +919,9 @@ class TournamentDAO(BaseDAO):
         conferences = self._conferences()
         ages = sorted({age for _, age in match_sides(rows)} | ({age_group_id} if age_group_id is not None else set()))
         placements = [p for age in ages for p in self._conference_placements(age)]
-        payload = build_conference_standings(rows, conferences, placements, league)
+        payload = build_conference_standings(
+            rows, conferences, placements, league, ppp_placements=self._ppp_placements()
+        )
         payload["team_conference_id"] = (
             team_conference_id(conferences, placements, team_id, age_group_id) if team_id is not None else None
         )
@@ -1019,6 +1021,18 @@ class TournamentDAO(BaseDAO):
             .select("id, team_id, age_group_id, division_id")
             .eq("age_group_id", age_group_id)
             .in_("division_id", conference_ids)
+        )
+
+    @dao_cache("tournaments:ppp_placements", ttl=TOURNAMENT_PAGE_CACHE_TTL)
+    def _ppp_placements(self) -> list[dict]:
+        """``team_mappings`` rows placing a team in a Pro Player Pathway conference, at any age (SB-1988)."""
+        ppp_ids = [c["id"] for c in self._conferences() if is_ppp_conference(c)]
+        if not ppp_ids:
+            return []
+        return self._read_all(
+            lambda: self.client.table("team_mappings")
+            .select("id, team_id, age_group_id, division_id")
+            .in_("division_id", ppp_ids)
         )
 
     def _conference_team_ages_or_none(self, division_id: int) -> list[dict] | None:

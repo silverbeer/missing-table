@@ -50,7 +50,6 @@ const COVERAGE = {
   same_conference: 0,
   other_league: 6,
   unplaced: 1,
-  qualifier: 0,
   to_play: 10,
 };
 
@@ -208,11 +207,20 @@ describe('conferenceStandings utils', () => {
     );
   });
 
-  it('lists the qualifier among what is left out', () => {
+  it('lists each reason a match is left out', () => {
     expect(
-      coverageSentence({ counted: 1, total: 2, qualifier: 1 }, 'Homegrown')
+      coverageSentence(
+        {
+          counted: 3,
+          total: 6,
+          other_league: 1,
+          unplaced: 1,
+          same_conference: 1,
+        },
+        'Homegrown'
+      )
     ).toBe(
-      'From 1 of 2 finished matches involving Homegrown teams. Left out: 1 in the GA Cup qualifier.'
+      'From 3 of 6 finished matches involving Homegrown teams. Left out: 1 against another league, 1 against a team in no conference, 1 within one conference.'
     );
   });
 });
