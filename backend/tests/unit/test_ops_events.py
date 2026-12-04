@@ -173,6 +173,8 @@ class TestBuildMatchFinalEvent:
         )
         assert event["title"] == title
         assert event["body"] == f"U17 · Showcase · Group 9{tags}"
+        # SB-2010: the score, as the title shows it, is what the feed boxes.
+        assert f" {event['highlight']} " in title
         # The dedupe key keeps home first, so a re-sent score still matches.
         assert event["dedupe_key"].endswith(f":{home_score}-{away_score}")
 
@@ -321,9 +323,10 @@ class TestThroughSbNotify:
         )
         assert {str(level) for level in quiet.levels} == {"info", "warn", "error", "critical"}
 
-    def test_a_fest_score_posts_as_a_two_line_feed_item(self, discord):
-        # SB-1961: compact sink, stage in the body, no marker or footer.
-        assert load_config(CHART_CONFIG).sinks["discord-mls-next-fest"].format == "compact"
+    def test_a_fest_score_posts_as_a_spaced_feed_item(self, discord):
+        # SB-1961: stage in the body, no marker or footer. SB-2010: feed sink,
+        # the score boxed, the details small, a gap after the post.
+        assert load_config(CHART_CONFIG).sinks["discord-mls-next-fest"].format == "feed"
         fest = {
             **self.FEST,
             "age_group_name": "U17",
@@ -334,7 +337,9 @@ class TestThroughSbNotify:
         with self._at(12):
             emit_match_final(fest)
         assert [post["content"] for post in discord] == [
-            "**\u26bd IFA 2\u20131 NEFC**\nU17 · Showcase · Group 12 · [Match](https://missingtable.com/?matchId=7)"
+            "\u26bd IFA `2\u20131` NEFC\n"
+            "-# U17 · Showcase · Group 12 · [Match](https://missingtable.com/?matchId=7)\n"
+            "\u200b"
         ]
 
     def test_a_fest_score_posts_once_and_the_dedupe_key_drops_a_repeat(self, discord):

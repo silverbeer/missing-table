@@ -119,13 +119,18 @@ def _score_tags(home_score: int, away_score: int) -> list[str]:
     return tags
 
 
-def _feed_title(home: str, away: str, home_score: int, away_score: int) -> str:
-    """Winner first behind a ball; a draw keeps home first behind a handshake (SB-2002)."""
+def _feed_title(home: str, away: str, home_score: int, away_score: int) -> tuple[str, str]:
+    """``(title, score)``: winner first behind a ball; a draw keeps home first
+    behind a handshake (SB-2002). The score is the part of the title the
+    Discord feed shows boxed (SB-2010)."""
     if home_score == away_score:
-        return f"{DRAW_MARK} {home} {home_score}{SCORE_DASH}{away_score} {away}"
+        score = f"{home_score}{SCORE_DASH}{away_score}"
+        return f"{DRAW_MARK} {home} {score} {away}", score
     if home_score > away_score:
-        return f"{WIN_MARK} {home} {home_score}{SCORE_DASH}{away_score} {away}"
-    return f"{WIN_MARK} {away} {away_score}{SCORE_DASH}{home_score} {home}"
+        score = f"{home_score}{SCORE_DASH}{away_score}"
+        return f"{WIN_MARK} {home} {score} {away}", score
+    score = f"{away_score}{SCORE_DASH}{home_score}"
+    return f"{WIN_MARK} {away} {score} {home}", score
 
 
 def build_match_final_event(match: dict) -> dict | None:
@@ -144,6 +149,7 @@ def build_match_final_event(match: dict) -> dict | None:
     away = _present(match.get("away_team_name")) or "Away team"
 
     title = f"{home} {home_score}{SCORE_DASH}{away_score} {away}"
+    highlight = None
     pens_prefix = ""
     group = _present(match.get("tournament_group"))
     if group:
@@ -162,7 +168,7 @@ def build_match_final_event(match: dict) -> dict | None:
             _round_label(match),
             *_score_tags(home_score, away_score),
         ]
-        title = _feed_title(home, away, home_score, away_score)
+        title, highlight = _feed_title(home, away, home_score, away_score)
         pens_prefix = f"{PENS_MARK} "
     else:
         competition = _present(match.get("tournament_name")) or _present(match.get("match_type_name"))
@@ -189,7 +195,7 @@ def build_match_final_event(match: dict) -> dict | None:
     }
 
     base_url = os.getenv("APP_BASE_URL", "https://missingtable.com").rstrip("/")
-    return {
+    event = {
         "source": SOURCE,
         "kind": MATCH_FINAL_KIND,
         "level": "info",
@@ -200,6 +206,10 @@ def build_match_final_event(match: dict) -> dict | None:
         "tags": {key: value for key, value in tags.items() if value},
         "dedupe_key": f"{MATCH_FINAL_KIND}:{match_id}:{home_score}-{away_score}",
     }
+    if highlight:
+        # Boxed by a "feed" sink (sb-notify 0.4.0, SB-2010); others ignore it.
+        event["highlight"] = highlight
+    return event
 
 
 def emit_match_final(match: dict) -> None:
