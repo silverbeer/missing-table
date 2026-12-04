@@ -178,6 +178,37 @@ class TestBuildMatchFinalEvent:
         # The dedupe key keeps home first, so a re-sent score still matches.
         assert event["dedupe_key"].endswith(f":{home_score}-{away_score}")
 
+    @pytest.mark.parametrize(
+        ("round_key", "scores", "title", "round_text"),
+        [
+            ("final", (1, 0, None, None), "\U0001f3c6 IFA 1\u20130 NEFC", "\U0001f3c6 Final"),
+            ("final", (0, 2, None, None), "\U0001f3c6 NEFC 2\u20130 IFA", "\U0001f3c6 Final"),
+            # Settled on penalties: the shootout winner lifts it, the score as played.
+            ("final", (1, 1, 3, 4), "\U0001f3c6 NEFC 1\u20131 IFA", "\U0001f3c6 Final"),
+            ("final", (1, 1, None, None), "\U0001f91d IFA 1\u20131 NEFC", "\U0001f3c6 Final"),
+            ("semifinal", (1, 0, None, None), "\u26bd IFA 1\u20130 NEFC", "Semifinal"),
+            ("placement_final", (1, 0, None, None), "\u26bd IFA 1\u20130 NEFC", "Placement Final"),
+        ],
+    )
+    def test_a_cup_final_gets_the_trophy(self, configured, round_key, scores, title, round_text):
+        # SB-2014.
+        home_score, away_score, home_pens, away_pens = scores
+        event = build_match_final_event(
+            {
+                **MATCH,
+                "home_score": home_score,
+                "away_score": away_score,
+                "home_penalty_score": home_pens,
+                "away_penalty_score": away_pens,
+                "age_group_name": "U17",
+                "tournament_group": "AD · Cup Bracket A",
+                "tournament_round": round_key,
+            }
+        )
+        assert event["title"] == title
+        assert event["body"].split("\n")[0] == f"U17 · AD · Cup Bracket A · {round_text}"
+        assert f" {event['highlight']} " in title
+
     def test_a_league_score_keeps_home_first_and_no_marks(self, configured):
         event = build_match_final_event({**MATCH, "home_score": 0, "away_score": 6})
         assert event["title"] == "IFA 0\u20136 NEFC"
@@ -195,7 +226,7 @@ class TestBuildMatchFinalEvent:
                 "tournament_round": "final",
             }
         )
-        assert event["body"] == "U15 · AD Cup Bracket B · Final\n\U0001f3af Penalties 5\u20134"
+        assert event["body"] == "U15 · AD Cup Bracket B · \U0001f3c6 Final\n\U0001f3af Penalties 5\u20134"
 
     def test_penalties_are_shown_when_both_are_stored(self, configured):
         event = build_match_final_event(
