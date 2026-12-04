@@ -264,6 +264,11 @@ spec:
           value: {{ .Values.backend.env.appBaseUrl | default "https://missingtable.com" | quote }}
         - name: REDIS_URL
           value: "redis://{{ include "missing-table.fullname" . }}-redis:6379"
+        {{- if .Values.cardRenderer.enabled }}
+        # Share cards for the phone apps (SB-2008): the card-renderer service.
+        - name: CARD_RENDERER_URL
+          value: "http://{{ include "missing-table.fullname" . }}-card-renderer:8090"
+        {{- end }}
         - name: ENVIRONMENT
           value: {{ .Values.backend.env.environment | quote }}
         - name: LOG_LEVEL
