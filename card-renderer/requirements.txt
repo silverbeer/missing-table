@@ -1,0 +1,6 @@
+# Same versions as backend/uv.lock where shared. FastAPI stays <0.137 as in
+# the backend: newer releases' telemetry hook breaks with the OTel pinned here.
+fastapi==0.136.3
+uvicorn==0.35.0
+pydantic==2.13.5
+playwright==1.65.3

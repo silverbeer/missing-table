@@ -110,6 +110,26 @@ jobs:
           cd frontend
           npm run test:run
 
+  # SB-2007: the share-card renderer, with real renders in headless Chromium.
+  test-card-renderer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies and Chromium
+        run: |
+          cd card-renderer
+          pip install -r requirements-dev.txt
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Run tests
+        run: |
+          cd card-renderer
+          python -m pytest -v tests
+
   test-summary:
     name: Test Summary
     needs: [test-backend, test-frontend]
@@ -156,7 +176,7 @@ jobs:
           echo "| Frontend Unit Tests | ${{ needs.test-frontend.result }} |" >> $GITHUB_STEP_SUMMARY
 
   build-and-push:
-    needs: [test-backend, test-frontend]
+    needs: [test-backend, test-frontend, test-card-renderer]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
@@ -186,6 +206,18 @@ jobs:
             -t ghcr.io/silverbeer/missing-table-frontend:${SHORT_SHA} \
             -f frontend/Dockerfile frontend/
           docker push ghcr.io/silverbeer/missing-table-frontend:${SHORT_SHA}
+      - name: Build and push card-renderer
+        # SB-2007: tagged by the git tree of card-renderer/, so the ~1 GB
+        # Chromium image is built only when that directory changes.
+        run: |
+          TAG=$(git rev-parse ${{ github.sha }}:card-renderer | cut -c1-7)
+          IMAGE=ghcr.io/silverbeer/missing-table-card-renderer:${TAG}
+          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "$IMAGE already built"
+          else
+            docker build -t "$IMAGE" -f card-renderer/Dockerfile card-renderer/
+            docker push "$IMAGE"
+          fi
 
   # GitOps: Update Helm values with new image tags
   # ArgoCD watches the repo and syncs changes to production
@@ -245,6 +277,10 @@ jobs:
 
           # Update frontend tag (line with # frontend-tag marker)
           sed -i "s|tag: \".*\" # frontend-tag|tag: \"${SHORT_SHA}\" # frontend-tag|" $VALUES_FILE
+
+          # card-renderer: the tree hash build-and-push tagged it with (SB-2007)
+          CR_TAG=$(git rev-parse ${{ github.sha }}:card-renderer | cut -c1-7)
+          sed -i "s|tag: \".*\" # card-renderer-tag|tag: \"${CR_TAG}\" # card-renderer-tag|" $VALUES_FILE
 
           # Update version information
           sed -i "s|version: \".*\" # version-tag|version: \"${VERSION}\" # version-tag|" $VALUES_FILE
