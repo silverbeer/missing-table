@@ -186,6 +186,17 @@ dossiers side by side for the preview's **Scouting** tab.
 - **`match.stakes`** — null outside a tournament (or for an unknown round);
   `group` for `group_stage`; `none` for `showcase`, `consolation`,
   `third_place`, `placement_final`; `elimination` for every other knockout round.
+- **`tournament_form`** (SB-1997) — on each side, for a tournament match: the
+  team's record at **this** tournament, at the age it fields in this match,
+  from its finished (completed, forfeit) matches played **before** this one —
+  an earlier day, or earlier the same day when both kickoffs are known — so
+  reopening an old match never counts what came after.
+  `{tournament_id, mp, w, d, l, gf, ga, gd, pts, ppg, unbeaten, clean_sheets,
+  last}`, `last` the results oldest first (`"W"`/`"D"`/`"L"`). **Null** when
+  the team has no such match yet (unknown, never 0-0-0), for a match outside a
+  tournament, and when the read failed. This is the one place the matchup
+  counts tournament results: the dossier stays a season view. The motd-agent
+  ranks Fest Match of the Day candidates on both sides' form (SB-1998).
 - **`previous_meetings`** — played matches between the two teams at the
   match's age group, every season, newest first, this match's home team's goals
   first. Null when the read failed.
