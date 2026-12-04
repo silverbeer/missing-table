@@ -215,8 +215,8 @@ const features = [
     icon: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
   },
   {
-    title: 'iPhone & Android apps',
-    text: 'Your team in your pocket, on both platforms.',
+    title: 'iPhone & Android apps (beta)',
+    text: 'Try the apps early: request beta access with your invite.',
     icon: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
   },
   {

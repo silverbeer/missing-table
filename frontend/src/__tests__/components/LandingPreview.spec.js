@@ -19,7 +19,7 @@ describe('LandingPreview features', () => {
       'Club rankings',
       'Rosters & team management',
       'Live match notifications',
-      'iPhone & Android apps',
+      'iPhone & Android apps (beta)',
       'Discord, Slack & Telegram',
     ]);
   });
