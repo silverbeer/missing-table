@@ -117,6 +117,34 @@ class TestBuildMatchFinalEvent:
         assert event["body"] == body
         assert event["tags"]["tournament"] == "2026 MLS NEXT Fest"
 
+    @pytest.mark.parametrize(
+        ("home_league", "away_league", "group", "body"),
+        [
+            ("Academy", "Academy", "Showcase · Group 17", "U17 AD · Showcase · Group 17"),
+            ("Homegrown", "Homegrown", "Showcase · Group 4", "U17 HD · Showcase · Group 4"),
+            ("Flex", "Homegrown", "Showcase · Group 4", "U17 HD · Showcase · Group 4"),
+            ("Academy", "Homegrown", "Showcase · Group 4", "U17 · Showcase · Group 4"),
+            ("Academy", None, "Showcase · Group 4", "U17 · Showcase · Group 4"),
+            ("Academy", "Unknown", "Showcase · Group 4", "U17 · Showcase · Group 4"),
+            ("Academy", "Academy", "AD · Cup Bracket B", "U17 · AD · Cup Bracket B"),
+            ("Academy", "Academy", "AD Cup Bracket A", "U17 · AD Cup Bracket A"),
+        ],
+    )
+    def test_a_fest_match_says_its_side(self, configured, home_league, away_league, group, body):
+        # SB-1987: a Showcase group does not say AD or HD; both teams' leagues do.
+        event = build_match_final_event(
+            {
+                **MATCH,
+                "tournament_id": 9,
+                "age_group_name": "U17",
+                "tournament_group": group,
+                "tournament_round": "group_stage",
+                "home_team_league_name": home_league,
+                "away_team_league_name": away_league,
+            }
+        )
+        assert event["body"] == body
+
     def test_penalties_follow_the_stage(self, configured):
         event = build_match_final_event(
             {
