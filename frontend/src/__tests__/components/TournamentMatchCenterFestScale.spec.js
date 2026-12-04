@@ -259,11 +259,20 @@ describe('Fest scale — a groups-plus-finals age group (U13)', () => {
     ]);
   });
 
-  it('has no Bracket or Standings tab, though it has group-stage matches', async () => {
+  it('has no Standings tab, though it has group-stage matches', async () => {
     const w = await mountGroups();
-    expect(buttonTexts(w)).not.toContain('Bracket');
     expect(buttonTexts(w)).not.toContain('Standings');
     expect(w.vm.viewMode).toBe('list');
+  });
+
+  it('offers Bracket, loaded one bracket at a time (SB-1986)', async () => {
+    const w = await mountGroups();
+    expect(buttonTexts(w)).toContain('Bracket');
+    const bracketBtn = w.findAll('button').find(b => b.text() === 'Bracket');
+    await bracketBtn.trigger('click');
+    await flushPromises();
+    expect(w.vm.viewMode).toBe('bracket');
+    expect(w.find('[data-testid="large-bracket"]').exists()).toBe(true);
   });
 
   it('offers List and Conferences, computed on the server (SB-1971)', async () => {

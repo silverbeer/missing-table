@@ -102,6 +102,9 @@ const props = defineProps({
   // Match ids that are a tournament Match of the Day (SB-1560): ringed in
   // amber so the pick is findable in the bracket, not only in the banner.
   motdMatchIds: { type: Array, default: () => [] },
+  // The viewer's team (SB-1986): its rows are tinted in every round, so its
+  // path through the bracket reads at a glance. Null highlights nothing.
+  highlightTeamId: { type: Number, default: null },
 });
 
 defineEmits(['match-click']);
@@ -321,6 +324,13 @@ const BracketCell = {
   emits: ['click'],
   setup(p, { emit }) {
     const homeWinner = computed(() => isWinner(p.match, 'home'));
+    const isMine = side =>
+      props.highlightTeamId != null &&
+      p.match?.[`${side}_team`]?.id === props.highlightTeamId;
+    const mineClass = side =>
+      isMine(side)
+        ? 'bg-brand-100 dark:bg-brand-900/50 rounded px-1 -mx-1'
+        : '';
     const awayWinner = computed(() => isWinner(p.match, 'away'));
     const statusLabel = computed(() => {
       if (!p.match) return null;
@@ -340,7 +350,8 @@ const BracketCell = {
               p.isFinal ? 'px-3 py-2' : 'px-2 py-1.5',
             ],
           },
-          '—'
+          // A round not drawn yet: who plays here is to be decided.
+          'TBD'
         );
       }
       const live = p.match.match_status === 'in_progress';
@@ -351,11 +362,15 @@ const BracketCell = {
           type: 'button',
           onClick: () => emit('click', p.match),
           'data-motd': motd ? 'true' : 'false',
+          'data-mine': isMine('home') || isMine('away') ? 'true' : null,
           title: motd ? 'Match of the Day' : undefined,
           class: [
             'w-full text-left rounded-md border bg-card px-2 py-1.5 shadow-sm hover:border-brand-400 transition-colors',
             live ? 'border-brand-400 animate-pulse' : 'border-line',
             motd ? 'ring-2 ring-amber-400 dark:ring-amber-500' : '',
+            isMine('home') || isMine('away')
+              ? 'border-brand-500 dark:border-brand-400'
+              : '',
           ],
         },
         [
@@ -365,6 +380,7 @@ const BracketCell = {
             {
               class: [
                 'flex items-center justify-between gap-2 text-xs',
+                mineClass('home'),
                 homeWinner.value
                   ? 'font-bold text-fg'
                   : p.match.match_status === 'completed'
@@ -391,6 +407,7 @@ const BracketCell = {
             {
               class: [
                 'flex items-center justify-between gap-2 text-xs mt-0.5',
+                mineClass('away'),
                 awayWinner.value
                   ? 'font-bold text-fg'
                   : p.match.match_status === 'completed'

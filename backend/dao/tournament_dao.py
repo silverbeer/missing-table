@@ -13,6 +13,7 @@ from postgrest.exceptions import APIError
 from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, dao_cache, invalidates_cache
 from dao.conference_standings import build_conference_standings, team_conference_id
 from dao.tournament_announcement import normalize_announcement
+from dao.tournament_brackets import build_bracket_options
 from dao.tournament_filters import (
     DEFAULT_LIMIT,
     TEAM_SEARCH_DEFAULT_LIMIT,
@@ -886,6 +887,16 @@ class TournamentDAO(BaseDAO):
             return q
 
         return self._read_all(query)
+
+    def get_tournament_brackets(
+        self, tournament_id: int, *, age_group_id: int | None = None, include_test: bool = False
+    ) -> list[dict]:
+        """The tournament's knockout brackets, one per age group and group (SB-1986).
+
+        See ``build_bracket_options``. Read from the cached side rows the
+        filters use, so listing them costs no extra query.
+        """
+        return build_bracket_options(self._tournament_side_rows(tournament_id, age_group_id, include_test))
 
     def get_conference_standings(
         self,
