@@ -10085,6 +10085,10 @@ async def get_team_dossier(
     return result.model_dump(mode="json")
 
 
+# Seconds a caller should wait before retrying a 503 matchup (SB-1999).
+MATCHUP_RETRY_AFTER_SECONDS = 5
+
+
 @app.get("/api/matches/{match_id}/matchup")
 async def get_matchup(
     match_id: int,
@@ -10105,7 +10109,12 @@ async def get_matchup(
     if result.error and result.error.kind == "invalid_args":
         raise HTTPException(status_code=400, detail=result.error.message)
     if result.error:
-        raise HTTPException(status_code=503, detail="The matchup is unavailable right now")
+        # Transient by nature (a failed read): say when to try again (SB-1999).
+        raise HTTPException(
+            status_code=503,
+            detail="The matchup is unavailable right now",
+            headers={"Retry-After": str(MATCHUP_RETRY_AFTER_SECONDS)},
+        )
     return result.model_dump(mode="json")
 
 

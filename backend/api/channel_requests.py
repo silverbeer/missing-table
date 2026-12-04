@@ -14,7 +14,7 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from supabase import create_client
+from dao.supabase_client import create_supabase_client
 
 logger = structlog.get_logger(__name__)
 
@@ -28,7 +28,7 @@ supabase_url = os.getenv("SUPABASE_URL", "")
 service_key = os.getenv("SUPABASE_SERVICE_KEY")
 
 if service_key:
-    service_client = create_client(supabase_url, service_key)
+    service_client = create_supabase_client(supabase_url, service_key)
 else:
     db_conn_holder_obj = DbConnectionHolder()
     service_client = db_conn_holder_obj.client

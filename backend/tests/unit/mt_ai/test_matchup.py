@@ -395,6 +395,8 @@ class TestApi:
             r = api.get("/api/matches/501/matchup")
         assert r.status_code == 503
         assert "PostgREST" not in r.text
+        # Transient: the caller is told when to retry (SB-1999).
+        assert r.headers["Retry-After"] == "5"
 
     def test_requires_a_logged_in_user(self):
         """Invite-only: a matchup names teams, so no anonymous read."""

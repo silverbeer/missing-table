@@ -8,7 +8,6 @@ and related soccer/futbol data using Supabase.
 import os
 from datetime import UTC, datetime, timedelta
 
-import httpx
 import structlog
 from dotenv import load_dotenv
 from postgrest.exceptions import APIError
@@ -32,7 +31,7 @@ from dao.standings import (
     shootout_competitions,
     teams_in_division,
 )
-from supabase import create_client
+from dao.supabase_client import create_supabase_client
 
 logger = structlog.get_logger()
 
@@ -160,22 +159,12 @@ class SupabaseConnection:
         key_type = "SERVICE_KEY" if service_key and self.key == service_key else "ANON_KEY"
         logger.info(f"DEBUG SupabaseConnection: key_type={key_type}, service_key_present={bool(service_key)}")
 
-        try:
-            # Try with custom httpx client
-            transport = httpx.HTTPTransport(retries=3)
-            timeout = httpx.Timeout(30.0, connect=10.0)
-
-            # Create custom client with extended timeout and retries
-            http_client = httpx.Client(transport=transport, timeout=timeout, follow_redirects=True)
-
-            # Create Supabase client with custom HTTP client
-            self.client = create_client(self.url, self.key, options={"httpx_client": http_client})
-            logger.debug("Connection to Supabase established")
-
-        except Exception:
-            # Fallback to standard client
-            self.client = create_client(self.url, self.key)
-            logger.debug("Connection to Supabase established (fallback client)")
+        # PostgREST over a thread-safe HTTP/1.1 pool (SB-1999). The old
+        # options={"httpx_client": ...} dict was never applied: create_client
+        # wants ClientOptions, raised, and fell back to the default HTTP/2
+        # client, which fails when several threads share it.
+        self.client = create_supabase_client(self.url, self.key)
+        logger.debug("Connection to Supabase established")
 
     def get_client(self):
         """Get the Supabase client instance."""

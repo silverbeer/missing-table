@@ -202,7 +202,7 @@ dossiers side by side for the preview's **Scouting** tab.
   first. Null when the read failed.
 
 An unknown match, or one from another season, is 400; a failed match read is
-503. The Scouting tab has its own loading, error and empty ("No results tracked
+503 with `Retry-After: 5` (SB-1999): it is transient, so a caller retries. The Scouting tab has its own loading, error and empty ("No results tracked
 for either team this season") states, so a failed matchup never blanks Recent
 Form, Common Opponents or Head-to-Head. A 5xx or network failure offers a retry;
 a 4xx (a past-season match, say) drops the Scouting tab and the usual tab choice

@@ -114,6 +114,19 @@ backend/dao/
 └── supabase_data_access.py        # Original implementation
 ```
 
+**The Supabase client: PostgREST over HTTP/1.1 (SB-1999).** Every backend
+Supabase client comes from `create_supabase_client` in
+`backend/dao/supabase_client.py`, never `supabase.create_client` directly.
+supabase-py's default PostgREST client is a single HTTP/2 connection. Request
+handlers run on worker threads (`asyncio.to_thread`), and httpx's sync HTTP/2
+fails when several threads share one connection: in prod (2026-12-04, a 4-way
+concurrent burst) it raised `ConnectionTerminated`, `deque mutated during
+iteration` and PostgREST "JSON could not be generated". The helper gives
+PostgREST its own HTTP/1.1 connection pool (connect retries, 30 s timeout);
+storage keeps its own client, because one shared httpx client would have its
+`base_url` overwritten. Local Supabase is plain `http://`, where HTTP/2 is never
+negotiated, so this cannot be reproduced locally.
+
 See: [Backend Structure](backend-structure.md)
 
 ### 3. Component-Based Frontend
