@@ -40,6 +40,10 @@ _ROUNDS_THE_GROUP_NAMES = {"group_stage", "showcase"}
 # The match DAO fills unknown joins with "Unknown"; that says nothing to a reader.
 _ABSENT = {"", "unknown"}
 
+# A team's league as the Fest names its side (SB-1987): Academy plays the AD
+# events, Homegrown the HD ones, and Flex folds into Homegrown.
+_SIDE_OF_LEAGUE = {"academy": "AD", "homegrown": "HD", "flex": "HD"}
+
 _dormant_logged = False
 
 
@@ -75,6 +79,24 @@ def _round_label(match: dict) -> str | None:
     return humanize_round(key)
 
 
+def _side(match: dict, group: str) -> str | None:
+    """The Fest side, AD or HD, when both teams' leagues agree; else None (SB-1987).
+
+    A Showcase group ("Showcase · Group 17") does not say which side it is,
+    and a Fest match row has no division. The teams' leagues do. A match
+    across sides, or a team with no league, shows no side rather than a guess.
+    A group that already names its side ("AD · Cup Bracket A", "AD Cup
+    Bracket A") is not told twice.
+    """
+    if group.split(maxsplit=1)[0].upper() in set(_SIDE_OF_LEAGUE.values()):
+        return None
+    sides = {
+        _SIDE_OF_LEAGUE.get((_present(match.get(f"{team}_team_league_name")) or "").casefold())
+        for team in ("home", "away")
+    }
+    return sides.pop() if len(sides) == 1 else None
+
+
 def build_match_final_event(match: dict) -> dict | None:
     """The notify() fields for a final score, or None if the row has no score.
 
@@ -95,7 +117,10 @@ def build_match_final_event(match: dict) -> dict | None:
         # A tournament match with a stage: say where in the event it was
         # played (SB-1961). The tournament and the day are the channel's
         # context, so they would only repeat on every post.
-        details = [_present(match.get("age_group_name")), group, _round_label(match)]
+        # "U17 AD · Showcase · Group 17": the side rides with the age group,
+        # as the Fest names its squads (SB-1987).
+        age = " ".join(part for part in (_present(match.get("age_group_name")), _side(match, group)) if part)
+        details = [age, group, _round_label(match)]
     else:
         competition = _present(match.get("tournament_name")) or _present(match.get("match_type_name"))
         details = [
