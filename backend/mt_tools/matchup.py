@@ -39,6 +39,13 @@ known not to share a conference. `stakes` is null outside a tournament, "group"
 in a group stage, "none" for a showcase, consolation, third-place or placement
 final, and "elimination" for every other knockout round.
 
+## Tournament form (SB-1997)
+For a tournament match, each side's record at **this** tournament, at the age it
+fields in this match, from its finished (completed, forfeit) matches played
+before this one — so reopening an old match never counts what came after.
+Null when the team has no such match yet: unknown, never 0-0-0 (CLAUDE.md
+rule 2). Null for a match outside a tournament, and when the read failed.
+
 ## Previous meetings
 
 Played matches between the two teams at the match's age group, every season,
@@ -126,11 +133,35 @@ class Badge(BaseModel):
     text: str
 
 
+Result = Literal["W", "D", "L"]
+
+
+class TournamentForm(BaseModel):
+    """A team's record at one tournament before a match (SB-1997)."""
+
+    tournament_id: int
+    mp: int
+    w: int
+    d: int
+    l: int
+    gf: int
+    ga: int
+    gd: int
+    pts: int
+    ppg: float
+    unbeaten: bool
+    clean_sheets: int
+    last: list[Result]  # oldest first, as a form guide reads
+
+
 class MatchupSide(BaseModel):
     dossier: TeamDossierResult
     # Null: the boards could not be read. []: on no board's top BADGE_RANK.
     badges: list[Badge] | None = None
     badges_note: str | None = None  # the boards' coverage note, verbatim
+    # This team at this tournament before this match; null outside a tournament,
+    # before its first finished match there, or when the read failed (SB-1997).
+    tournament_form: TournamentForm | None = None
 
 
 class Meeting(BaseModel):
@@ -264,6 +295,71 @@ def meetings_from(rows: Iterable[dict], match: dict) -> list[Meeting]:
     return sorted(out, key=lambda x: (x.date, x.match_id), reverse=True)
 
 
+def _side_age(row: dict, team_id: int) -> int | None:
+    side = "home" if row.get("home_team_id") == team_id else "away"
+    return row.get(f"{side}_age_group_id") or row.get("age_group_id")
+
+
+def _before(row: dict, match: dict) -> bool:
+    """Whether `row` was played before `match`: an earlier day, or earlier the same day."""
+    day, this_day = str(row.get("match_date") or "")[:10], str(match.get("match_date") or "")[:10]
+    if day != this_day:
+        return day < this_day
+    kick, this_kick = row.get("scheduled_kickoff"), match.get("scheduled_kickoff")
+    # The same day with no kickoff to order by: not known to be before.
+    return bool(kick and this_kick and str(kick) < str(this_kick))
+
+
+def tournament_form(rows: Iterable[dict], team_id: int, match: dict) -> TournamentForm | None:
+    """`team_id`'s finished matches at `match`'s tournament before it, at the age it fields in `match`.
+
+    Pure. None outside a tournament, and when the team has no such match: an
+    empty record is unknown, not 0-0-0.
+    """
+    tournament_id = match.get("tournament_id")
+    if tournament_id is None:
+        return None
+    age = _side_age(match, team_id)
+    played = []
+    for row in rows:
+        if row.get("id") == match.get("id") or row.get("tournament_id") != tournament_id:
+            continue
+        if team_id not in (row.get("home_team_id"), row.get("away_team_id")) or _side_age(row, team_id) != age:
+            continue
+        if row.get("match_status") not in PLAYED_STATUSES or not _before(row, match):
+            continue
+        hs, as_ = row.get("home_score"), row.get("away_score")
+        if hs is None or as_ is None:
+            continue
+        ours, theirs = (hs, as_) if row["home_team_id"] == team_id else (as_, hs)
+        played.append(
+            (str(row.get("match_date") or ""), str(row.get("scheduled_kickoff") or ""), row["id"], ours, theirs)
+        )
+    if not played:
+        return None
+    played.sort()
+    results: list[Result] = ["W" if o > t else "D" if o == t else "L" for _, _, _, o, t in played]
+    w, d, l = results.count("W"), results.count("D"), results.count("L")
+    gf = sum(p[3] for p in played)
+    ga = sum(p[4] for p in played)
+    pts = 3 * w + d
+    return TournamentForm(
+        tournament_id=tournament_id,
+        mp=len(played),
+        w=w,
+        d=d,
+        l=l,
+        gf=gf,
+        ga=ga,
+        gd=gf - ga,
+        pts=pts,
+        ppg=round(pts / len(played), 2),
+        unbeaten=l == 0,
+        clean_sheets=sum(1 for p in played if p[4] == 0),
+        last=results,
+    )
+
+
 # --- gathering -----------------------------------------------------------------
 
 
@@ -388,12 +484,26 @@ def get_matchup(deps: ToolDeps, match_id: int, *, viewer: Viewer, now: datetime 
     away = _side(deps, away_id, away_dossier, index, boards)
 
     meetings: list[Meeting] | None
+    home_rows: list[dict] | None
     try:
-        rows = deps.matches.get_all_matches(team_id=home_id, include_test=viewer.include_test, raise_on_error=True)
-        meetings = meetings_from(rows, match)
+        home_rows = deps.matches.get_all_matches(team_id=home_id, include_test=viewer.include_test, raise_on_error=True)
+        meetings = meetings_from(home_rows, match)
     except Exception:
         logger.warning("matchup_meetings_unavailable", match_id=match_id, exc_info=True)
-        meetings = None
+        home_rows, meetings = None, None
+
+    # Tournament form (SB-1997): each side's own matches; the home side's were read above.
+    if match.get("tournament_id") is not None:
+        away_rows: list[dict] | None
+        try:
+            away_rows = deps.matches.get_all_matches(
+                team_id=away_id, include_test=viewer.include_test, raise_on_error=True
+            )
+        except Exception:
+            logger.warning("matchup_tournament_form_unavailable", match_id=match_id, exc_info=True)
+            away_rows = None
+        for side, team_id, rows in ((home, home_id, home_rows), (away, away_id, away_rows)):
+            side.tournament_form = tournament_form(rows, team_id, match) if rows is not None else None
 
     shared = shares_conference(home_dossier, away_dossier)
     logger.info(

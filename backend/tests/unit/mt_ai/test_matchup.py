@@ -28,6 +28,7 @@ from mt_tools.matchup import (
     meetings_from,
     stakes_for,
     top_leagues,
+    tournament_form,
 )
 from mt_tools.team_dossier import ConferenceLine, TeamDossierResult
 
@@ -401,3 +402,99 @@ class TestApi:
 
         r = TestClient(app_module.app).get("/api/matches/501/matchup")
         assert r.status_code in (401, 403)
+
+
+# --- tournament form (SB-1997) ---------------------------------------------------
+
+
+def frow(mid, home, away, hs, as_, *, date="2026-12-03", kickoff=None, tournament=FEST, **extra):
+    return row(mid, home, away, hs, as_, date=date, tournament_id=tournament, scheduled_kickoff=kickoff, **extra)
+
+
+THIS = {
+    "id": 900,
+    "home_team_id": 10,
+    "away_team_id": 20,
+    "age_group_id": U15,
+    "tournament_id": FEST,
+    "match_date": "2026-12-04",
+    "scheduled_kickoff": "2026-12-04T17:30:00+00:00",
+}
+
+
+class TestTournamentForm:
+    def test_no_finished_match_there_is_none_not_zero(self):
+        assert tournament_form([], 10, THIS) is None
+        assert tournament_form([frow(1, 10, 30, None, None, status="scheduled")], 10, THIS) is None
+
+    def test_outside_a_tournament_is_none(self):
+        assert tournament_form([frow(1, 10, 30, 2, 0)], 10, {**THIS, "tournament_id": None}) is None
+
+    def test_record_from_both_sides_oldest_first(self):
+        rows = [
+            frow(3, 40, 10, 1, 1, date="2026-12-03"),
+            frow(1, 10, 30, 3, 0, date="2026-12-02"),
+            frow(2, 50, 10, 0, 2, date="2026-12-02", kickoff="2026-12-02T20:00:00+00:00"),
+        ]
+        form = tournament_form(rows, 10, THIS)
+        assert (form.mp, form.w, form.d, form.l) == (3, 2, 1, 0)
+        assert (form.gf, form.ga, form.gd, form.pts, form.ppg) == (6, 1, 5, 7, 2.33)
+        assert form.unbeaten is True
+        assert form.clean_sheets == 2
+        assert form.last == ["W", "W", "D"]
+
+    def test_a_loss_ends_unbeaten(self):
+        form = tournament_form([frow(1, 10, 30, 0, 1)], 10, THIS)
+        assert form.unbeaten is False and form.last == ["L"]
+
+    def test_forfeit_counts(self):
+        assert tournament_form([frow(1, 10, 30, 3, 0, status="forfeit")], 10, THIS).w == 1
+
+    def test_other_tournaments_and_season_matches_do_not_count(self):
+        rows = [frow(1, 10, 30, 2, 0, tournament=99), row(2, 10, 30, 2, 0, date="2026-11-01")]
+        assert tournament_form(rows, 10, THIS) is None
+
+    def test_later_matches_and_this_one_do_not_count(self):
+        rows = [
+            frow(900, 10, 20, 5, 0, date="2026-12-04"),
+            frow(2, 10, 30, 1, 0, date="2026-12-05"),
+            frow(3, 10, 40, 1, 0, date="2026-12-04", kickoff="2026-12-04T19:00:00+00:00"),
+        ]
+        assert tournament_form(rows, 10, THIS) is None
+
+    def test_earlier_the_same_day_counts_only_with_kickoffs_to_order_by(self):
+        earlier = frow(2, 10, 30, 1, 0, date="2026-12-04", kickoff="2026-12-04T15:00:00+00:00")
+        assert tournament_form([earlier], 10, THIS).mp == 1
+        unknown = frow(3, 10, 30, 1, 0, date="2026-12-04")
+        assert tournament_form([unknown], 10, THIS) is None
+
+    def test_only_the_age_it_fields_here_counts(self):
+        """Team rows span ages: the U16 side's Fest results are not the U15 side's form."""
+        rows = [frow(1, 10, 30, 4, 0, age=U16), frow(2, 10, 30, 1, 0)]
+        form = tournament_form(rows, 10, THIS)
+        assert form.mp == 1 and form.gf == 1
+
+    def test_playing_up_uses_the_sides_own_age(self):
+        this = {**THIS, "age_group_id": U16, "home_age_group_id": U15}
+        rows = [frow(1, 10, 30, 2, 0, age=U16, home_age_group_id=U15), frow(2, 10, 30, 9, 0, age=U16)]
+        form = tournament_form(rows, 10, this)
+        assert form.mp == 1 and form.gf == 2
+
+
+class TestMatchupTournamentForm:
+    def test_each_side_carries_its_form(self):
+        rows = world(
+            [
+                fest(1, 2, 630, match_date="2026-11-19", home_score=2, away_score=0, match_status="completed"),
+                fest(1, PRO_A, 631, "quarterfinal"),
+            ]
+        )
+        got = matchup(631, deps=matchup_deps(rows))
+        assert got.home.tournament_form is not None
+        assert got.home.tournament_form.w == 1
+        # PRO_A has played nothing at the tournament: unknown, not 0-0-0.
+        assert got.away.tournament_form is None
+
+    def test_a_league_match_has_no_form(self):
+        got = matchup(501)
+        assert got.home.tournament_form is None and got.away.tournament_form is None
