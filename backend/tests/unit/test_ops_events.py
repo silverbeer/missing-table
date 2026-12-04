@@ -120,14 +120,15 @@ class TestBuildMatchFinalEvent:
     @pytest.mark.parametrize(
         ("home_league", "away_league", "group", "body"),
         [
-            ("Academy", "Academy", "Showcase · Group 17", "U17 AD · Showcase · Group 17"),
-            ("Homegrown", "Homegrown", "Showcase · Group 4", "U17 HD · Showcase · Group 4"),
-            ("Flex", "Homegrown", "Showcase · Group 4", "U17 HD · Showcase · Group 4"),
+            ("Academy", "Academy", "Showcase · Group 17", "\U0001f535 U17 AD · Showcase · Group 17"),
+            ("Homegrown", "Homegrown", "Showcase · Group 4", "\U0001f7e2 U17 HD · Showcase · Group 4"),
+            ("Flex", "Homegrown", "Showcase · Group 4", "\U0001f7e2 U17 HD · Showcase · Group 4"),
             ("Academy", "Homegrown", "Showcase · Group 4", "U17 · Showcase · Group 4"),
             ("Academy", None, "Showcase · Group 4", "U17 · Showcase · Group 4"),
             ("Academy", "Unknown", "Showcase · Group 4", "U17 · Showcase · Group 4"),
-            ("Academy", "Academy", "AD · Cup Bracket B", "U17 · AD · Cup Bracket B"),
-            ("Academy", "Academy", "AD Cup Bracket A", "U17 · AD Cup Bracket A"),
+            # The group says AD already: the dot, not the label.
+            ("Academy", "Academy", "AD · Cup Bracket B", "\U0001f535 U17 · AD · Cup Bracket B"),
+            ("Academy", "Academy", "AD Cup Bracket A", "\U0001f535 U17 · AD Cup Bracket A"),
         ],
     )
     def test_a_fest_match_says_its_side(self, configured, home_league, away_league, group, body):
@@ -145,6 +146,41 @@ class TestBuildMatchFinalEvent:
         )
         assert event["body"] == body
 
+    @pytest.mark.parametrize(
+        ("home_score", "away_score", "title", "tags"),
+        [
+            (3, 1, "\u26bd IFA 3\u20131 NEFC", ""),
+            (1, 4, "\u26bd NEFC 4\u20131 IFA", ""),
+            (3, 3, "\U0001f91d IFA 3\u20133 NEFC", ""),
+            (6, 0, "\u26bd IFA 6\u20130 NEFC", " · \U0001f4a5 Blowout"),
+            (4, 3, "\u26bd IFA 4\u20133 NEFC", " · \U0001f386 Goal fest"),
+            (0, 7, "\u26bd NEFC 7\u20130 IFA", " · \U0001f4a5 Blowout · \U0001f386 Goal fest"),
+        ],
+    )
+    def test_a_tournament_score_leads_with_the_winner_and_tags_the_story(
+        self, configured, home_score, away_score, title, tags
+    ):
+        # SB-2002: a feed people scan, not a log.
+        event = build_match_final_event(
+            {
+                **MATCH,
+                "home_score": home_score,
+                "away_score": away_score,
+                "age_group_name": "U17",
+                "tournament_group": "Showcase · Group 9",
+                "tournament_round": "group_stage",
+            }
+        )
+        assert event["title"] == title
+        assert event["body"] == f"U17 · Showcase · Group 9{tags}"
+        # The dedupe key keeps home first, so a re-sent score still matches.
+        assert event["dedupe_key"].endswith(f":{home_score}-{away_score}")
+
+    def test_a_league_score_keeps_home_first_and_no_marks(self, configured):
+        event = build_match_final_event({**MATCH, "home_score": 0, "away_score": 6})
+        assert event["title"] == "IFA 0\u20136 NEFC"
+        assert event["body"] == "League · U15 · Northeast · 2026-11-09"
+
     def test_penalties_follow_the_stage(self, configured):
         event = build_match_final_event(
             {
@@ -157,7 +193,7 @@ class TestBuildMatchFinalEvent:
                 "tournament_round": "final",
             }
         )
-        assert event["body"] == "U15 · AD Cup Bracket B · Final\nPenalties 5\u20134"
+        assert event["body"] == "U15 · AD Cup Bracket B · Final\n\U0001f3af Penalties 5\u20134"
 
     def test_penalties_are_shown_when_both_are_stored(self, configured):
         event = build_match_final_event(
@@ -298,7 +334,7 @@ class TestThroughSbNotify:
         with self._at(12):
             emit_match_final(fest)
         assert [post["content"] for post in discord] == [
-            "**IFA 2\u20131 NEFC**\nU17 · Showcase · Group 12 · [Match](https://missingtable.com/?matchId=7)"
+            "**\u26bd IFA 2\u20131 NEFC**\nU17 · Showcase · Group 12 · [Match](https://missingtable.com/?matchId=7)"
         ]
 
     def test_a_fest_score_posts_once_and_the_dedupe_key_drops_a_repeat(self, discord):
