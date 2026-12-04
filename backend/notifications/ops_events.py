@@ -44,6 +44,17 @@ _ABSENT = {"", "unknown"}
 # events, Homegrown the HD ones, and Flex folds into Homegrown.
 _SIDE_OF_LEAGUE = {"academy": "AD", "homegrown": "HD", "flex": "HD"}
 
+# Fest posts are a feed people scan (SB-2002): a colour per side, a marker on
+# the winner, and a tag when the score itself is the story.
+_SIDE_DOT = {"AD": "\U0001f535", "HD": "\U0001f7e2"}  # blue, green circle
+WIN_MARK = "\u26bd"  # soccer ball
+DRAW_MARK = "\U0001f91d"  # handshake
+PENS_MARK = "\U0001f3af"  # direct hit
+BLOWOUT_MARGIN = 4
+BLOWOUT_TAG = "\U0001f4a5 Blowout"  # collision
+GOAL_FEST_GOALS = 7
+GOAL_FEST_TAG = "\U0001f386 Goal fest"  # fireworks
+
 _dormant_logged = False
 
 
@@ -79,22 +90,42 @@ def _round_label(match: dict) -> str | None:
     return humanize_round(key)
 
 
-def _side(match: dict, group: str) -> str | None:
+def _side(match: dict) -> str | None:
     """The Fest side, AD or HD, when both teams' leagues agree; else None (SB-1987).
 
     A Showcase group ("Showcase · Group 17") does not say which side it is,
     and a Fest match row has no division. The teams' leagues do. A match
     across sides, or a team with no league, shows no side rather than a guess.
-    A group that already names its side ("AD · Cup Bracket A", "AD Cup
-    Bracket A") is not told twice.
     """
-    if group.split(maxsplit=1)[0].upper() in set(_SIDE_OF_LEAGUE.values()):
-        return None
     sides = {
         _SIDE_OF_LEAGUE.get((_present(match.get(f"{team}_team_league_name")) or "").casefold())
         for team in ("home", "away")
     }
     return sides.pop() if len(sides) == 1 else None
+
+
+def _names_its_side(group: str) -> bool:
+    """A group that already says AD / HD ("AD · Cup Bracket A", "AD Cup Bracket A")."""
+    return group.split(maxsplit=1)[0].upper() in _SIDE_DOT
+
+
+def _score_tags(home_score: int, away_score: int) -> list[str]:
+    """Tags for a score that is the story by itself (SB-2002)."""
+    tags = []
+    if abs(home_score - away_score) >= BLOWOUT_MARGIN:
+        tags.append(BLOWOUT_TAG)
+    if home_score + away_score >= GOAL_FEST_GOALS:
+        tags.append(GOAL_FEST_TAG)
+    return tags
+
+
+def _feed_title(home: str, away: str, home_score: int, away_score: int) -> str:
+    """Winner first behind a ball; a draw keeps home first behind a handshake (SB-2002)."""
+    if home_score == away_score:
+        return f"{DRAW_MARK} {home} {home_score}{SCORE_DASH}{away_score} {away}"
+    if home_score > away_score:
+        return f"{WIN_MARK} {home} {home_score}{SCORE_DASH}{away_score} {away}"
+    return f"{WIN_MARK} {away} {away_score}{SCORE_DASH}{home_score} {home}"
 
 
 def build_match_final_event(match: dict) -> dict | None:
@@ -112,6 +143,8 @@ def build_match_final_event(match: dict) -> dict | None:
     home = _present(match.get("home_team_name")) or "Home team"
     away = _present(match.get("away_team_name")) or "Away team"
 
+    title = f"{home} {home_score}{SCORE_DASH}{away_score} {away}"
+    pens_prefix = ""
     group = _present(match.get("tournament_group"))
     if group:
         # A tournament match with a stage: say where in the event it was
@@ -119,8 +152,18 @@ def build_match_final_event(match: dict) -> dict | None:
         # context, so they would only repeat on every post.
         # "U17 AD · Showcase · Group 17": the side rides with the age group,
         # as the Fest names its squads (SB-1987).
-        age = " ".join(part for part in (_present(match.get("age_group_name")), _side(match, group)) if part)
-        details = [age, group, _round_label(match)]
+        side = _side(match)
+        label = None if _names_its_side(group) else side
+        age = " ".join(part for part in (_present(match.get("age_group_name")), label) if part)
+        dot = _SIDE_DOT.get(side or "")
+        details = [
+            f"{dot} {age}" if dot and age else age,
+            group,
+            _round_label(match),
+            *_score_tags(home_score, away_score),
+        ]
+        title = _feed_title(home, away, home_score, away_score)
+        pens_prefix = f"{PENS_MARK} "
     else:
         competition = _present(match.get("tournament_name")) or _present(match.get("match_type_name"))
         details = [
@@ -132,7 +175,7 @@ def build_match_final_event(match: dict) -> dict | None:
     body = " · ".join(part for part in details if part) or None
     home_pens, away_pens = match.get("home_penalty_score"), match.get("away_penalty_score")
     if home_pens is not None and away_pens is not None:
-        pens = f"Penalties {home_pens}{SCORE_DASH}{away_pens}"
+        pens = f"{pens_prefix}Penalties {home_pens}{SCORE_DASH}{away_pens}"
         body = f"{body}\n{pens}" if body else pens
 
     tags = {
@@ -150,7 +193,7 @@ def build_match_final_event(match: dict) -> dict | None:
         "source": SOURCE,
         "kind": MATCH_FINAL_KIND,
         "level": "info",
-        "title": f"{home} {home_score}{SCORE_DASH}{away_score} {away}",
+        "title": title,
         "body": body,
         # The SPA opens MatchDetailView from ?matchId= (see App.vue, SB-86).
         "links": [("Match", f"{base_url}/?matchId={match_id}")],
