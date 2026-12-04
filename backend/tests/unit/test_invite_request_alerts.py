@@ -7,6 +7,7 @@ requester their 201.
 
 from __future__ import annotations
 
+import itertools
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -21,7 +22,13 @@ from notifications.invite_request_alerts import (
     notify_new_invite_request,
 )
 
-PAYLOAD = {"email": "fan@example.com", "name": "Pat Fan", "team": "IFA U14", "reason": "Saw the post"}
+PAYLOAD = {
+    "email": "fan@example.com",
+    "name": "Pat Fan",
+    "team": "IFA U14",
+    "reason": "Saw the post",
+    "requester_role": "fan",
+}
 
 
 @pytest.fixture
@@ -56,7 +63,14 @@ def api():
 
     app = FastAPI()
     app.include_router(invite_requests.router)
-    return invite_requests, TestClient(app)
+    # The endpoint allows 5 posts an hour per client IP (SB-1311): each test
+    # gets a bucket of its own so none fails on how many ran before it.
+    n = next(_IPS)
+    client = TestClient(app, headers={"X-Forwarded-For": f"198.18.{n // 256}.{n % 256}"})
+    return invite_requests, client
+
+
+_IPS = itertools.count(1)
 
 
 @pytest.mark.unit
@@ -75,6 +89,58 @@ class TestEndpointPings:
         assert "IFA U14" in content
         assert "https://mt.example/" in content
         assert "fan@example.com" not in content
+
+    def test_player_request_stores_its_team_and_says_who(self, api, admin_env):
+        """SB-2001: the age group is stored by id; the alert names the player's team."""
+        module, client = api
+        db = _db()
+        db.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = (
+            SimpleNamespace(data=[{"id": 3}])
+        )
+        player = {**PAYLOAD, "requester_role": "player", "age_group": "U15", "team_level": "hg", "jersey_number": 7}
+        with (
+            patch.object(module, "service_client", db),
+            patch("notifications.invite_request_alerts.send_to") as send,
+        ):
+            resp = client.post("/api/invite-requests", json=player)
+        assert resp.status_code == 201
+        row = db.table.return_value.insert.call_args.args[0]
+        assert row["requester_role"] == "player"
+        assert row["age_group_id"] == 3
+        assert row["team_level"] == "hg"
+        assert row["jersey_number"] == 7
+        assert "Who: Player · U15 HG · #7" in send.call_args_list[0].args[2]
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"team": ""},
+            {"team": "   "},
+            {"requester_role": None},
+            {"requester_role": "coach"},
+            {"requester_role": "player", "age_group": "U15", "team_level": "hg"},
+            {"jersey_number": 7},
+            {"team_level": "homegrown"},
+        ],
+    )
+    def test_incomplete_request_is_refused(self, api, admin_env, change):
+        module, client = api
+        db = _db()
+        with patch.object(module, "service_client", db):
+            resp = client.post("/api/invite-requests", json={**PAYLOAD, **change})
+        assert resp.status_code == 422
+        db.table.return_value.insert.assert_not_called()
+
+    def test_unknown_age_group_is_refused(self, api, admin_env):
+        module, client = api
+        db = _db()
+        db.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = (
+            SimpleNamespace(data=[])
+        )
+        with patch.object(module, "service_client", db):
+            resp = client.post("/api/invite-requests", json={**PAYLOAD, "age_group": "U99"})
+        assert resp.status_code == 422
+        db.table.return_value.insert.assert_not_called()
 
     def test_honeypot_does_not_ping(self, api, admin_env):
         module, client = api
@@ -143,6 +209,10 @@ class TestFormat:
     def test_ios_beta_line_only_when_true(self, admin_env):
         assert "iPhone beta: yes" in format_invite_request_alert("Pat", "T", True)
         assert "iPhone beta" not in format_invite_request_alert("Pat", "T", False)
+
+    def test_who_line_only_when_known(self, admin_env):
+        assert "Who: Fan · U16 AD" in format_invite_request_alert("Pat", "T", False, requester="Fan · U16 AD")
+        assert "Who:" not in format_invite_request_alert("Pat", "T", False)
 
     def test_missing_team(self, admin_env):
         assert "Team: —" in format_invite_request_alert("Pat", None, False)

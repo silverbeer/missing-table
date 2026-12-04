@@ -153,6 +153,14 @@
             </td>
             <td class="px-4 py-4 text-sm text-fg-muted">
               {{ request.team || '-' }}
+              <!-- Who asked (SB-2001); absent on older requests. -->
+              <div
+                v-if="requesterSummary(request)"
+                data-testid="requester-summary"
+                class="text-xs text-fg mt-0.5"
+              >
+                {{ requesterSummary(request) }}
+              </div>
             </td>
             <td
               class="px-4 py-4 text-sm text-fg-muted max-w-xs truncate"
@@ -275,7 +283,10 @@
 import { ref, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../../config/api';
-import { linkedInviteSummary } from '../../utils/inviteRequests';
+import {
+  linkedInviteSummary,
+  requesterSummary,
+} from '../../utils/inviteRequests';
 import { canResendInvite, resendConfirmText } from '../../utils/inviteResend';
 
 // "Approve" hands the request to AdminPanel, which opens the invite form

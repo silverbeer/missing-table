@@ -15,6 +15,8 @@ Regenerate with: uv run python scripts/generate_api_models.py
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -252,11 +254,16 @@ class InviteRequestCreate(BaseModel):
 
     email: str = Field(..., description="Email address of the requester")
     name: str = Field(..., min_length=1, max_length=255, description="Name of the requester")
-    team: str | None = Field(None, max_length=255, description="Team or club affiliation")
+    team: str = Field(..., min_length=1, max_length=255, description="Team or club affiliation (required, SB-2001)")
     reason: str | None = Field(None, description="Reason for wanting to join")
     wants_ios_beta: bool = Field(False, description="Requester wants the iPhone beta")
     wants_android: bool = Field(False, description="Requester wants the Android app (SB-1957)")
     website: str | None = Field(None, description="Honeypot field - should be empty")
+    # SB-2001: a player needs age_group, team_level and jersey_number.
+    requester_role: Literal["player", "fan"] = Field(..., description="player or fan")
+    age_group: str | None = Field(None, description="Age group name, e.g. U15")
+    team_level: Literal["hg", "ad"] | None = Field(None, description="hg or ad")
+    jersey_number: int | None = Field(None, ge=0, le=99, description="Players only")
 
 
 class InviteRequestStatusUpdate(BaseModel):

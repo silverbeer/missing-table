@@ -559,3 +559,10 @@ class TestAdminRequestsToSlack:
         assert fields["title"] == "New invite request: Someone"
         assert fields["body"] is None
         assert fields["kind"] == "mt.invite_request"
+
+    def test_event_body_says_who_is_asking(self):
+        """SB-2001: the requester line sits after the team."""
+        from notifications.ops_events import build_invite_request_event
+
+        fields = build_invite_request_event("Pat", "IFA", requester="Player · U15 HG · #7")
+        assert fields["body"] == "Team: IFA · Player · U15 HG · #7"
