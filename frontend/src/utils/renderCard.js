@@ -1,0 +1,62 @@
+/**
+ * The /render/card page (SB-2006): the headless card renderer's view of the
+ * Instagram share cards. Pure helpers only; RenderCard.vue mounts the
+ * share modal in render mode with what these return.
+ *
+ * Templates offered here are those that need nothing a person has to pick by
+ * hand: no uploaded photo, no Match of the Week blurb. The backend keeps the
+ * same list (`RENDERABLE_TEMPLATES`, SB-2008); change both together.
+ */
+
+export const RENDER_PATH = /^\/render\/card\/?$/;
+
+export const RENDERABLE_TEMPLATES = [
+  'fest',
+  'fest-post',
+  'fest-schedule',
+  'fest-schedule-story',
+  'fest-motd',
+  'stadium',
+  'tournament-round',
+  'team-path',
+  'team-path-story',
+];
+
+/** True on the render page's path. */
+export function isRenderPath(pathname) {
+  return RENDER_PATH.test(String(pathname || ''));
+}
+
+const positiveInt = value => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+/**
+ * `?match=&template=&mode=&side=` → `{ matchId, template, mode, side }`, or
+ * `{ error }` naming the first thing wrong. `mode` and `side` are optional:
+ * the card's own default mode, and the home side.
+ */
+export function parseRenderQuery(search) {
+  const q = new URLSearchParams(search || '');
+  const matchId = positiveInt(q.get('match'));
+  if (!matchId) return { error: 'bad-match' };
+  const template = q.get('template');
+  if (!RENDERABLE_TEMPLATES.includes(template))
+    return { error: 'bad-template' };
+  const mode = q.get('mode');
+  if (mode != null && !['preview', 'result'].includes(mode))
+    return { error: 'bad-mode' };
+  const side = q.get('side') ?? 'home';
+  if (!['home', 'away'].includes(side)) return { error: 'bad-side' };
+  return { matchId, template, mode: mode || null, side };
+}
+
+/**
+ * Whether every image inside `root` has finished (loaded or failed): a card
+ * captured before its crests arrive draws empty circles.
+ */
+export function imagesSettled(root) {
+  if (!root) return false;
+  return Array.from(root.querySelectorAll('img')).every(img => img.complete);
+}
