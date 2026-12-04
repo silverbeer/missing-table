@@ -70,7 +70,9 @@ async function mountWith(motdResponse) {
     return Promise.resolve(null);
   });
   const wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: {
+      stubs: { MatchDetailView: true, TournamentConferenceStandings: true },
+    },
   });
   await flushPromises();
   return wrapper;
@@ -102,6 +104,18 @@ describe('TournamentMatchCenter — Match of the Day (SB-1560)', () => {
     const rows = motdRows(w);
     expect(rows).toHaveLength(1);
     expect(rows[0].text()).toContain('Cedar Stars');
+  });
+
+  it('shows banners on List only, not Bracket or Conferences (SB-2000)', async () => {
+    const w = await mountWith({ picks: [pickFor(MATCHES[0])] });
+    for (const mode of ['bracket', 'conferences']) {
+      w.vm.viewMode = mode;
+      await flushPromises();
+      expect(w.find('[data-testid="motd-banner"]').exists()).toBe(false);
+    }
+    w.vm.viewMode = 'list';
+    await flushPromises();
+    expect(w.find('[data-testid="motd-banner"]').exists()).toBe(true);
   });
 
   it('shows no banner when the only pick is for another day', async () => {

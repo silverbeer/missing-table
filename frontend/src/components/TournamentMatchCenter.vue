@@ -359,11 +359,13 @@
             </template>
           </div>
           <!-- Tournament Match of the Day (SB-1560): the pick for the day
-               being viewed — the day chip, else today (SB-1929) — in every
-               view, for the age group being viewed (SB-1750). All Ages
-               stacks one banner per age group. No pick renders nothing. -->
+               being viewed — the day chip, else today (SB-1929), for the
+               age group being viewed (SB-1750). All Ages stacks one banner
+               per age group. No pick renders nothing. Not on the Bracket or
+               Conferences views (SB-2000): the stack pushed them off screen,
+               and the bracket marks the pick on its own card. -->
           <TournamentMotdBanner
-            v-for="entry in clubView ? [] : viewedMotds"
+            v-for="entry in motdBannersShown ? viewedMotds : []"
             :key="entry.key"
             :pick="entry.pick"
             :live-match="entry.liveMatch"
@@ -1438,6 +1440,12 @@ export default {
               : (selected.value?.matches ?? []).find(m => m.id === id) || null,
         };
       })
+    );
+    const motdBannersShown = computed(
+      () =>
+        !clubView.value &&
+        viewMode.value !== 'bracket' &&
+        viewMode.value !== 'conferences'
     );
     const motdMatchIds = computed(() =>
       motdPicks.value.map(p => p.match?.id).filter(id => id != null)
@@ -2530,6 +2538,7 @@ export default {
       loadMore: tournamentMatches.loadMore,
       reloadPage: tournamentMatches.reloadPage,
       viewedMotds,
+      motdBannersShown,
       motdDayLabel,
       motdMatchIds,
       viewMode,
