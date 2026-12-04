@@ -14,9 +14,10 @@
 [sinks.discord-mls-next-fest]
 type = "discord"
 destination_env = "SB_NOTIFY_DISCORD_FEST_WEBHOOK"
-# A score feed people read, not an alert: two lines, no marker or footer
-# (sb-notify 0.3.0, SB-1961).
-format = "compact"
+# A score feed people read, not an alert: no marker or footer (SB-1961), the
+# score boxed, the details small and a gap after each post, since scores land
+# in bursts (sb-notify 0.4.0 "feed", SB-2010).
+format = "feed"
 
 [[routes]]
 match = { kind = ["mt.match_final"], tags = { tournament_id = "9" } }
