@@ -291,6 +291,15 @@ describe('AdminInviteRequests', () => {
     expect(wrapper.text()).not.toContain('test approval email');
   });
 
+  it('shows the whole reason, not a cut-off line (SB-2012)', async () => {
+    const reason =
+      "I heard it's great. I am happy to be a beta tester and share it with every parent on the team.";
+    const wrapper = await mountRequests([{ ...REQUEST, reason }]);
+    const cell = wrapper.find('[data-testid="request-reason"]');
+    expect(cell.text()).toBe(reason);
+    expect(cell.classes()).not.toContain('truncate');
+  });
+
   it('Approve emits the request without changing its status', async () => {
     const wrapper = await mountRequests([REQUEST]);
 

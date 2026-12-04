@@ -162,9 +162,11 @@
                 {{ requesterSummary(request) }}
               </div>
             </td>
+            <!-- The whole reason, wrapped: truncated, the admin could not
+                 read it (SB-2012). -->
             <td
-              class="px-4 py-4 text-sm text-fg-muted max-w-xs truncate"
-              :title="request.reason"
+              class="px-4 py-4 text-sm text-fg min-w-[16rem] max-w-md whitespace-pre-line break-words"
+              data-testid="request-reason"
             >
               {{ request.reason || '-' }}
             </td>
