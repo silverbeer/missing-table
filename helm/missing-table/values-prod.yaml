@@ -106,5 +106,12 @@ imageCredentials:
 # sb-notify operator/community feeds (SB-1849, SB-1853): MLS NEXT Fest scores
 # to Discord. Adds the sb-notify ConfigMap, a state PVC (Linode bills 10Gi,
 # ~$1/month, retain class) and the 07:00 America/New_York flush CronJob.
+cardRenderer:
+  enabled: true
+  image:
+    repository: ghcr.io/silverbeer/missing-table-card-renderer
+    tag: "5884d4c" # card-renderer-tag
+    pullPolicy: IfNotPresent
+
 sbNotify:
   enabled: true
