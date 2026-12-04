@@ -15,6 +15,7 @@ import AdminInviteRequests from '@/components/admin/AdminInviteRequests.vue';
 import AdminPanel from '@/components/AdminPanel.vue';
 import {
   invitePrefillFromRequest,
+  requesterSummary,
   linkedInviteSummary,
 } from '@/utils/inviteRequests';
 
@@ -106,6 +107,52 @@ describe('invitePrefillFromRequest', () => {
       wants_ios_beta: false,
     });
     expect(prefill.form.iosBeta).toBe(false);
+  });
+
+  it('suggests a team_player invite with the age group and number (SB-2001)', () => {
+    const { form } = invitePrefillFromRequest({
+      ...REQUEST,
+      requester_role: 'player',
+      age_group_id: 3,
+      team_level: 'hg',
+      jersey_number: 7,
+    });
+    expect(form).toMatchObject({
+      inviteType: 'team_player',
+      ageGroupId: '3',
+      jerseyNumber: 7,
+    });
+  });
+
+  it('suggests team_fan for one team and club_fan for a whole club', () => {
+    const fan = { ...REQUEST, requester_role: 'fan' };
+    expect(
+      invitePrefillFromRequest({ ...fan, age_group_id: 4 }).form
+    ).toMatchObject({ inviteType: 'team_fan', ageGroupId: '4' });
+    const club = invitePrefillFromRequest(fan).form;
+    expect(club.inviteType).toBe('club_fan');
+    expect(club.ageGroupId).toBeUndefined();
+    expect(club.jerseyNumber).toBeUndefined();
+  });
+
+  it('says who asked, and nothing for a request made before it was asked', () => {
+    expect(
+      requesterSummary({
+        requester_role: 'player',
+        age_group: { id: 3, name: 'U15' },
+        team_level: 'hg',
+        jersey_number: 0,
+      })
+    ).toBe('Player · U15 HG · #0');
+    expect(
+      requesterSummary({
+        requester_role: 'fan',
+        age_group: { id: 4, name: 'U16' },
+        team_level: 'ad',
+      })
+    ).toBe('Fan · U16 AD');
+    expect(requesterSummary({ requester_role: 'fan' })).toBe('Fan');
+    expect(requesterSummary(REQUEST)).toBe(null);
   });
 
   it('summarises a linked invite', () => {

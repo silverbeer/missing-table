@@ -7,10 +7,11 @@ Handles public invite request submissions and admin management.
 import os
 import sys
 from datetime import datetime
+from typing import Literal
 
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 from dao.supabase_client import create_supabase_client
 
@@ -24,6 +25,7 @@ from notifications.invite_request_alerts import notify_new_invite_request
 from notifications.ops_events import emit_invite_request
 from rate_limiter import RATE_LIMITS, rate_limit
 from services.email_service import EmailService
+from services.invite_request_profile import describe_requester, profile_error
 
 # Initialize database connection with service role for admin operations
 supabase_url = os.getenv("SUPABASE_URL", "")
@@ -41,6 +43,8 @@ router = APIRouter(prefix="/api/invite-requests", tags=["invite-requests"])
 
 # Embedded through invite_requests.invitation_id (SB-1312)
 LINKED_INVITATION_COLUMNS = "id, invite_code, invite_type, status, testflight_status, testflight_error, android_user"
+# The requester's age group by name, for the admin list (SB-2001).
+REQUEST_SELECT = f"*, age_group:age_groups(id, name), invitation:invitations({LINKED_INVITATION_COLUMNS})"
 
 
 # Pydantic models
@@ -49,11 +53,32 @@ class InviteRequestCreate(BaseModel):
 
     email: EmailStr = Field(..., description="Email address of the requester")
     name: str = Field(..., min_length=1, max_length=255, description="Name of the requester")
-    team: str | None = Field(None, max_length=255, description="Team or club affiliation")
+    team: str = Field(..., min_length=1, max_length=255, description="Team or club affiliation (required, SB-2001)")
     reason: str | None = Field(None, description="Reason for wanting to join")
     wants_ios_beta: bool = Field(False, description="Requester wants the iPhone beta")
     wants_android: bool = Field(False, description="Requester wants the Android app (SB-1957)")
     website: str | None = Field(None, description="Honeypot field - should be empty")
+    # Who is asking (SB-2001). A player names one team exactly; a fan may
+    # follow one team or a whole club. Rules: services/invite_request_profile.
+    requester_role: Literal["player", "fan"] = Field(..., description="player or fan")
+    age_group: str | None = Field(None, description="Age group name, e.g. U15")
+    team_level: Literal["hg", "ad"] | None = Field(None, description="hg or ad")
+    jersey_number: int | None = Field(None, description="Players only, 0-99")
+
+    @model_validator(mode="after")
+    def _profile(self):
+        self.team = self.team.strip()
+        if not self.team:
+            raise ValueError("Enter your team or club.")
+        error = profile_error(self.requester_role, self.age_group, self.team_level, self.jersey_number)
+        if error:
+            raise ValueError(error)
+        return self
+
+    @property
+    def requester(self) -> str | None:
+        """One line for admin alerts: "Player · U15 HG · #7"."""
+        return describe_requester(self.requester_role, self.age_group, self.team_level, self.jersey_number)
 
 
 class LinkedInvitation(BaseModel):
@@ -68,6 +93,11 @@ class LinkedInvitation(BaseModel):
     android_user: bool = False
 
 
+class AgeGroupRef(BaseModel):
+    id: int
+    name: str
+
+
 class InviteRequestResponse(BaseModel):
     """Model for invite request response"""
 
@@ -78,6 +108,12 @@ class InviteRequestResponse(BaseModel):
     reason: str | None
     wants_ios_beta: bool = False
     wants_android: bool = False
+    # SB-2001; null on requests made before these were asked.
+    requester_role: str | None = None
+    age_group_id: int | None = None
+    age_group: AgeGroupRef | None = None
+    team_level: str | None = None
+    jersey_number: int | None = None
     status: str
     created_at: datetime
     updated_at: datetime
@@ -151,6 +187,14 @@ async def create_invite_request(request: Request, payload: InviteRequestCreate, 
                 "message": "Thank you for your interest! We'll review your request and reach out soon.",
             }
 
+        # The form offers a fixed list of age group names; store the id.
+        age_group_id = None
+        if payload.age_group:
+            ag = service_client.table("age_groups").select("id").eq("name", payload.age_group).limit(1).execute()
+            if not ag.data:
+                raise HTTPException(status_code=422, detail="Choose an age group.")
+            age_group_id = ag.data[0]["id"]
+
         # Insert new invite request
         result = (
             service_client.table("invite_requests")
@@ -162,6 +206,10 @@ async def create_invite_request(request: Request, payload: InviteRequestCreate, 
                     "reason": payload.reason,
                     "wants_ios_beta": payload.wants_ios_beta,
                     "wants_android": payload.wants_android,
+                    "requester_role": payload.requester_role,
+                    "age_group_id": age_group_id,
+                    "team_level": payload.team_level,
+                    "jersey_number": payload.jersey_number,
                     "status": "pending",
                 }
             )
@@ -176,6 +224,7 @@ async def create_invite_request(request: Request, payload: InviteRequestCreate, 
                 payload.team,
                 payload.wants_ios_beta,
                 payload.wants_android,
+                payload.requester,
             )
             # Slack #mt-admin-new-users via sb-notify (SB-1959).
             background_tasks.add_task(
@@ -184,6 +233,7 @@ async def create_invite_request(request: Request, payload: InviteRequestCreate, 
                 payload.team,
                 payload.wants_ios_beta,
                 payload.wants_android,
+                payload.requester,
             )
             return {
                 "success": True,
@@ -220,7 +270,7 @@ async def list_invite_requests(
     try:
         query = (
             service_client.table("invite_requests")
-            .select(f"*, invitation:invitations({LINKED_INVITATION_COLUMNS})")
+            .select(REQUEST_SELECT)
             .order("created_at", desc=True)
             .range(offset, offset + limit - 1)
         )
@@ -280,7 +330,7 @@ async def get_invite_request(request_id: str, current_user=Depends(get_current_u
         raise HTTPException(status_code=403, detail="Only admins can view invite requests")
 
     try:
-        result = service_client.table("invite_requests").select("*").eq("id", request_id).execute()
+        result = service_client.table("invite_requests").select(REQUEST_SELECT).eq("id", request_id).execute()
 
         if not result.data:
             raise HTTPException(status_code=404, detail="Invite request not found")

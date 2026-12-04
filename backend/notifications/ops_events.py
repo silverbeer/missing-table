@@ -230,12 +230,18 @@ def _base_url() -> str:
 
 
 def build_invite_request_event(
-    name: str, team: str | None, wants_ios_beta: bool = False, wants_android: bool = False
+    name: str,
+    team: str | None,
+    wants_ios_beta: bool = False,
+    wants_android: bool = False,
+    requester: str | None = None,
 ) -> dict:
     """The notify() fields for a new invite request. Names are typed by the public: plain text."""
     who = _present(name) or "Someone"
     wants = [label for flag, label in ((wants_ios_beta, "iPhone beta"), (wants_android, "Android app")) if flag]
-    body = " · ".join(part for part in (_present(team) and f"Team: {_present(team)}", *wants) if part) or None
+    # requester: "Player · U15 HG · #7" (SB-2001), from fixed choices.
+    parts = (_present(team) and f"Team: {_present(team)}", _present(requester), *wants)
+    body = " · ".join(part for part in parts if part) or None
     return {
         "source": SOURCE,
         "kind": INVITE_REQUEST_KIND,
@@ -277,10 +283,16 @@ def _send(kind: str, fields: dict) -> None:
         logger.warning("ops_events.failed", kind=kind, error_type=type(exc).__name__)
 
 
-def emit_invite_request(name: str, team: str | None, wants_ios_beta: bool = False, wants_android: bool = False) -> None:
+def emit_invite_request(
+    name: str,
+    team: str | None,
+    wants_ios_beta: bool = False,
+    wants_android: bool = False,
+    requester: str | None = None,
+) -> None:
     """Send one `mt.invite_request` event. Never raises."""
     try:
-        fields = build_invite_request_event(name, team, wants_ios_beta, wants_android)
+        fields = build_invite_request_event(name, team, wants_ios_beta, wants_android, requester)
     except Exception as exc:
         logger.warning("ops_events.failed", kind=INVITE_REQUEST_KIND, error_type=type(exc).__name__)
         return

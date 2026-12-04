@@ -8,6 +8,11 @@ from api_client import AuthorizationError, MissingTableClient, RateLimitError
 from api_client.models import InviteRequestCreate
 
 
+def _request(**fields) -> InviteRequestCreate:
+    """A valid request: a fan of one club unless the test says otherwise (SB-2001)."""
+    return InviteRequestCreate(**{"team": "Contract FC", "requester_role": "fan", **fields})
+
+
 def _fresh_ip() -> str:
     """An address no earlier run has used, from the 198.18.0.0/15 test range.
 
@@ -46,7 +51,7 @@ class TestInviteRequestPublicContract:
 
     def test_create_invite_request(self, public_client: MissingTableClient):
         """Test creating an invite request (public endpoint)."""
-        request = InviteRequestCreate(
+        request = _request(
             email="contract-test@example.com",
             name="Contract Test User",
             team="Test Team",
@@ -58,19 +63,19 @@ class TestInviteRequestPublicContract:
 
     def test_create_invite_request_with_ios_beta(self, public_client: MissingTableClient):
         """The iPhone-beta opt-in is accepted on the public endpoint."""
-        request = InviteRequestCreate(email="contract-test-ios@example.com", name="iOS Beta", wants_ios_beta=True)
+        request = _request(email="contract-test-ios@example.com", name="iOS Beta", wants_ios_beta=True)
         result = public_client.create_invite_request(request)
         assert result.get("success") is True
 
     def test_honeypot_returns_success(self, public_client: MissingTableClient):
         """A filled honeypot gets the same success reply, so a bot learns nothing."""
-        request = InviteRequestCreate(email=_unique_email("bot"), name="Bot", website="http://spam.example")
+        request = _request(email=_unique_email("bot"), name="Bot", website="http://spam.example")
         result = public_client.create_invite_request(request)
         assert result.get("success") is True
 
     def test_duplicate_pending_returns_success(self, public_client: MissingTableClient):
         """Re-submitting while pending succeeds without revealing the email exists."""
-        request = InviteRequestCreate(email="contract-test@example.com", name="Contract Test User")
+        request = _request(email="contract-test@example.com", name="Contract Test User")
         first = public_client.create_invite_request(request)
         second = public_client.create_invite_request(request)
         assert first.get("success") is True
@@ -84,7 +89,7 @@ class TestInviteRequestRateLimitContract:
     def _bot(self) -> InviteRequestCreate:
         # Honeypot submissions count against the limit but write no row, so
         # exhausting a bucket leaves nothing behind.
-        return InviteRequestCreate(email=_unique_email("rl"), name="Rate Limit", website="filled")
+        return _request(email=_unique_email("rl"), name="Rate Limit", website="filled")
 
     def test_sixth_request_in_an_hour_is_refused(self, public_client: MissingTableClient):
         for _ in range(5):
@@ -166,8 +171,8 @@ class TestInviteRequestAdminContract:
         """wants_ios_beta round-trips, and ?ios_beta= filters on it."""
         beta_email = _unique_email("ios-yes")
         plain_email = _unique_email("ios-no")
-        public_client.create_invite_request(InviteRequestCreate(email=beta_email, name="Beta", wants_ios_beta=True))
-        public_client.create_invite_request(InviteRequestCreate(email=plain_email, name="Plain"))
+        public_client.create_invite_request(_request(email=beta_email, name="Beta", wants_ios_beta=True))
+        public_client.create_invite_request(_request(email=plain_email, name="Plain"))
         try:
             assert [r["wants_ios_beta"] for r in _rows_for(admin_client, beta_email)] == [True]
             assert [r["wants_ios_beta"] for r in _rows_for(admin_client, plain_email)] == [False]
@@ -186,7 +191,7 @@ class TestInviteRequestAdminContract:
     def test_honeypot_stores_nothing(self, public_client: MissingTableClient, admin_client: MissingTableClient):
         """A filled honeypot is answered with success but never written."""
         email = _unique_email("bot")
-        public_client.create_invite_request(InviteRequestCreate(email=email, name="Bot", website="http://spam.example"))
+        public_client.create_invite_request(_request(email=email, name="Bot", website="http://spam.example"))
         assert _rows_for(admin_client, email) == []
 
     def test_duplicate_pending_stores_one_row(
@@ -194,7 +199,7 @@ class TestInviteRequestAdminContract:
     ):
         """A second submission while the first is pending adds no row."""
         email = _unique_email("dup")
-        request = InviteRequestCreate(email=email, name="Duplicate")
+        request = _request(email=email, name="Duplicate")
         public_client.create_invite_request(request)
         public_client.create_invite_request(request)
         try:

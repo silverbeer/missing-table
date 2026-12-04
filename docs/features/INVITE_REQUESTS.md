@@ -4,13 +4,38 @@ Anyone can ask to join from the public "Request an invite" form
 (`POST /api/invite-requests`). Admins review them under **Admin → Requests →
 Invite Requests** (`AdminInviteRequests.vue`).
 
+## What the form asks (SB-2001)
+
+`InviteRequestForm.vue`; rules in `utils/inviteRequestForm.js`, mirrored by
+`backend/services/invite_request_profile.py` (the server refuses with 422).
+
+| Field | Player | Fan |
+|-------|--------|-----|
+| Team/Club (free text) | required | required |
+| I am a (`requester_role`) | `player` | `fan` |
+| Age group (`age_group` name → stored as `age_group_id`) | required | optional: one team |
+| Level (`team_level`: `hg` / `ad`) | required | optional |
+| Jersey number (0–99) | required | not asked |
+
+Why: a `team_player` invite needs one exact team and the roster number; a fan
+who follows one team gets `team_fan` (needs the age group), a fan of a whole
+club gets `club_fan` (no age group). The age group list is fixed in the form
+(U13–U17, U19): the page is logged-out and cannot read age groups. The server
+resolves the name and refuses one it does not know.
+
+**Public page wording:** the form says HG / AD, never "MLS NEXT", "Homegrown"
+or "Academy". A test checks the rendered form.
+
+Requests made before SB-2001 have these columns null ("never asked"), and
+show no "who" line.
+
 ## Reviewing a request
 
 A pending request has three actions.
 
 | Action | What happens | Email the requester gets |
 |--------|--------------|--------------------------|
-| **Approve** | Opens **Invites** with the form pre-filled from the request (email, name as the note, iPhone beta and Android app if they asked). The admin picks the invite type and club/team and creates the invite. Creating it sends `invite_request_id`, which marks the request `approved` and links it (`invitation_id`). | The invitation, with its code (plus TestFlight steps for iPhone beta) |
+| **Approve** | Opens **Invites** with the form pre-filled from the request (email, name as the note, iPhone beta and Android app if they asked; since SB-2001 also the suggested invite type — player → `team_player`, fan with an age group → `team_fan`, fan without → `club_fan` — the age group and a player's jersey number). The admin matches the club/team from the free-text Team/Club, checks the rest and creates the invite. Creating it sends `invite_request_id`, which marks the request `approved` and links it (`invitation_id`). | The invitation, with its code (plus TestFlight steps for iPhone beta) |
 | **Reject** | `PUT /api/invite-requests/{id}/status` → `rejected` | A short "not approved right now" note — once; rejecting an already-rejected request sends nothing |
 | **Already a user** | `PUT /api/invite-requests/{id}/status` → `existing_user` (SB-1408). For a requester who already has an account — e.g. asking again to get the iPhone beta. Closes the request; no invite. Add them to TestFlight by hand. | None |
 
@@ -20,7 +45,8 @@ invite. Before SB-1392, Approve only flipped the status and sent a "you're
 approved" email with no code, which left the requester with no way in.
 
 Approve still needs the admin: a request carries only free-text team ("IFA"),
-and an invitation needs a real invite type and club/team.
+and an invitation needs a real club/team. The request list shows who asked
+under the team: "Player · U15 HG · #7", "Fan · U16 AD", "Fan".
 
 **Don't link** on the pre-filled form creates the invite without approving the
 request — it stays pending.
@@ -74,6 +100,9 @@ A new invite request or app access request notifies the admin in three ways:
 - **Telegram / Discord:** `notifications/invite_request_alerts.py` (SB-1313), only
   when `MT_ADMIN_TELEGRAM_CHAT_ID` or `MT_ADMIN_DISCORD_WEBHOOK_URL` is set.
 - **The admin nav dot:** pending counts for both queues.
+
+Invite request alerts carry who asked ("Player · U15 HG · #7", SB-2001) after
+the team. It is built from the form's fixed choices, never free text.
 
 ## After review
 

@@ -128,112 +128,7 @@
               Missing Table is currently invite-only. Please provide your
               information and we'll reach out when spots are available.
             </p>
-            <form @submit.prevent="submitInviteRequest" class="space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1"
-                  >Email</label
-                >
-                <input
-                  v-model="inviteRequest.email"
-                  type="email"
-                  required
-                  class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  placeholder="your@email.com"
-                />
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1"
-                  >Name</label
-                >
-                <input
-                  v-model="inviteRequest.name"
-                  type="text"
-                  required
-                  class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  placeholder="Your name"
-                />
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1"
-                  >Team/Club (optional)</label
-                >
-                <input
-                  v-model="inviteRequest.team"
-                  type="text"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  placeholder="Your team or club name"
-                />
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1"
-                  >Why do you want to join?</label
-                >
-                <textarea
-                  v-model="inviteRequest.reason"
-                  rows="3"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  placeholder="Tell us about your interest in Missing Table"
-                ></textarea>
-              </div>
-              <label class="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  v-model="inviteRequest.wants_ios_beta"
-                  type="checkbox"
-                  data-testid="invite-ios-beta"
-                  class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-                />
-                Get the iPhone beta
-              </label>
-              <!-- SB-1957: the Android app, which an admin enables. -->
-              <label class="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  v-model="inviteRequest.wants_android"
-                  type="checkbox"
-                  data-testid="invite-android"
-                  class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-                />
-                Get the Android app
-              </label>
-              <!-- Honeypot field - hidden from humans, bots will fill it -->
-              <div style="position: absolute; left: -9999px" aria-hidden="true">
-                <input
-                  v-model="inviteRequest.website"
-                  type="text"
-                  name="website"
-                  tabindex="-1"
-                  autocomplete="off"
-                />
-              </div>
-              <div class="flex gap-3">
-                <button
-                  type="submit"
-                  :disabled="inviteRequestSubmitting"
-                  class="flex-1 bg-brand-600 text-white py-2 rounded-md font-semibold hover:bg-brand-700 transition-colors disabled:opacity-50"
-                >
-                  {{
-                    inviteRequestSubmitting ? 'Submitting...' : 'Submit Request'
-                  }}
-                </button>
-                <button
-                  type="button"
-                  @click="showInviteRequestModal = false"
-                  class="px-4 py-2 text-gray-600 hover:text-gray-800"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-            <div
-              v-if="inviteRequestMessage"
-              :class="[
-                'mt-4 p-3 rounded-md text-sm',
-                inviteRequestSuccess
-                  ? 'bg-green-100 text-green-800'
-                  : 'bg-red-100 text-red-800',
-              ]"
-            >
-              {{ inviteRequestMessage }}
-            </div>
+            <InviteRequestForm @cancel="showInviteRequestModal = false" />
           </div>
         </div>
 
@@ -464,14 +359,13 @@ import { useTournamentAnnouncements } from './composables/useTournamentAnnouncem
 import { useManagerRolesPage } from './composables/useManagerRolesPage';
 import { useBlockedUsers } from './composables/useBlockedUsers';
 import { getApiBaseUrl } from './config/api';
-import { errorMessage } from './utils/apiError';
 import { parseTournamentPath } from './utils/tournamentRoute';
 import {
   isRankingPath,
   isRankingReturnPath,
   parseRankingQuery,
 } from './utils/rankingRoute';
-import { recordPageView, recordInviteRequest } from './faro';
+import { recordPageView } from './faro';
 
 // The tournaments path (SB-1767) or ranking link (SB-1933) a signed-out
 // visitor arrived on, kept across the Google sign-in round trip, which
@@ -502,6 +396,7 @@ import LeagueTable from './components/LeagueTable.vue';
 import LandingPreview from './components/LandingPreview.vue';
 import AuthNav from './components/AuthNav.vue';
 import LoginForm from './components/LoginForm.vue';
+import InviteRequestForm from './components/InviteRequestForm.vue';
 import VersionFooter from './components/VersionFooter.vue';
 import InstallBanner from './components/InstallBanner.vue';
 import NotificationSetupGuide from './components/notifications/NotificationSetupGuide.vue';
@@ -586,6 +481,7 @@ const LiveMatchView = lazyView(
 export default {
   name: 'App',
   components: {
+    InviteRequestForm,
     MatchForm,
     LeagueTable,
     LandingPreview,
@@ -676,18 +572,6 @@ export default {
     const showForgotPassword = ref(false);
     const resetToken = ref(null);
     const showInviteRequestModal = ref(false);
-    const inviteRequest = ref({
-      email: '',
-      name: '',
-      team: '',
-      reason: '',
-      wants_ios_beta: false,
-      wants_android: false,
-      website: '', // Honeypot field - bots will fill this
-    });
-    const inviteRequestSubmitting = ref(false);
-    const inviteRequestMessage = ref('');
-    const inviteRequestSuccess = ref(false);
 
     // Live match state
     const liveMatches = ref([]);
@@ -872,52 +756,6 @@ export default {
         matchTypeId: null,
         key: matchesFilters.value.key + 1,
       };
-    };
-
-    const submitInviteRequest = async () => {
-      inviteRequestSubmitting.value = true;
-      inviteRequestMessage.value = '';
-
-      try {
-        const response = await fetch(`${getApiBaseUrl()}/api/invite-requests`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(inviteRequest.value),
-        });
-
-        const data = await response.json();
-
-        if (response.ok && data.success) {
-          inviteRequestSuccess.value = true;
-          inviteRequestMessage.value = data.message;
-          recordInviteRequest(true);
-
-          // Reset form
-          inviteRequest.value = {
-            email: '',
-            name: '',
-            team: '',
-            reason: '',
-            wants_ios_beta: false,
-            wants_android: false,
-            website: '',
-          };
-        } else {
-          inviteRequestSuccess.value = false;
-          inviteRequestMessage.value = errorMessage(
-            data,
-            'Failed to submit request. Please try again.'
-          );
-          recordInviteRequest(false);
-        }
-      } catch (error) {
-        inviteRequestSuccess.value = false;
-        inviteRequestMessage.value =
-          'Failed to submit request. Please try again.';
-        recordInviteRequest(false);
-      } finally {
-        inviteRequestSubmitting.value = false;
-      }
     };
 
     // Watch for tab changes and record page views
@@ -1247,16 +1085,11 @@ export default {
       showForgotPassword,
       resetToken,
       showInviteRequestModal,
-      inviteRequest,
-      inviteRequestSubmitting,
-      inviteRequestMessage,
-      inviteRequestSuccess,
       closeModal,
       handleLoginSuccess,
       handleLogout,
       handleSwitchTab,
       handleNavigateToTeam,
-      submitInviteRequest,
       // Live match
       liveMatches,
       selectedLiveMatchId,

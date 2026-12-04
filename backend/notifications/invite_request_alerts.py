@@ -46,13 +46,18 @@ def _defang(value: str) -> str:
     return value.replace("@", "@​")
 
 
-def format_invite_request_alert(name: str, team: str | None, wants_ios_beta: bool, wants_android: bool = False) -> str:
+def format_invite_request_alert(
+    name: str, team: str | None, wants_ios_beta: bool, wants_android: bool = False, requester: str | None = None
+) -> str:
     base_url = os.getenv("APP_BASE_URL", "https://missingtable.com").rstrip("/")
     lines = [
         "📬 New MT invite request",
         f"Name: {_defang(name)}",
         f"Team: {_defang(team) if team else '—'}",
     ]
+    # "Player · U15 HG · #7" (SB-2001). Built from fixed choices, not free text.
+    if requester:
+        lines.append(f"Who: {requester}")
     if wants_ios_beta:
         lines.append("iPhone beta: yes")
     if wants_android:
@@ -63,7 +68,11 @@ def format_invite_request_alert(name: str, team: str | None, wants_ios_beta: boo
 
 
 def notify_new_invite_request(
-    name: str, team: str | None, wants_ios_beta: bool = False, wants_android: bool = False
+    name: str,
+    team: str | None,
+    wants_ios_beta: bool = False,
+    wants_android: bool = False,
+    requester: str | None = None,
 ) -> int:
     """Ping each configured admin destination. Returns how many sends succeeded.
 
@@ -71,7 +80,7 @@ def notify_new_invite_request(
     and a broken ping must not turn into a failed request or a noisy task.
     """
     try:
-        content = format_invite_request_alert(name, team, wants_ios_beta, wants_android)
+        content = format_invite_request_alert(name, team, wants_ios_beta, wants_android, requester)
     except Exception:
         logger.exception("Could not format invite request alert")
         return 0
