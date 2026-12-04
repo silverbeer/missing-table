@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   RENDERABLE_TEMPLATES,
+  backgroundImageUrls,
+  preloadImage,
   imagesSettled,
   isRenderPath,
   parseRenderQuery,
@@ -69,5 +71,34 @@ describe('renderCard (SB-2006)', () => {
     Object.defineProperty(b, 'complete', { value: true });
     expect(imagesSettled(root)).toBe(true);
     expect(imagesSettled(null)).toBe(false);
+  });
+
+  it('finds every background image URL in the card, skipping data URIs', () => {
+    const root = document.createElement('div');
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    root.append(a, b);
+    const bg = new Map([
+      [root, 'url("https://x/logo-a.png")'],
+      [a, "url('https://x/logo-b.png'), linear-gradient(red, blue)"],
+      [b, 'url(data:image/png;base64,AAA)'],
+    ]);
+    const urls = backgroundImageUrls(root, el => ({
+      backgroundImage: bg.get(el) || 'none',
+    }));
+    expect(urls).toEqual(['https://x/logo-a.png', 'https://x/logo-b.png']);
+    expect(backgroundImageUrls(null)).toEqual([]);
+  });
+
+  it('preloading settles on load and on error', async () => {
+    class Img {
+      set src(url) {
+        setTimeout(() =>
+          url.includes('bad') ? this.onerror() : this.onload()
+        );
+      }
+    }
+    await expect(preloadImage('https://x/ok.png', Img)).resolves.toBe(true);
+    await expect(preloadImage('https://x/bad.png', Img)).resolves.toBe(false);
   });
 });

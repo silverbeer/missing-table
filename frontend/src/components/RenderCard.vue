@@ -28,7 +28,12 @@ import { nextTick, ref } from 'vue';
 import IgShareModal from './IgShareModal.vue';
 import { getApiBaseUrl } from '../config/api';
 import { useAuthStore } from '../stores/auth';
-import { imagesSettled, parseRenderQuery } from '../utils/renderCard';
+import {
+  backgroundImageUrls,
+  imagesSettled,
+  parseRenderQuery,
+  preloadImage,
+} from '../utils/renderCard';
 
 const authStore = useAuthStore();
 const query = parseRenderQuery(window.location.search);
@@ -49,6 +54,12 @@ const settle = async () => {
   while (!imagesSettled(root) && Date.now() < deadline) {
     await new Promise(r => setTimeout(r, 50));
   }
+  // Crests and photos are CSS backgrounds (SB-2015): load each, same deadline.
+  const left = Math.max(0, deadline - Date.now());
+  await Promise.race([
+    Promise.all(backgroundImageUrls(root).map(url => preloadImage(url))),
+    new Promise(r => setTimeout(r, left)),
+  ]);
   if (document.fonts?.ready) await document.fonts.ready;
   window.__MT_CARD_READY__ = true;
 };

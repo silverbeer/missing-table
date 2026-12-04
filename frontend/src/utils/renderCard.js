@@ -60,3 +60,32 @@ export function imagesSettled(root) {
   if (!root) return false;
   return Array.from(root.querySelectorAll('img')).every(img => img.complete);
 }
+
+/**
+ * Every CSS background-image URL inside `root` (root included). The cards
+ * draw crests and photos as backgrounds, not <img> (SB-2015).
+ */
+export function backgroundImageUrls(
+  root,
+  getStyle = el => getComputedStyle(el)
+) {
+  if (!root) return [];
+  const urls = new Set();
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    const bg = getStyle(el).backgroundImage || '';
+    for (const m of bg.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)) {
+      if (m[2] && !m[2].startsWith('data:')) urls.add(m[2]);
+    }
+  }
+  return [...urls];
+}
+
+/** Resolves once `url` has loaded or failed, never rejects. */
+export function preloadImage(url, ImageCtor = Image) {
+  return new Promise(resolve => {
+    const img = new ImageCtor();
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
