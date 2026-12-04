@@ -5,6 +5,7 @@
   <div
     v-if="open"
     class="ig-modal-backdrop"
+    :class="{ 'ig-render': !!renderTemplate }"
     data-testid="ig-share-modal"
     @click.self="onClose"
   >
@@ -495,8 +496,14 @@ export default {
     isMotw: { type: Boolean, default: false },
     blurb: { type: String, default: null },
     weekNumber: { type: Number, default: null },
+    // SB-2006: render mode, for the headless card renderer behind
+    // /render/card. The template, side and mode are given rather than
+    // picked, and `render-state` reports when the card's data is in.
+    renderTemplate: { type: String, default: null },
+    renderSide: { type: String, default: 'home' },
+    renderMode: { type: String, default: null },
   },
-  emits: ['close', 'photo-uploaded'],
+  emits: ['close', 'photo-uploaded', 'render-state'],
   setup(props, { emit }) {
     const authStore = useAuthStore();
     const fileInput = ref(null);
@@ -534,12 +541,18 @@ export default {
     // SB-1883: the Fest Story's stat panels. Fetched once per open; a
     // failure leaves it null and the card renders without them.
     const matchup = ref(null);
+    // SB-2006: whether the last load has answered, either way.
+    const matchupDone = ref(false);
     let matchupRequest = 0;
     const loadMatchup = async () => {
       const id = props.match?.id;
       const request = ++matchupRequest;
       matchup.value = null;
-      if (!id) return;
+      matchupDone.value = false;
+      if (!id) {
+        matchupDone.value = true;
+        return;
+      }
       try {
         const data = await authStore.apiRequest(
           `${getApiBaseUrl()}/api/matches/${id}/matchup`
@@ -547,6 +560,8 @@ export default {
         if (request === matchupRequest) matchup.value = data || null;
       } catch {
         if (request === matchupRequest) matchup.value = null;
+      } finally {
+        if (request === matchupRequest) matchupDone.value = true;
       }
     };
 
@@ -555,6 +570,7 @@ export default {
     // wherever the share is opened from. A failure or no pick leaves it null
     // and the card is simply not offered.
     const motdPick = ref(null);
+    const motdDone = ref(false);
     // Set once the visitor picks a template, so a pick that arrives late
     // never swaps the card out from under them.
     const templateChosen = ref(false);
@@ -563,8 +579,12 @@ export default {
       const m = props.match;
       const request = ++motdRequest;
       motdPick.value = null;
+      motdDone.value = false;
       const day = String(m?.match_date || '').slice(0, 10);
-      if (!m?.id || !m.tournament_id || !day) return;
+      if (!m?.id || !m.tournament_id || !day) {
+        motdDone.value = true;
+        return;
+      }
       try {
         const q = new URLSearchParams({ date: day });
         const data = await authStore.apiRequest(
@@ -581,6 +601,8 @@ export default {
           template.value = 'fest-motd';
       } catch {
         if (request === motdRequest) motdPick.value = null;
+      } finally {
+        if (request === motdRequest) motdDone.value = true;
       }
     };
     const chooseTemplate = value => {
@@ -859,6 +881,37 @@ export default {
         scheduleSide.value = viewerSide.value === 'away' ? 'away' : 'home';
         scheduleCache.value = {};
         scheduleError.value = null;
+        // SB-2006: the renderer names the card; nothing is picked.
+        if (props.renderTemplate) {
+          if (props.renderMode) mode.value = props.renderMode;
+          scheduleSide.value = props.renderSide === 'away' ? 'away' : 'home';
+          chooseTemplate(props.renderTemplate);
+        }
+      },
+      { immediate: true }
+    );
+
+    // SB-2006: render mode's answer — 'loading' until every request the
+    // chosen card draws from has answered, then 'ready', or an error naming
+    // why this card cannot be drawn for this match. Null outside render mode.
+    const renderState = computed(() => {
+      if (!props.renderTemplate) return null;
+      if (!TEMPLATES.some(t => t.value === props.renderTemplate))
+        return 'error:unknown-template';
+      if (isFest.value && (!matchupDone.value || !motdDone.value))
+        return 'loading';
+      if (!availableTemplates.value.some(t => t.value === template.value))
+        return 'error:template-unavailable';
+      if (isTeamCardTemplate.value) {
+        if (scheduleError.value) return 'error:team-card';
+        if (!teamCard.value) return 'loading';
+      }
+      return 'ready';
+    });
+    watch(
+      renderState,
+      state => {
+        if (state) emit('render-state', state);
       },
       { immediate: true }
     );
@@ -1550,5 +1603,18 @@ export default {
   width: 1080px;
   height: 1080px;
   pointer-events: none;
+}
+
+/* SB-2006: render mode. Only the full-size card, at the top left, where a
+   headless browser's screenshot of it is the PNG. */
+.ig-render.ig-modal-backdrop {
+  background: transparent;
+  padding: 0;
+}
+.ig-render .ig-modal-panel {
+  display: none;
+}
+.ig-render .ig-capture-host {
+  left: 0;
 }
 </style>
