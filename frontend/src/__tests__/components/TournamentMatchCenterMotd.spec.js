@@ -104,6 +104,18 @@ describe('TournamentMatchCenter — Match of the Day (SB-1560)', () => {
     expect(rows[0].text()).toContain('Cedar Stars');
   });
 
+  it('shows banners on List only, not Bracket or Conferences (SB-2000)', async () => {
+    const w = await mountWith({ picks: [pickFor(MATCHES[0])] });
+    for (const mode of ['bracket', 'conferences']) {
+      w.vm.viewMode = mode;
+      await flushPromises();
+      expect(w.find('[data-testid="motd-banner"]').exists()).toBe(false);
+    }
+    w.vm.viewMode = 'list';
+    await flushPromises();
+    expect(w.find('[data-testid="motd-banner"]').exists()).toBe(true);
+  });
+
   it('shows no banner when the only pick is for another day', async () => {
     const w = await mountWith({ picks: [pickFor(MATCHES[1], OTHER_DAY)] });
     expect(w.find('[data-testid="motd-banner"]').exists()).toBe(false);

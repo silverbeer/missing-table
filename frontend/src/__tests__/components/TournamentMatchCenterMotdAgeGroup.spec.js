@@ -242,7 +242,7 @@ describe('Match of the Day — the viewed age group (SB-1750)', () => {
     expect(bannerAges(w)).toEqual(['U15', 'U16']);
   });
 
-  it('follows the bracket view own age selection', async () => {
+  it('shows no banner on the bracket view (SB-2000)', async () => {
     const w = await mountSmall({
       matches: [
         ...MATCHES,
@@ -254,9 +254,10 @@ describe('Match of the Day — the viewed age group (SB-1750)', () => {
     });
     await clickButton(w, 'Bracket');
 
-    // U16 is the only age group with a bracket.
+    // U16 is the only age group with a bracket; its card marks the pick,
+    // so the banner stack stays off the bracket.
     expect(w.vm.viewedAgeGroupId).toBe(U16.id);
-    expect(bannerAges(w)).toEqual(['U16']);
+    expect(banners(w)).toHaveLength(0);
   });
 });
 

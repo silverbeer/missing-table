@@ -166,8 +166,9 @@ pick, each labelled with its stage ("U16 · AD Cup"). A chip shows only that sta
 pick, or no banner.
 
 - **Banner** (`TournamentMotdBanner.vue`): today's pick only, where "today" is the
-  viewer's local date (`localDateKey`), shown above every view (list, bracket,
-  standings). Which picks are shown is `picksForView` (`utils/tournamentMotd.js`):
+  viewer's local date (`localDateKey`), shown above the list and standings
+  views. Not above Bracket or Conferences (SB-2000): on a large tournament the
+  stack pushed them off screen, and a bracket card marks the pick itself. Which picks are shown is `picksForView` (`utils/tournamentMotd.js`):
   - **An age group is selected**: that age group's pick for today, or no banner. An
     age group with no pick never shows another age group's.
   - **All Ages** (a small multi-age tournament's list): one banner per pick for
