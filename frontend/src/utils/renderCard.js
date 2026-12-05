@@ -20,7 +20,16 @@ export const RENDERABLE_TEMPLATES = [
   'tournament-round',
   'team-path',
   'team-path-story',
+  // SB-2019: a club's day, and a team's conference table, as Stories.
+  'club-day-story',
+  'fest-conference-story',
 ];
+
+/**
+ * Templates the render page draws itself (RenderDayCard, SB-2019) rather
+ * than through the share modal: a day or a table, keyed by one match.
+ */
+export const DAY_TEMPLATES = ['club-day-story', 'fest-conference-story'];
 
 /** True on the render page's path. */
 export function isRenderPath(pathname) {

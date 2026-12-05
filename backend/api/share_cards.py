@@ -42,6 +42,9 @@ Template = Literal[
     "tournament-round",
     "team-path",
     "team-path-story",
+    # SB-2019: a club's day, and a team's conference table, as Stories.
+    "club-day-story",
+    "fest-conference-story",
 ]
 
 CACHE_TTL_SECONDS = 300

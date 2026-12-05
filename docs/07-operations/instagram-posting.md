@@ -97,3 +97,37 @@ curl -s -G https://graph.facebook.com/v21.0/debug_token \
   --data-urlencode "input_token=$TOK" --data-urlencode "access_token=$AID|$SEC" -o /tmp/dbg.json
 jq '.data | {type, is_valid, expires_at, scopes}' /tmp/dbg.json; rm /tmp/dbg.json
 ```
+
+## A club's or team's Fest day, posted by hand (SB-2019)
+
+An admin posts a day from the Fest tournament page. Nothing posts on its own.
+
+- **Where:** a "Post to Instagram" button, on web in the Club Day view (pick a
+  club, or "All … teams by day") and in the team view (pick a team). Android
+  is SB-2023, against the same API.
+- **What posts:**
+
+  | Pick | Stories, in order |
+  |---|---|
+  | A club, on a day | `club-day-story`: the Club Day card (SB-1953) at 9:16 |
+  | A team, at an age group | `fest-schedule-story`, then `fest-conference-story`: the team's Fest schedule, then its league's conference table at that age (SB-1971), its own conference lit |
+
+  A team in no HG/AD conference posts its schedule alone.
+- **Who:** admins only (`instagram_posts.can_post_club_day`), and only while
+  Instagram posting is configured. Club managers later: one condition there.
+- **How the cards are drawn:** as the person posting, through the same
+  match-keyed renderer request as every card. The backend picks one of the
+  day's matches and its side as the key (`pick_anchor`); the render page's
+  `RenderDayCard.vue` reads the club, day or team from it. Test matches are
+  never picked.
+- **API:**
+  - `GET /api/tournaments/{id}/instagram-day?club_id=&date=` or
+    `?team_id=&age_group_id=` returns `{available, stories, last_posted_at}`.
+    `available` is false for anyone else, or when there is nothing to post.
+  - `POST` the same path with `{club_id, date}` or `{team_id, age_group_id}`
+    returns `{posted, incomplete}`. Errors: 403 not allowed, 404 nothing to
+    post, 409 the same day within 10 minutes, 429 the Story reserve reached,
+    502 drawing or Meta failed, 503 Instagram or Redis unavailable.
+  - `incomplete` means a later Story failed after an earlier one posted. The
+    posted one stays up.
+- Errors go back to the person posting, not to the admin Slack channel.

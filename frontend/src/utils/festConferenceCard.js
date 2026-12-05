@@ -1,0 +1,83 @@
+/**
+ * The Fest conference table Story (SB-2019): one league's conference-vs-
+ * conference standings at an age group (SB-1971 data), with the team's own
+ * conference picked out. Pure functions only; RenderConferenceTable.vue
+ * fetches, these shape, IgFestConference.vue draws.
+ */
+import { leagueBadge } from './tournamentDays';
+
+/** Rows the 9:16 card holds before it trims. */
+export const CONFERENCE_CARD_MAX_ROWS = 12;
+
+/**
+ * A match list's league for `teamId` ("Homegrown" / "Academy") → the
+ * conference-standings `league` query value, or null when the team plays
+ * in neither (no conference table exists for it).
+ */
+export function conferenceLeagueOf(matches, teamId) {
+  for (const m of matches || []) {
+    const league =
+      m.home_team_id === teamId || m.home_team?.id === teamId
+        ? m.home_team_league
+        : m.away_team_id === teamId || m.away_team?.id === teamId
+          ? m.away_team_league
+          : null;
+    if (league === 'Homegrown') return 'homegrown';
+    if (league === 'Academy') return 'academy';
+  }
+  return null;
+}
+
+const signed = n => (n > 0 ? `+${n}` : String(n));
+
+/**
+ * Standings `data` → the card's model, or null when there is no table to
+ * show (no conference, or the team's conference is not in it).
+ *
+ * Public copy says HG / AD, never the league's full name.
+ */
+export function conferenceCard(data, { ageGroup = null, league } = {}) {
+  const all = data?.conferences || [];
+  const ours = data?.team_conference_id ?? null;
+  if (!all.length || ours == null || !all.some(c => c.id === ours)) return null;
+
+  const rows = all.map((c, i) => ({
+    rank: i + 1,
+    id: c.id,
+    name: c.name,
+    mp: c.mp,
+    w: c.w,
+    d: c.d,
+    l: c.l,
+    gd: signed(c.gd ?? 0),
+    pts: c.pts,
+    ours: c.id === ours,
+  }));
+  let shown = rows;
+  if (rows.length > CONFERENCE_CARD_MAX_ROWS) {
+    shown = rows.slice(0, CONFERENCE_CARD_MAX_ROWS);
+    if (!shown.some(r => r.ours)) {
+      shown = [
+        ...rows.slice(0, CONFERENCE_CARD_MAX_ROWS - 1),
+        rows.find(r => r.ours),
+      ];
+    }
+  }
+
+  const badge = leagueBadge(
+    league === 'homegrown' ? 'Homegrown' : league === 'academy' ? 'Academy' : ''
+  );
+  const coverage = data?.coverage || {};
+  // An aggregate states its denominator (CLAUDE.md rule 3).
+  const coverageText =
+    coverage.total != null && coverage.counted != null
+      ? `From ${coverage.counted} of ${coverage.total} matches: those between two conferences`
+      : null;
+
+  return {
+    title: [ageGroup, badge, 'Conferences'].filter(Boolean).join(' '),
+    rows: shown,
+    oursName: rows.find(r => r.ours)?.name || null,
+    coverageText,
+  };
+}

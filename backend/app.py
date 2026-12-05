@@ -9543,6 +9543,133 @@ async def get_tournament_brackets(
         raise HTTPException(status_code=500, detail="Could not load tournament brackets") from e
 
 
+# ── Post a club's or team's Fest day to Instagram (SB-2019) ────────────────
+
+
+class InstagramDayPost(BaseModel):
+    club_id: int | None = Field(None, gt=0)
+    team_id: int | None = Field(None, gt=0)
+    date: str | None = None
+    # A team plays in several age groups; this picks the one to post.
+    age_group_id: int | None = Field(None, gt=0)
+
+
+def _instagram_day_subject(club_id: Any, team_id: Any, day: Any) -> tuple[str, int, str | None]:
+    """(scope, id, day) from the request; 400 unless exactly one of club or team.
+
+    A club's day needs the day. A team's card is its whole Fest schedule, so
+    its day is optional and only picks which match keys the cards.
+    """
+    club, club_ok = tournament_filters.parse_age_group_id(None if club_id is None else str(club_id))
+    team, team_ok = tournament_filters.parse_age_group_id(None if team_id is None else str(team_id))
+    if bool(club) == bool(team) or not club_ok or not team_ok:
+        raise HTTPException(status_code=400, detail="Give exactly one of club_id or team_id")
+    parsed_day = tournament_filters.parse_on_date(day)
+    if day not in (None, "") and parsed_day is None:
+        raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
+    if club and parsed_day is None:
+        raise HTTPException(status_code=400, detail="A club's day needs a date")
+    return ("club", int(club), parsed_day) if club else ("team", int(team), parsed_day)
+
+
+def _instagram_day_anchor(
+    tournament_id: int, scope: str, subject_id: int, day: str | None, age_group_id: int | None = None
+) -> tuple[int, str] | None:
+    # Test matches never reach the public account.
+    page = tournament_dao.get_tournament_matches(
+        tournament_id,
+        age_group_id=age_group_id,
+        limit=50,
+        offset=0,
+        include_test=False,
+        on_date=day,
+        club_id=subject_id if scope == "club" else None,
+        team_id=subject_id if scope == "team" else None,
+    )
+    return instagram_posts.pick_anchor((page or {}).get("matches") or [], scope, subject_id)
+
+
+def _day_key(day: str | None, age_group_id: int | None) -> str:
+    """The once-only and last-posted keys' day part: the day and the age group."""
+    return f"{day or 'all'}:{age_group_id or '-'}"
+
+
+@app.get("/api/tournaments/{tournament_id}/instagram-day")
+async def get_instagram_day(
+    tournament_id: int,
+    club_id: str | None = Query(None, description="The club whose day to post"),
+    team_id: str | None = Query(None, description="The team whose day to post"),
+    date: str | None = Query(None, description="The day (YYYY-MM-DD); required for a club"),
+    age_group_id: str | None = Query(None, description="For a team: the age group to post"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Whether this viewer may post this club's or team's day, and what would post (SB-2019).
+
+    Returns ``{available, stories: [{template, label}], last_posted_at}``.
+    ``available`` is false for anyone who may not post (admins only, to
+    start) and for a day with nothing to post, so the clients hide the button.
+    """
+    _visible_tournament_or_404(tournament_id, current_user)
+    scope, subject_id, day = _instagram_day_subject(club_id, team_id, date)
+    age_id, age_ok = tournament_filters.parse_age_group_id(age_group_id)
+    if not age_ok:
+        raise HTTPException(status_code=400, detail="age_group_id must be an id")
+    closed = {"available": False, "stories": [], "last_posted_at": None}
+    if not instagram_posts.can_post_club_day(current_user, subject_id if scope == "club" else None):
+        return closed
+    try:
+        anchor = _instagram_day_anchor(tournament_id, scope, subject_id, day, age_id)
+    except Exception:
+        logger.exception("instagram.day_lookup_failed", tournament_id=tournament_id)
+        return closed
+    if anchor is None:
+        return closed
+    return {
+        "available": True,
+        "stories": instagram_posts.day_stories(scope),
+        "last_posted_at": instagram_posts.last_day_post(tournament_id, scope, subject_id, _day_key(day, age_id)),
+    }
+
+
+@app.post("/api/tournaments/{tournament_id}/instagram-day")
+async def post_instagram_day(
+    tournament_id: int,
+    body: InstagramDayPost,
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+):
+    """Post a club's or team's Fest day to the MissingTable Instagram Stories (SB-2019).
+
+    A person starts every post; nothing here runs on its own. The cards are
+    drawn as the caller. Returns ``{posted: [{template, media_id}],
+    incomplete}``. 403 for anyone who may not post, 404 for a day with nothing
+    to post, 409 for a repeat within ten minutes.
+    """
+    _visible_tournament_or_404(tournament_id, current_user)
+    scope, subject_id, day = _instagram_day_subject(body.club_id, body.team_id, body.date)
+    if not instagram_posts.can_post_club_day(current_user, subject_id if scope == "club" else None):
+        raise HTTPException(status_code=403, detail="You can't post this day to Instagram")
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    anchor = _instagram_day_anchor(tournament_id, scope, subject_id, day, body.age_group_id)
+    if anchor is None:
+        raise HTTPException(status_code=404, detail="No matches to post for this day")
+    try:
+        result = await instagram_posts.post_day(
+            tournament_id=tournament_id,
+            scope=scope,
+            subject_id=subject_id,
+            day=_day_key(day, body.age_group_id),
+            anchor=anchor,
+            user_token=credentials.credentials,
+            now_iso=datetime.now(UTC).isoformat(),
+        )
+    except instagram_posts.DayPostError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    logger.info("instagram.day_posted", tournament_id=tournament_id, scope=scope, subject_id=subject_id, day=day)
+    return result
+
+
 @app.get("/api/tournaments/{tournament_id}/conference-standings")
 async def get_tournament_conference_standings(
     tournament_id: int,

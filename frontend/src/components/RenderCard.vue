@@ -10,8 +10,16 @@
       __MT_CARD_ERROR__  why the card cannot be drawn, when it cannot
   -->
   <div class="render-card" data-render-root>
+    <!-- SB-2019: a club's day and a conference table, keyed by a match. -->
+    <RenderDayCard
+      v-if="match && DAY_TEMPLATES.includes(query.template)"
+      :template="query.template"
+      :match="match"
+      :side="query.side"
+      @render-state="onState"
+    />
     <IgShareModal
-      v-if="match"
+      v-else-if="match"
       :open="true"
       :match="match"
       :events="events"
@@ -26,9 +34,11 @@
 <script setup>
 import { nextTick, ref } from 'vue';
 import IgShareModal from './IgShareModal.vue';
+import RenderDayCard from './RenderDayCard.vue';
 import { getApiBaseUrl } from '../config/api';
 import { useAuthStore } from '../stores/auth';
 import {
+  DAY_TEMPLATES,
   backgroundImageUrls,
   imagesSettled,
   parseRenderQuery,
