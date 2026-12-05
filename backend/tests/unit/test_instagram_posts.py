@@ -331,6 +331,10 @@ def _story_claimed(state, moment) -> bool:
 class TestStories:
     """SB-2018: kickoff, goals and half-time of a Fest match as Stories."""
 
+    @pytest.fixture(autouse=True)
+    def _switched_on(self, poster):
+        instagram_posts.set_stories(501, True)
+
     async def test_kickoff_is_the_matchup_on_the_story_card(self, poster):
         await instagram_posts.post_story_task(501, "user-token", "kickoff")
         (render,) = poster["renders"]
@@ -398,6 +402,91 @@ class TestStories:
         monkeypatch.setenv("INSTAGRAM_POSTING_ENABLED", "false")
         await instagram_posts.post_story_task(501, "t", "kickoff")
         assert not poster["renders"]
+
+
+class TestStoriesSwitch:
+    """SB-2021: Stories are off per match until the scorer turns them on."""
+
+    async def test_off_by_default(self, poster):
+        assert not instagram_posts.stories_on(501)
+        await instagram_posts.post_story_task(501, "t", "kickoff")
+        assert not poster["renders"] and not poster["published"]
+
+    async def test_turned_on_then_off(self, poster):
+        instagram_posts.set_stories(501, True)
+        assert instagram_posts.stories_on(501)
+        instagram_posts.set_stories(501, False)
+        assert not instagram_posts.stories_on(501)
+
+    async def test_switched_off_during_the_goal_wait_cancels_it(self, poster, monkeypatch):
+        instagram_posts.set_stories(501, True)
+
+        async def scorer_turns_it_off(seconds):
+            instagram_posts.set_stories(501, False)
+
+        monkeypatch.setattr(instagram_posts.asyncio, "sleep", scorer_turns_it_off)
+        await instagram_posts.post_story_task(501, "t", "goal", goal_event_id=1, still_stands=lambda: True, delay=45)
+        assert not poster["published"]
+
+    def test_only_a_listed_scorer_sees_the_switch(self, poster):
+        instagram_posts.set_stories(501, True)
+        assert instagram_posts.stories_state(501, "tom") == {"available": True, "enabled": True}
+        assert instagram_posts.stories_state(501, "ann") == {"available": False, "enabled": False}
+
+    def test_no_cache_reads_as_off_and_refuses_to_switch(self, poster, monkeypatch):
+        monkeypatch.setattr(share_cards, "get_cache", lambda: None)
+        assert not instagram_posts.stories_on(501)
+        with pytest.raises(RuntimeError):
+            instagram_posts.set_stories(501, True)
+
+
+class TestStoriesSwitchEndpoint:
+    def _put(self, monkeypatch, scorer, enabled=True, cache=None):
+        from unittest.mock import patch
+
+        from app import app
+        from auth import require_match_management_permission
+
+        monkeypatch.setattr(share_cards, "get_cache", lambda: cache)
+        app.dependency_overrides[require_match_management_permission] = lambda: {
+            "user_id": scorer,
+            "id": scorer,
+            "username": scorer,
+            "role": "admin",
+        }
+        try:
+            with patch("app.match_dao") as match_dao, patch("app.auth_manager") as auth:
+                match_dao.get_match_by_id.return_value = dict(TestLiveClockQueuesThePost.LIVE)
+                auth.can_edit_match.return_value = True
+                return TestClient(app).put("/api/matches/7/live/instagram-stories", json={"enabled": enabled})
+        finally:
+            app.dependency_overrides.clear()
+
+    @pytest.fixture(autouse=True)
+    def _on(self, monkeypatch):
+        monkeypatch.setenv("INSTAGRAM_POSTING_ENABLED", "true")
+        monkeypatch.setenv("INSTAGRAM_ACCESS_TOKEN", TOKEN)
+        monkeypatch.setenv("INSTAGRAM_USER_ID", "1784")
+        monkeypatch.setenv("INSTAGRAM_POSTER_USER_IDS", "tom")
+
+    def test_the_owner_turns_it_on_and_off(self, monkeypatch):
+        cache = FakeCache()
+        r = self._put(monkeypatch, "tom", True, cache)
+        assert r.status_code == 200 and r.json() == {"available": True, "enabled": True}
+        assert instagram_posts.STORIES_KEY.format(match_id=7) in cache.data
+        r = self._put(monkeypatch, "tom", False, cache)
+        assert r.json() == {"available": True, "enabled": False}
+
+    def test_anyone_else_is_refused(self, monkeypatch):
+        cache = FakeCache()
+        r = self._put(monkeypatch, "ann", True, cache)
+        assert r.status_code == 403
+        assert not cache.data
+
+    def test_no_cache_is_503_without_details(self, monkeypatch):
+        r = self._put(monkeypatch, "tom", True, None)
+        assert r.status_code == 503
+        assert "cache" not in r.json()["detail"].lower()
 
 
 class TestAlertRoute:

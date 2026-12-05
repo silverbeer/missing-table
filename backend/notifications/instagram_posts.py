@@ -6,6 +6,8 @@ Instagram follows along:
 - kickoff, every goal and half-time go out as Stories (SB-2018), drawn on the
   Fest Story card (1080x1920). A match the Fest card will not draw (not a Fest
   match) gets no Stories: there is no Story card for it.
+  Stories are off for every match until the scorer turns them on for that
+  match while live scoring (SB-2021): a per-match flag in Redis.
 - the final score goes to the feed (SB-2017): the Fest square post, or the
   stadium card for anything else, with a caption.
 
@@ -57,11 +59,45 @@ STORY_MODES: dict[str, str] = {"kickoff": "preview", "goal": "result", "halftime
 GOAL_STORY_DELAY_SECONDS = 45.0
 # Stories leave this many of the 100 daily posts for the final-score posts.
 STORY_QUOTA_RESERVE = 10
+# The scorer's per-match "Post Instagram Stories" switch (SB-2021). Present =
+# on. Outlives any match; a lost key means no Stories, the safe direction.
+STORIES_KEY = "mt:instagram:stories:{match_id}"
+STORIES_TTL_SECONDS = 3 * 24 * 3600
 
 
 def should_post(user_id: str | None) -> bool:
     """Cheap gate for the endpoints, so nothing is queued when it would not post."""
     return InstagramConfig.from_env().posts_for(user_id)
+
+
+def stories_on(match_id: int) -> bool:
+    """Whether the scorer turned Stories on for this match. False if unknown."""
+    cache = share_cards.get_cache()
+    if cache is None:
+        return False
+    try:
+        return bool(cache.get(STORIES_KEY.format(match_id=match_id)))
+    except Exception as e:
+        logger.warning("instagram.stories_flag_unreadable", match_id=match_id, error=str(e))
+        return False
+
+
+def set_stories(match_id: int, enabled: bool) -> None:
+    """Turn Stories on or off for one match. Raises RuntimeError without Redis."""
+    cache = share_cards.get_cache()
+    if cache is None:
+        raise RuntimeError("cache unavailable")
+    key = STORIES_KEY.format(match_id=match_id)
+    if enabled:
+        cache.set(key, b"1", ex=STORIES_TTL_SECONDS)
+    else:
+        cache.delete(key)
+
+
+def stories_state(match_id: int, user_id: str | None) -> dict[str, bool]:
+    """What the live scoring screen shows: the switch, only to a listed scorer."""
+    available = should_post(user_id)
+    return {"available": available, "enabled": available and stories_on(match_id)}
 
 
 def build_caption(match: dict[str, Any]) -> str | None:
@@ -191,8 +227,15 @@ async def post_story_task(
     """
     if _ready(match_id) is None:
         return
+    if not stories_on(match_id):
+        logger.info("instagram.skipped", match_id=match_id, moment=moment, reason="stories_off")
+        return
     if delay:
         await asyncio.sleep(delay)
+        # Switched off during the wait: honour it.
+        if not stories_on(match_id):
+            logger.info("instagram.skipped", match_id=match_id, moment=moment, reason="stories_off")
+            return
     if still_stands is not None and not still_stands():
         logger.info("instagram.skipped", match_id=match_id, moment=moment, reason="undone")
         return

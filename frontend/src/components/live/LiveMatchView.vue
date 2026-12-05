@@ -37,6 +37,13 @@
         :events="events"
       />
 
+      <!-- Live Instagram Stories switch (SB-2021): the owner only -->
+      <InstagramStoriesSwitch
+        v-if="canManage && instagramStories.available"
+        :enabled="instagramStories.enabled"
+        :set-enabled="setInstagramStories"
+      />
+
       <!-- Admin Controls -->
       <LiveAdminControls
         v-if="canManage"
@@ -92,6 +99,7 @@ import { ref, computed } from 'vue';
 import { useLiveMatch } from '../../composables/useLiveMatch';
 import LiveScoreboard from './LiveScoreboard.vue';
 import LiveAdminControls from './LiveAdminControls.vue';
+import InstagramStoriesSwitch from './InstagramStoriesSwitch.vue';
 import ActivityStream from './ActivityStream.vue';
 import MessageInput from './MessageInput.vue';
 import ChatSafetyDialog from './ChatSafetyDialog.vue';
@@ -122,6 +130,8 @@ const {
   isInStoppage,
   matchPeriod,
   canManage,
+  instagramStories,
+  setInstagramStories,
   updateClock,
   reopenMatch,
   postGoal,

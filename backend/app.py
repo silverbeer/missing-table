@@ -3844,12 +3844,50 @@ async def get_live_match_state(
         if pitch_events is not None:
             match_state["pitch_events"] = pitch_events
 
+        # The "Post Instagram Stories" switch (SB-2021): available only to a
+        # listed scorer, so nobody else sees it.
+        match_state["instagram_stories"] = instagram_posts.stories_state(
+            match_id, current_user.get("user_id") or current_user.get("id")
+        )
+
         return match_state
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Error getting live match state: {e!s}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+class InstagramStoriesToggle(BaseModel):
+    enabled: bool
+
+
+@app.put("/api/matches/{match_id}/live/instagram-stories")
+async def set_instagram_stories(
+    match_id: int,
+    toggle: InstagramStoriesToggle,
+    current_user: dict[str, Any] = Depends(require_match_management_permission),
+):
+    """Turn live Instagram Stories on or off for one match (SB-2021).
+
+    Off by default. Only a scorer listed in INSTAGRAM_POSTER_USER_IDS who can
+    edit this match may flip it.
+    """
+    current_match = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
+    if not current_match:
+        raise HTTPException(status_code=404, detail="Match not found")
+    if not auth_manager.can_edit_match(current_user, current_match["home_team_id"], current_match["away_team_id"]):
+        raise HTTPException(status_code=403, detail="You don't have permission to manage this match")
+    user_id = current_user.get("user_id") or current_user.get("id")
+    if not instagram_posts.should_post(user_id):
+        raise HTTPException(status_code=403, detail="Instagram Stories are not available for this account")
+    try:
+        instagram_posts.set_stories(match_id, toggle.enabled)
+    except Exception as e:
+        logger.warning("instagram.stories_toggle_failed", match_id=match_id, error=str(e))
+        raise HTTPException(status_code=503, detail="Could not change Instagram Stories right now") from None
+    logger.info("instagram.stories_toggled", match_id=match_id, enabled=toggle.enabled)
+    return instagram_posts.stories_state(match_id, user_id)
 
 
 # The clock passes the scorer's token on to the card-renderer (SB-2017). Never

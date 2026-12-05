@@ -24,6 +24,9 @@ export function useLiveMatch(matchId) {
   const isLoading = ref(true);
   const error = ref(null);
   const isConnected = ref(false);
+  // SB-2021: the scorer's per-match "Post Instagram Stories" switch. Its own
+  // ref, because clock and goal responses replace matchState without it.
+  const instagramStories = ref({ available: false, enabled: false });
 
   // Supabase channels
   let matchChannel = null;
@@ -209,6 +212,9 @@ export function useLiveMatch(matchId) {
       if (response) {
         matchState.value = response;
         events.value = response.recent_events || [];
+        if (response.instagram_stories) {
+          instagramStories.value = response.instagram_stories;
+        }
       }
     } catch (err) {
       console.error('Error fetching match state:', err);
@@ -403,6 +409,20 @@ export function useLiveMatch(matchId) {
       return { success: true };
     } catch (err) {
       console.error('Error updating clock:', err);
+      return { success: false, error: err.message };
+    }
+  }
+
+  async function setInstagramStories(enabled) {
+    try {
+      const response = await authStore.apiRequest(
+        `${getApiBaseUrl()}/api/matches/${matchId}/live/instagram-stories`,
+        { method: 'PUT', body: JSON.stringify({ enabled }) }
+      );
+      if (response) instagramStories.value = response;
+      return { success: true };
+    } catch (err) {
+      console.error('Error switching Instagram Stories:', err);
       return { success: false, error: err.message };
     }
   }
@@ -605,6 +625,7 @@ export function useLiveMatch(matchId) {
     isLoading,
     error,
     isConnected,
+    instagramStories,
 
     // Lineup state
     homeLineup,
@@ -624,6 +645,7 @@ export function useLiveMatch(matchId) {
     // Methods
     updateClock,
     reopenMatch,
+    setInstagramStories,
     postGoal,
     postCard,
     postMessage,
