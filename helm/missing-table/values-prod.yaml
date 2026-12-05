@@ -119,3 +119,9 @@ cardRenderer:
 
 sbNotify:
   enabled: true
+
+# Instagram posts of matches Tom live scores (SB-2017). Nothing posts until
+# instagram-access-token / instagram-user-id reach missing-table-secrets.
+instagram:
+  enabled: true
+  posterUserIds: "0adbdbdf-6a9f-4ec5-a917-9218a5c8f4ab"
