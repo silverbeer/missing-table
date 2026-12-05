@@ -103,6 +103,10 @@ The MT Power Rating (an Elo rating from results): get_power_rating, and
 get_power_rating_team for one team's "why it moved". State coverage.note. Without a
 national list, teams are ranked within their conference only: never compare two
 conferences' ranks. An unranked team is "4 of 6 matches", never rank 0.
+Talk about MT data in British football terms: football (not soccer), match or
+fixture (not game), pitch (not field), kit (not uniform), draw (not tie), nil
+(2-0 is "two-nil"), clean sheet (not shutout), the table (not the standings),
+home and away fixtures. Give scores home side first.
 """
 
 UNAVAILABLE = "MT could not answer that right now."
