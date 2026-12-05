@@ -113,11 +113,17 @@ class InstagramClient:
             logger.warning("instagram.quota_unknown", error=str(e))
             return None
 
-    async def publish_image(self, image_url: str, caption: str | None = None, kind: MediaKind = "feed") -> str:
-        """Publish one JPEG; returns the new media id. Raises InstagramError."""
+    async def publish_image(
+        self, image_url: str, caption: str | None = None, kind: MediaKind = "feed", *, reserve: int = 0
+    ) -> str:
+        """Publish one JPEG; returns the new media id. Raises InstagramError.
+
+        `reserve` leaves that many posts of the daily cap unused, so a busy day
+        of Stories cannot crowd out the final-score posts.
+        """
         async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
             left = await self.quota_left(client)
-            if left is not None and left <= 0:
+            if left is not None and left <= reserve:
                 raise QuotaExhausted("Instagram publishing cap reached for the last 24 hours")
 
             params: dict[str, Any] = {"image_url": image_url}

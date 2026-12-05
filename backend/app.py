@@ -4059,6 +4059,11 @@ async def update_match_clock(
         if clock.action == "end_match" and instagram_posts.should_post(user_id) and credentials:
             background_tasks.add_task(instagram_posts.post_final_task, match_id, credentials.credentials)
 
+        # Kickoff and half-time go out as Instagram Stories (SB-2018).
+        story_moment = {"start_first_half": "kickoff", "start_halftime": "halftime"}.get(clock.action)
+        if story_moment and instagram_posts.should_post(user_id) and credentials:
+            background_tasks.add_task(instagram_posts.post_story_task, match_id, credentials.credentials, story_moment)
+
         return result
     except HTTPException:
         raise
@@ -4121,12 +4126,19 @@ async def reopen_match(
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 
+def _goal_still_stands(event_id: int) -> bool:
+    """A goal not undone (soft-deleted) since it was tapped."""
+    event = match_event_dao.get_event_by_id(event_id)
+    return bool(event) and not event.get("is_deleted")
+
+
 @app.post("/api/matches/{match_id}/live/goal")
 async def post_goal(
     match_id: int,
     goal: GoalEvent,
     background_tasks: BackgroundTasks,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
 ):
     """Post a goal event and update the match score.
 
@@ -4260,6 +4272,20 @@ async def post_goal(
             },
             recorded_event_key(match_id, event["id"]),
         )
+
+        # Each goal goes out as an Instagram Story (SB-2018), after a pause in
+        # which an undo cancels it.
+        if instagram_posts.should_post(user_id) and credentials:
+            goal_event_id = event["id"]
+            background_tasks.add_task(
+                instagram_posts.post_story_task,
+                match_id,
+                credentials.credentials,
+                "goal",
+                goal_event_id=goal_event_id,
+                still_stands=lambda: _goal_still_stands(goal_event_id),
+                delay=instagram_posts.GOAL_STORY_DELAY_SECONDS,
+            )
 
         return result
     except HTTPException:
