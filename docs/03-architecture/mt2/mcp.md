@@ -220,6 +220,14 @@ any token with `client_id` unless the caller passes `allow_oauth_client=True`; o
 mt-mcp does. The principal carries `oauth_client_id`, and `allowed_tiers` caps it to
 `OAUTH_CAP` (read, my, self) whatever the role or `X-MT-Client` header.
 
+`verify_token` guards MT's API only. A connector token would also reach Supabase
+directly (PostgREST, Realtime, Storage) with the person's full RLS rights, so every RLS
+table carries a RESTRICTIVE `oauth_clients_denied` policy for `authenticated`:
+`(SELECT auth.jwt() ->> 'client_id') IS NULL` (migration `20261205120000_deny_oauth_clients`).
+Session tokens have no `client_id`, so web, iOS and Android are unaffected.
+`scripts/check_oauth_guard.py` runs daily in the Migration Drift Guard workflow and fails
+when a table lacks the policy; **a new table's migration must add it**.
+
 Until Supabase's OAuth server is enabled on the project, all of this is inert: discovery
 points at an authorization server that answers `OAuth server is disabled`.
 
