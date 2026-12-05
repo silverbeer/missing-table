@@ -37,6 +37,14 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit "$code"
 
+      # SB-1970: every RLS table must deny Supabase OAuth client tokens, so a
+      # connector token reaches MT through mt-mcp only. Runs even after drift.
+      - name: Check OAuth-client guard
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: python scripts/check_oauth_guard.py --env prod
+
       - name: File/update Linear issue on drift
         # Only on real drift (exit 1) — NOT on config failures (exit 2), which
         # would otherwise file a spurious issue with an empty report (SB-82/SB-83).

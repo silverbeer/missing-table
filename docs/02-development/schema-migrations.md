@@ -390,6 +390,13 @@ CREATE POLICY new_table_select_all ON new_table
 
 CREATE POLICY new_table_admin_all ON new_table
     FOR ALL USING (is_admin());
+
+-- Required on every RLS table (SB-1970): Supabase OAuth connector tokens
+-- reach MT through mt-mcp only. scripts/check_oauth_guard.py fails without it.
+CREATE POLICY oauth_clients_denied ON new_table AS RESTRICTIVE
+    FOR ALL TO authenticated
+    USING ((SELECT auth.jwt() ->> 'client_id') IS NULL)
+    WITH CHECK ((SELECT auth.jwt() ->> 'client_id') IS NULL);
 ```
 
 ### Adding a Column
