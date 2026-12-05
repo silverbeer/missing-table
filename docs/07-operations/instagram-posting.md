@@ -1,14 +1,22 @@
-# Instagram posting (SB-2017)
+# Instagram posting (SB-2017, SB-2018)
 
-When the owner **live scores** a match and ends it on the live clock, its
-final-score card goes to the MissingTable Instagram feed (`@getmissingtable`).
-Nothing else posts: not scraped results, not admin edits, not another
-scorer's match.
+When the owner **live scores** a match, `@getmissingtable` follows along:
+
+| Moment | Where | Card |
+|---|---|---|
+| Kickoff | Story | `fest` (1080x1920), preview mode: the matchup |
+| Each goal | Story, 45 s after the tap | `fest`, result mode: the score so far |
+| Half-time | Story | `fest`, result mode |
+| End of match | Feed post with caption | `fest-post`, else `stadium` |
+
+Stories are Fest-only: a match the `fest` card will not draw (422) gets no
+Stories, quietly. The final feed post works for any competition. Nothing else
+posts: not scraped results, not admin edits, not another scorer's match.
 
 ## How it works
 
 ```
-end_match (live clock, by a listed scorer)
+end_match (live clock, by a listed scorer)          [feed post]
   → background task: notifications/instagram_posts.py
       1. claim mt:instagram:posted:{match_id}:final in Redis (once per match)
       2. card-renderer draws the card as the scorer
@@ -28,8 +36,20 @@ The caption reuses the Fest feed's title and details (`ops_events.py`), plus
 missingtable.com").
 
 A failure releases the claim and posts `mt.instagram_failed` to Slack
-`#mt-admin-new-users` (sb-notify). **To retry, reopen the match and end it
-again.**
+`#mt-admin-new-users` (sb-notify). **To retry the final post, reopen the match
+and end it again.** A failed Story is not retried: the moment has passed.
+
+### Stories (SB-2018)
+
+- Claimed once per moment: `mt:instagram:posted:{match_id}:story:kickoff`,
+  `…:halftime`, `…:goal:{event_id}`. Each goal posts once.
+- **Undo protection.** A goal Story waits `GOAL_STORY_DELAY_SECONDS` (45 s),
+  then posts only if the goal event is not soft-deleted. A mis-tap undone in
+  that window never reaches Instagram. A goal undone later stays posted.
+- **Quota reserve.** Stories stop when 10 or fewer of the 100 daily posts are
+  left (`STORY_QUOTA_RESERVE`), so final-score posts still go out. Hitting the
+  reserve is logged (`story_quota_reserve`), not alerted.
+- A Story takes no caption: the card is the whole message.
 
 ## Configuration
 
@@ -65,9 +85,3 @@ curl -s -G https://graph.facebook.com/v21.0/debug_token \
   --data-urlencode "input_token=$TOK" --data-urlencode "access_token=$AID|$SEC" -o /tmp/dbg.json
 jq '.data | {type, is_valid, expires_at, scopes}' /tmp/dbg.json; rm /tmp/dbg.json
 ```
-
-## Next: live Stories (SB-2018)
-
-Kickoff, goals and half-time go to **Stories only**, using the `fest` 1080×1920
-card and `InstagramClient.publish_image(..., kind="story")`. The final card stays
-the only feed post.
