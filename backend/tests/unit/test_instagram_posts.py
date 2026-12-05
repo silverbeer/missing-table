@@ -1,5 +1,6 @@
-"""Instagram posts of the owner's live-scored matches (SB-2017): the Graph
-client over a fake Meta, the public card link, and the poster over fakes."""
+"""Instagram posts of the owner's live-scored matches (SB-2017 feed, SB-2018
+Stories): the Graph client over a fake Meta, the public card link, and the
+poster over fakes."""
 
 from __future__ import annotations
 
@@ -153,6 +154,12 @@ class TestPublish:
             await _client().publish_image("https://x/card.jpg", "c")
         assert not any(c[1].endswith("/media") for c in meta["calls"])
 
+    async def test_a_reserve_stops_short_of_the_cap(self, meta):
+        meta["quota"] = (90, 100)
+        with pytest.raises(QuotaExhausted):
+            await _client().publish_image("https://x/c.jpg", kind="story", reserve=10)
+        assert not any(c[1].endswith("/media") for c in meta["calls"])
+
     async def test_unknown_quota_still_publishes(self, meta):
         meta["fail"]["content_publishing_limit"] = (500, {"error": {"message": "oops"}})
         assert await _client().publish_image("https://x/card.jpg", "c") == "media-9"
@@ -245,10 +252,11 @@ def poster(monkeypatch):
 
     monkeypatch.setattr(share_cards, "render_png", fake_render)
 
-    async def fake_publish(self, image_url, caption=None, kind="feed"):
+    async def fake_publish(self, image_url, caption=None, kind="feed", *, reserve=0):
         if state["publish_error"]:
             raise state["publish_error"]
         state["published"].append((image_url, caption, kind))
+        state["reserve"] = reserve
         return "media-9"
 
     monkeypatch.setattr(InstagramClient, "publish_image", fake_publish)
@@ -316,6 +324,82 @@ class TestPoster:
         assert not instagram_posts.should_post("ann")
 
 
+def _story_claimed(state, moment) -> bool:
+    return instagram_posts.STORY_KEY.format(match_id=501, moment=moment) in state["cache"].data
+
+
+class TestStories:
+    """SB-2018: kickoff, goals and half-time of a Fest match as Stories."""
+
+    async def test_kickoff_is_the_matchup_on_the_story_card(self, poster):
+        await instagram_posts.post_story_task(501, "user-token", "kickoff")
+        (render,) = poster["renders"]
+        assert render["template"] == "fest" and render["mode"] == "preview" and render["token"] == "user-token"
+        ((url, caption, kind),) = poster["published"]
+        assert kind == "story" and caption is None and url.endswith(".jpg")
+        assert poster["reserve"] == instagram_posts.STORY_QUOTA_RESERVE
+        assert _story_claimed(poster, "kickoff")
+
+    async def test_halftime_shows_the_score_so_far(self, poster):
+        await instagram_posts.post_story_task(501, "user-token", "halftime")
+        assert poster["renders"][0]["mode"] == "result"
+        assert len(poster["published"]) == 1
+
+    async def test_each_goal_posts_once(self, poster):
+        await instagram_posts.post_story_task(501, "t", "goal", goal_event_id=1)
+        await instagram_posts.post_story_task(501, "t", "goal", goal_event_id=1)
+        await instagram_posts.post_story_task(501, "t", "goal", goal_event_id=2)
+        assert len(poster["published"]) == 2
+        assert _story_claimed(poster, "goal:1") and _story_claimed(poster, "goal:2")
+
+    async def test_an_undone_goal_never_posts(self, poster, monkeypatch):
+        slept = []
+
+        async def fake_sleep(seconds):
+            slept.append(seconds)
+
+        monkeypatch.setattr(instagram_posts.asyncio, "sleep", fake_sleep)
+        await instagram_posts.post_story_task(501, "t", "goal", goal_event_id=1, still_stands=lambda: False, delay=45)
+        assert slept == [45]
+        assert not poster["renders"] and not poster["published"] and not poster["alerts"]
+        assert not _story_claimed(poster, "goal:1")
+
+    async def test_a_goal_that_stands_posts_after_the_wait(self, poster, monkeypatch):
+        async def fake_sleep(seconds):
+            pass
+
+        monkeypatch.setattr(instagram_posts.asyncio, "sleep", fake_sleep)
+        await instagram_posts.post_story_task(501, "t", "goal", goal_event_id=1, still_stands=lambda: True, delay=45)
+        assert len(poster["published"]) == 1
+
+    async def test_a_match_with_no_story_card_is_quietly_skipped(self, poster):
+        poster["refuse"] = {"fest"}
+        await instagram_posts.post_story_task(501, "t", "kickoff")
+        assert not poster["published"] and not poster["alerts"]
+
+    async def test_the_reserve_holds_stories_back_without_an_alert(self, poster):
+        poster["publish_error"] = QuotaExhausted("cap")
+        await instagram_posts.post_story_task(501, "t", "halftime")
+        assert not poster["alerts"]
+        assert not _story_claimed(poster, "halftime")
+
+    async def test_failure_alerts_and_frees_the_moment(self, poster):
+        poster["publish_error"] = InstagramError("HTTP 400: bad image")
+        await instagram_posts.post_story_task(501, "t", "kickoff")
+        assert poster["alerts"] == ["The kickoff Story did not post: HTTP 400: bad image"]
+        assert not _story_claimed(poster, "kickoff")
+
+    async def test_a_test_match_never_posts(self, poster):
+        poster["match"]["is_test"] = True
+        await instagram_posts.post_story_task(501, "t", "kickoff")
+        assert not poster["published"] and not poster["alerts"]
+
+    async def test_switched_off_does_nothing(self, poster, monkeypatch):
+        monkeypatch.setenv("INSTAGRAM_POSTING_ENABLED", "false")
+        await instagram_posts.post_story_task(501, "t", "kickoff")
+        assert not poster["renders"]
+
+
 class TestAlertRoute:
     def test_failure_kind_routes_to_the_admin_channel(self):
         import tomllib
@@ -346,7 +430,7 @@ class TestLiveClockQueuesThePost:
         "match_end_time": None,
     }
 
-    def _clock(self, monkeypatch, action, scorer):
+    def _clock(self, monkeypatch, action, scorer, **match):
         from unittest.mock import patch
 
         from app import app
@@ -357,7 +441,11 @@ class TestLiveClockQueuesThePost:
         async def fake_post(match_id, token):
             queued.append((match_id, token))
 
+        async def fake_story(match_id, token, moment, **kwargs):
+            queued.append((match_id, token, moment))
+
         monkeypatch.setattr(instagram_posts, "post_final_task", fake_post)
+        monkeypatch.setattr(instagram_posts, "post_story_task", fake_story)
         monkeypatch.setattr("app.notify_event_task", lambda *a, **k: None)
         app.dependency_overrides[require_match_management_permission] = lambda: {
             "user_id": scorer,
@@ -373,7 +461,7 @@ class TestLiveClockQueuesThePost:
                 patch("app.lineup_dao"),
                 patch("app.auth_manager") as auth,
             ):
-                match_dao.get_match_by_id.return_value = dict(self.LIVE)
+                match_dao.get_match_by_id.return_value = {**self.LIVE, **match}
                 match_dao.update_match_clock.return_value = {"match_id": 7}
                 match_dao.get_live_match_state.return_value = {"match_id": 7}
                 auth.can_edit_match.return_value = True
@@ -400,5 +488,81 @@ class TestLiveClockQueuesThePost:
     def test_another_scorer_does_not(self, monkeypatch):
         assert self._clock(monkeypatch, "end_match", "ann") == []
 
-    def test_halftime_does_not(self, monkeypatch):
-        assert self._clock(monkeypatch, "start_halftime", "tom") == []
+    def test_kickoff_queues_a_story(self, monkeypatch):
+        queued = self._clock(monkeypatch, "start_first_half", "tom", kickoff_time=None, match_status="scheduled")
+        assert queued == [(7, "scorer-token", "kickoff")]
+
+    def test_halftime_queues_a_story(self, monkeypatch):
+        assert self._clock(monkeypatch, "start_halftime", "tom") == [(7, "scorer-token", "halftime")]
+
+    def test_second_half_does_not(self, monkeypatch):
+        assert self._clock(monkeypatch, "start_second_half", "tom") == []
+
+    def test_another_scorer_kickoff_does_not(self, monkeypatch):
+        assert self._clock(monkeypatch, "start_first_half", "ann", kickoff_time=None, match_status="scheduled") == []
+
+
+class TestLiveGoalQueuesTheStory:
+    """A listed scorer's goal queues a delayed Story keyed by the goal's event."""
+
+    def _goal(self, monkeypatch, scorer):
+        from unittest.mock import patch
+
+        from app import app
+        from auth import require_match_management_permission
+
+        queued = []
+
+        async def fake_story(match_id, token, moment, **kwargs):
+            queued.append((match_id, token, moment, kwargs))
+
+        monkeypatch.setattr(instagram_posts, "post_story_task", fake_story)
+        monkeypatch.setattr("app.notify_event_task", lambda *a, **k: None)
+        app.dependency_overrides[require_match_management_permission] = lambda: {
+            "user_id": scorer,
+            "id": scorer,
+            "username": scorer,
+            "role": "admin",
+        }
+        try:
+            with (
+                patch("app.match_dao") as match_dao,
+                patch("app.match_event_dao") as events,
+                patch("app.player_stats_dao"),
+                patch("app.auth_manager") as auth,
+            ):
+                match_dao.get_match_by_id.return_value = dict(TestLiveClockQueuesThePost.LIVE)
+                match_dao.update_match_score.return_value = {"match_id": 7}
+                events.create_event.return_value = {"id": 55}
+                events.get_event_by_id.return_value = {"id": 55, "is_deleted": True}
+                auth.can_edit_match.return_value = True
+                r = TestClient(app).post(
+                    "/api/matches/7/live/goal",
+                    json={"team_id": 1, "player_name": "#9"},
+                    headers={"Authorization": "Bearer scorer-token"},
+                )
+                assert r.status_code == 200, r.text
+                # The undo check reads the event when the task runs, not now.
+                stands = [q[3]["still_stands"]() for q in queued]
+        finally:
+            app.dependency_overrides.clear()
+        return queued, stands
+
+    @pytest.fixture(autouse=True)
+    def _on(self, monkeypatch):
+        monkeypatch.setenv("INSTAGRAM_POSTING_ENABLED", "true")
+        monkeypatch.setenv("INSTAGRAM_ACCESS_TOKEN", TOKEN)
+        monkeypatch.setenv("INSTAGRAM_USER_ID", "1784")
+        monkeypatch.setenv("INSTAGRAM_POSTER_USER_IDS", "tom")
+
+    def test_the_owners_goal_queues_a_delayed_story(self, monkeypatch):
+        queued, stands = self._goal(monkeypatch, "tom")
+        ((match_id, token, moment, kwargs),) = queued
+        assert (match_id, token, moment) == (7, "scorer-token", "goal")
+        assert kwargs["goal_event_id"] == 55
+        assert kwargs["delay"] == instagram_posts.GOAL_STORY_DELAY_SECONDS
+        assert stands == [False]  # the fake event was undone
+
+    def test_another_scorers_goal_does_not(self, monkeypatch):
+        queued, _ = self._goal(monkeypatch, "ann")
+        assert queued == []
