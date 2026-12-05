@@ -286,3 +286,164 @@ async def post_story_task(
         logger.warning("instagram.failed", match_id=match_id, moment=moment, error_type=type(e).__name__, error=str(e))
         detail = str(e) if isinstance(e, InstagramError) else type(e).__name__
         _alert(match_id, f"The {moment} Story did not post: {detail}")
+
+
+# ── a club's or team's day, posted by hand from the Fest page (SB-2019) ─────
+
+DayScope = Literal["club", "team"]
+# What each pick posts, in order. A club-wide day spans many conferences, so
+# no one table fits it: a club posts its day alone.
+DAY_STORIES: dict[str, tuple[tuple[str, str], ...]] = {
+    "club": (("club-day-story", "Club day"),),
+    "team": (("fest-schedule-story", "Team schedule"), ("fest-conference-story", "Conference table")),
+}
+# Optional cards: a team in no HG/AD conference has no table, and that is fine.
+OPTIONAL_DAY_TEMPLATES = frozenset({"fest-conference-story"})
+DAY_RECENT_KEY = "mt:instagram:day-recent:{tournament_id}:{scope}:{subject_id}:{day}"
+DAY_RECENT_SECONDS = 600
+DAY_LAST_KEY = "mt:instagram:day-last:{tournament_id}:{scope}:{subject_id}:{day}"
+DAY_LAST_TTL_SECONDS = 3 * 24 * 3600
+
+
+class DayPostError(Exception):
+    """A day post that did not happen; `message` is safe to show the user."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def can_post_club_day(user: dict[str, Any] | None, club_id: int | None = None) -> bool:
+    """Who may post a day. Admins only, to start (SB-2019).
+
+    `club_id` is here so a club manager can later post their own club's day
+    by adding one condition, without touching the callers.
+    """
+    if not user or not InstagramConfig.from_env().ready:
+        return False
+    return user.get("role") == "admin"
+
+
+def day_stories(scope: str) -> list[dict[str, str]]:
+    return [{"template": t, "label": label} for t, label in DAY_STORIES.get(scope, ())]
+
+
+def _team_id(match: dict[str, Any], side: str) -> Any:
+    return match.get(f"{side}_team_id") or (match.get(f"{side}_team") or {}).get("id")
+
+
+def pick_anchor(matches: list[dict[str, Any]], scope: str, subject_id: int) -> tuple[int, str] | None:
+    """A match of the club's or team's day to key the cards by, and its side.
+
+    The cards are drawn from one match and a side (the renderer's one request
+    shape); any match of the day leads to the same card.
+    """
+    for m in matches or []:
+        for side in ("home", "away"):
+            if scope == "club":
+                hit = (m.get(f"{side}_team_club") or {}).get("id") == subject_id
+            else:
+                hit = _team_id(m, side) == subject_id
+            if hit and m.get("id"):
+                return int(m["id"]), side
+    return None
+
+
+def last_day_post(tournament_id: int, scope: str, subject_id: int, day: str) -> str | None:
+    cache = share_cards.get_cache()
+    if cache is None:
+        return None
+    key = DAY_LAST_KEY.format(tournament_id=tournament_id, scope=scope, subject_id=subject_id, day=day)
+    try:
+        value = cache.get(key)
+    except Exception:
+        return None
+    return value.decode() if isinstance(value, bytes) else value
+
+
+async def post_day(
+    *,
+    tournament_id: int,
+    scope: DayScope,
+    subject_id: int,
+    day: str,
+    anchor: tuple[int, str],
+    user_token: str,
+    now_iso: str,
+) -> dict[str, Any]:
+    """Draw and post a club's or team's day as Stories, in order.
+
+    Returns ``{"posted": [{template, media_id}], "incomplete": bool}``:
+    incomplete when a later Story failed after an earlier one posted (the
+    posted one stays up). Raises DayPostError when nothing posted.
+
+    The user is waiting on this, so errors go back to them rather than to the
+    admin channel. A double tap within DAY_RECENT_SECONDS is refused.
+    """
+    config = InstagramConfig.from_env()
+    renderer = share_cards.renderer_url()
+    cache = share_cards.get_cache()
+    if not config.ready or not renderer or cache is None:
+        raise DayPostError(503, "Posting to Instagram is unavailable right now.")
+    recent = DAY_RECENT_KEY.format(tournament_id=tournament_id, scope=scope, subject_id=subject_id, day=day)
+    try:
+        if not _claim_for(cache, recent, DAY_RECENT_SECONDS):
+            raise DayPostError(409, "This day was just posted. Try again in a few minutes.")
+    except DayPostError:
+        raise
+    except Exception as e:
+        logger.warning("instagram.day_claim_failed", error=str(e))
+        raise DayPostError(503, "Posting to Instagram is unavailable right now.") from None
+
+    match_id, side = anchor
+    client = InstagramClient(config)
+    posted: list[dict[str, str]] = []
+    incomplete = False
+    for template, _label in DAY_STORIES[scope]:
+        try:
+            png = await share_cards.render_png(
+                renderer, {"match_id": match_id, "template": template, "side": side, "token": user_token}
+            )
+        except HTTPException as e:
+            if e.status_code == 422 and template in OPTIONAL_DAY_TEMPLATES:
+                logger.info("instagram.day_card_skipped", template=template, reason=str(e.detail))
+                continue
+            logger.warning("instagram.day_render_failed", template=template, status=e.status_code)
+            if posted:
+                incomplete = True
+                break
+            _release(cache, recent)
+            raise DayPostError(502, "The card could not be drawn. Try again.") from None
+        try:
+            url = share_cards.stash_public_card(share_cards.png_to_jpeg(png))
+            media_id = await client.publish_image(url, kind="story", reserve=STORY_QUOTA_RESERVE)
+        except QuotaExhausted:
+            if posted:
+                incomplete = True
+                break
+            _release(cache, recent)
+            raise DayPostError(429, "Instagram's daily posting limit is nearly used up. Try again later.") from None
+        except Exception as e:
+            logger.warning("instagram.day_publish_failed", template=template, error=str(e))
+            if posted:
+                incomplete = True
+                break
+            _release(cache, recent)
+            raise DayPostError(502, "Instagram did not accept the post. Try again.") from None
+        posted.append({"template": template, "media_id": media_id})
+        logger.info("instagram.posted", kind="story", template=template, scope=scope, subject_id=subject_id)
+
+    try:
+        cache.set(
+            DAY_LAST_KEY.format(tournament_id=tournament_id, scope=scope, subject_id=subject_id, day=day),
+            now_iso.encode(),
+            ex=DAY_LAST_TTL_SECONDS,
+        )
+    except Exception as e:
+        logger.warning("instagram.day_last_unrecorded", error=str(e))
+    return {"posted": posted, "incomplete": incomplete}
+
+
+def _claim_for(cache: Any, key: str, seconds: int) -> bool:
+    return bool(cache.set(key, b"1", nx=True, ex=seconds))

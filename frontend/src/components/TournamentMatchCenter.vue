@@ -306,6 +306,12 @@
               >
                 All {{ selectedTeamClub.name }} teams by day
               </button>
+              <!-- This team at this age, to Instagram Stories (SB-2019). -->
+              <InstagramDayPost
+                :tournament-id="selected.id"
+                :team-id="Number(selectedTeam.team_id) || null"
+                :age-group-id="Number(teamAgeId) || null"
+              />
               <TournamentTeamSearch
                 class="shrink-0 sm:ml-auto"
                 :tournament-id="selected.id"
@@ -993,6 +999,7 @@ import TournamentIndex from './TournamentIndex.vue';
 import TournamentLeagueToggle from './TournamentLeagueToggle.vue';
 import TournamentTeamSearch from './TournamentTeamSearch.vue';
 import TournamentClubDay from './TournamentClubDay.vue';
+import InstagramDayPost from './InstagramDayPost.vue';
 import { clubFromTeam } from '@/utils/clubDay';
 import TournamentFollowPrompt from './TournamentFollowPrompt.vue';
 import ClubLogo from './shared/ClubLogo.vue';
@@ -1051,6 +1058,7 @@ export default {
   name: 'TournamentMatchCenter',
   components: {
     TournamentClubDay,
+    InstagramDayPost,
     TournamentBracket,
     TournamentStandings,
     TournamentConferenceStandings,
