@@ -6,7 +6,17 @@
 
 import securityMonitor from '../utils/security-monitor.js';
 import { getApiBaseUrl } from '../config/api';
+import { supabaseConfig } from '../config/supabase';
 import { recordError } from '../faro';
+
+/** A URL's origin for a CSP source list; '' when it is missing or invalid (SB-2028). */
+export function cspOrigin(url) {
+  try {
+    return url ? new URL(url).origin : '';
+  } catch {
+    return '';
+  }
+}
 
 const SecurityPlugin = {
   install(app, options = {}) {
@@ -74,6 +84,8 @@ const SecurityPlugin = {
     // Define a strict CSP policy
     // Use runtime API detection
     const apiUrl = getApiBaseUrl();
+    // The OAuth consent page (SB-1970) calls Supabase Auth from the browser.
+    const supabaseOrigin = cspOrigin(supabaseConfig?.url);
 
     const policy = [
       "default-src 'self'",
@@ -84,7 +96,7 @@ const SecurityPlugin = {
       // photo picker uses URL.createObjectURL on the selected File).
       // Safe — blob URLs are scoped to the origin that created them.
       `img-src 'self' data: blob: https: ${apiUrl.startsWith('http://') ? 'http://127.0.0.1:*' : ''}`,
-      `connect-src 'self' ${apiUrl} https://api.github.com https://*.grafana.net ws: wss:`,
+      `connect-src 'self' ${apiUrl} ${supabaseOrigin} https://api.github.com https://*.grafana.net ws: wss:`,
       "frame-src 'none'",
       "object-src 'none'",
       "base-uri 'self'",
