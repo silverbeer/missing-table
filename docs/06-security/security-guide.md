@@ -245,6 +245,7 @@ The only routes reachable without a login, and why:
 | `POST /api/webhooks/email/inbound` | Mail provider webhook, verified by its own signature |
 | `GET /api/push/vapid-public-key` | A public key, needed to subscribe a browser to push |
 | `GET /api/version` | Build version in the footer |
+| `GET /api/share-cards/public/{key}.jpg` | Instagram downloads a card without a login (SB-2017). Serves only a card parked under a random 256-bit key for one hour; names nothing but the key |
 | `GET /health`, `/health/full`, `/metrics` | Probes and Prometheus |
 | `GET /api/motw` | **Temporary (SB-1863):** sb-agents MOTW readers call it without a token; real picks only. Moves behind login once they send one |
 

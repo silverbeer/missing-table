@@ -343,6 +343,7 @@ class TestThroughSbNotify:
         assert [(route.sinks, route.quiet_hours) for route in config.routes] == [
             (("discord-mls-next-fest",), False),
             (("slack-mt-admin",), False),
+            (("slack-mt-admin",), False),  # Instagram post failures (SB-2017)
         ]
         assert config.sinks["slack-mt-admin"].destination_env == "SB_NOTIFY_SLACK_ADMIN_WEBHOOK"
         assert config.sinks["discord-mls-next-fest"].destination_env == "SB_NOTIFY_DISCORD_FEST_WEBHOOK"

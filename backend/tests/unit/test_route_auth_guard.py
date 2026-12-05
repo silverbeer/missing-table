@@ -27,6 +27,10 @@ PUBLIC_ROUTES = {
     ("POST", "/api/webhooks/email/inbound"): "inbound mail provider webhook, verified by its own signature",
     ("GET", "/api/push/vapid-public-key"): "a public key by definition; needed to subscribe a browser",
     ("GET", "/api/version"): "build version shown in the footer, no data",
+    ("GET", "/api/share-cards/public/{key}.jpg"): (
+        "Instagram downloads the card itself without a login (SB-2017); serves only a card "
+        "parked under a random 256-bit key for an hour, names nothing but the key"
+    ),
     ("GET", "/health"): "liveness probe",
     ("GET", "/health/full"): "readiness probe",
     ("GET", "/metrics"): "Prometheus scrape",
