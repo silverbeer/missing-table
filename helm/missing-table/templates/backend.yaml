@@ -252,6 +252,25 @@ spec:
               name: {{ include "missing-table.fullname" . }}-secrets
               key: sb-agents-token
               optional: true
+        # Instagram posts of the owner's live-scored matches (SB-2017). Optional:
+        # without them nothing posts. ESO maps them from missing-table-app-secrets
+        # #instagram_access_token and #instagram_user_id.
+        - name: INSTAGRAM_ACCESS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "missing-table.fullname" . }}-secrets
+              key: instagram-access-token
+              optional: true
+        - name: INSTAGRAM_USER_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "missing-table.fullname" . }}-secrets
+              key: instagram-user-id
+              optional: true
+        - name: INSTAGRAM_POSTING_ENABLED
+          value: {{ .Values.instagram.enabled | default false | quote }}
+        - name: INSTAGRAM_POSTER_USER_IDS
+          value: {{ .Values.instagram.posterUserIds | default "" | quote }}
         # Global kill switch for live-match notifications. Defaults to true.
         - name: NOTIFICATIONS_ENABLED
           value: {{ .Values.notifications.enabled | default true | quote }}

@@ -1,0 +1,147 @@
+"""Publishing to the MissingTable Instagram account (SB-2017, SB-2018).
+
+A thin client over the Instagram Graph API's content publishing flow:
+
+1. ask how much of the daily publishing cap is left,
+2. create a media container pointing at a public JPEG URL,
+3. wait for the container to finish,
+4. publish it.
+
+The token is a system-user token from the "MissingTable Poster" Meta app
+(Facebook-issued, so the host is graph.facebook.com) and does not expire. It
+travels only in request parameters and is never logged.
+
+Meta downloads the image itself, so `image_url` must be publicly reachable and
+must be a JPEG: the only image format the API accepts.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import httpx
+import structlog
+
+logger = structlog.get_logger(__name__)
+
+GRAPH_BASE = "https://graph.facebook.com/v21.0"
+REQUEST_TIMEOUT_SECONDS = 30.0
+# Images are usually ready at once; give Meta a minute before calling it stuck.
+POLL_INTERVAL_SECONDS = 3.0
+POLL_ATTEMPTS = 20
+
+MediaKind = Literal["feed", "story"]
+
+
+class InstagramError(Exception):
+    """A publish that did not happen. The message is safe to log."""
+
+
+class QuotaExhausted(InstagramError):
+    """The account has used its API publishing cap for the rolling 24 hours."""
+
+
+@dataclass(frozen=True)
+class InstagramConfig:
+    enabled: bool
+    access_token: str | None
+    ig_user_id: str | None
+    poster_user_ids: frozenset[str]
+
+    @classmethod
+    def from_env(cls) -> InstagramConfig:
+        posters = os.getenv("INSTAGRAM_POSTER_USER_IDS", "")
+        return cls(
+            enabled=os.getenv("INSTAGRAM_POSTING_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"},
+            access_token=os.getenv("INSTAGRAM_ACCESS_TOKEN") or None,
+            ig_user_id=os.getenv("INSTAGRAM_USER_ID") or None,
+            poster_user_ids=frozenset(p.strip() for p in posters.split(",") if p.strip()),
+        )
+
+    @property
+    def ready(self) -> bool:
+        """Switched on and has what it needs to call Meta."""
+        return self.enabled and bool(self.access_token) and bool(self.ig_user_id)
+
+    def posts_for(self, user_id: str | None) -> bool:
+        """Whether a match this user live scores goes to Instagram."""
+        return self.ready and bool(user_id) and str(user_id) in self.poster_user_ids
+
+
+def _error_message(r: httpx.Response) -> str:
+    try:
+        err = r.json().get("error") or {}
+    except ValueError:
+        return f"HTTP {r.status_code}"
+    # Meta's error message names the problem, never the token.
+    return f"HTTP {r.status_code}: {err.get('message') or 'unknown error'} (code {err.get('code')})"
+
+
+class InstagramClient:
+    def __init__(self, config: InstagramConfig, *, base_url: str = GRAPH_BASE, poll_interval: float | None = None):
+        if not config.access_token or not config.ig_user_id:
+            raise InstagramError("Instagram is not configured")
+        self._token = config.access_token
+        self._ig = config.ig_user_id
+        self._base = base_url.rstrip("/")
+        self._poll_interval = POLL_INTERVAL_SECONDS if poll_interval is None else poll_interval
+
+    async def _call(self, client: httpx.AsyncClient, method: str, path: str, **params: Any) -> dict[str, Any]:
+        params["access_token"] = self._token
+        try:
+            if method == "GET":
+                r = await client.get(f"{self._base}/{path}", params=params)
+            else:
+                r = await client.post(f"{self._base}/{path}", data=params)
+        except httpx.HTTPError as e:
+            raise InstagramError(f"Graph API unreachable: {type(e).__name__}") from None
+        if r.status_code != 200:
+            raise InstagramError(_error_message(r))
+        return r.json()
+
+    async def quota_left(self, client: httpx.AsyncClient) -> int | None:
+        """Posts left in the rolling 24 hours, or None if Meta would not say."""
+        try:
+            body = await self._call(client, "GET", f"{self._ig}/content_publishing_limit", fields="config,quota_usage")
+            row = (body.get("data") or [{}])[0]
+            return int(row["config"]["quota_total"]) - int(row["quota_usage"])
+        except (InstagramError, KeyError, TypeError, ValueError) as e:
+            # Meta enforces the cap itself at publish time; not knowing is not a reason to stop.
+            logger.warning("instagram.quota_unknown", error=str(e))
+            return None
+
+    async def publish_image(self, image_url: str, caption: str | None = None, kind: MediaKind = "feed") -> str:
+        """Publish one JPEG; returns the new media id. Raises InstagramError."""
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
+            left = await self.quota_left(client)
+            if left is not None and left <= 0:
+                raise QuotaExhausted("Instagram publishing cap reached for the last 24 hours")
+
+            params: dict[str, Any] = {"image_url": image_url}
+            if kind == "story":
+                # Stories take no caption.
+                params["media_type"] = "STORIES"
+            elif caption:
+                params["caption"] = caption
+            container = (await self._call(client, "POST", f"{self._ig}/media", **params)).get("id")
+            if not container:
+                raise InstagramError("Graph API returned no container id")
+
+            await self._wait_until_finished(client, container)
+            media = (await self._call(client, "POST", f"{self._ig}/media_publish", creation_id=container)).get("id")
+            if not media:
+                raise InstagramError("Graph API returned no media id")
+            return str(media)
+
+    async def _wait_until_finished(self, client: httpx.AsyncClient, container: str) -> None:
+        for _ in range(POLL_ATTEMPTS):
+            status = (await self._call(client, "GET", container, fields="status_code")).get("status_code")
+            if status == "FINISHED":
+                return
+            if status in {"ERROR", "EXPIRED"}:
+                raise InstagramError(f"Container {status}")
+            await asyncio.sleep(self._poll_interval)
+        raise InstagramError("Container not ready in time")

@@ -12,7 +12,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from gotrue.errors import AuthApiError
 from pydantic import BaseModel, Field, field_validator
 
@@ -104,6 +104,7 @@ from models import (
     UserSignup,
 )
 from mt_ai.api import router as mt_ai_router
+from notifications import instagram_posts
 from notifications.event_keys import clock_event_key, fulltime_event_key, recorded_event_key
 from notifications.score_change import final_alert_blocker, is_new_final_score
 from notifications.tasks import notify_event_task
@@ -3846,12 +3847,18 @@ async def get_live_match_state(
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 
+# The clock passes the scorer's token on to the card-renderer (SB-2017). Never
+# required here: require_match_management_permission already authenticated.
+_optional_bearer = HTTPBearer(auto_error=False)
+
+
 @app.post("/api/matches/{match_id}/live/clock")
 async def update_match_clock(
     match_id: int,
     clock: LiveMatchClock,
     background_tasks: BackgroundTasks,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
 ):
     """Update match clock (start match, halftime, second half, end match).
 
@@ -4041,6 +4048,11 @@ async def update_match_clock(
                 else clock_event_key(match_id, notify_event)
             )
             background_tasks.add_task(notify_event_task, notify_event, match_id, None, event_key)
+
+        # The owner's live-scored matches go to Instagram (SB-2017): drawn as
+        # the scorer, so the card shows what they see. Gated before queueing.
+        if clock.action == "end_match" and instagram_posts.should_post(user_id) and credentials:
+            background_tasks.add_task(instagram_posts.post_final_task, match_id, credentials.credentials)
 
         return result
     except HTTPException:

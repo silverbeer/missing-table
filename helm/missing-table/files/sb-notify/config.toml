@@ -39,6 +39,13 @@ match = { kind = ["mt.invite_request", "mt.app_access_request"] }
 sinks = ["slack-mt-admin"]
 quiet_hours = false
 
+# An Instagram post of a live-scored match failed (SB-2017): the owner reopens
+# and ends the match to retry, so it goes out at once.
+[[routes]]
+match = { kind = ["mt.instagram_failed"] }
+sinks = ["slack-mt-admin"]
+quiet_hours = false
+
 # Operator feed of every final score in Slack. Enable once the webhook is in
 # AWS SM (property sb_notify_slack_mt_scores_webhook) and mapped by ESO:
 #

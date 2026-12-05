@@ -146,6 +146,14 @@ notifications:
   # values.secrets.adminDiscordWebhookUrl / ESO instead.
   adminTelegramChatId: ""
 
+# Instagram posts of the matches the owner live scores (SB-2017). Off unless
+# enabled. posterUserIds: comma-separated user_profiles ids whose end_match
+# posts. The token and account id come from missing-table-secrets
+# (instagram-access-token, instagram-user-id), ESO-mapped from AWS SM.
+instagram:
+  enabled: false
+  posterUserIds: ""
+
 # Operator feed via sb-notify (SB-1849): one routed event per new final score.
 # Routing lives in files/sb-notify/config.toml (mounted as SB_NOTIFY_CONFIG).
 # The Slack webhook is key sb-notify-slack-mt-scores-webhook in

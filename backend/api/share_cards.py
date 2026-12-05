@@ -207,3 +207,70 @@ async def get_share_card(
             logger.warning("share_card_cache_write_failed", error=str(e))
     logger.info("share_card_rendered", match_id=match_id, template=template, bytes=len(png))
     return Response(png, media_type="image/png", headers={"X-Cache": "miss"})
+
+
+# ── public cards for Instagram (SB-2017) ───────────────────────────────────
+#
+# Instagram's publishing API downloads the image itself, from a public URL,
+# and takes JPEG only. The card above is login-gated PNG, so a card bound for
+# Instagram is converted and parked in Redis under a random, unguessable key
+# that expires within the hour: long enough for Meta to fetch it, short enough
+# that the link is dead soon after. The route below is the only public read,
+# serves only what was parked, and names nothing but the key.
+
+PUBLIC_CARD_TTL_SECONDS = 3600
+PUBLIC_CARD_PREFIX = "mt:share-card:public:"
+JPEG_QUALITY = 92
+
+
+def png_to_jpeg(png: bytes) -> bytes:
+    """Flatten onto white (JPEG has no alpha) and re-encode."""
+    import io
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(png)) as img:
+        rgba = img.convert("RGBA")
+        flat = Image.new("RGB", rgba.size, (255, 255, 255))
+        flat.paste(rgba, mask=rgba.split()[3])
+        out = io.BytesIO()
+        flat.save(out, format="JPEG", quality=JPEG_QUALITY)
+        return out.getvalue()
+
+
+def public_api_base() -> str:
+    """The public site serves /api on its own host (the render page relies on it too)."""
+    return (os.getenv("PUBLIC_API_BASE_URL") or os.getenv("APP_BASE_URL") or "https://missingtable.com").rstrip("/")
+
+
+def stash_public_card(jpeg: bytes) -> str:
+    """Park a JPEG for a public fetch; returns its URL. Raises if Redis is down:
+    without the cache there is nothing for Meta to download."""
+    import secrets
+
+    cache = get_cache()
+    if cache is None:
+        raise RuntimeError("share-card cache unavailable")
+    key = secrets.token_urlsafe(32)
+    cache.setex(f"{PUBLIC_CARD_PREFIX}{key}", PUBLIC_CARD_TTL_SECONDS, jpeg)
+    return f"{public_api_base()}/api/share-cards/public/{key}.jpg"
+
+
+@router.get(
+    "/api/share-cards/public/{key}.jpg",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}, "description": "A card parked for Instagram"}},
+)
+async def get_public_card(key: str):
+    """A card parked for Instagram to download (SB-2017). Public by design:
+    Meta fetches it without a login. 404 once the key expires."""
+    cache = get_cache()
+    jpeg = None
+    if cache is not None and len(key) <= 64:
+        try:
+            jpeg = cache.get(f"{PUBLIC_CARD_PREFIX}{key}")
+        except Exception as e:
+            logger.warning("public_card_read_failed", error=str(e))
+    if not jpeg:
+        raise HTTPException(404, "Not found")
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
