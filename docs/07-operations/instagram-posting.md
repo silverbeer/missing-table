@@ -4,7 +4,7 @@ When the owner **live scores** a match, `@getmissingtable` follows along:
 
 | Moment | Where | Card |
 |---|---|---|
-| Kickoff | Story | `fest` (1080x1920), preview mode: the matchup |
+| Kickoff | Story, if switched on for the match | `fest` (1080x1920), preview mode: the matchup |
 | Each goal | Story, 45 s after the tap | `fest`, result mode: the score so far |
 | Half-time | Story | `fest`, result mode |
 | End of match | Feed post with caption | `fest-post`, else `stadium` |
@@ -40,6 +40,18 @@ A failure releases the claim and posts `mt.instagram_failed` to Slack
 and end it again.** A failed Story is not retried: the moment has passed.
 
 ### Stories (SB-2018)
+
+**Off for every match until the scorer turns them on** (SB-2021). The live
+scoring screen shows a "Post Instagram Stories" switch, on web and android,
+only to a scorer in `INSTAGRAM_POSTER_USER_IDS`. Turn it on before kickoff to
+get the kickoff Story.
+
+- `PUT /api/matches/{id}/live/instagram-stories` `{"enabled": bool}` returns
+  `{"available", "enabled"}`; 403 for anyone else, 503 without Redis.
+- `GET /api/matches/{id}/live` carries `instagram_stories: {available, enabled}`.
+- The switch is a Redis key, `mt:instagram:stories:{match_id}` (3-day TTL).
+  A lost key means no Stories. The final feed post does not depend on it.
+- Turning it off during a goal's 45 s wait cancels that Story.
 
 - Claimed once per moment: `mt:instagram:posted:{match_id}:story:kickoff`,
   `…:halftime`, `…:goal:{event_id}`. Each goal posts once.
