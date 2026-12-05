@@ -90,6 +90,7 @@ vi.mock('@/config/supabase', () => ({
 
 vi.mock('@/faro', () => ({
   recordLogin: vi.fn(),
+  recordPageView: vi.fn(),
   recordLoginDuration: vi.fn(),
   recordSignup: vi.fn(),
   recordLogout: vi.fn(),

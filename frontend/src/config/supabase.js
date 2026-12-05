@@ -57,6 +57,9 @@ const getSupabaseConfig = () => {
 
 const config = getSupabaseConfig();
 
+// The Auth server's URL and anon key, for calls made without the client (SB-1970).
+export const supabaseConfig = config;
+
 // Create Supabase client for OAuth only
 // This client is NOT used for data operations - those go through the backend API
 export const supabase = createClient(config.url, config.anonKey, {
