@@ -45,6 +45,9 @@ SESSIONS = {
     # A real fan whose profile points at a test team, and one at a deleted team.
     "fan-of-test-team": profile("u-tteam", "team-fan", team_id=104),
     "fan-of-gone-team": profile("u-gone", "team-fan", team_id=9999),
+    # Tokens Supabase's OAuth server issued to a connector (SB-1970): capped to read/my/self.
+    "oauth-admin": profile("u-admin", "admin", oauth_client_id="claude-connector"),
+    "oauth-mgr": profile("u-team", "team-manager", team_id=102, club_id=11, oauth_client_id="claude-connector"),
 }
 API_ACCOUNTS = {"api": profile("u-api", "team-fan", is_api_account=True)}
 # Delegated tokens (SB-1529): sb-agents acting for a person, capped to read/my/self.
@@ -122,8 +125,11 @@ def failure_row(failure_id: int, raw_name: str, last_seen: str, **extra: Any) ->
     }
 
 
+ISSUER_URL = "http://127.0.0.1:55321/auth/v1"
+
+
 class Served:
-    def __init__(self, deps: ToolDeps, ingest: FakeIngest | None = None) -> None:
+    def __init__(self, deps: ToolDeps, ingest: FakeIngest | None = None, resource_url: str | None = None) -> None:
         self.auth = FakeAuth()
         self.ingest = ingest or FakeIngest()
         self.deps = deps
@@ -132,8 +138,9 @@ class Served:
         self.server: MCPServer = build_server(
             MTTokenVerifier(self.auth.verify_session, self.auth.verify_api_account, self.auth.verify_delegated),
             lambda: self.provide(),
-            issuer_url="http://127.0.0.1:55321/auth/v1",
+            issuer_url=ISSUER_URL,
             ingest=lambda: self.ingest,
+            resource_url=resource_url,
         )
         self.app: Starlette = build_http_app(self.server, ALLOWED_HOSTS)
 
@@ -169,8 +176,10 @@ class Served:
 
 
 @asynccontextmanager
-async def served(deps: ToolDeps, ingest: FakeIngest | None = None) -> AsyncIterator[Served]:
-    s = Served(deps, ingest)
+async def served(
+    deps: ToolDeps, ingest: FakeIngest | None = None, resource_url: str | None = None
+) -> AsyncIterator[Served]:
+    s = Served(deps, ingest, resource_url)
     async with s.server.session_manager.run():
         yield s
 

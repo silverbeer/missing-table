@@ -14,7 +14,6 @@ from dotenv import load_dotenv
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
-
 from supabase import Client
 
 load_dotenv()
@@ -129,8 +128,14 @@ class AuthManager:
         if not self.jwt_secret:
             raise ValueError("SUPABASE_JWT_SECRET environment variable is required. Please set it in your .env file.")
 
-    def verify_token(self, token: str) -> dict[str, Any] | None:
-        """Verify JWT token and return user data."""
+    def verify_token(self, token: str, *, allow_oauth_client: bool = False) -> dict[str, Any] | None:
+        """Verify JWT token and return user data.
+
+        A token Supabase's OAuth 2.1 server issued to a third-party client (Claude's
+        connector, SB-1970) is a normal session token plus a `client_id` claim. It is
+        refused unless the caller opts in: only mt-mcp does, and caps its tiers
+        (mt_mcp.scopes.OAUTH_CAP). Everywhere else it would be a full browser session.
+        """
         global _jwks_client
         try:
             # Check token header to determine algorithm
@@ -163,6 +168,11 @@ class AuthManager:
 
             user_id = payload.get("sub")
             if not user_id:
+                return None
+
+            oauth_client_id = payload.get("client_id")
+            if oauth_client_id and not allow_oauth_client:
+                logger.warning("OAuth client token refused outside mt-mcp")
                 return None
 
             # Get user profile with role
@@ -213,6 +223,7 @@ class AuthManager:
                 "assigned_age_group_id": profile.get("assigned_age_group_id"),  # a fan's pick (SB-1543)
                 "display_name": profile.get("display_name"),
                 "is_test": profile.get("is_test", False),  # SB-85 test partition
+                **({"oauth_client_id": oauth_client_id} if oauth_client_id else {}),
             }
 
         except jwt.ExpiredSignatureError:

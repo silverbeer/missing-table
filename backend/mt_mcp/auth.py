@@ -37,6 +37,7 @@ class Principal:
     is_test: bool = False
     is_api_account: bool = False
     delegated: bool = False  # sb-agents acting for this person (SB-1529): tiers capped
+    oauth_client_id: str | None = None  # a Supabase OAuth client's token (SB-1970): tiers capped
 
     @classmethod
     def from_user(cls, user: dict[str, Any]) -> "Principal":
@@ -50,6 +51,7 @@ class Principal:
             is_test=bool(user.get("is_test")),
             is_api_account=bool(user.get("is_api_account")),
             delegated=bool(user.get("delegated")),
+            oauth_client_id=user.get("oauth_client_id"),
         )
 
     def as_user(self) -> dict[str, Any]:
@@ -74,7 +76,7 @@ class MTTokenVerifier:
         principal = Principal.from_user(user)
         return AccessToken(
             token=token,
-            client_id="mt",
+            client_id=principal.oauth_client_id or "mt",
             scopes=[],
             subject=principal.user_id,
             claims={CLAIM: principal.as_user()},

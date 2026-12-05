@@ -447,21 +447,26 @@ def _mount_mt_mcp() -> None:
     from mt_ai.tools.deps import dao_tool_deps
     from mt_mcp import config as mcp_config
     from mt_mcp.auth import MTTokenVerifier
-    from mt_mcp.server import build_http_app, build_server
+    from mt_mcp.server import build_http_app, build_server, protected_resource_routes
 
     if not mcp_config.mcp_enabled():
         return
     deps = dao_tool_deps()
     server = build_server(
         MTTokenVerifier(
-            auth_manager.verify_token,
+            # The one place an OAuth client's token is accepted (SB-1970); TierGate caps it.
+            lambda token: auth_manager.verify_token(token, allow_oauth_client=True),
             auth_manager.verify_ai_api_token,
             auth_manager.verify_delegated_token,  # sb-agents acting for a user (SB-1529)
         ),
         lambda: deps,
         issuer_url=mcp_config.issuer_url(),
         ingest=lambda: ingest_failures_dao,
+        resource_url=mcp_config.public_url(),
     )
+    if public_url := mcp_config.public_url():
+        # OAuth discovery for Claude's connector (SB-1970), at the host root.
+        app.router.routes.extend(protected_resource_routes(public_url, mcp_config.issuer_url()))
     app.mount(mcp_config.MOUNT_PATH, build_http_app(server, mcp_config.allowed_hosts()))
     _lifespan_contexts.append(server.session_manager.run)
     logger.info("mt_mcp_enabled", path=mcp_config.MOUNT_PATH)
