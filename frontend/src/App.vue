@@ -56,6 +56,16 @@
            signed in or not, without waiting on auth. -->
       <PrivacyPolicy v-if="isPrivacyPage" />
 
+      <!-- OAuth consent (SB-1970): a connector such as Claude asks to act for
+           the signed-in user. Signed out, the login modal opens first. -->
+      <OAuthConsent
+        v-if="
+          isOAuthConsentPage &&
+          !authStore.state.loading &&
+          authStore.state.session
+        "
+      />
+
       <!-- Loading indicator -->
       <div
         v-if="authStore.state.loading && !isPrivacyPage"
@@ -72,7 +82,13 @@
       </div>
 
       <!-- Content based on auth status -->
-      <div v-if="!authStore.state.loading && !isPrivacyPage">
+      <div
+        v-if="
+          !authStore.state.loading &&
+          !isPrivacyPage &&
+          !(isOAuthConsentPage && authStore.state.session)
+        "
+      >
         <!-- Unauthenticated view -->
         <div v-if="!authStore.state.session" class="max-w-4xl mx-auto">
           <!-- Hero (inside loading guard — renders exactly once) -->
@@ -366,6 +382,7 @@ import {
   parseRankingQuery,
 } from './utils/rankingRoute';
 import { recordPageView } from './faro';
+import { isOAuthConsentPath } from './utils/oauthConsent';
 
 // The tournaments path (SB-1767) or ranking link (SB-1933) a signed-out
 // visitor arrived on, kept across the Google sign-in round trip, which
@@ -472,6 +489,10 @@ const PrivacyPolicy = lazyView(
   () => import('./components/PrivacyPolicy.vue'),
   'PrivacyPolicy'
 );
+const OAuthConsent = lazyView(
+  () => import('./components/OAuthConsent.vue'),
+  'OAuthConsent'
+);
 const AiChat = lazyView(() => import('./components/ai/AiChat.vue'), 'AiChat');
 const LiveMatchView = lazyView(
   () => import('./components/live').then(m => m.LiveMatchView),
@@ -504,6 +525,7 @@ export default {
     LiveMatchView,
     AiChat,
     PrivacyPolicy,
+    OAuthConsent,
     InstallBanner,
     NotificationSetupGuide,
     OfflineIndicator,
@@ -520,6 +542,7 @@ export default {
     // it (SB-1328); the iOS app and App Store listing open it directly, so
     // reaching it is always a full page load.
     const isPrivacyPage = /^\/privacy\/?$/.test(window.location.pathname);
+    const isOAuthConsentPage = isOAuthConsentPath(window.location.pathname);
     // /chat opens the MT AI chat tab once the status check says it is on
     // (SB-1500). There is no router; this is a one-shot deep link.
     let openChatOnLoad = /^\/chat\/?$/.test(window.location.pathname);
@@ -794,7 +817,12 @@ export default {
         const result = await authStore.handleOAuthCallback();
         const returnPath = takeReturnPath();
         if (result.success) {
-          if (returnPath && isRankingReturnPath(returnPath)) {
+          if (returnPath && isOAuthConsentPath(returnPath.split('?')[0])) {
+            // Signed in with Google from a connector's consent link (SB-1970):
+            // reload there, so the page reads its authorization_id afresh.
+            window.location.replace(returnPath);
+            return;
+          } else if (returnPath && isRankingReturnPath(returnPath)) {
             // Signed in from a ranking link: back to that board.
             window.history.replaceState(null, '', returnPath);
             openRankingFromUrl();
@@ -825,6 +853,12 @@ export default {
       // The tab opens once someone signs in (the auth watcher below).
       if (openTournamentsOnLoad && !authStore.isAuthenticated.value) {
         storeReturnPath(window.location.pathname);
+        showLoginModal.value = true;
+      }
+      // A connector's consent link, signed out (SB-1970): log in first,
+      // keeping ?authorization_id= for a Google sign-in's round trip.
+      if (isOAuthConsentPage && !authStore.isAuthenticated.value) {
+        storeReturnPath(window.location.pathname + window.location.search);
         showLoginModal.value = true;
       }
       // A ranking link, signed out: the same, keeping its ?age=&league=.
@@ -1073,6 +1107,7 @@ export default {
       tournamentAnnouncements,
       currentTab,
       isPrivacyPage,
+      isOAuthConsentPage,
       deepLinkMatchId,
       closeDeepLinkMatch,
       showWhatsNew,

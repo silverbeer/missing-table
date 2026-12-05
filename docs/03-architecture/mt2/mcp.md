@@ -228,6 +228,15 @@ Session tokens have no `client_id`, so web, iOS and Android are unaffected.
 `scripts/check_oauth_guard.py` runs daily in the Migration Drift Guard workflow and fails
 when a table lacks the policy; **a new table's migration must add it**.
 
+**Consent page.** Supabase's authorization path is `/oauth/consent` on the Site URL.
+`OAuthConsent.vue` reads `?authorization_id=`, asks Supabase for the request
+(`GET /auth/v1/oauth/authorizations/{id}`) with MT's stored access token, shows the client
+name and what it may do, and posts the decision (`POST …/{id}/consent`,
+`{"action": "approve"|"deny"}`), then follows the returned `redirect_url` (http(s) only).
+Signed out, App.vue opens the login modal and keeps the link for a Google sign-in's round
+trip. MT's Supabase client holds no session, so the calls go direct rather than through
+`supabase.auth.oauth.*`.
+
 Until Supabase's OAuth server is enabled on the project, all of this is inert: discovery
 points at an authorization server that answers `OAuth server is disabled`.
 
