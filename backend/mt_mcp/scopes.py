@@ -44,6 +44,12 @@ CLIENT_CAPS: dict[str, frozenset[Tier]] = {
 # says "sb-agents acting for this person", so dropping the header gains nothing.
 DELEGATED_CAP: frozenset[Tier] = frozenset({"read", "my", "self"})
 
+# A token Supabase's OAuth server issued to a third-party client, such as Claude's
+# connector (SB-1970). The person approved one app, not their whole account: no team
+# writes, no admin, whatever the role. The cap rides on the token's client_id claim,
+# so no client header can widen it.
+OAUTH_CAP: frozenset[Tier] = frozenset({"read", "my", "self"})
+
 CLIENT_HEADER = "x-mt-client"
 
 # Clients named in metrics and logs. Naming one grants nothing; only CLIENT_CAPS
@@ -51,7 +57,9 @@ CLIENT_HEADER = "x-mt-client"
 KNOWN_CLIENTS = frozenset({MT_AI_CLIENT, SB_AGENTS_CLIENT, SB_AGENTS_USER_CLIENT, "claude-code"})
 
 
-def allowed_tiers(role: str | None, client: str | None, delegated: bool = False) -> frozenset[Tier]:
+def allowed_tiers(
+    role: str | None, client: str | None, delegated: bool = False, oauth: bool = False
+) -> frozenset[Tier]:
     """The tiers a caller with this role, using this client, may use.
 
     An unknown client name is treated as no cap: the header only ever narrows,
@@ -60,5 +68,7 @@ def allowed_tiers(role: str | None, client: str | None, delegated: bool = False)
     tiers = ROLE_TIERS.get(role or "", DEFAULT_TIERS)
     if delegated:
         tiers = tiers & DELEGATED_CAP
+    if oauth:
+        tiers = tiers & OAUTH_CAP
     cap = CLIENT_CAPS.get((client or "").strip().lower())
     return tiers & cap if cap is not None else tiers

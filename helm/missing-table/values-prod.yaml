@@ -46,6 +46,10 @@ backend:
       # MT AI tool through it. Rollback: set "false" and merge — /mcp unmounts
       # and MT AI registers the same tools in-process. Design: mt2/mcp.md.
       MT_MCP_ENABLED: "true"
+      # OAuth discovery for Claude's connector (SB-1970): a 401 from /mcp names
+      # /.well-known/oauth-protected-resource/mcp, which points at Supabase auth.
+      # Inert until Supabase's OAuth 2.1 server is enabled on the project.
+      MT_MCP_PUBLIC_URL: "https://api.missingtable.com/mcp"
 
 # Live-match notifications (explicit override — defaults to true in values.yaml)
 # The TELEGRAM_BOT_TOKEN key inside the ESO-managed missing-table-secrets must

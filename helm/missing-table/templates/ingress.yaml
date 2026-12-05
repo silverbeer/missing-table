@@ -55,6 +55,16 @@ spec:
             name: {{ include "missing-table.fullname" $ }}-backend
             port:
               number: 8000
+      # OAuth protected-resource metadata for mt-mcp (SB-1970): the URL a 401 from
+      # /mcp names, so Claude's connector can find the login. 404 unless the backend
+      # has MT_MCP_PUBLIC_URL set.
+      - path: /.well-known/oauth-protected-resource
+        pathType: Prefix
+        backend:
+          service:
+            name: {{ include "missing-table.fullname" $ }}-backend
+            port:
+              number: 8000
       # Frontend (catch-all)
       - path: /
         pathType: Prefix

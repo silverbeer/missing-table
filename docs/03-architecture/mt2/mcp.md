@@ -70,6 +70,7 @@ upcoming matches) against the real database took 0.37 s, model excluded.
 | `MT_MCP_ENABLED` | `false` | Mount `/mcp`, and serve every MT AI tool through it. Off = rollback: MT AI registers the same functions in-process |
 | `MT_MCP_INTERNAL_URL` | `http://127.0.0.1:8000/mcp/` | How MT AI reaches it (loopback) |
 | `MT_MCP_ALLOWED_HOSTS` | `api.missingtable.com` | Host headers accepted besides loopback (DNS-rebinding guard) |
+| `MT_MCP_PUBLIC_URL` | unset | The public `/mcp` URL. Set, a 401 names `/.well-known/oauth-protected-resource/mcp` and the app serves it at the host root (SB-1970). Prod: `https://api.missingtable.com/mcp` |
 
 The endpoint is **`/mcp/`** (trailing slash). `/mcp` answers `307` to it.
 
@@ -205,6 +206,26 @@ audience and refuses it. Verification re-reads the profile (API accounts are ref
 marks the principal `delegated`, and `allowed_tiers` then caps it to read/my/self even for
 an admin. sb-agents forwards it only to mt-agent, which uses it for that request only
 (sb-agents `docs/notes/mt-agent.md`, "Phase 2").
+
+**OAuth connector tokens (SB-1970).** Claude Desktop / claude.ai connectors speak OAuth
+only. Supabase's OAuth 2.1 server is the authorization server; mt-mcp stays a resource
+server. With `MT_MCP_PUBLIC_URL` set, a 401 carries
+`resource_metadata="https://api.missingtable.com/.well-known/oauth-protected-resource/mcp"`,
+and that document names `SUPABASE_URL/auth/v1` as the authorization server. The ingress
+routes `/.well-known/oauth-protected-resource` to the backend.
+
+A token Supabase issues to a connector is a normal session token plus a `client_id` claim,
+so it would otherwise work as a full browser session everywhere. `verify_token` refuses
+any token with `client_id` unless the caller passes `allow_oauth_client=True`; only
+mt-mcp does. The principal carries `oauth_client_id`, and `allowed_tiers` caps it to
+`OAUTH_CAP` (read, my, self) whatever the role or `X-MT-Client` header.
+
+Until Supabase's OAuth server is enabled on the project, all of this is inert: discovery
+points at an authorization server that answers `OAuth server is disabled`.
+
+Claude Code without OAuth: a static bearer through a `headersHelper` script
+(`~/.config/mt/mcp-headers.sh`) reading a 30-day API-account token minted with
+`scripts/manage_ai_users.py token <account> --days 30 --out -` in the prod pod.
 
 ### Rules for every tool
 

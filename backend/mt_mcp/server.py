@@ -20,14 +20,16 @@ from typing import Annotated, Any, Literal
 
 import anyio.to_thread
 import structlog
+from mcp.server.auth.routes import create_protected_resource_routes
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.context import CallNext, HandlerResult, ServerRequestContext
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, ListToolsResult, TextContent
-from pydantic import Field
+from pydantic import AnyHttpUrl, Field
 from starlette.applications import Starlette
+from starlette.routing import Route
 
 from mt_ai.tools import (
     ToolDeps,
@@ -466,7 +468,9 @@ class TierGate:
         principal = current_principal()
         if principal is None:
             return frozenset()
-        return allowed_tiers(principal.role, _client_of(ctx), principal.delegated)
+        return allowed_tiers(
+            principal.role, _client_of(ctx), principal.delegated, oauth=principal.oauth_client_id is not None
+        )
 
     def _visible(self, name: str, tiers: frozenset[Tier]) -> bool:
         tier = self.tool_tiers.get(name)
@@ -490,7 +494,12 @@ class TierGate:
 
 
 def build_server(
-    verifier: MTTokenVerifier, deps: DepsProvider, *, issuer_url: str, ingest: IngestProvider
+    verifier: MTTokenVerifier,
+    deps: DepsProvider,
+    *,
+    issuer_url: str,
+    ingest: IngestProvider,
+    resource_url: str | None = None,
 ) -> MCPServer:
     server = MCPServer(
         name=SERVER_NAME,
@@ -498,8 +507,15 @@ def build_server(
         instructions=INSTRUCTIONS,
         token_verifier=verifier,
         # Resource-server mode only: tokens come from MT's existing login, and the
-        # verifier checks each token's audience itself.
-        auth=AuthSettings(issuer_url=issuer_url, resource_server_url=None, validate_token_resource=False),
+        # verifier checks each token's audience itself. With resource_url set, a 401
+        # names the protected-resource metadata (RFC 9728), which is how an OAuth
+        # client such as Claude's connector finds Supabase's login (SB-1970).
+        # Supabase tokens carry no RFC 8707 resource, so it is not validated.
+        auth=AuthSettings(
+            issuer_url=issuer_url,
+            resource_server_url=resource_url,
+            validate_token_resource=False,
+        ),
         # Outermost first: the observer also sees calls the gate refuses.
         middleware=[ToolCallObserver(TOOL_TIERS), TierGate(TOOL_TIERS)],
     )
@@ -523,4 +539,18 @@ def build_http_app(server: MCPServer, allowed_hosts: list[str]) -> Starlette:
             allowed_hosts=allowed_hosts,
             allowed_origins=[],
         ),
+    )
+
+
+def protected_resource_routes(resource_url: str, issuer_url: str) -> list[Route]:
+    """RFC 9728 metadata at the host root (SB-1970).
+
+    The SDK serves it inside the /mcp mount, at /mcp/.well-known/...; clients look
+    for it at /.well-known/oauth-protected-resource/mcp, the URL a 401 names. The
+    app adds these routes at its root.
+    """
+    return create_protected_resource_routes(
+        resource_url=AnyHttpUrl(resource_url),
+        authorization_servers=[AnyHttpUrl(issuer_url)],
+        resource_name="MissingTable",
     )
