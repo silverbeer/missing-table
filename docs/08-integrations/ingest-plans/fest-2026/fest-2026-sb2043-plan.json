@@ -1,0 +1,83 @@
+{
+ "plan_id": "plan-20261206T170923-85d478b9",
+ "generated_at": "2026-12-06T17:09:23+00:00",
+ "generated_by": "tom",
+ "environment": "prod",
+ "database": "4c58d15d2bed",
+ "inputs": {
+  "teams": "laveen-msgs.json",
+  "brackets": "brackets.json"
+ },
+ "review": "Nothing here is applied as generated. Set \"status\" to \"approved\" on each action to apply, and fill in whatever a \"needs_review\" action asks for first.",
+ "report": {
+  "entries": 4,
+  "sides": {
+   "Academy": {
+    "entries": 4,
+    "resolved": 3,
+    "ambiguous": 0,
+    "missing": {
+     "total": 1,
+     "alias_fixable": 0,
+     "needs_create": 1,
+     "unknown": 0
+    },
+    "unknown_league": 0,
+    "unknown_age_group": 0,
+    "resolver": {
+     "wrong_side": 0,
+     "missing": 1
+    }
+   }
+  },
+  "matches": {
+   "total": 3,
+   "would_land": 0,
+   "would_land_after_plan": 3
+  },
+  "conferences": {
+   "placed": [],
+   "unplaced": 1,
+   "unknown": []
+  },
+  "ambiguous": [],
+  "unknown": [],
+  "actions": {
+   "alias": {
+    "proposed": 0,
+    "needs_review": 0
+   },
+   "create_team": {
+    "proposed": 0,
+    "needs_review": 1
+   }
+  }
+ },
+ "actions": [
+  {
+   "id": "a001",
+   "type": "create_team",
+   "status": "approved",
+   "reason": "MT has no team or club named 'CCV Laveen'. Needs review: MT has no team by this name: check the near matches before creating one.",
+   "external_name": "CCV Laveen",
+   "league": "Academy",
+   "club_id": null,
+   "club_name": null,
+   "new_club_name": "CCV Laveen",
+   "team_name": "CCV Laveen",
+   "age_groups": [
+    "U14"
+   ],
+   "placements": [],
+   "near_matches": [],
+   "fixes": [
+    {
+     "name": "CCV Laveen",
+     "age_group": "U14",
+     "league": "Academy",
+     "status": "missing"
+    }
+   ]
+  }
+ ]
+}
