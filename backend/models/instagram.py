@@ -40,7 +40,7 @@ def normalize_handle(value: Any) -> str | None:
     return handle
 
 
-def normalize_hashtags(value: Any) -> list[str] | None:
+def normalize_hashtags(value: Any, limit: int = MAX_HASHTAGS_PER_ENTITY) -> list[str] | None:
     """A list, or a string split on commas and spaces, without the #.
 
     Duplicates are dropped case-insensitively, keeping the first spelling.
@@ -69,8 +69,8 @@ def normalize_hashtags(value: Any) -> list[str] | None:
             continue
         seen.add(tag.lower())
         out.append(tag)
-    if len(out) > MAX_HASHTAGS_PER_ENTITY:
-        raise ValueError(f"At most {MAX_HASHTAGS_PER_ENTITY} hashtags")
+    if len(out) > limit:
+        raise ValueError(f"At most {limit} hashtags")
     return out
 
 

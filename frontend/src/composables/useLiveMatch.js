@@ -27,6 +27,8 @@ export function useLiveMatch(matchId) {
   // SB-2021: the scorer's per-match "Post Instagram Stories" switch. Its own
   // ref, because clock and goal responses replace matchState without it.
   const instagramStories = ref({ available: false, enabled: false });
+  // SB-2038: the final-score post's preview sheet, for the same scorers.
+  const instagramFinal = ref({ available: false, posted: false });
 
   // Supabase channels
   let matchChannel = null;
@@ -214,6 +216,9 @@ export function useLiveMatch(matchId) {
         events.value = response.recent_events || [];
         if (response.instagram_stories) {
           instagramStories.value = response.instagram_stories;
+        }
+        if (response.instagram_final) {
+          instagramFinal.value = response.instagram_final;
         }
       }
     } catch (err) {
@@ -626,6 +631,7 @@ export function useLiveMatch(matchId) {
     error,
     isConnected,
     instagramStories,
+    instagramFinal,
 
     // Lineup state
     homeLineup,
