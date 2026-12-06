@@ -743,8 +743,8 @@ class TeamDAO(BaseDAO):
         response = (
             self.client.table("teams")
             .select("""
-                id, name, city, academy_team, league_id,
-                club:clubs(id, name, logo_url, primary_color, secondary_color),
+                id, name, city, academy_team, league_id, instagram_handle, instagram_hashtags,
+                club:clubs(id, name, logo_url, primary_color, secondary_color, instagram_handle, instagram_hashtags),
                 division:divisions(id, name),
                 age_group:age_groups(id, name)
             """)
@@ -766,6 +766,9 @@ class TeamDAO(BaseDAO):
             "league": None,
             "division": team.get("division"),
             "age_group": team.get("age_group"),
+            # SB-2037. The team's own; a null handle falls back to the club's.
+            "instagram_handle": team.get("instagram_handle"),
+            "instagram_hashtags": team.get("instagram_hashtags"),
         }
 
         # Fetch league separately (no FK relationship)

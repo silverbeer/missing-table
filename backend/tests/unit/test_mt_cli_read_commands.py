@@ -1033,3 +1033,67 @@ class TestClubSetColors:
 
         assert result.exit_code == 1
         client.update_club_profile.assert_not_called()
+
+
+@pytest.mark.unit
+class TestSetInstagram:
+    """SB-2037: only the fields given are sent; no options just shows them."""
+
+    def test_club_sends_only_what_was_given(self, client):
+        client.set_instagram_tags.return_value = {"id": 186, "instagram_handle": "nefc", "instagram_hashtags": []}
+
+        result = runner.invoke(mt_cli.app, ["club", "set-instagram", "NEFC", "--handle", "@nefc"])
+
+        assert result.exit_code == 0, result.output
+        args, kwargs = client.set_instagram_tags.call_args
+        assert args[0] == "clubs"
+        assert kwargs == {"instagram_handle": "@nefc"}
+
+    def test_club_with_no_options_only_reads(self, client):
+        client.get_instagram_tags.return_value = {"id": 1, "instagram_handle": None, "instagram_hashtags": ["nefc"]}
+
+        result = runner.invoke(mt_cli.app, ["club", "set-instagram", "NEFC"])
+
+        assert result.exit_code == 0, result.output
+        assert "#nefc" in result.output
+        client.set_instagram_tags.assert_not_called()
+
+    def test_team_shows_the_club_it_falls_back_to(self, client):
+        client.set_instagram_tags.return_value = {
+            "id": 11,
+            "instagram_handle": None,
+            "instagram_hashtags": ["ifau15"],
+            "club": {"name": "IFA", "instagram_handle": "ifanewengland", "instagram_hashtags": ["ifanewengland"]},
+        }
+
+        result = runner.invoke(mt_cli.app, ["team", "set-instagram", "11", "--hashtags", "#ifau15"])
+
+        assert result.exit_code == 0, result.output
+        assert client.set_instagram_tags.call_args.args[:2] == ("teams", 11)
+        assert "falls back to club IFA: @ifanewengland" in result.output
+
+    def test_tournament_by_id(self, client):
+        client.set_instagram_tags.return_value = {"id": 9, "instagram_hashtags": ["mlsnextfest"]}
+
+        result = runner.invoke(mt_cli.app, ["tournament", "set-instagram", "9", "--hashtags", "mlsnextfest"])
+
+        assert result.exit_code == 0, result.output
+        assert client.set_instagram_tags.call_args.args[:2] == ("tournaments", 9)
+        assert client.set_instagram_tags.call_args.kwargs == {"instagram_hashtags": "mlsnextfest"}
+
+    def test_league_takes_hashtags_by_name(self, client):
+        client.get_leagues.return_value = [{"id": 1, "name": "Homegrown"}, {"id": 2, "name": "Academy"}]
+        client.set_instagram_tags.return_value = {"id": 1, "instagram_hashtags": ["mlsnext"]}
+
+        result = runner.invoke(mt_cli.app, ["league", "set-instagram", "homegrown", "--hashtags", "mlsnext"])
+
+        assert result.exit_code == 0, result.output
+        assert client.set_instagram_tags.call_args.args[:2] == ("leagues", 1)
+
+    def test_unknown_league_writes_nothing(self, client):
+        client.get_leagues.return_value = [{"id": 1, "name": "Homegrown"}]
+
+        result = runner.invoke(mt_cli.app, ["league", "set-instagram", "Nope", "--hashtags", "x"])
+
+        assert result.exit_code == 1
+        client.set_instagram_tags.assert_not_called()

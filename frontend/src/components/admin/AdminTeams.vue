@@ -510,6 +510,11 @@
               </button>
             </div>
           </form>
+          <InstagramTagsEditor
+            v-if="showEditModal && editingTeam?.id"
+            kind="teams"
+            :entity-id="editingTeam.id"
+          />
         </div>
       </div>
     </div>
@@ -680,11 +685,13 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../../config/api';
 import RosterManager from '@/components/roster/RosterManager.vue';
+import InstagramTagsEditor from './InstagramTagsEditor.vue';
 
 export default {
   name: 'AdminTeams',
   components: {
     RosterManager,
+    InstagramTagsEditor,
   },
   setup() {
     const authStore = useAuthStore();

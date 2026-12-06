@@ -24,6 +24,7 @@ from api.channel_members import router as channel_members_router
 from api.channel_requests import router as channel_requests_router
 from api.club_notifications import platforms_router as notification_platforms_router
 from api.club_notifications import router as club_notifications_router
+from api.instagram_tags import router as instagram_tags_router
 from api.invite_requests import router as invite_requests_router
 from api.invites import router as invites_router
 from api.moderation import router as moderation_router
@@ -428,6 +429,7 @@ app.include_router(notification_channels_router)
 app.include_router(channel_members_router)
 app.include_router(push_router)
 app.include_router(share_cards_router)  # SB-2008
+app.include_router(instagram_tags_router)  # SB-2037
 app.include_router(webhooks_email_router)
 app.include_router(admin_emails_router)
 app.include_router(admin_attention_router)

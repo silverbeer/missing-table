@@ -9,7 +9,9 @@ Instagram follows along:
   Stories are off for every match until the scorer turns them on for that
   match while live scoring (SB-2021): a per-match flag in Redis.
 - the final score goes to the feed (SB-2017): the Fest square post, or the
-  stadium card for anything else, with a caption.
+  stadium card for anything else, with a caption. The caption ends with the
+  hashtags of the match's tournament, leagues, clubs and teams (SB-2037), and
+  @mentions only when INSTAGRAM_MENTIONS_ENABLED is on. Never a collab.
 
 Every card is drawn by the card-renderer as that person (their token, their
 visibility), converted to JPEG, parked behind a public expiring link
@@ -35,6 +37,7 @@ from fastapi import HTTPException
 
 from api import share_cards
 from notifications import ops_events
+from services import instagram_tags
 from services.instagram import InstagramClient, InstagramConfig, InstagramError, QuotaExhausted
 
 if TYPE_CHECKING:
@@ -101,14 +104,29 @@ def stories_state(match_id: int, user_id: str | None) -> dict[str, bool]:
     return {"available": available, "enabled": available and stories_on(match_id)}
 
 
-def build_caption(match: dict[str, Any]) -> str | None:
-    """The Fest feed's title and details (ops_events, SB-2002), plus a pointer home."""
+def build_caption(match: dict[str, Any], tags: instagram_tags.PostTags | None = None) -> str | None:
+    """The Fest feed's title and details (ops_events, SB-2002), a pointer home,
+    then the resolved tags (SB-2037): mentions only when switched on, hashtags."""
     event = ops_events.build_match_final_event(match)
     if event is None:
         return None
     suffix = os.getenv("INSTAGRAM_CAPTION_SUFFIX", DEFAULT_CAPTION_SUFFIX).strip()
     parts = [event["title"], event.get("body"), suffix]
-    return "\n".join(p for p in parts if p)
+    caption = "\n".join(p for p in parts if p)
+    tail = instagram_tags.caption_lines(tags) if tags else []
+    return f"{caption}\n\n" + "\n".join(tail) if tail else caption
+
+
+def match_tags(match: dict[str, Any]) -> instagram_tags.PostTags | None:
+    """The match's tags, or None when they cannot be read: a post without
+    hashtags beats no post."""
+    try:
+        from app import match_dao
+
+        return instagram_tags.load_match_tags(match_dao.client, match)
+    except Exception as e:
+        logger.warning("instagram.tags_unavailable", match_id=match.get("id"), error=str(e))
+        return None
 
 
 def _claim(cache: Any, key: str) -> bool:
@@ -194,7 +212,7 @@ async def post_final_task(match_id: int, user_token: str) -> None:
             logger.info("instagram.skipped", match_id=match_id, reason="test_match")
             _release(cache, key)
             return
-        caption = build_caption(match)
+        caption = build_caption(match, match_tags(match))
         if caption is None:
             raise InstagramError("match has no final score")
         png = await _render(renderer, match_id, user_token)

@@ -276,6 +276,7 @@ mt team dossier "IFA" --age U15 [--match 501]  # the team inside its own confere
 mt team merge 581 937                  # fold a duplicate team in; dry run first, old name kept as alias (SB-1822), admin
 mt club merge 247 446                  # same for clubs; target keeps its crest (SB-1822), admin
 mt club logo-gaps [--season ID] [--all]  # teams with no club, clubs with no/hot-linked crest (SB-1815), admin
+mt club set-instagram IFA --handle h --hashtags a,b  # caption tags (SB-2037); also team/tournament/league, admin
 mt ingest failures                     # what the scraper could not resolve
 mt ingest resolve 1 --note "fixed at the sender"
 mt ingest plan --teams fest.json -o plan.json  # read-only: which tournament names resolve, proposed aliases/teams (SB-1763), admin
@@ -469,7 +470,7 @@ Secrets are managed via Kubernetes Secrets - NEVER committed to git.
 `teams`, `matches`, `seasons`, `age_groups`, `divisions`, `match_types`, `team_match_types`, `user_profiles`, `match_of_the_week`, `tournament_match_of_the_day`, `division_age_groups`, `notification_channels`, `notification_deliveries`, `channel_members`
 
 ### API Routes
-`/api/auth/*` (signup is invite-only, SB-1864), `/api/standings`, `/api/matches`, `/api/match-types`, `/api/teams`, `/api/motw`, `/api/tournaments/{id}/motd`, `/api/tournaments/{id}/teams` (team/club typeahead, logged-in), `/api/tournaments/{id}/conference-standings` (conference vs conference, SB-1971, logged-in), `/api/tournaments/{id}/brackets` (knockout brackets of a large tournament, SB-1986, logged-in), `/api/notification-channels`, `/api/channels/*`, `/api/leaderboards` (cross-conference stat boards, logged-in), `/api/rankings` + `/api/rankings/teams/{id}` (MT Power Rating, logged-in), `/api/teams/{id}/dossier` (team inside its own conferences, logged-in), `/api/matches/{id}/matchup` (both teams' dossiers side by side, logged-in), `/api/admin/*` (incl. `/api/admin/coverage`, `/api/admin/clubs/logo-gaps`, `/api/admin/{teams,clubs}/{id}/merge-into/{id}`)
+`/api/auth/*` (signup is invite-only, SB-1864), `/api/standings`, `/api/matches`, `/api/match-types`, `/api/teams`, `/api/motw`, `/api/tournaments/{id}/motd`, `/api/tournaments/{id}/teams` (team/club typeahead, logged-in), `/api/tournaments/{id}/conference-standings` (conference vs conference, SB-1971, logged-in), `/api/tournaments/{id}/brackets` (knockout brackets of a large tournament, SB-1986, logged-in), `/api/notification-channels`, `/api/channels/*`, `/api/leaderboards` (cross-conference stat boards, logged-in), `/api/rankings` + `/api/rankings/teams/{id}` (MT Power Rating, logged-in), `/api/teams/{id}/dossier` (team inside its own conferences, logged-in), `/api/matches/{id}/matchup` (both teams' dossiers side by side, logged-in), `/api/admin/*` (incl. `/api/admin/{clubs,teams,tournaments,leagues}/{id}/instagram`, `/api/admin/coverage`, `/api/admin/clubs/logo-gaps`, `/api/admin/{teams,clubs}/{id}/merge-into/{id}`)
 
 **Every route needs a login** (SB-1768, invite-only). The only exceptions are login/signup plumbing, probes and webhooks, listed in `PUBLIC_ROUTES` in `backend/tests/unit/test_route_auth_guard.py`. That test fails CI on any new route that has no auth. The list and its reasons: [docs/06-security/security-guide.md](docs/06-security/security-guide.md#invite-only-every-route-needs-a-login-sb-1768).
 

@@ -33,7 +33,48 @@ only what was parked, and the link is dead after an hour.
 
 The caption reuses the Fest feed's title and details (`ops_events.py`), plus
 `INSTAGRAM_CAPTION_SUFFIX` (default: "Scores, tables and brackets at
-missingtable.com").
+missingtable.com"), then a blank line and the match's tags (below).
+
+### Caption hashtags and @mentions (SB-2037)
+
+Clubs, teams and tournaments carry an optional `instagram_handle`, and those
+three plus leagues carry optional `instagram_hashtags`. One resolver,
+`backend/services/instagram_tags.py`, turns a match into its tags:
+
+- **Hashtags (on):** tournament → each side's league → each side's club → each
+  side's team → `#missingtable`, duplicates dropped case-insensitively, at most
+  8 in all (`#missingtable` always kept). Meta's Graph API reference
+  (`ig-user/media`, `caption`) allows 30 hashtags and 20 @ tags per caption;
+  8 is our choice, not theirs. A team's hashtags **add** to its club's.
+- **@mentions (built, off):** the tournament's handle, then each side's. A
+  team's handle **replaces** its club's and falls back to it when blank. They
+  go in the caption only when `INSTAGRAM_MENTIONS_ENABLED` is on — a mention
+  notifies the account, a hashtag notifies nobody. Off, handles are stored and
+  editable in admin and never written into a caption.
+- **Collab posts: never automatic.** Nothing here adds `collaborators`. A collab
+  needs the other account to accept, so it is only ever a per-post choice (the
+  ig-post skill, SB-2036).
+- **Players are minors:** the resolver reads `clubs`, `teams`, `tournaments` and
+  `leagues` by explicit column list, never `user_profiles`, so a player's
+  `instagram_handle` can never reach a caption (tested).
+- **Stories take no caption**, so they carry neither.
+- A tag lookup that fails posts the card without tags rather than not at all.
+
+Setting them (admin only — a wrong handle tags a stranger): the **Instagram**
+box in each Admin → Clubs / Teams / Tournaments / Leagues edit dialog, or
+
+```bash
+mt club set-instagram IFA --handle ifanewengland --hashtags ifanewengland
+mt team set-instagram 123 --hashtags ifau15        # added to the club's
+mt tournament set-instagram 9 --hashtags mlsnextfest
+mt league set-instagram Homegrown --hashtags mlsnext
+mt club set-instagram IFA                          # no options: show them
+mt club set-instagram IFA --handle ''              # '' clears
+```
+
+Both write `PATCH /api/admin/{clubs|teams|tournaments|leagues}/{id}/instagram`,
+which changes only those two columns. Seeded by the migration: IFA →
+`#ifanewengland`, MLS NEXT Fest → `#mlsnextfest`.
 
 A failure releases the claim and posts `mt.instagram_failed` to Slack
 `#mt-admin-new-users` (sb-notify). **To retry the final post, reopen the match
@@ -71,6 +112,7 @@ get the kickoff Story.
 | `INSTAGRAM_POSTER_USER_IDS` | `instagram.posterUserIds` in values | Comma-separated `user_profiles` ids |
 | `INSTAGRAM_ACCESS_TOKEN` | secret `instagram-access-token` | ESO from `missing-table-app-secrets#instagram_access_token` |
 | `INSTAGRAM_USER_ID` | secret `instagram-user-id` | ESO from `missing-table-app-secrets#instagram_user_id` |
+| `INSTAGRAM_MENTIONS_ENABLED` | `instagram.mentionsEnabled` in values | Caption @mentions; off by default (SB-2037). Hashtags need no switch |
 | `PUBLIC_API_BASE_URL` | optional env | Host Meta fetches from; defaults to `APP_BASE_URL` |
 
 The source of truth for the token is 1Password, `op://agents/mt-instagram`.

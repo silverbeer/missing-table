@@ -528,6 +528,11 @@
               </button>
             </div>
           </form>
+          <InstagramTagsEditor
+            v-if="editingTournament?.id"
+            kind="tournaments"
+            :entity-id="editingTournament.id"
+          />
         </div>
       </div>
     </div>
@@ -805,6 +810,7 @@ import { errorMessage } from '../../utils/apiError';
 import { bustApiCache } from '../../utils/swCache';
 import { ROUND_LABELS_LONG as ROUND_LABELS } from '../../utils/tournamentRounds';
 import TeamCombobox from '../ui/TeamCombobox.vue';
+import InstagramTagsEditor from './InstagramTagsEditor.vue';
 
 // Mirror the tournaments_announcement_check and TournamentCreate (SB-1797,
 // SB-1973): up to 5 lines, each one line on a phone.
@@ -828,7 +834,7 @@ const announcementPayload = list =>
 
 export default {
   name: 'AdminTournaments',
-  components: { TeamCombobox },
+  components: { TeamCombobox, InstagramTagsEditor },
   setup() {
     const authStore = useAuthStore();
 

@@ -1303,6 +1303,18 @@ class MissingTableClient:
         response = self._request("DELETE", f"/api/admin/division-guests/{guest_id}")
         return response.json()
 
+    # Instagram handles and hashtags (SB-2037). kind: clubs, teams, tournaments, leagues.
+
+    def get_instagram_tags(self, kind: str, entity_id: int) -> dict[str, Any]:
+        """An entity's Instagram handle and hashtags. Admin only."""
+        response = self._request("GET", f"/api/admin/{kind}/{entity_id}/instagram")
+        return response.json()
+
+    def set_instagram_tags(self, kind: str, entity_id: int, **fields: Any) -> dict[str, Any]:
+        """Set instagram_handle and/or instagram_hashtags; omitted = unchanged. Admin only."""
+        response = self._request("PATCH", f"/api/admin/{kind}/{entity_id}/instagram", json_data=fields)
+        return response.json()
+
     # Club logo
 
     def upload_club_logo(self, club_id: int, file_path: str) -> dict[str, Any]:

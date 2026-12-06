@@ -153,6 +153,9 @@ notifications:
 instagram:
   enabled: false
   posterUserIds: ""
+  # Caption @mentions (SB-2037). Hashtags are always on; a mention notifies
+  # the account, so it stays off until chosen.
+  mentionsEnabled: false
 
 # Operator feed via sb-notify (SB-1849): one routed event per new final score.
 # Routing lives in files/sb-notify/config.toml (mounted as SB_NOTIFY_CONFIG).

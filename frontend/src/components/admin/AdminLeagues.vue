@@ -229,6 +229,11 @@
               </button>
             </div>
           </form>
+          <InstagramTagsEditor
+            v-if="showEditModal && editingLeague?.id"
+            kind="leagues"
+            :entity-id="editingLeague.id"
+          />
         </div>
       </div>
     </div>
@@ -239,9 +244,11 @@
 import { ref, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../../config/api';
+import InstagramTagsEditor from './InstagramTagsEditor.vue';
 
 export default {
   name: 'AdminLeagues',
+  components: { InstagramTagsEditor },
   setup() {
     const authStore = useAuthStore();
     const leagues = ref([]);

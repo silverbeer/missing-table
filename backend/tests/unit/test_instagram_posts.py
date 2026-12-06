@@ -261,6 +261,8 @@ def poster(monkeypatch):
 
     monkeypatch.setattr(InstagramClient, "publish_image", fake_publish)
     monkeypatch.setattr(instagram_posts, "_alert", lambda match_id, reason: state["alerts"].append(reason))
+    # SB-2037: no database here; test_instagram_tags.py covers the tags.
+    monkeypatch.setattr(instagram_posts, "match_tags", lambda match: state.get("tags"))
     return state
 
 
