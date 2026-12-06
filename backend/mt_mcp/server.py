@@ -558,3 +558,22 @@ def protected_resource_routes(resource_url: str, issuer_url: str) -> list[Route]
         authorization_servers=[AnyHttpUrl(issuer_url)],
         resource_name="MissingTable",
     )
+
+
+class ExactMountPath:
+    """Serve the bare mount path ("/mcp") as the mount's root, without a redirect.
+
+    Starlette answers "/mcp" with a 307 to "/mcp/", and behind the ingress that
+    Location says http://, so Claude's connector, which calls exactly the
+    advertised resource URL, never got past it (SB-1970). Rewriting the path
+    before routing serves both spellings directly.
+    """
+
+    def __init__(self, app, path: str) -> None:
+        self.app = app
+        self.path = path.rstrip("/")
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http" and scope["path"] == self.path:
+            scope = {**scope, "path": self.path + "/", "raw_path": (self.path + "/").encode()}
+        await self.app(scope, receive, send)
