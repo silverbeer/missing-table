@@ -706,8 +706,12 @@ control.
 an ARIA combobox (↑ ↓ Enter Esc). Picking a team opens *team mode*: `team_id`
 on `/matches`, no day or other filter, at the age on screen when the team
 plays it else its first age, grouped under day headers. The chip "Showing
-<team> · <age> ✕" puts the replaced view back; a team opened from a link is
-named from its matches. A team with several ages (SB-1892) gets age buttons
+<team> · <side> · <age> ✕" puts the replaced view back; a team opened from a
+link is named from its matches. The side (`HG` / `AD`, SB-2054) comes from the
+search result's `league`, else from the team's own `home_team_league` /
+`away_team_league` on its matches, and is left out when neither knows it: a
+club can bring a Homegrown and two Academy teams named alike ("NEFC", "NEFC
+Academy", "NEFC South"). A team with several ages (SB-1892) gets age buttons
 beside the chip, youngest first, that switch the team's age (`age=` in the URL)
 without leaving team mode; in the search results each of its age chips opens
 the team straight at that age. A one-age team shows neither. Any facet the API
@@ -812,7 +816,8 @@ in the key), so "load more" slices it instead of re-reading the event, and the
 league's placed sides are worked out once per list.
 
 `team_id` is a plain column filter: `or(home_team_id.eq.N,
-away_team_id.eq.N)` (a second `or=` is ANDed with a conference's by PostgREST).
+away_team_id.eq.N)` (a second `or=` is ANDed with a conference's by PostgREST). A team's page also carries
+`home_team_league` / `away_team_league`, as a club day does (SB-2054).
 `stage` is built by `stage_query_filter` once per request and passed to every
 query of it (page, head count, league ids). It is cached per scope and stage
 (`tournaments:stage_filter:…`, 60 s), so a cached page does not cost a read of
