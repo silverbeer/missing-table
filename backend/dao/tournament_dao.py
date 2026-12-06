@@ -78,7 +78,9 @@ VALID_ROUNDS = {
 # column (announcement, SB-1797) reaches the index, the admin list and the
 # detail endpoint alike.
 TOURNAMENT_SELECT = (
-    "id, name, season_id, start_date, end_date, location, description, is_active, logo_url, announcement"
+    "id, name, season_id, start_date, end_date, location, description, is_active, logo_url, announcement,"
+    # SB-2037: needs the 20261206120000 migration.
+    " instagram_handle, instagram_hashtags"
 )
 
 # The columns of one match in a tournament's match list. Shared by the detail

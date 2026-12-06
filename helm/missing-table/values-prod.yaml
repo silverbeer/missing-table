@@ -125,3 +125,6 @@ sbNotify:
 instagram:
   enabled: true
   posterUserIds: "0adbdbdf-6a9f-4ec5-a917-9218a5c8f4ab"
+  # Caption @mentions (SB-2037). Hashtags are always on; a mention notifies
+  # the account, so it stays off until chosen.
+  mentionsEnabled: false

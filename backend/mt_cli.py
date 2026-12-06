@@ -58,12 +58,14 @@ player_app = typer.Typer(help="Player stats (read-only)")
 club_app = typer.Typer(help="Club admin: create, rename, crest and colours")
 alias_app = typer.Typer(help="Team name aliases (admin)")
 mapping_app = typer.Typer(help="Team age-group / division registrations (admin)")
+league_app = typer.Typer(help="League admin: Instagram hashtags")
 ingest_app = typer.Typer(help="Ingest: unresolved names, and planned fixes for a tournament's teams (admin)")
 app.add_typer(match_app, name="match")
 app.add_typer(tournament_app, name="tournament")
 app.add_typer(team_app, name="team")
 app.add_typer(player_app, name="player")
 app.add_typer(club_app, name="club")
+app.add_typer(league_app, name="league")
 team_app.add_typer(alias_app, name="alias")
 team_app.add_typer(mapping_app, name="mapping")
 guest_app = typer.Typer(help="Teams with no row in a table they play fixtures in (admin)")
@@ -3622,6 +3624,101 @@ def club_set_logo(
 
     result = _api(client.upload_club_logo, current["id"], str(file))
     console.print(f"[green]{name}[/green] (club #{current['id']}) crest set: {result.get('logo_url')}")
+
+
+# ── Instagram handles and hashtags (SB-2037) ──────────────────────────────
+
+_IG_HANDLE_HELP = "Instagram handle, with or without the @. '' clears it"
+_IG_TAGS_HELP = "Comma-separated hashtags, with or without the #. '' clears them"
+
+
+def _show_instagram(label: str, row: dict) -> None:
+    handle = row.get("instagram_handle")
+    tags = row.get("instagram_hashtags") or []
+    console.print(f"[bold]{label}[/bold]")
+    if "instagram_handle" in row:
+        console.print(f"  handle:   {'@' + handle if handle else '[dim]none[/dim]'}")
+    console.print(f"  hashtags: {' '.join('#' + t for t in tags) if tags else '[dim]none[/dim]'}")
+    club = row.get("club")
+    if club:
+        if not handle and club.get("instagram_handle"):
+            console.print(f"  [dim]falls back to club {club.get('name')}: @{club['instagram_handle']}[/dim]")
+        if club.get("instagram_hashtags"):
+            ctags = " ".join("#" + t for t in club["instagram_hashtags"])
+            console.print(f"  [dim]plus club {club.get('name')}: {ctags}[/dim]")
+
+
+def _set_instagram(client, kind: str, entity_id: int, label: str, handle: str | None, hashtags: str | None) -> None:
+    """Show the fields when neither option is given; otherwise PATCH only those given."""
+    if handle is None and hashtags is None:
+        _show_instagram(label, _api(client.get_instagram_tags, kind, entity_id))
+        return
+    fields: dict = {}
+    if handle is not None:
+        fields["instagram_handle"] = handle
+    if hashtags is not None:
+        fields["instagram_hashtags"] = hashtags
+    row = _api(client.set_instagram_tags, kind, entity_id, **fields)
+    console.print("[green]Saved.[/green]")
+    _show_instagram(label, row)
+
+
+@club_app.command("set-instagram")
+def club_set_instagram(
+    club: str = typer.Argument(..., help="Club name or id"),
+    handle: str | None = typer.Option(None, "--handle", help=_IG_HANDLE_HELP),
+    hashtags: str | None = typer.Option(None, "--hashtags", help=_IG_TAGS_HELP),
+):
+    """Set a club's Instagram handle and hashtags (admin). No options: show them.
+
+    Hashtags go on MT's final-score captions. The handle is only put in a
+    caption when INSTAGRAM_MENTIONS_ENABLED is on; a wrong one tags a stranger.
+    """
+    client, _ = get_client()
+    current = _api(_resolve_club, client, club)
+    _set_instagram(client, "clubs", current["id"], f"{current.get('name')} (club #{current['id']})", handle, hashtags)
+
+
+@team_app.command("set-instagram")
+def team_set_instagram(
+    team: str = typer.Argument(..., help="Team name or id"),
+    handle: str | None = typer.Option(None, "--handle", help=_IG_HANDLE_HELP + "; none falls back to the club's"),
+    hashtags: str | None = typer.Option(None, "--hashtags", help=_IG_TAGS_HELP + "; added to the club's"),
+):
+    """Set a team's own Instagram handle and hashtags (admin). No options: show them."""
+    client, _ = get_client()
+    current = _api(resolve_team, client, team)
+    _set_instagram(client, "teams", current["id"], f"{current.get('name')} (team #{current['id']})", handle, hashtags)
+
+
+@tournament_app.command("set-instagram")
+def tournament_set_instagram(
+    tournament: int = typer.Argument(..., help="Tournament ID"),
+    handle: str | None = typer.Option(None, "--handle", help=_IG_HANDLE_HELP),
+    hashtags: str | None = typer.Option(None, "--hashtags", help=_IG_TAGS_HELP),
+):
+    """Set a tournament's Instagram handle and hashtags (admin). No options: show them."""
+    client, _ = get_client()
+    _set_instagram(client, "tournaments", tournament, f"tournament #{tournament}", handle, hashtags)
+
+
+@league_app.command("set-instagram")
+def league_set_instagram(
+    league: str = typer.Argument(..., help="League name or id"),
+    hashtags: str | None = typer.Option(None, "--hashtags", help=_IG_TAGS_HELP),
+):
+    """Set a league's Instagram hashtags (admin). Leagues take no handle."""
+    client, _ = get_client()
+    leagues = _api(client.get_leagues) or []
+    if league.isdigit():
+        found = [lg for lg in leagues if lg.get("id") == int(league)]
+    else:
+        found = [lg for lg in leagues if (lg.get("name") or "").lower() == league.lower().strip()]
+    if len(found) != 1:
+        names = ", ".join(str(lg.get("name")) for lg in leagues[:12])
+        _fail(f"No single league matches {league!r}. Leagues: {names}")
+    lg = found[0]
+    _set_instagram(client, "leagues", lg["id"], f"{lg.get('name')} (league #{lg['id']})", None, hashtags)
 
 
 @club_app.command("set-colors")

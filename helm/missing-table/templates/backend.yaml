@@ -271,6 +271,10 @@ spec:
           value: {{ .Values.instagram.enabled | default false | quote }}
         - name: INSTAGRAM_POSTER_USER_IDS
           value: {{ .Values.instagram.posterUserIds | default "" | quote }}
+        # Caption @mentions of club/team/tournament accounts (SB-2037). Off:
+        # handles are stored and editable in admin but never put in a caption.
+        - name: INSTAGRAM_MENTIONS_ENABLED
+          value: {{ .Values.instagram.mentionsEnabled | default false | quote }}
         # Global kill switch for live-match notifications. Defaults to true.
         - name: NOTIFICATIONS_ENABLED
           value: {{ .Values.notifications.enabled | default true | quote }}

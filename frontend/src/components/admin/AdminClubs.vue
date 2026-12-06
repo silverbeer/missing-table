@@ -533,6 +533,11 @@
             </button>
           </div>
         </form>
+        <InstagramTagsEditor
+          v-if="selectedClubId"
+          kind="clubs"
+          :entity-id="selectedClubId"
+        />
       </div>
     </div>
   </div>
@@ -545,10 +550,11 @@ import { getApiBaseUrl } from '../../config/api';
 import { errorMessage } from '../../utils/apiError';
 import { bustApiCache } from '../../utils/swCache';
 import ClubLogo from '../shared/ClubLogo.vue';
+import InstagramTagsEditor from './InstagramTagsEditor.vue';
 
 export default {
   name: 'AdminClubs',
-  components: { ClubLogo },
+  components: { ClubLogo, InstagramTagsEditor },
   setup() {
     const authStore = useAuthStore();
     const clubs = ref([]);
