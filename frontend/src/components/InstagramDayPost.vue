@@ -1,7 +1,8 @@
 <template>
   <!--
     Post a club's or team's Fest day to the MissingTable Instagram Stories
-    (SB-2019). A person starts every post. Shown only when the API says this
+    (SB-2019). A person starts every post, and sees each Story drawn before
+    it posts (SB-2039). Shown only when the API says this
     viewer may post this day (admins only, to start) and there is something
     to post.
   -->
@@ -21,7 +22,7 @@
       @click.self="closeSheet"
     >
       <div
-        class="w-full max-w-sm rounded-xl bg-card text-fg shadow-xl p-4"
+        class="w-full max-w-sm max-h-full overflow-y-auto rounded-xl bg-card text-fg shadow-xl p-4"
         role="dialog"
         aria-modal="true"
         aria-label="Post to Instagram"
@@ -38,29 +39,66 @@
         <p class="mt-1 text-sm text-fg-muted">
           Posts publicly to @getmissingtable Stories:
         </p>
-        <!-- One Story: nothing to choose. Several: each can be left out (SB-2031). -->
-        <ol
-          v-if="state.stories.length < 2"
-          class="mt-2 list-decimal pl-5 text-sm"
-          data-testid="ig-day-stories"
-        >
-          <li v-for="s in state.stories" :key="s.template">{{ s.label }}</li>
-        </ol>
-        <ul v-else class="mt-2 space-y-1 text-sm" data-testid="ig-day-stories">
-          <li v-for="s in state.stories" :key="s.template">
+        <!-- SB-2039: every IG post is previewed. Each Story is drawn here
+             exactly as it will post; several can each be left out (SB-2031). -->
+        <ul class="mt-3 grid grid-cols-2 gap-3" data-testid="ig-day-stories">
+          <li
+            v-for="s in state.stories"
+            :key="s.template"
+            class="flex flex-col gap-1.5"
+            data-testid="ig-day-story"
+            :data-template="s.template"
+          >
+            <div
+              class="aspect-[9/16] w-full overflow-hidden rounded-lg bg-surface-alt flex items-center justify-center text-center"
+            >
+              <img
+                v-if="previews[s.template]?.status === 'ok'"
+                :src="previews[s.template].url"
+                :alt="`${s.label} Story preview`"
+                class="w-full h-full object-cover"
+                data-testid="ig-day-preview"
+              />
+              <p
+                v-else-if="previews[s.template]?.status === 'none'"
+                class="px-2 text-xs text-fg-muted"
+                data-testid="ig-day-preview-none"
+              >
+                Nothing to post here; skipped.
+              </p>
+              <p
+                v-else-if="previews[s.template]?.status === 'error'"
+                class="px-2 text-xs text-fg-muted"
+                data-testid="ig-day-preview-error"
+              >
+                Couldn't draw it.
+                <button
+                  type="button"
+                  class="underline"
+                  @click="loadPreview(s.template)"
+                >
+                  Try again
+                </button>
+              </p>
+              <p v-else class="px-2 text-xs text-fg-muted">Drawing…</p>
+            </div>
             <label
-              class="flex items-center gap-2 min-h-[2.25rem] cursor-pointer"
+              v-if="state.stories.length > 1"
+              class="flex items-center gap-2 min-h-[2.25rem] text-sm cursor-pointer"
             >
               <input
                 v-model="chosen"
                 type="checkbox"
                 class="w-5 h-5"
                 :value="s.template"
-                :disabled="busy || !!done"
+                :disabled="
+                  busy || !!done || previews[s.template]?.status === 'none'
+                "
                 data-testid="ig-day-story-choice"
               />
               {{ s.label }}
             </label>
+            <p v-else class="text-sm">{{ s.label }}</p>
           </li>
         </ul>
         <p
@@ -98,7 +136,7 @@
             v-if="!done"
             type="button"
             class="flex-1 h-11 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-60"
-            :disabled="busy || !chosen.length"
+            :disabled="!canPost"
             data-testid="ig-day-confirm"
             @click="post"
           >
@@ -111,9 +149,10 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
+import { fetchCardPreview } from '@/utils/cardPreview';
 
 const props = defineProps({
   tournamentId: { type: Number, required: true },
@@ -132,6 +171,8 @@ const error = ref('');
 const done = ref('');
 // The templates ticked in the sheet, all of them each time it opens.
 const chosen = ref([]);
+// SB-2039: each Story's preview, by template: { status, url }.
+const previews = ref({});
 
 const subject = () => {
   const s = {};
@@ -182,19 +223,62 @@ const lastPostedText = computed(() =>
   state.value?.last_posted_at ? timeText(state.value.last_posted_at) : null
 );
 
+const revokePreviews = () => {
+  for (const p of Object.values(previews.value)) {
+    if (p?.url) URL.revokeObjectURL(p.url);
+  }
+  previews.value = {};
+};
+onBeforeUnmount(revokePreviews);
+
+// Drawn from the day's anchor match and side, as post_day draws it.
+const loadPreview = async template => {
+  const anchor = state.value?.anchor;
+  if (!anchor) {
+    previews.value = { ...previews.value, [template]: { status: 'error' } };
+    return;
+  }
+  previews.value = { ...previews.value, [template]: { status: 'loading' } };
+  const card = await fetchCardPreview(anchor.match_id, {
+    templates: [template],
+    side: anchor.side,
+  });
+  if (!sheetOpen.value) {
+    if (card.url) URL.revokeObjectURL(card.url);
+    return;
+  }
+  previews.value = { ...previews.value, [template]: card };
+  // A card the page will not draw (a team in no conference) is skipped by
+  // the post too, so it cannot stay ticked.
+  if (card.status === 'none') {
+    chosen.value = chosen.value.filter(t => t !== template);
+  }
+};
+
+// Post only what has been seen: every ticked Story drawn.
+const canPost = computed(
+  () =>
+    !busy.value &&
+    chosen.value.length > 0 &&
+    chosen.value.every(t => previews.value[t]?.status === 'ok')
+);
+
 const openSheet = () => {
   error.value = '';
   done.value = '';
   chosen.value = (state.value?.stories || []).map(s => s.template);
+  revokePreviews();
   sheetOpen.value = true;
+  for (const s of state.value?.stories || []) loadPreview(s.template);
 };
 const closeSheet = () => {
   if (busy.value) return;
   sheetOpen.value = false;
+  revokePreviews();
 };
 
 const post = async () => {
-  if (busy.value || !chosen.value.length) return;
+  if (!canPost.value) return;
   busy.value = true;
   error.value = '';
   try {

@@ -114,6 +114,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
 import { finalCaption, parseHashtags } from '@/utils/instagramCaption';
+import { fetchCardPreview } from '@/utils/cardPreview';
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -154,23 +155,12 @@ const revoke = () => {
 const loadImage = async () => {
   revoke();
   imageError.value = false;
-  const token = localStorage.getItem('auth_token');
-  for (const template of draft.value?.templates || []) {
-    try {
-      const q = new URLSearchParams({ template, mode: 'result' });
-      const res = await fetch(
-        `${getApiBaseUrl()}/api/matches/${props.matchId}/share-card?${q}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (res.status === 422) continue;
-      if (!res.ok) break;
-      imageUrl.value = URL.createObjectURL(await res.blob());
-      return;
-    } catch {
-      break;
-    }
-  }
-  imageError.value = true;
+  const card = await fetchCardPreview(props.matchId, {
+    templates: draft.value?.templates || [],
+    mode: 'result',
+  });
+  if (card.status === 'ok') imageUrl.value = card.url;
+  else imageError.value = true;
 };
 
 const load = async () => {
