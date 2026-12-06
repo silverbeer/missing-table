@@ -147,13 +147,14 @@
                 v-if="
                   isLargeTournament || hasBracketRounds || hasStandingsRounds
                 "
-                class="inline-flex rounded-md border border-line bg-card p-0.5 shrink-0"
+                class="flex sm:inline-flex w-full sm:w-auto rounded-md border border-line bg-card p-0.5 shrink-0"
+                data-testid="tournament-view-toggle"
               >
                 <button
                   type="button"
                   @click="viewMode = 'list'"
                   :class="[
-                    'px-3 py-1 text-xs font-medium rounded transition-colors',
+                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
                     viewMode === 'list'
                       ? 'bg-brand-600 text-white'
                       : 'text-fg-muted hover:text-fg',
@@ -166,7 +167,7 @@
                   type="button"
                   @click="viewMode = 'bracket'"
                   :class="[
-                    'px-3 py-1 text-xs font-medium rounded transition-colors',
+                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
                     viewMode === 'bracket'
                       ? 'bg-brand-600 text-white'
                       : 'text-fg-muted hover:text-fg',
@@ -179,7 +180,7 @@
                   type="button"
                   @click="viewMode = 'standings'"
                   :class="[
-                    'px-3 py-1 text-xs font-medium rounded transition-colors',
+                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
                     viewMode === 'standings'
                       ? 'bg-brand-600 text-white'
                       : 'text-fg-muted hover:text-fg',
@@ -193,7 +194,7 @@
                   data-testid="view-conferences"
                   @click="viewMode = 'conferences'"
                   :class="[
-                    'px-3 py-1 text-xs font-medium rounded transition-colors',
+                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
                     viewMode === 'conferences'
                       ? 'bg-brand-600 text-white'
                       : 'text-fg-muted hover:text-fg',
@@ -248,7 +249,7 @@
             >
               <button
                 type="button"
-                class="flex-1 sm:flex-initial min-w-0 inline-flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                class="max-sm:order-1 flex-1 sm:flex-initial min-w-0 inline-flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
                 :aria-label="`Showing ${teamChipText}. Clear to go back`"
                 data-testid="tournament-team-chip"
                 @click="onClearTeam"
@@ -300,7 +301,7 @@
               <button
                 v-if="selectedTeamClub"
                 type="button"
-                class="shrink-0 h-9 px-3 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                class="max-sm:order-4 shrink-0 h-11 sm:h-9 px-3 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 data-testid="tournament-club-day-open"
                 @click="onOpenClubDay(selectedTeamClub)"
               >
@@ -308,12 +309,14 @@
               </button>
               <!-- This team at this age, to Instagram Stories (SB-2019). -->
               <InstagramDayPost
+                class="max-sm:order-4"
                 :tournament-id="selected.id"
                 :team-id="Number(selectedTeam.team_id) || null"
                 :age-group-id="Number(teamAgeId) || null"
               />
+              <!-- On a phone: beside the team chip, on its line (SB-2044). -->
               <TournamentTeamSearch
-                class="shrink-0 sm:ml-auto"
+                class="max-sm:order-2 shrink-0 sm:ml-auto"
                 :tournament-id="selected.id"
                 @select="onTeam"
               />
