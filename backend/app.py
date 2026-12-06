@@ -9673,8 +9673,11 @@ async def get_instagram_day(
 ):
     """Whether this viewer may post this club's or team's day, and what would post (SB-2019).
 
-    Returns ``{available, subject, stories: [{template, label}], last_posted_at}``;
-    ``subject`` names what is posting ("IFA U19 · AD"), or is null.
+    Returns ``{available, subject, stories: [{template, label}], last_posted_at,
+    anchor}``; ``subject`` names what is posting ("IFA U19 · AD"), or is null.
+    ``anchor`` ({match_id, side}) is what the cards are drawn from, so the
+    sheet can preview each Story through /api/matches/{id}/share-card exactly
+    as it will post (SB-2039: every IG post is previewed first).
     ``available`` is false for anyone who may not post (admins only, to
     start) and for a day with nothing to post, so the clients hide the button.
     """
@@ -9683,7 +9686,7 @@ async def get_instagram_day(
     age_id, age_ok = tournament_filters.parse_age_group_id(age_group_id)
     if not age_ok:
         raise HTTPException(status_code=400, detail="age_group_id must be an id")
-    closed = {"available": False, "subject": None, "stories": [], "last_posted_at": None}
+    closed = {"available": False, "subject": None, "stories": [], "last_posted_at": None, "anchor": None}
     if not instagram_posts.can_post_club_day(current_user, subject_id if scope == "club" else None):
         return closed
     try:
@@ -9699,6 +9702,7 @@ async def get_instagram_day(
         "subject": instagram_posts.day_subject(match, scope, side, day),
         "stories": instagram_posts.day_stories(scope),
         "last_posted_at": instagram_posts.last_day_post(tournament_id, scope, subject_id, _day_key(day, age_id)),
+        "anchor": {"match_id": int(match["id"]), "side": side},
     }
 
 

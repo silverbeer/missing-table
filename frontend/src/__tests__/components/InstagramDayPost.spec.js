@@ -17,7 +17,14 @@ const AVAILABLE = {
     { template: 'fest-conference-story', label: 'Conference table' },
   ],
   last_posted_at: null,
+  anchor: { match_id: 501, side: 'away' },
 };
+
+const png = () => ({
+  ok: true,
+  status: 200,
+  blob: async () => new Blob(['x'], { type: 'image/png' }),
+});
 
 const mountWith = async (props, answers) => {
   apiRequest.mockImplementation(async (url, opts) =>
@@ -30,7 +37,17 @@ const mountWith = async (props, answers) => {
   return w;
 };
 
-beforeEach(() => apiRequest.mockReset());
+beforeEach(() => {
+  apiRequest.mockReset();
+  globalThis.fetch = vi.fn(async () => png());
+  globalThis.URL.createObjectURL = vi.fn(() => 'blob:story');
+  globalThis.URL.revokeObjectURL = vi.fn();
+});
+
+const open = async w => {
+  await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+  await flushPromises();
+};
 
 describe('InstagramDayPost', () => {
   it('shows nothing to someone who may not post', async () => {
@@ -58,7 +75,7 @@ describe('InstagramDayPost', () => {
       { teamId: 12, ageGroupId: 4 },
       { get: AVAILABLE, post }
     );
-    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    await open(w);
     expect(w.find('[data-testid="ig-day-post-sheet"]').text()).toContain(
       '@getmissingtable'
     );
@@ -85,7 +102,7 @@ describe('InstagramDayPost', () => {
       { teamId: 12, ageGroupId: 4 },
       { get: { ...AVAILABLE, subject: 'IFA U19 · HG' }, post }
     );
-    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    await open(w);
     expect(w.find('[data-testid="ig-day-subject"]').text()).toBe(
       'IFA U19 · HG'
     );
@@ -101,7 +118,7 @@ describe('InstagramDayPost', () => {
   it('cannot post with nothing ticked', async () => {
     const post = vi.fn();
     const w = await mountWith({ teamId: 12 }, { get: AVAILABLE, post });
-    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    await open(w);
     for (const b of w.findAll('[data-testid="ig-day-story-choice"]'))
       await b.setValue(false);
     const confirm = w.find('[data-testid="ig-day-confirm"]');
@@ -116,7 +133,7 @@ describe('InstagramDayPost', () => {
       { clubId: 7, date: '2026-12-05' },
       { get: { ...AVAILABLE, stories: [AVAILABLE.stories[0]] } }
     );
-    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    await open(w);
     expect(w.find('[data-testid="ig-day-story-choice"]').exists()).toBe(false);
     expect(w.find('[data-testid="ig-day-subject"]').exists()).toBe(false);
   });
@@ -129,7 +146,7 @@ describe('InstagramDayPost', () => {
         post: () => ({ posted: [{}], incomplete: true }),
       }
     );
-    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    await open(w);
     await w.find('[data-testid="ig-day-confirm"]').trigger('click');
     await flushPromises();
     expect(w.find('[data-testid="ig-day-done"]').text()).toContain(
@@ -149,11 +166,85 @@ describe('InstagramDayPost', () => {
         },
       }
     );
-    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    await open(w);
     await w.find('[data-testid="ig-day-confirm"]').trigger('click');
     await flushPromises();
     expect(w.find('[data-testid="ig-day-error"]').text()).toContain(
       'just posted'
     );
+  });
+
+  // ── SB-2039: every Story is previewed before it posts ──────────────────
+
+  it('draws each Story from the anchor match and side, as it will post', async () => {
+    const w = await mountWith({ teamId: 12 }, { get: AVAILABLE });
+    await open(w);
+    const urls = fetch.mock.calls.map(([u]) => u);
+    expect(urls).toEqual([
+      'http://api/api/matches/501/share-card?template=fest-schedule-story&side=away',
+      'http://api/api/matches/501/share-card?template=fest-conference-story&side=away',
+    ]);
+    expect(w.findAll('[data-testid="ig-day-preview"]')).toHaveLength(2);
+    expect(
+      w.find('[data-testid="ig-day-confirm"]').attributes('disabled')
+    ).toBeUndefined();
+  });
+
+  it('cannot post until the ticked Stories have drawn', async () => {
+    let finish;
+    fetch.mockImplementation(
+      () => new Promise(resolve => (finish = () => resolve(png())))
+    );
+    const post = vi.fn();
+    const w = await mountWith(
+      { clubId: 7, date: '2026-12-05' },
+      { get: { ...AVAILABLE, stories: [AVAILABLE.stories[0]] }, post }
+    );
+    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    const confirm = w.find('[data-testid="ig-day-confirm"]');
+    expect(confirm.attributes('disabled')).toBeDefined();
+    await confirm.trigger('click');
+    expect(post).not.toHaveBeenCalled();
+    finish();
+    await flushPromises();
+    expect(confirm.attributes('disabled')).toBeUndefined();
+  });
+
+  it('a table that cannot be drawn shows as skipped and is unticked', async () => {
+    fetch.mockImplementation(async url =>
+      url.includes('fest-conference-story') ? { ok: false, status: 422 } : png()
+    );
+    const post = vi.fn(() => ({ posted: [{}], incomplete: false }));
+    const w = await mountWith({ teamId: 12 }, { get: AVAILABLE, post });
+    await open(w);
+    expect(w.find('[data-testid="ig-day-preview-none"]').exists()).toBe(true);
+    const boxes = w.findAll('[data-testid="ig-day-story-choice"]');
+    expect(boxes.map(b => b.element.checked)).toEqual([true, false]);
+    expect(boxes[1].attributes('disabled')).toBeDefined();
+    await w.find('[data-testid="ig-day-confirm"]').trigger('click');
+    await flushPromises();
+    const [, opts] = apiRequest.mock.calls.at(-1);
+    expect(JSON.parse(opts.body).templates).toEqual(['fest-schedule-story']);
+  });
+
+  it('a Story that failed to draw blocks Post until it is retried', async () => {
+    fetch.mockResolvedValueOnce({ ok: false, status: 503 });
+    const w = await mountWith(
+      { clubId: 7, date: '2026-12-05' },
+      { get: { ...AVAILABLE, stories: [AVAILABLE.stories[0]] } }
+    );
+    await open(w);
+    expect(w.find('[data-testid="ig-day-preview-error"]').exists()).toBe(true);
+    expect(
+      w.find('[data-testid="ig-day-confirm"]').attributes('disabled')
+    ).toBeDefined();
+    await w
+      .find('[data-testid="ig-day-preview-error"] button')
+      .trigger('click');
+    await flushPromises();
+    expect(w.find('[data-testid="ig-day-preview"]').exists()).toBe(true);
+    expect(
+      w.find('[data-testid="ig-day-confirm"]').attributes('disabled')
+    ).toBeUndefined();
   });
 });

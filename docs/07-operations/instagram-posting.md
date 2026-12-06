@@ -174,6 +174,13 @@ An admin posts a day from the Fest tournament page. Nothing posts on its own.
   more than one Story, the confirm sheet has a checkbox per Story, all ticked
   (SB-2031), so the conference table can be left out. The sheet also names
   what is posting: "IFA U19 · HG" for a team, "IFA · Sat Dec 5" for a club.
+- **Preview (SB-2039):** the sheet draws every Story beside its checkbox,
+  through `/api/matches/{anchor}/share-card` with the same template and side
+  the post uses (`utils/cardPreview.js`, shared with the final-score sheet).
+  **Post** stays disabled until every ticked Story has drawn. A Story the page
+  will not draw (a team in no conference: 422) shows as skipped and is
+  unticked. One that failed to draw offers "Try again". Stories take no
+  caption, so there are no hashtags here.
 - **Who:** admins only (`instagram_posts.can_post_club_day`), and only while
   Instagram posting is configured. Club managers later: one condition there.
 - **How the cards are drawn:** as the person posting, through the same
@@ -184,7 +191,8 @@ An admin posts a day from the Fest tournament page. Nothing posts on its own.
 - **API:**
   - `GET /api/tournaments/{id}/instagram-day?club_id=&date=` or
     `?team_id=&age_group_id=` returns `{available, subject, stories,
-    last_posted_at}`. `subject` is the sheet's name line, or null.
+    last_posted_at, anchor}`. `subject` is the sheet's name line, or null;
+    `anchor` (`{match_id, side}`) is what the previews are drawn from.
     `available` is false for anyone else, or when there is nothing to post.
   - `POST` the same path with `{club_id, date}` or `{team_id, age_group_id}`,
     plus an optional `templates` list (a subset of GET's `stories`; absent

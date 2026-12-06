@@ -325,6 +325,8 @@ class TestEndpoints:
             "subject": "IFA · Sat Dec 5",
             "stories": [{"template": "club-day-story", "label": "Club day"}],
             "last_posted_at": None,
+            # SB-2039: what the sheet previews each Story from.
+            "anchor": {"match_id": 501, "side": "home"},
         }
         kwargs = calls["dao"].kwargs
         assert kwargs["club_id"] == 7 and kwargs["on_date"] == "2026-12-05"
@@ -337,6 +339,11 @@ class TestEndpoints:
     def test_a_day_with_nothing_to_post_shows_no_button(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", {"team_id": "12"}, matches=[])
         assert r.json()["available"] is False
+        assert r.json()["anchor"] is None
+
+    def test_anyone_else_gets_no_anchor_to_preview(self, monkeypatch, on):
+        r, _ = self._call(monkeypatch, MANAGER, "GET", {"club_id": "7", "date": "2026-12-05"})
+        assert r.json()["anchor"] is None
 
     @pytest.mark.parametrize(
         "params",
