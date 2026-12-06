@@ -10,11 +10,13 @@ import httpx2
 import pytest
 from mt_mcp_harness import ISSUER_URL, MCP_HEADERS, initialize_body, served
 from starlette.applications import Starlette
+from starlette.responses import PlainTextResponse
+from starlette.routing import Mount, Route
 
 from mt_mcp import config as mcp_config
 from mt_mcp.auth import CLAIM, MTTokenVerifier, Principal
 from mt_mcp.scopes import OAUTH_CAP, allowed_tiers
-from mt_mcp.server import protected_resource_routes
+from mt_mcp.server import ExactMountPath, protected_resource_routes
 
 pytestmark = [pytest.mark.unit, pytest.mark.backend]
 
@@ -115,6 +117,33 @@ class TestDiscovery:
         assert body["resource"] == PUBLIC_URL
         assert body["authorization_servers"] == [ISSUER_URL]
         assert body["resource_name"] == "MissingTable"
+
+
+class TestBareMountPath:
+    """Claude calls the advertised resource, "/mcp", exactly. A 307 to "/mcp/" became
+    an http:// Location behind the ingress and the connector stopped there."""
+
+    @staticmethod
+    def _app() -> ExactMountPath:
+        async def root(request):
+            return PlainTextResponse(request.url.path)
+
+        inner = Starlette(routes=[Route("/", root, methods=["GET", "POST"])])
+        return ExactMountPath(Starlette(routes=[Mount("/mcp", inner)]), path="/mcp")
+
+    @pytest.mark.parametrize("path", ["/mcp", "/mcp/"])
+    async def test_both_spellings_are_served_without_a_redirect(self, path):
+        transport = httpx2.ASGITransport(app=self._app())
+        async with httpx2.AsyncClient(transport=transport, base_url="http://t") as http:
+            resp = await http.post(path, follow_redirects=False)
+        assert resp.status_code == 200
+        assert resp.text == "/mcp/"
+
+    async def test_other_paths_are_untouched(self):
+        transport = httpx2.ASGITransport(app=self._app())
+        async with httpx2.AsyncClient(transport=transport, base_url="http://t") as http:
+            resp = await http.post("/mcpx", follow_redirects=False)
+        assert resp.status_code == 404
 
 
 class TestConfig:

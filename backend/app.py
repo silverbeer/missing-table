@@ -447,7 +447,7 @@ def _mount_mt_mcp() -> None:
     from mt_ai.tools.deps import dao_tool_deps
     from mt_mcp import config as mcp_config
     from mt_mcp.auth import MTTokenVerifier
-    from mt_mcp.server import build_http_app, build_server, protected_resource_routes
+    from mt_mcp.server import ExactMountPath, build_http_app, build_server, protected_resource_routes
 
     if not mcp_config.mcp_enabled():
         return
@@ -468,6 +468,8 @@ def _mount_mt_mcp() -> None:
         # OAuth discovery for Claude's connector (SB-1970), at the host root.
         app.router.routes.extend(protected_resource_routes(public_url, mcp_config.issuer_url()))
     app.mount(mcp_config.MOUNT_PATH, build_http_app(server, mcp_config.allowed_hosts()))
+    # "/mcp" without the slash is the advertised resource: serve it, don't redirect.
+    app.add_middleware(ExactMountPath, path=mcp_config.MOUNT_PATH)
     _lifespan_contexts.append(server.session_manager.run)
     logger.info("mt_mcp_enabled", path=mcp_config.MOUNT_PATH)
 
