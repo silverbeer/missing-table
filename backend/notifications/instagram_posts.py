@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from datetime import date
 from typing import TYPE_CHECKING, Any, Literal
 
 import structlog
@@ -329,6 +330,60 @@ def day_stories(scope: str) -> list[dict[str, str]]:
     return [{"template": t, "label": label} for t, label in DAY_STORIES.get(scope, ())]
 
 
+def choose_day_stories(scope: str, templates: list[str] | None) -> list[str]:
+    """The Stories to post, in posting order (SB-2031).
+
+    None posts every Story of the pick, as before the choice existed, so an
+    older client keeps working. An empty list, or a template the pick does
+    not post, is a 400.
+    """
+    offered = [t for t, _label in DAY_STORIES.get(scope, ())]
+    if templates is None:
+        return offered
+    if not templates:
+        raise DayPostError(400, "Choose at least one Story to post.")
+    if any(t not in offered for t in templates):
+        raise DayPostError(400, "That Story can't be posted for this pick.")
+    return [t for t in offered if t in templates]
+
+
+_LEAGUE_BADGES = {"Homegrown": "HG", "Academy": "AD"}
+
+
+def day_subject(match: dict[str, Any] | None, scope: str, side: str, day: str | None) -> str | None:
+    """What the confirm sheet says is posting (SB-2031).
+
+    "IFA Academy U19 · AD" for a team, "IFA · Sat Dec 5" for a club's day.
+    Public wording: HG / AD, never the league's full name. None when the
+    match does not name it.
+    """
+    if not match:
+        return None
+    if scope == "club":
+        name = (match.get(f"{side}_team_club") or {}).get("name")
+        if not name:
+            return None
+        when = _short_day(day)
+        return f"{name} · {when}" if when else name
+    name = (match.get(f"{side}_team") or {}).get("name")
+    if not name:
+        return None
+    age = (match.get("age_group") or {}).get("name")
+    head = f"{name} {age}" if age and age != "Unknown" else name
+    badge = _LEAGUE_BADGES.get(match.get(f"{side}_team_league") or "")
+    return f"{head} · {badge}" if badge else head
+
+
+def _short_day(day: str | None) -> str | None:
+    if not day:
+        return None
+    try:
+        d = date.fromisoformat(day)
+    except ValueError:
+        return None
+    return f"{d:%a} {d:%b} {d.day}"
+
+
 def _team_id(match: dict[str, Any], side: str) -> Any:
     return match.get(f"{side}_team_id") or (match.get(f"{side}_team") or {}).get("id")
 
@@ -339,6 +394,12 @@ def pick_anchor(matches: list[dict[str, Any]], scope: str, subject_id: int) -> t
     The cards are drawn from one match and a side (the renderer's one request
     shape); any match of the day leads to the same card.
     """
+    found = find_anchor(matches, scope, subject_id)
+    return (int(found[0]["id"]), found[1]) if found else None
+
+
+def find_anchor(matches: list[dict[str, Any]], scope: str, subject_id: int) -> tuple[dict[str, Any], str] | None:
+    """pick_anchor's match itself and its side, for naming the subject."""
     for m in matches or []:
         for side in ("home", "away"):
             if scope == "club":
@@ -346,7 +407,7 @@ def pick_anchor(matches: list[dict[str, Any]], scope: str, subject_id: int) -> t
             else:
                 hit = _team_id(m, side) == subject_id
             if hit and m.get("id"):
-                return int(m["id"]), side
+                return m, side
     return None
 
 
@@ -371,8 +432,12 @@ async def post_day(
     anchor: tuple[int, str],
     user_token: str,
     now_iso: str,
+    templates: list[str] | None = None,
 ) -> dict[str, Any]:
     """Draw and post a club's or team's day as Stories, in order.
+
+    ``templates`` picks which of the pick's Stories post (SB-2031); None
+    posts them all.
 
     Returns ``{"posted": [{template, media_id}], "incomplete": bool}``:
     incomplete when a later Story failed after an earlier one posted (the
@@ -381,12 +446,17 @@ async def post_day(
     The user is waiting on this, so errors go back to them rather than to the
     admin channel. A double tap within DAY_RECENT_SECONDS is refused.
     """
+    chosen = choose_day_stories(scope, templates)
     config = InstagramConfig.from_env()
     renderer = share_cards.renderer_url()
     cache = share_cards.get_cache()
     if not config.ready or not renderer or cache is None:
         raise DayPostError(503, "Posting to Instagram is unavailable right now.")
+    # The guard is per choice: posting the schedule alone does not block
+    # adding the table a minute later, but the same tap twice is refused.
     recent = DAY_RECENT_KEY.format(tournament_id=tournament_id, scope=scope, subject_id=subject_id, day=day)
+    if templates is not None:
+        recent += ":" + "+".join(chosen)
     try:
         if not _claim_for(cache, recent, DAY_RECENT_SECONDS):
             raise DayPostError(409, "This day was just posted. Try again in a few minutes.")
@@ -400,7 +470,7 @@ async def post_day(
     client = InstagramClient(config)
     posted: list[dict[str, str]] = []
     incomplete = False
-    for template, _label in DAY_STORIES[scope]:
+    for template in chosen:
         try:
             png = await share_cards.render_png(
                 renderer, {"match_id": match_id, "template": template, "side": side, "token": user_token}
@@ -433,6 +503,11 @@ async def post_day(
             raise DayPostError(502, "Instagram did not accept the post. Try again.") from None
         posted.append({"template": template, "media_id": media_id})
         logger.info("instagram.posted", kind="story", template=template, scope=scope, subject_id=subject_id)
+
+    if not posted and not incomplete:
+        # Only optional cards were chosen, and none could be drawn.
+        _release(cache, recent)
+        raise DayPostError(404, "This team has no conference table to post.")
 
     try:
         cache.set(

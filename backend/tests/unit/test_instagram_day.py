@@ -27,10 +27,12 @@ DAY = [
         "id": 501,
         "home_team_id": 11,
         "away_team_id": 22,
-        "home_team": {"id": 11},
+        "home_team": {"id": 11, "name": "IFA"},
         "away_team": {"id": 22},
-        "home_team_club": {"id": 7},
+        "home_team_club": {"id": 7, "name": "IFA"},
         "away_team_club": {"id": 8},
+        "age_group": {"name": "U19"},
+        "home_team_league": "Homegrown",
     },
     {
         "id": 502,
@@ -111,6 +113,44 @@ class TestAnchor:
         ]
 
 
+class TestChoice:
+    def test_no_choice_posts_everything_as_before(self):
+        assert instagram_posts.choose_day_stories("team", None) == ["fest-schedule-story", "fest-conference-story"]
+
+    def test_a_choice_keeps_posting_order(self):
+        assert instagram_posts.choose_day_stories("team", ["fest-conference-story", "fest-schedule-story"]) == [
+            "fest-schedule-story",
+            "fest-conference-story",
+        ]
+        assert instagram_posts.choose_day_stories("team", ["fest-schedule-story"]) == ["fest-schedule-story"]
+
+    @pytest.mark.parametrize("templates", [[], ["club-day-story"], ["nope"]])
+    def test_nothing_or_a_story_the_pick_does_not_post_is_400(self, templates):
+        with pytest.raises(instagram_posts.DayPostError) as e:
+            instagram_posts.choose_day_stories("team", templates)
+        assert e.value.status == 400
+
+
+class TestSubject:
+    def test_a_team_by_name_age_and_league_badge(self):
+        assert instagram_posts.day_subject(DAY[0], "team", "home", None) == "IFA U19 · HG"
+
+    def test_an_academy_team(self):
+        m = {**DAY[0], "home_team": {"name": "IFA Academy"}, "home_team_league": "Academy"}
+        assert instagram_posts.day_subject(m, "team", "home", None) == "IFA Academy U19 · AD"
+
+    def test_a_team_with_no_league_or_age(self):
+        m = {"home_team": {"name": "IFA"}}
+        assert instagram_posts.day_subject(m, "team", "home", None) == "IFA"
+
+    def test_a_clubs_day(self):
+        assert instagram_posts.day_subject(DAY[0], "club", "home", "2026-12-05") == "IFA · Sat Dec 5"
+
+    def test_unnamed_is_none(self):
+        assert instagram_posts.day_subject(DAY[1], "team", "away", None) is None
+        assert instagram_posts.day_subject(None, "club", "home", "2026-12-05") is None
+
+
 # ── the poster ─────────────────────────────────────────────────────────────
 
 
@@ -141,8 +181,9 @@ def poster(monkeypatch, on):
     return state
 
 
-async def _post(scope="team", subject_id=12, day="2026-12-05:-"):
+async def _post(scope="team", subject_id=12, day="2026-12-05:-", templates=None):
     return await instagram_posts.post_day(
+        templates=templates,
         tournament_id=9,
         scope=scope,
         subject_id=subject_id,
@@ -211,6 +252,28 @@ class TestPostDay:
         assert e.value.status == 429
         assert "cap" not in e.value.message
 
+    async def test_the_schedule_alone(self, poster):
+        result = await _post(templates=["fest-schedule-story"])
+        assert [r["template"] for r in poster["renders"]] == ["fest-schedule-story"]
+        assert [p["template"] for p in result["posted"]] == ["fest-schedule-story"]
+
+    async def test_a_different_choice_is_not_a_double_tap(self, poster):
+        await _post(templates=["fest-schedule-story"])
+        await _post(templates=["fest-conference-story"])
+        with pytest.raises(instagram_posts.DayPostError) as e:
+            await _post(templates=["fest-schedule-story"])
+        assert e.value.status == 409
+        assert len(poster["published"]) == 2
+
+    async def test_the_table_alone_for_a_team_with_none_is_404_and_frees_the_day(self, poster):
+        poster["refuse"] = {"fest-conference-story": 422}
+        with pytest.raises(instagram_posts.DayPostError) as e:
+            await _post(templates=["fest-conference-story"])
+        assert e.value.status == 404
+        assert not poster["published"]
+        poster["refuse"] = {}
+        assert len((await _post(templates=["fest-conference-story"]))["posted"]) == 1
+
     async def test_no_cache_is_503(self, poster, monkeypatch):
         monkeypatch.setattr(share_cards, "get_cache", lambda: None)
         with pytest.raises(instagram_posts.DayPostError) as e:
@@ -259,6 +322,7 @@ class TestEndpoints:
         assert r.status_code == 200
         assert r.json() == {
             "available": True,
+            "subject": "IFA · Sat Dec 5",
             "stories": [{"template": "club-day-story", "label": "Club day"}],
             "last_posted_at": None,
         }
@@ -295,6 +359,18 @@ class TestEndpoints:
         assert calls["user_token"] == "user-token"
         assert calls["day"] == "all:4"
         assert calls["dao"].kwargs["age_group_id"] == 4
+        assert calls["templates"] is None
+
+    def test_an_admin_posts_the_schedule_alone(self, monkeypatch, on):
+        r, calls = self._call(monkeypatch, ADMIN, "POST", json={"team_id": 12, "templates": ["fest-schedule-story"]})
+        assert r.status_code == 200
+        assert calls["templates"] == ["fest-schedule-story"]
+
+    @pytest.mark.parametrize("templates", [[], ["club-day-story"]])
+    def test_a_bad_choice_is_400_before_anything_posts(self, monkeypatch, on, templates):
+        r, calls = self._call(monkeypatch, ADMIN, "POST", json={"team_id": 12, "templates": templates})
+        assert r.status_code == 400
+        assert "anchor" not in calls
 
     def test_anyone_else_is_403(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, MANAGER, "POST", json={"club_id": 7, "date": "2026-12-05"})

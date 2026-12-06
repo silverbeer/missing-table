@@ -71,8 +71,54 @@ describe('InstagramDayPost', () => {
     await flushPromises();
     const [, opts] = apiRequest.mock.calls.at(-1);
     expect(opts.method).toBe('POST');
-    expect(JSON.parse(opts.body)).toEqual({ team_id: 12, age_group_id: 4 });
+    expect(JSON.parse(opts.body)).toEqual({
+      team_id: 12,
+      age_group_id: 4,
+      templates: ['fest-schedule-story', 'fest-conference-story'],
+    });
     expect(w.find('[data-testid="ig-day-done"]').text()).toContain('Posted at');
+  });
+
+  it('names the team and lets the table be left out (SB-2031)', async () => {
+    const post = vi.fn(() => ({ posted: [{}], incomplete: false }));
+    const w = await mountWith(
+      { teamId: 12, ageGroupId: 4 },
+      { get: { ...AVAILABLE, subject: 'IFA U19 · HG' }, post }
+    );
+    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    expect(w.find('[data-testid="ig-day-subject"]').text()).toBe(
+      'IFA U19 · HG'
+    );
+    const boxes = w.findAll('[data-testid="ig-day-story-choice"]');
+    expect(boxes.map(b => b.element.checked)).toEqual([true, true]);
+    await boxes[1].setValue(false);
+    await w.find('[data-testid="ig-day-confirm"]').trigger('click');
+    await flushPromises();
+    const [, opts] = apiRequest.mock.calls.at(-1);
+    expect(JSON.parse(opts.body).templates).toEqual(['fest-schedule-story']);
+  });
+
+  it('cannot post with nothing ticked', async () => {
+    const post = vi.fn();
+    const w = await mountWith({ teamId: 12 }, { get: AVAILABLE, post });
+    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    for (const b of w.findAll('[data-testid="ig-day-story-choice"]'))
+      await b.setValue(false);
+    const confirm = w.find('[data-testid="ig-day-confirm"]');
+    expect(confirm.attributes('disabled')).toBeDefined();
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('a club with one Story has nothing to choose', async () => {
+    const w = await mountWith(
+      { clubId: 7, date: '2026-12-05' },
+      { get: { ...AVAILABLE, stories: [AVAILABLE.stories[0]] } }
+    );
+    await w.find('[data-testid="ig-day-post-open"]').trigger('click');
+    expect(w.find('[data-testid="ig-day-story-choice"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ig-day-subject"]').exists()).toBe(false);
   });
 
   it('says when only some Stories posted', async () => {

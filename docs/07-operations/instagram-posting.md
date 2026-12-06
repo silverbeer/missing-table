@@ -112,7 +112,10 @@ An admin posts a day from the Fest tournament page. Nothing posts on its own.
   | A club, on a day | `club-day-story`: the Club Day card (SB-1953) at 9:16 |
   | A team, at an age group | `fest-schedule-story`, then `fest-conference-story`: the team's Fest schedule, then its league's conference table at that age (SB-1971), its own conference lit |
 
-  A team in no HG/AD conference posts its schedule alone.
+  A team in no HG/AD conference posts its schedule alone. When a pick has
+  more than one Story, the confirm sheet has a checkbox per Story, all ticked
+  (SB-2031), so the conference table can be left out. The sheet also names
+  what is posting: "IFA U19 · HG" for a team, "IFA · Sat Dec 5" for a club.
 - **Who:** admins only (`instagram_posts.can_post_club_day`), and only while
   Instagram posting is configured. Club managers later: one condition there.
 - **How the cards are drawn:** as the person posting, through the same
@@ -122,11 +125,15 @@ An admin posts a day from the Fest tournament page. Nothing posts on its own.
   never picked.
 - **API:**
   - `GET /api/tournaments/{id}/instagram-day?club_id=&date=` or
-    `?team_id=&age_group_id=` returns `{available, stories, last_posted_at}`.
+    `?team_id=&age_group_id=` returns `{available, subject, stories,
+    last_posted_at}`. `subject` is the sheet's name line, or null.
     `available` is false for anyone else, or when there is nothing to post.
-  - `POST` the same path with `{club_id, date}` or `{team_id, age_group_id}`
-    returns `{posted, incomplete}`. Errors: 403 not allowed, 404 nothing to
-    post, 409 the same day within 10 minutes, 429 the Story reserve reached,
+  - `POST` the same path with `{club_id, date}` or `{team_id, age_group_id}`,
+    plus an optional `templates` list (a subset of GET's `stories`; absent
+    posts them all), returns `{posted, incomplete}`. Errors: 400 an empty or
+    unknown `templates`, 403 not allowed, 404 nothing to post (or only the
+    table chosen and the team has none), 409 the same choice for the same day
+    within 10 minutes, 429 the Story reserve reached,
     502 drawing or Meta failed, 503 Instagram or Redis unavailable.
   - `incomplete` means a later Story failed after an earlier one posted. The
     posted one stays up.

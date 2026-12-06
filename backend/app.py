@@ -9552,6 +9552,8 @@ class InstagramDayPost(BaseModel):
     date: str | None = None
     # A team plays in several age groups; this picks the one to post.
     age_group_id: int | None = Field(None, gt=0)
+    # Which of the pick's Stories to post (SB-2031); absent posts them all.
+    templates: list[str] | None = Field(None, max_length=10)
 
 
 def _instagram_day_subject(club_id: Any, team_id: Any, day: Any) -> tuple[str, int, str | None]:
@@ -9574,7 +9576,8 @@ def _instagram_day_subject(club_id: Any, team_id: Any, day: Any) -> tuple[str, i
 
 def _instagram_day_anchor(
     tournament_id: int, scope: str, subject_id: int, day: str | None, age_group_id: int | None = None
-) -> tuple[int, str] | None:
+) -> tuple[dict[str, Any], str] | None:
+    """The day's anchor match and its side, or None when there is nothing to post."""
     # Test matches never reach the public account.
     page = tournament_dao.get_tournament_matches(
         tournament_id,
@@ -9586,7 +9589,7 @@ def _instagram_day_anchor(
         club_id=subject_id if scope == "club" else None,
         team_id=subject_id if scope == "team" else None,
     )
-    return instagram_posts.pick_anchor((page or {}).get("matches") or [], scope, subject_id)
+    return instagram_posts.find_anchor((page or {}).get("matches") or [], scope, subject_id)
 
 
 def _day_key(day: str | None, age_group_id: int | None) -> str:
@@ -9605,7 +9608,8 @@ async def get_instagram_day(
 ):
     """Whether this viewer may post this club's or team's day, and what would post (SB-2019).
 
-    Returns ``{available, stories: [{template, label}], last_posted_at}``.
+    Returns ``{available, subject, stories: [{template, label}], last_posted_at}``;
+    ``subject`` names what is posting ("IFA U19 · AD"), or is null.
     ``available`` is false for anyone who may not post (admins only, to
     start) and for a day with nothing to post, so the clients hide the button.
     """
@@ -9614,7 +9618,7 @@ async def get_instagram_day(
     age_id, age_ok = tournament_filters.parse_age_group_id(age_group_id)
     if not age_ok:
         raise HTTPException(status_code=400, detail="age_group_id must be an id")
-    closed = {"available": False, "stories": [], "last_posted_at": None}
+    closed = {"available": False, "subject": None, "stories": [], "last_posted_at": None}
     if not instagram_posts.can_post_club_day(current_user, subject_id if scope == "club" else None):
         return closed
     try:
@@ -9624,8 +9628,10 @@ async def get_instagram_day(
         return closed
     if anchor is None:
         return closed
+    match, side = anchor
     return {
         "available": True,
+        "subject": instagram_posts.day_subject(match, scope, side, day),
         "stories": instagram_posts.day_stories(scope),
         "last_posted_at": instagram_posts.last_day_post(tournament_id, scope, subject_id, _day_key(day, age_id)),
     }
@@ -9651,9 +9657,14 @@ async def post_instagram_day(
         raise HTTPException(status_code=403, detail="You can't post this day to Instagram")
     if not credentials:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    anchor = _instagram_day_anchor(tournament_id, scope, subject_id, day, body.age_group_id)
-    if anchor is None:
+    try:
+        instagram_posts.choose_day_stories(scope, body.templates)
+    except instagram_posts.DayPostError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    found = _instagram_day_anchor(tournament_id, scope, subject_id, day, body.age_group_id)
+    if found is None:
         raise HTTPException(status_code=404, detail="No matches to post for this day")
+    anchor = (int(found[0]["id"]), found[1])
     try:
         result = await instagram_posts.post_day(
             tournament_id=tournament_id,
@@ -9663,6 +9674,7 @@ async def post_instagram_day(
             anchor=anchor,
             user_token=credentials.credentials,
             now_iso=datetime.now(UTC).isoformat(),
+            templates=body.templates,
         )
     except instagram_posts.DayPostError as e:
         raise HTTPException(status_code=e.status, detail=e.message) from None
