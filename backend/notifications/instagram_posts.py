@@ -9,7 +9,9 @@ Instagram follows along:
   Stories are off for every match until the scorer turns them on for that
   match while live scoring (SB-2021): a per-match flag in Redis.
 - the final score goes to the feed (SB-2017): the Fest square post, or the
-  stadium card for anything else, with a caption. The caption ends with the
+  stadium card for anything else, with a caption. Since SB-2038 nothing
+  posts it automatically: ending the match opens a preview sheet (card,
+  caption, editable hashtags) and the scorer taps Post (publish_final). The caption ends with the
   hashtags of the match's tournament, leagues, clubs and teams (SB-2037), and
   @mentions only when INSTAGRAM_MENTIONS_ENABLED is on. Never a collab.
 
@@ -194,40 +196,108 @@ def _claimed(cache: Any, key: str, match_id: int) -> bool:
     return False
 
 
-async def post_final_task(match_id: int, user_token: str) -> None:
-    """Publish the final-score card for one match to the feed. Never raises."""
-    ready = _ready(match_id)
-    if ready is None:
-        return
-    config, renderer, cache = ready
+class FinalPostError(Exception):
+    """A final-score post that did not happen; `message` is safe to show the scorer."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def final_posted(match_id: int) -> bool:
+    """Whether the final-score post for this match went out. False if unknown."""
+    cache = share_cards.get_cache()
+    if cache is None:
+        return False
+    try:
+        return bool(cache.get(POSTED_KEY.format(match_id=match_id)))
+    except Exception:
+        return False
+
+
+def final_state(match_id: int, user_id: str | None) -> dict[str, bool]:
+    """What the live scoring screen shows: the preview sheet, to a listed scorer only."""
+    available = should_post(user_id)
+    return {"available": available, "posted": available and final_posted(match_id)}
+
+
+def final_draft(match: dict[str, Any]) -> dict[str, Any]:
+    """The preview sheet's contents (SB-2038): every IG post is seen before it goes.
+
+    `caption` is the text without tags; `hashtags` the resolver's suggestion,
+    edited by the scorer before posting; `mentions` only what would be written
+    (none while INSTAGRAM_MENTIONS_ENABLED is off). `templates` is the order
+    the card is tried in, so the preview draws the card that will post.
+    """
+    tags = match_tags(match) or instagram_tags.PostTags()
+    on = instagram_tags.mentions_enabled()
+    return {
+        "match_id": match.get("id"),
+        "caption": build_caption(match),
+        "hashtags": list(tags.hashtags),
+        "mentions": list(tags.mentions) if on else [],
+        "mentions_enabled": on,
+        "max_hashtags": instagram_tags.API_MAX_HASHTAGS,
+        "templates": list(TEMPLATES),
+        "posted": final_posted(int(match.get("id") or 0)),
+    }
+
+
+async def publish_final(match_id: int, user_token: str, hashtags: list[str]) -> str:
+    """Publish the final-score card with the hashtags the scorer approved.
+
+    Called from the preview sheet (SB-2038), never from a trigger. Mentions
+    are resolved here and written only when INSTAGRAM_MENTIONS_ENABLED is on.
+    Never a collab. Returns the media id; raises FinalPostError.
+    """
+    config = InstagramConfig.from_env()
+    renderer = share_cards.renderer_url()
+    cache = share_cards.get_cache()
+    if not config.ready or not renderer or cache is None:
+        raise FinalPostError(503, "Posting to Instagram is unavailable right now.")
     key = POSTED_KEY.format(match_id=match_id)
-    if not _claimed(cache, key, match_id):
-        return
+    try:
+        if not _claim(cache, key):
+            raise FinalPostError(409, "This match is already on Instagram.")
+    except FinalPostError:
+        raise
+    except Exception as e:
+        logger.warning("instagram.final_claim_failed", match_id=match_id, error=str(e))
+        raise FinalPostError(503, "Posting to Instagram is unavailable right now.") from None
 
     try:
         match = share_cards.get_match(match_id)
         if not match:
-            raise InstagramError("match not found")
+            raise FinalPostError(404, "Match not found.")
         if match.get("is_test"):
-            logger.info("instagram.skipped", match_id=match_id, reason="test_match")
-            _release(cache, key)
-            return
-        caption = build_caption(match, match_tags(match))
+            raise FinalPostError(409, "Test matches are never posted.")
+        resolved = match_tags(match) or instagram_tags.PostTags()
+        caption = build_caption(match, instagram_tags.PostTags(hashtags=hashtags, mentions=resolved.mentions))
         if caption is None:
-            raise InstagramError("match has no final score")
-        png = await _render(renderer, match_id, user_token)
-        url = share_cards.stash_public_card(share_cards.png_to_jpeg(png))
-        media_id = await InstagramClient(config).publish_image(url, caption, kind="feed")
-        logger.info("instagram.posted", match_id=match_id, media_id=media_id, kind="feed")
-    except HTTPException as e:
+            raise FinalPostError(409, "The match has no final score yet.")
+        try:
+            png = await _render(renderer, match_id, user_token)
+        except HTTPException as e:
+            logger.warning("instagram.failed", match_id=match_id, stage="render", status=e.status_code)
+            raise FinalPostError(502, "The card could not be drawn. Try again.") from None
+        try:
+            url = share_cards.stash_public_card(share_cards.png_to_jpeg(png))
+            media_id = await InstagramClient(config).publish_image(url, caption, kind="feed")
+        except QuotaExhausted:
+            raise FinalPostError(429, "Instagram's daily posting limit is used up. Try again later.") from None
+        except Exception as e:
+            logger.warning("instagram.failed", match_id=match_id, error_type=type(e).__name__, error=str(e))
+            raise FinalPostError(502, "Instagram did not accept the post. Try again.") from None
+    except FinalPostError:
         _release(cache, key)
-        reason = f"The card could not be drawn ({e.status_code}: {e.detail})."
-        logger.warning("instagram.failed", match_id=match_id, stage="render", status=e.status_code)
-        _alert(match_id, reason)
+        raise
     except Exception as e:
         _release(cache, key)
         logger.warning("instagram.failed", match_id=match_id, error_type=type(e).__name__, error=str(e))
-        _alert(match_id, str(e) if isinstance(e, InstagramError) else type(e).__name__)
+        raise FinalPostError(502, "Instagram did not accept the post. Try again.") from None
+    logger.info("instagram.posted", match_id=match_id, media_id=media_id, kind="feed", hashtags=len(hashtags))
+    return media_id
 
 
 async def post_story_task(

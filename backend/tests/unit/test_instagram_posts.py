@@ -270,9 +270,18 @@ def _claimed(state) -> bool:
     return instagram_posts.POSTED_KEY.format(match_id=501) in state["cache"].data
 
 
-class TestPoster:
-    async def test_posts_the_fest_card_with_the_feed_caption(self, poster):
-        await instagram_posts.post_final_task(501, "user-token")
+HASHTAGS = ["mlsnextfest", "missingtable"]
+
+
+async def _publish(hashtags=HASHTAGS):
+    return await instagram_posts.publish_final(501, "user-token", hashtags)
+
+
+class TestPublishFinal:
+    """SB-2038: the final-score post goes out only from the preview sheet."""
+
+    async def test_posts_the_fest_card_with_the_approved_hashtags(self, poster):
+        assert await _publish() == "media-9"
         assert [r["template"] for r in poster["renders"]] == ["fest-post"]
         assert poster["renders"][0]["token"] == "user-token"
         assert poster["renders"][0]["mode"] == "result"
@@ -281,49 +290,112 @@ class TestPoster:
         assert kind == "feed"
         assert caption.splitlines()[0] == "⚽ IFA 3–1 Oakwood SC"
         assert "missingtable.com" in caption
+        assert caption.splitlines()[-1] == "#mlsnextfest #missingtable"
         assert _claimed(poster)
 
+    async def test_the_scorer_can_post_with_no_hashtags(self, poster):
+        await _publish([])
+        (_url, caption, _kind) = poster["published"][0]
+        assert "#" not in caption
+
     async def test_a_match_posts_once(self, poster):
-        await instagram_posts.post_final_task(501, "user-token")
-        await instagram_posts.post_final_task(501, "user-token")
+        await _publish()
+        with pytest.raises(instagram_posts.FinalPostError) as e:
+            await _publish()
+        assert e.value.status == 409
         assert len(poster["published"]) == 1
 
     async def test_non_fest_match_falls_back_to_the_stadium_card(self, poster):
         poster["refuse"] = {"fest-post"}
-        await instagram_posts.post_final_task(501, "user-token")
+        await _publish()
         assert [r["template"] for r in poster["renders"]] == ["fest-post", "stadium"]
         assert len(poster["published"]) == 1
 
-    async def test_failure_alerts_and_frees_the_match_for_a_retry(self, poster):
+    async def test_failure_tells_the_scorer_and_frees_the_match_for_a_retry(self, poster):
         poster["publish_error"] = InstagramError("HTTP 400: bad image")
-        await instagram_posts.post_final_task(501, "user-token")
-        assert poster["alerts"] == ["HTTP 400: bad image"]
+        with pytest.raises(instagram_posts.FinalPostError) as e:
+            await _publish()
+        assert e.value.status == 502 and "HTTP 400" not in e.value.message
         assert not _claimed(poster)
 
         poster["publish_error"] = None
-        await instagram_posts.post_final_task(501, "user-token")
+        await _publish()
         assert len(poster["published"]) == 1
 
-    async def test_a_card_nobody_can_draw_alerts(self, poster):
+    async def test_quota_is_a_429(self, poster):
+        poster["publish_error"] = QuotaExhausted("used up")
+        with pytest.raises(instagram_posts.FinalPostError) as e:
+            await _publish()
+        assert e.value.status == 429 and not _claimed(poster)
+
+    async def test_a_card_nobody_can_draw(self, poster):
         poster["refuse"] = {"fest-post", "stadium"}
-        await instagram_posts.post_final_task(501, "user-token")
-        assert not poster["published"]
-        assert poster["alerts"] and "422" in poster["alerts"][0]
-        assert not _claimed(poster)
+        with pytest.raises(instagram_posts.FinalPostError) as e:
+            await _publish()
+        assert e.value.status == 502
+        assert not poster["published"] and not _claimed(poster)
 
     async def test_a_test_match_never_posts(self, poster):
         poster["match"]["is_test"] = True
-        await instagram_posts.post_final_task(501, "user-token")
-        assert not poster["published"] and not poster["alerts"]
+        with pytest.raises(instagram_posts.FinalPostError):
+            await _publish()
+        assert not poster["published"] and not _claimed(poster)
 
     async def test_switched_off_does_nothing(self, poster, monkeypatch):
         monkeypatch.setenv("INSTAGRAM_POSTING_ENABLED", "false")
-        await instagram_posts.post_final_task(501, "user-token")
+        with pytest.raises(instagram_posts.FinalPostError) as e:
+            await _publish()
+        assert e.value.status == 503
         assert not poster["renders"] and not poster["published"]
+
+    async def test_mentions_ride_only_when_switched_on(self, poster, monkeypatch):
+        from services.instagram_tags import PostTags
+
+        poster["tags"] = PostTags(hashtags=["x"], mentions=["ifanewengland"])
+        monkeypatch.setenv("INSTAGRAM_MENTIONS_ENABLED", "true")
+        await _publish(["mlsnextfest"])
+        (_url, caption, _kind) = poster["published"][0]
+        assert caption.splitlines()[-2:] == ["@ifanewengland", "#mlsnextfest"]
+
+    async def test_mentions_off_by_default(self, poster, monkeypatch):
+        from services.instagram_tags import PostTags
+
+        monkeypatch.delenv("INSTAGRAM_MENTIONS_ENABLED", raising=False)
+        poster["tags"] = PostTags(hashtags=["x"], mentions=["ifanewengland"])
+        await _publish(["mlsnextfest"])
+        assert "@" not in poster["published"][0][1]
 
     def test_gate_is_the_scorer(self, poster):
         assert instagram_posts.should_post("tom")
         assert not instagram_posts.should_post("ann")
+
+
+class TestFinalDraft:
+    def test_draft_has_caption_suggestion_and_card_order(self, poster, monkeypatch):
+        from services.instagram_tags import PostTags
+
+        monkeypatch.delenv("INSTAGRAM_MENTIONS_ENABLED", raising=False)
+        poster["tags"] = PostTags(hashtags=["mlsnextfest", "missingtable"], mentions=["ifanewengland"])
+        draft = instagram_posts.final_draft(poster["match"])
+        assert draft["caption"].splitlines()[0] == "⚽ IFA 3–1 Oakwood SC"
+        assert "#" not in draft["caption"]
+        assert draft["hashtags"] == ["mlsnextfest", "missingtable"]
+        assert draft["mentions"] == [] and draft["mentions_enabled"] is False
+        assert draft["templates"] == ["fest-post", "stadium"]
+        assert draft["posted"] is False
+
+    def test_draft_shows_mentions_when_on(self, poster, monkeypatch):
+        from services.instagram_tags import PostTags
+
+        monkeypatch.setenv("INSTAGRAM_MENTIONS_ENABLED", "true")
+        poster["tags"] = PostTags(hashtags=[], mentions=["ifanewengland"])
+        assert instagram_posts.final_draft(poster["match"])["mentions"] == ["ifanewengland"]
+
+    async def test_final_state_after_posting(self, poster):
+        assert instagram_posts.final_state(501, "tom") == {"available": True, "posted": False}
+        await _publish()
+        assert instagram_posts.final_state(501, "tom") == {"available": True, "posted": True}
+        assert instagram_posts.final_state(501, "ann") == {"available": False, "posted": False}
 
 
 def _story_claimed(state, moment) -> bool:
@@ -508,7 +580,8 @@ def test_caption_needs_a_score():
 
 
 class TestLiveClockQueuesThePost:
-    """end_match by a listed scorer queues the post with their token; nobody else's does."""
+    """Kickoff and half-time queue Stories for a listed scorer. end_match posts
+    nothing: the final post waits for the preview sheet (SB-2038)."""
 
     LIVE = {
         "id": 7,
@@ -529,13 +602,13 @@ class TestLiveClockQueuesThePost:
 
         queued = []
 
-        async def fake_post(match_id, token):
-            queued.append((match_id, token))
-
         async def fake_story(match_id, token, moment, **kwargs):
             queued.append((match_id, token, moment))
 
-        monkeypatch.setattr(instagram_posts, "post_final_task", fake_post)
+        async def fake_publish(*args, **kwargs):
+            queued.append(("published", args))
+
+        monkeypatch.setattr(instagram_posts, "publish_final", fake_publish)
         monkeypatch.setattr(instagram_posts, "post_story_task", fake_story)
         monkeypatch.setattr("app.notify_event_task", lambda *a, **k: None)
         app.dependency_overrides[require_match_management_permission] = lambda: {
@@ -573,8 +646,8 @@ class TestLiveClockQueuesThePost:
         monkeypatch.setenv("INSTAGRAM_USER_ID", "1784")
         monkeypatch.setenv("INSTAGRAM_POSTER_USER_IDS", "tom")
 
-    def test_the_owner_ending_a_match_queues_it(self, monkeypatch):
-        assert self._clock(monkeypatch, "end_match", "tom") == [(7, "scorer-token")]
+    def test_ending_a_match_posts_nothing_without_a_preview(self, monkeypatch):
+        assert self._clock(monkeypatch, "end_match", "tom") == []
 
     def test_another_scorer_does_not(self, monkeypatch):
         assert self._clock(monkeypatch, "end_match", "ann") == []
@@ -591,6 +664,79 @@ class TestLiveClockQueuesThePost:
 
     def test_another_scorer_kickoff_does_not(self, monkeypatch):
         assert self._clock(monkeypatch, "start_first_half", "ann", kickoff_time=None, match_status="scheduled") == []
+
+
+class TestFinalEndpoints:
+    """SB-2038: GET the preview, POST what the scorer approved."""
+
+    def _call(self, monkeypatch, method, scorer, json=None, publish=None):
+        from unittest.mock import patch
+
+        from app import app
+        from auth import require_match_management_permission
+
+        calls = []
+
+        async def fake_publish(match_id, token, hashtags):
+            calls.append((match_id, token, hashtags))
+            if publish:
+                raise publish
+            return "media-1"
+
+        monkeypatch.setattr(instagram_posts, "publish_final", fake_publish)
+        monkeypatch.setattr(
+            instagram_posts, "final_draft", lambda m: {"hashtags": ["missingtable"], "match_id": m["id"]}
+        )
+        app.dependency_overrides[require_match_management_permission] = lambda: {
+            "user_id": scorer,
+            "id": scorer,
+            "role": "admin",
+        }
+        try:
+            with patch("app.match_dao") as match_dao, patch("app.auth_manager") as auth:
+                match_dao.get_match_by_id.return_value = {"id": 7, "home_team_id": 1, "away_team_id": 2}
+                auth.can_edit_match.return_value = True
+                client = TestClient(app)
+                r = client.request(
+                    method,
+                    "/api/matches/7/live/instagram-final",
+                    json=json,
+                    headers={"Authorization": "Bearer scorer-token"},
+                )
+        finally:
+            app.dependency_overrides.clear()
+        return r, calls
+
+    @pytest.fixture(autouse=True)
+    def _on(self, monkeypatch):
+        monkeypatch.setenv("INSTAGRAM_POSTING_ENABLED", "true")
+        monkeypatch.setenv("INSTAGRAM_ACCESS_TOKEN", TOKEN)
+        monkeypatch.setenv("INSTAGRAM_USER_ID", "1784")
+        monkeypatch.setenv("INSTAGRAM_POSTER_USER_IDS", "tom")
+
+    def test_get_is_the_draft(self, monkeypatch):
+        r, _ = self._call(monkeypatch, "GET", "tom")
+        assert r.status_code == 200 and r.json()["hashtags"] == ["missingtable"]
+
+    def test_post_publishes_the_edited_hashtags_as_the_scorer(self, monkeypatch):
+        r, calls = self._call(monkeypatch, "POST", "tom", json={"hashtags": "#ifa, MLSNext ifa"})
+        assert r.status_code == 200 and r.json() == {"posted": True, "media_id": "media-1"}
+        assert calls == [(7, "scorer-token", ["ifa", "MLSNext"])]
+
+    def test_bad_hashtag_is_422_and_nothing_posts(self, monkeypatch):
+        r, calls = self._call(monkeypatch, "POST", "tom", json={"hashtags": ["mls-next"]})
+        assert r.status_code == 422 and "letters, digits" in r.json()["detail"]
+        assert calls == []
+
+    def test_a_publish_failure_is_its_status_and_message(self, monkeypatch):
+        err = instagram_posts.FinalPostError(409, "This match is already on Instagram.")
+        r, _ = self._call(monkeypatch, "POST", "tom", json={"hashtags": []}, publish=err)
+        assert r.status_code == 409 and r.json()["detail"] == "This match is already on Instagram."
+
+    def test_another_scorer_is_refused(self, monkeypatch):
+        r, calls = self._call(monkeypatch, "POST", "ann", json={"hashtags": []})
+        assert r.status_code == 403 and calls == []
+        assert self._call(monkeypatch, "GET", "ann")[0].status_code == 403
 
 
 class TestLiveGoalQueuesTheStory:

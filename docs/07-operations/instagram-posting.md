@@ -1,4 +1,4 @@
-# Instagram posting (SB-2017, SB-2018)
+# Instagram posting (SB-2017, SB-2018, SB-2038)
 
 When the owner **live scores** a match, `@getmissingtable` follows along:
 
@@ -7,7 +7,7 @@ When the owner **live scores** a match, `@getmissingtable` follows along:
 | Kickoff | Story, if switched on for the match | `fest` (1080x1920), preview mode: the matchup |
 | Each goal | Story, 45 s after the tap | `fest`, result mode: the score so far |
 | Half-time | Story | `fest`, result mode |
-| End of match | Feed post with caption | `fest-post`, else `stadium` |
+| End of match | Feed post with caption, **after the scorer previews it** (SB-2038) | `fest-post`, else `stadium` |
 
 Stories are Fest-only: a match the `fest` card will not draw (422) gets no
 Stories, quietly. The final feed post works for any competition. Nothing else
@@ -15,9 +15,21 @@ posts: not scraped results, not admin edits, not another scorer's match.
 
 ## How it works
 
+**Every feed post is previewed first (SB-2038).** Ending the match publishes
+nothing. The scorer's screen opens a preview sheet (`InstagramFinalSheet.vue`):
+the card exactly as it will post (`/api/matches/{id}/share-card`, same
+templates in the same order), the caption, and the resolver's hashtags in an
+editable box. Nothing goes out until they tap **Post**. Closing the sheet
+leaves a "Preview Instagram post" button on the finished match until it is
+posted. Live Stories stay automatic: they carry no caption and need the
+per-match switch.
+
 ```
-end_match (live clock, by a listed scorer)          [feed post]
-  → background task: notifications/instagram_posts.py
+end_match (live clock, by a listed scorer)          [preview sheet opens]
+  GET  /api/matches/{id}/live/instagram-final   caption, suggested hashtags,
+                                                mentions (only when on), templates
+  POST /api/matches/{id}/live/instagram-final   {hashtags: [...]}, the scorer's edit
+  → notifications/instagram_posts.publish_final (the scorer waits on it)
       1. claim mt:instagram:posted:{match_id}:final in Redis (once per match)
       2. card-renderer draws the card as the scorer
          ("fest-post" for a Fest match, else "stadium")
@@ -45,7 +57,9 @@ three plus leagues carry optional `instagram_hashtags`. One resolver,
   side's team → `#missingtable`, duplicates dropped case-insensitively, at most
   8 in all (`#missingtable` always kept). Meta's Graph API reference
   (`ig-user/media`, `caption`) allows 30 hashtags and 20 @ tags per caption;
-  8 is our choice, not theirs. A team's hashtags **add** to its club's.
+  8 is our choice, not theirs. A team's hashtags **add** to its club's. They
+  are a suggestion: the scorer edits them in the preview sheet (up to 30)
+  before posting, and the edited list is what posts.
 - **@mentions (built, off):** the tournament's handle, then each side's. A
   team's handle **replaces** its club's and falls back to it when blank. They
   go in the caption only when `INSTAGRAM_MENTIONS_ENABLED` is on — a mention
@@ -76,9 +90,11 @@ Both write `PATCH /api/admin/{clubs|teams|tournaments|leagues}/{id}/instagram`,
 which changes only those two columns. Seeded by the migration: IFA →
 `#ifanewengland`, MLS NEXT Fest → `#mlsnextfest`.
 
-A failure releases the claim and posts `mt.instagram_failed` to Slack
-`#mt-admin-new-users` (sb-notify). **To retry the final post, reopen the match
-and end it again.** A failed Story is not retried: the moment has passed.
+A failed final post releases the claim and tells the scorer why in the sheet
+(409 already posted, 422 bad hashtag, 429 daily limit, 502/503 could not post);
+they tap Post again. A failed Story releases its claim and posts
+`mt.instagram_failed` to Slack `#mt-admin-new-users` (sb-notify). It is not
+retried: the moment has passed.
 
 ### Stories (SB-2018)
 

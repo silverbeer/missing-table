@@ -44,6 +44,24 @@
         :set-enabled="setInstagramStories"
       />
 
+      <!-- The final-score Instagram post, previewed first (SB-2038) -->
+      <div
+        v-if="canManage && showFinalButton"
+        class="ig-final-entry"
+        data-testid="ig-final-open"
+      >
+        <button type="button" @click="finalSheetOpen = true">
+          Preview Instagram post
+        </button>
+      </div>
+      <InstagramFinalSheet
+        v-if="canManage && instagramFinal.available"
+        :open="finalSheetOpen"
+        :match-id="matchId"
+        @close="finalSheetOpen = false"
+        @posted="instagramFinal = { ...instagramFinal, posted: true }"
+      />
+
       <!-- Admin Controls -->
       <LiveAdminControls
         v-if="canManage"
@@ -100,6 +118,7 @@ import { useLiveMatch } from '../../composables/useLiveMatch';
 import LiveScoreboard from './LiveScoreboard.vue';
 import LiveAdminControls from './LiveAdminControls.vue';
 import InstagramStoriesSwitch from './InstagramStoriesSwitch.vue';
+import InstagramFinalSheet from './InstagramFinalSheet.vue';
 import ActivityStream from './ActivityStream.vue';
 import MessageInput from './MessageInput.vue';
 import ChatSafetyDialog from './ChatSafetyDialog.vue';
@@ -131,6 +150,7 @@ const {
   matchPeriod,
   canManage,
   instagramStories,
+  instagramFinal,
   setInstagramStories,
   updateClock,
   reopenMatch,
@@ -245,10 +265,30 @@ function handleAgreeRules() {
   if (message) handleSendMessage(message);
 }
 
+// SB-2038: nothing posts to Instagram on its own. Ending the match opens the
+// final-score post's preview; closing it leaves the button to come back to.
+const finalSheetOpen = ref(false);
+const showFinalButton = computed(
+  () =>
+    instagramFinal.value.available &&
+    !instagramFinal.value.posted &&
+    (!!matchState.value?.match_end_time ||
+      ['completed', 'forfeit'].includes(matchState.value?.match_status))
+);
+
 async function handleUpdateClock(action) {
   const result = await updateClock(action);
   if (!result.success) {
     alert(result.error || 'Failed to update clock');
+    return;
+  }
+  const name = typeof action === 'object' ? action?.action : action;
+  if (
+    name === 'end_match' &&
+    instagramFinal.value.available &&
+    !instagramFinal.value.posted
+  ) {
+    finalSheetOpen.value = true;
   }
 }
 
@@ -340,6 +380,19 @@ async function handleLoadMore() {
 </script>
 
 <style scoped>
+.ig-final-entry {
+  padding: 10px 16px;
+  background: #1e1e3f;
+  border-bottom: 1px solid #333;
+}
+.ig-final-entry button {
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  background: #e1306c;
+  color: white;
+  font-weight: 600;
+}
 .live-match-view {
   display: flex;
   flex-direction: column;

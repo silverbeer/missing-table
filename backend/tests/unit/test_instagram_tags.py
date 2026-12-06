@@ -317,7 +317,7 @@ class TestAdminEndpoint:
 # ── the poster uses them ───────────────────────────────────────────────────
 
 
-async def test_final_post_caption_carries_the_hashtags(monkeypatch):
+async def test_final_post_caption_carries_the_approved_hashtags(monkeypatch):
     from tests.unit import test_instagram_posts as tp
 
     published = []
@@ -343,7 +343,7 @@ async def test_final_post_caption_carries_the_hashtags(monkeypatch):
     monkeypatch.setattr(tp.InstagramClient, "publish_image", fake_publish)
     monkeypatch.setattr(instagram_posts, "match_tags", lambda match: TAGS)
 
-    await instagram_posts.post_final_task(501, "user-token")
+    await instagram_posts.publish_final(501, "user-token", TAGS.hashtags)
     (caption,) = published
     assert caption.endswith("#mlsnextfest #missingtable")
     assert "@ifanewengland" not in caption

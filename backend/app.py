@@ -104,12 +104,13 @@ from models import (
     UserProfileUpdate,
     UserSignup,
 )
+from models.instagram import normalize_hashtags
 from mt_ai.api import router as mt_ai_router
 from notifications import instagram_posts
 from notifications.event_keys import clock_event_key, fulltime_event_key, recorded_event_key
 from notifications.score_change import final_alert_blocker, is_new_final_score
 from notifications.tasks import notify_event_task
-from services import EmailService, InviteService
+from services import EmailService, InviteService, instagram_tags
 from services.content_filter import contains_objectionable_language
 from services.invite_service import RedeemResult, invite_code_ref
 
@@ -3853,6 +3854,11 @@ async def get_live_match_state(
         match_state["instagram_stories"] = instagram_posts.stories_state(
             match_id, current_user.get("user_id") or current_user.get("id")
         )
+        # The final-score post's preview sheet (SB-2038): offered to the same
+        # scorers, and whether it already went out.
+        match_state["instagram_final"] = instagram_posts.final_state(
+            match_id, current_user.get("user_id") or current_user.get("id")
+        )
 
         return match_state
     except HTTPException:
@@ -3892,6 +3898,61 @@ async def set_instagram_stories(
         raise HTTPException(status_code=503, detail="Could not change Instagram Stories right now") from None
     logger.info("instagram.stories_toggled", match_id=match_id, enabled=toggle.enabled)
     return instagram_posts.stories_state(match_id, user_id)
+
+
+def _instagram_final_match(match_id: int, current_user: dict[str, Any]) -> dict[str, Any]:
+    """The match, if this person may post its final score to Instagram."""
+    current_match = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
+    if not current_match:
+        raise HTTPException(status_code=404, detail="Match not found")
+    if not auth_manager.can_edit_match(current_user, current_match["home_team_id"], current_match["away_team_id"]):
+        raise HTTPException(status_code=403, detail="You don't have permission to manage this match")
+    if not instagram_posts.should_post(current_user.get("user_id") or current_user.get("id")):
+        raise HTTPException(status_code=403, detail="Instagram posting is not available for this account")
+    return current_match
+
+
+class InstagramFinalPost(BaseModel):
+    # A list, or one comma/space-separated string; with or without the #.
+    hashtags: list[str] | str = []
+
+
+@app.get("/api/matches/{match_id}/live/instagram-final")
+async def get_instagram_final(
+    match_id: int,
+    current_user: dict[str, Any] = Depends(require_match_management_permission),
+):
+    """The final-score post's preview (SB-2038): caption, suggested hashtags, card templates.
+
+    Every IG post is previewed before it goes; the scorer edits the hashtags
+    and publishes with POST. Mentions appear only while they are switched on.
+    """
+    current_match = _instagram_final_match(match_id, current_user)
+    return instagram_posts.final_draft(current_match)
+
+
+@app.post("/api/matches/{match_id}/live/instagram-final")
+async def post_instagram_final(
+    match_id: int,
+    body: InstagramFinalPost,
+    current_user: dict[str, Any] = Depends(require_match_management_permission),
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+):
+    """Publish the final-score card with the hashtags the scorer approved (SB-2038).
+
+    The card is drawn as the scorer. 409 when it already posted, 422 for a bad
+    hashtag, 429 at Instagram's daily limit, 502/503 when it could not post.
+    """
+    _instagram_final_match(match_id, current_user)
+    try:
+        hashtags = normalize_hashtags(body.hashtags, limit=instagram_tags.API_MAX_HASHTAGS) or []
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    try:
+        media_id = await instagram_posts.publish_final(match_id, credentials.credentials, hashtags)
+    except instagram_posts.FinalPostError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    return {"posted": True, "media_id": media_id}
 
 
 # The clock passes the scorer's token on to the card-renderer (SB-2017). Never
@@ -4096,10 +4157,10 @@ async def update_match_clock(
             )
             background_tasks.add_task(notify_event_task, notify_event, match_id, None, event_key)
 
-        # The owner's live-scored matches go to Instagram (SB-2017): drawn as
-        # the scorer, so the card shows what they see. Gated before queueing.
-        if clock.action == "end_match" and instagram_posts.should_post(user_id) and credentials:
-            background_tasks.add_task(instagram_posts.post_final_task, match_id, credentials.credentials)
+        # The final-score Instagram post (SB-2017) is no longer published here:
+        # every IG post is previewed first (SB-2038). The scorer's screen opens
+        # the preview sheet on end_match, and POST .../live/instagram-final
+        # publishes what they approved.
 
         # Kickoff and half-time go out as Instagram Stories (SB-2018).
         story_moment = {"start_first_half": "kickoff", "start_halftime": "halftime"}.get(clock.action)
