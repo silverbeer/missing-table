@@ -28,12 +28,41 @@
         data-testid="ig-day-post-sheet"
       >
         <h2 class="text-base font-bold">Post to Instagram</h2>
+        <p
+          v-if="state.subject"
+          class="mt-1 text-sm font-semibold"
+          data-testid="ig-day-subject"
+        >
+          {{ state.subject }}
+        </p>
         <p class="mt-1 text-sm text-fg-muted">
           Posts publicly to @getmissingtable Stories:
         </p>
-        <ol class="mt-2 list-decimal pl-5 text-sm" data-testid="ig-day-stories">
+        <!-- One Story: nothing to choose. Several: each can be left out (SB-2031). -->
+        <ol
+          v-if="state.stories.length < 2"
+          class="mt-2 list-decimal pl-5 text-sm"
+          data-testid="ig-day-stories"
+        >
           <li v-for="s in state.stories" :key="s.template">{{ s.label }}</li>
         </ol>
+        <ul v-else class="mt-2 space-y-1 text-sm" data-testid="ig-day-stories">
+          <li v-for="s in state.stories" :key="s.template">
+            <label
+              class="flex items-center gap-2 min-h-[2.25rem] cursor-pointer"
+            >
+              <input
+                v-model="chosen"
+                type="checkbox"
+                class="w-5 h-5"
+                :value="s.template"
+                :disabled="busy || !!done"
+                data-testid="ig-day-story-choice"
+              />
+              {{ s.label }}
+            </label>
+          </li>
+        </ul>
         <p
           v-if="lastPostedText"
           class="mt-2 text-xs text-fg-muted"
@@ -69,7 +98,7 @@
             v-if="!done"
             type="button"
             class="flex-1 h-11 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-60"
-            :disabled="busy"
+            :disabled="busy || !chosen.length"
             data-testid="ig-day-confirm"
             @click="post"
           >
@@ -101,6 +130,8 @@ const sheetOpen = ref(false);
 const busy = ref(false);
 const error = ref('');
 const done = ref('');
+// The templates ticked in the sheet, all of them each time it opens.
+const chosen = ref([]);
 
 const subject = () => {
   const s = {};
@@ -154,6 +185,7 @@ const lastPostedText = computed(() =>
 const openSheet = () => {
   error.value = '';
   done.value = '';
+  chosen.value = (state.value?.stories || []).map(s => s.template);
   sheetOpen.value = true;
 };
 const closeSheet = () => {
@@ -162,13 +194,13 @@ const closeSheet = () => {
 };
 
 const post = async () => {
-  if (busy.value) return;
+  if (busy.value || !chosen.value.length) return;
   busy.value = true;
   error.value = '';
   try {
     const result = await authStore.apiRequest(url(), {
       method: 'POST',
-      body: JSON.stringify(subject()),
+      body: JSON.stringify({ ...subject(), templates: chosen.value }),
     });
     const n = result?.posted?.length || 0;
     const at = timeText(new Date().toISOString());
