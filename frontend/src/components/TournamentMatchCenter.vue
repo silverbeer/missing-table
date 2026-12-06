@@ -1028,6 +1028,7 @@ import {
   groupDisplayLabel,
   groupByTimeSlot,
   hasTournamentView,
+  leagueBadge,
   readTournamentQuery,
   rememberedTournamentView,
   tournamentQueryString,
@@ -1740,7 +1741,27 @@ export default {
     const dayMode = computed(
       () => isLargeTournament.value && !!selectedDay.value && !teamMode.value
     );
-    // "IFA · U15" — the team on screen and the age it is shown at.
+    // The selected team's side, HG or AD (SB-2054): a club can bring a
+    // Homegrown and two Academy teams named alike ("NEFC", "NEFC Academy",
+    // "NEFC South"). From the search result, else from the team's own side of
+    // its matches (a deep-linked team carries only its id). '' when unknown.
+    const selectedTeamSide = computed(() => {
+      const team = selectedTeam.value;
+      if (!team) return '';
+      const fromTeam = leagueBadge(team.league);
+      if (fromTeam) return fromTeam;
+      for (const m of selected.value?.matches ?? []) {
+        for (const side of ['home', 'away']) {
+          if (m[`${side}_team`]?.id === team.team_id) {
+            const badge = leagueBadge(m[`${side}_team_league`]);
+            if (badge) return badge;
+          }
+        }
+      }
+      return '';
+    });
+    // "IFA · AD · U15" — the team on screen, its side and the age it is
+    // shown at.
     const teamChipText = computed(() => {
       const team = selectedTeam.value;
       if (!team) return '';
@@ -1748,7 +1769,9 @@ export default {
       const age =
         tournamentMatches.ageGroups.value.find(ag => ag.id === id)?.name ??
         (team.age_groups || []).find(ag => ag.id === id)?.name;
-      return [team.name || 'Selected team', age].filter(Boolean).join(' · ');
+      return [team.name || 'Selected team', selectedTeamSide.value, age]
+        .filter(Boolean)
+        .join(' · ');
     });
     // The team's matches, in kickoff order, under one header per day.
     const teamDays = computed(() =>

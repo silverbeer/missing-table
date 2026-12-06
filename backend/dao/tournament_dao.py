@@ -464,9 +464,12 @@ class TournamentDAO(BaseDAO):
         if club_id is not None:
             ids = self._club_match_ids(club_id, league=league, **filters)
             return self._with_side_leagues(self._league_page(ids, limit, offset, tournament_id))
+        # A team's schedule says which side it plays for (SB-2054): a club
+        # can bring a Homegrown and two Academy teams of one name to Fest.
+        sided = self._with_side_leagues if team_id is not None else (lambda page: page)
         if league is not None:
             ids = self._league_match_ids(league=league, stage=stage, **filters)
-            return self._league_page(ids, limit, offset, tournament_id)
+            return sided(self._league_page(ids, limit, offset, tournament_id))
         # Only the pages the site itself asks for are cached: the default page
         # size at a multiple of it. Any other limit or offset is served
         # uncached, so sweeping them cannot fill the cache with keys.
@@ -475,7 +478,7 @@ class TournamentDAO(BaseDAO):
         else:
             page = self._fetch_tournament_matches_page(limit=limit, offset=offset, **filters)
         if page is not None:
-            return page
+            return sided(page)
         if offset == 0:
             return empty_page(limit, offset)
         # Past the last row: nothing to show, but the total is still true.
@@ -644,7 +647,7 @@ class TournamentDAO(BaseDAO):
         return league_match_ids(rows, placed) if placed else []
 
     def _with_side_leagues(self, page: dict) -> dict:
-        """Add each side's league to a club day's matches (SB-1968).
+        """Add each side's league to a club day's or a team's matches (SB-1968, SB-2054).
 
         A lookup failure leaves both None and is logged: the day still
         shows, its rows just cannot say which showcase.

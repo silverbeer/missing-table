@@ -486,7 +486,7 @@ describe('team search → one team’s schedule', () => {
       false
     );
     expect(w.find('[data-testid="tournament-team-chip"]').text()).toContain(
-      'Showing IFA · U16'
+      'Showing IFA · HG · U16'
     );
     const days = w.findAll('[data-testid="tournament-team-day"]');
     expect(days).toHaveLength(2);
@@ -531,7 +531,7 @@ describe('team search → one team’s schedule', () => {
     expect(history.path()).toContain('age=4');
     expect(pressed()).toEqual(['U16']);
     expect(w.find('[data-testid="tournament-team-chip"]').text()).toContain(
-      'IFA · U16'
+      'IFA · HG · U16'
     );
   });
 
@@ -599,7 +599,7 @@ describe('team search → one team’s schedule', () => {
     await flushPromises();
     expect(lastMatchesQuery().team_id).toBe('88');
     expect(w.find('[data-testid="tournament-team-chip"]').text()).toContain(
-      'IFA · U16'
+      'IFA · HG · U16'
     );
   });
 
@@ -626,6 +626,33 @@ describe('team search → one team’s schedule', () => {
     expect(history.path()).toBe('/tournaments/9?day=2026-12-02&age=4');
   });
 
+  it('names the side from a match when the link carries none (SB-2054)', async () => {
+    // "NEFC", "NEFC Academy" and "NEFC South" all play U19 at Fest: the chip
+    // says which side, from the team's own side of its matches.
+    const w = await mountAt('/tournaments/9?age=4&team=88', {
+      matchesFor: q =>
+        q.team_id === '88'
+          ? ifaMatches().map(m => ({
+              ...m,
+              home_team_league: m.home_team?.id === 88 ? 'Academy' : null,
+              away_team_league: m.away_team?.id === 88 ? 'Academy' : null,
+            }))
+          : byQuery(q),
+    });
+    expect(w.find('[data-testid="tournament-team-chip"]').text()).toContain(
+      'Showing IFA · AD · U16'
+    );
+  });
+
+  it('leaves the side out when it is not known (SB-2054)', async () => {
+    const w = await mountAt('/tournaments/9?age=4&team=88', {
+      matchesFor: byQuery,
+    });
+    const chip = w.find('[data-testid="tournament-team-chip"]').text();
+    expect(chip).toContain('IFA · U16');
+    expect(chip).not.toMatch(/\b(HG|AD)\b/);
+  });
+
   it('a team with no matches says so, not a spinner', async () => {
     const w = await mountAt('/tournaments/9', {
       matchesFor: q => (q.team_id ? [] : byQuery(q)),
@@ -633,7 +660,7 @@ describe('team search → one team’s schedule', () => {
     await searchFor(w, 'ifa');
     await pickFirstResult(w);
     expect(w.find('[data-testid="tournament-page-empty"]').text()).toBe(
-      'No IFA · U16 matches in this tournament yet.'
+      'No IFA · HG · U16 matches in this tournament yet.'
     );
   });
 });

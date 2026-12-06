@@ -157,3 +157,38 @@ class TestEndpoint:
         r = http.get("/api/tournaments/9/matches", params={"club_id": "ifa"})
         assert r.status_code == 200 and r.json()["total"] == 0
         mock.get_tournament_matches.assert_not_called()
+
+
+class TestTeamPageSides:
+    """SB-2054: a team's schedule says which side it plays for.
+
+    A club can bring a Homegrown and two Academy teams of one name to Fest
+    ("NEFC", "NEFC Academy", "NEFC South"); the team chip reads the side from
+    the team's own side of its matches.
+    """
+
+    def _page(self):
+        return {
+            "matches": [{"id": 1, "age_group": {"id": U15}, "home_team": {"id": 2}, "away_team": {"id": 1}}],
+            "total": 1,
+        }
+
+    def test_a_teams_page_carries_each_sides_league(self, dao, no_placements):
+        with patch.object(type(dao), "_tournament_matches_page", return_value=self._page()):
+            out = dao.get_tournament_matches(9, team_id=2)
+        m = out["matches"][0]
+        assert (m["home_team_league"], m["away_team_league"]) == ("Academy", "Homegrown")
+
+    def test_a_page_without_a_team_is_unchanged(self, dao, no_placements):
+        with patch.object(type(dao), "_tournament_matches_page", return_value=self._page()):
+            out = dao.get_tournament_matches(9)
+        assert "home_team_league" not in out["matches"][0]
+
+    def test_a_placement_lookup_failure_still_shows_the_team(self, dao):
+        with (
+            patch.object(type(dao), "_tournament_matches_page", return_value=self._page()),
+            patch.object(type(dao), "_conferences", side_effect=RuntimeError("down")),
+        ):
+            out = dao.get_tournament_matches(9, team_id=2)
+        assert out["total"] == 1
+        assert out["matches"][0]["home_team_league"] is None
