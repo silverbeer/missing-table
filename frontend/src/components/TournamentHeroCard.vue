@@ -148,7 +148,11 @@
         </p>
       </div>
 
-      <slot name="actions" />
+      <!-- On a phone the actions (the List / Bracket / Conferences switch)
+           take their own line: beside the title they squeezed it to nothing. -->
+      <div v-if="$slots.actions" class="w-full sm:w-auto sm:shrink-0">
+        <slot name="actions" />
+      </div>
     </div>
 
     <!-- Your next match. Absent for signed-out visitors and for a club with no
