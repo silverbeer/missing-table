@@ -1,0 +1,37 @@
+{
+  "plan_id": "plan-20261206T170923-85d478b9",
+  "environment": "prod",
+  "database": "4c58d15d2bed",
+  "batches": [
+    {
+      "batch": 1,
+      "applied_at": "2026-12-06T17:10:54+00:00",
+      "actions": [
+        {
+          "id": "a001",
+          "type": "create_team",
+          "external_name": "CCV Laveen",
+          "outcome": "applied",
+          "ids": {
+            "club_id": 724,
+            "club_created": true,
+            "team_id": 1370,
+            "team_created": true
+          },
+          "steps": [
+            "create club 'CCV Laveen'",
+            "create team 'CCV Laveen' (Academy)"
+          ]
+        }
+      ],
+      "failures_closed": [
+        {
+          "id": 3109,
+          "raw_name": "CCV Laveen",
+          "league": "Academy",
+          "team_id": 1370
+        }
+      ]
+    }
+  ]
+}

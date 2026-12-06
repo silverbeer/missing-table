@@ -30,3 +30,8 @@ Fest and the Academy league feed share squad IDs, which settled each club:
 - **5 teams created** by `fest-2026-sb1861-plan.json` (plan-20261202T234219-54ea2c4f), rows in `fest-2026-sb1861-plan.applied.json`: teams 1359-1363. Best of East / Best of West again not approved.
 
 A Fest re-sweep then filed all 18 matches that had been dropped since 12-01.
+
+## SB-2043 (2026-12-06): CCV Laveen, and GFI on the Academy side
+
+- **CCV Laveen** replaced Albion SC Dallas in U14 Academy Group 55 (feed matches 65337, 65559, 65796; MT 13244, 13793, 13358). MT had no such team, so the swap was dropped as ingest failures 3109 and 3111. `fest-2026-sb2043-plan.json` (plan-20261206T170923-85d478b9) created club 724 and team 1370. The rows are in `fest-2026-sb2043-plan.applied.json`. The input was the Laveen messages from a `scrape-event --source assist` dry run. Failure 3111 (no league) was left open by the apply.
+- **Alias** (Academy-scoped): `Global Football Innovation Academy` → GFI Academy North (1023). The full name already belongs to the Homegrown team (638), so 228 Academy messages had been dropped (failure 3115), including the scores for 13754 and 13759.
