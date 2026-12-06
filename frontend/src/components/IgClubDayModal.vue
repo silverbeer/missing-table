@@ -1,9 +1,10 @@
 <template>
   <!--
     Club Day share (SB-1953): one club's day at a tournament as a 4:5
-    Instagram post (1080×1350). The card is the Team Schedule card
-    (IgFestSchedule, SB-1917) given the club's day, so it previews before a
-    ball is kicked, runs a record mid-day and recaps once every match is in.
+    Instagram post (1080×1350). Two designs (SB-2034): the dusk Team
+    Schedule card (IgFestSchedule, SB-1917) and the light Fixtures card
+    (IgClubDayFixtures). Both preview before a ball is kicked, run a record
+    mid-day and recap once every match is in.
   -->
   <div
     v-if="open"
@@ -30,9 +31,34 @@
         </button>
       </header>
 
+      <div
+        class="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-surface-alt p-1"
+        role="radiogroup"
+        aria-label="Card design"
+      >
+        <button
+          v-for="d in DESIGNS"
+          :key="d.key"
+          type="button"
+          role="radio"
+          :aria-checked="design === d.key"
+          class="h-9 rounded-md text-sm font-semibold"
+          :class="
+            design === d.key
+              ? 'bg-card text-fg shadow-sm'
+              : 'text-fg-muted hover:text-fg'
+          "
+          :data-testid="`club-day-design-${d.key}`"
+          @click="design = d.key"
+        >
+          {{ d.label }}
+        </button>
+      </div>
+
       <div class="cd-preview mx-auto">
         <div class="cd-scaler">
-          <IgFestSchedule
+          <component
+            :is="card"
             :schedule="schedule"
             format="post"
             data-testid="club-day-preview-card"
@@ -67,15 +93,21 @@
 
     <!-- Full-size copy for html2canvas, offscreen. -->
     <div class="cd-capture-host" aria-hidden="true">
-      <IgFestSchedule ref="captureCard" :schedule="schedule" format="post" />
+      <component
+        :is="card"
+        ref="captureCard"
+        :schedule="schedule"
+        format="post"
+      />
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, shallowRef, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import html2canvas from 'html2canvas';
 import IgFestSchedule from './ig/IgFestSchedule.vue';
+import IgClubDayFixtures from './ig/IgClubDayFixtures.vue';
 import { withHtml2canvasBaselineFix } from '../utils/igCapture';
 import { downloadBlob, prefersShareSheet, shareFile } from '../utils/saveImage';
 
@@ -87,6 +119,22 @@ const props = defineProps({
 });
 defineEmits(['close']);
 
+// SB-2034: the two designs a club's day can be shared as.
+const DESIGNS = [
+  { key: 'dusk', label: 'Fest dusk', component: IgFestSchedule, bg: '#1c1226' },
+  {
+    key: 'fixtures',
+    label: 'Fixtures',
+    component: IgClubDayFixtures,
+    bg: '#f7f3ea',
+  },
+];
+const design = ref('dusk');
+const current = computed(
+  () => DESIGNS.find(d => d.key === design.value) || DESIGNS[0]
+);
+const card = computed(() => current.value.component);
+
 const captureCard = ref(null);
 const busy = ref(false);
 const error = ref('');
@@ -96,7 +144,7 @@ const useShareSheet = prefersShareSheet();
 const prepared = shallowRef(null);
 
 watch(
-  () => props.schedule,
+  () => [props.schedule, design.value],
   () => {
     prepared.value = null;
   }
@@ -116,7 +164,7 @@ const capture = async () => {
   }
   const canvas = await withHtml2canvasBaselineFix(() =>
     html2canvas(el, {
-      backgroundColor: '#0b0b0d',
+      backgroundColor: current.value.bg,
       scale: 1,
       useCORS: true,
       allowTaint: false,

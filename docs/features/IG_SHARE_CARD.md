@@ -56,7 +56,7 @@ persisted on the match for future reuse (e.g. SB-33 goal-scorers overlay).
 | **Schedule Story** | Same, 1080×1920 Story (SB-1917) | — |
 | **Team's Path** | Tournament matches with a round (not the Fest) — one team's road through a knockout tournament, 1080×1350 (SB-1918) | — |
 | **Path Story** | Same, 1080×1920 Story (SB-1918) | — |
-| **Club Day** | One club's matches on one Fest day, every age and stage, 1080×1350 — from the Club Day view's "Share day", not this modal (SB-1953) | — |
+| **Club Day** | One club's matches on one Fest day, every age and stage, 1080×1350 — from the Club Day view's "Share day", not this modal (SB-1953); two designs, Fest dusk and Fixtures (SB-2034) | — |
 | **Match of the Day** | MLS NEXT Fest matches that are a tournament Match of the Day pick — 1080×1920 Story (SB-1930) | Default for the pick (unless it is the MOTW pick) |
 
 **A Fest match is offered only the Fest family** (SB-1893): Fest Story, Fest
@@ -236,6 +236,13 @@ Logic: `frontend/src/utils/festSchedule.js` (pure, unit-tested). Card:
   matches on missingtable.com".
 - **Saving**: its own small modal, `IgClubDayModal.vue`, does the same
   share-sheet / download as the match modal.
+- **Two designs** (SB-2034): the modal has a picker — **Fest dusk** (this
+  card, the default) and **Fixtures** (`ig/IgClubDayFixtures.vue`), a light
+  printed-fixture-list card on paper with an MT-blue band. Same `schedule`
+  prop. Its title is **FIXTURES** while any match is still to play and
+  **RESULTS** once every match is in; mid-day the kicker carries the record
+  ("1 of 3 played · W1 D0 L0"). Kickoff (or the score, coloured by result)
+  runs down the left. Post size only; the Story renderer still draws dusk.
 
 ### Team's Path (SB-1918)
 
