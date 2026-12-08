@@ -5,17 +5,17 @@
 namespace: missing-table
 
 # Version information - updated by CI workflow
-version: "1.168.0" # version-tag
-buildId: "2183" # build-id
-commitSha: "2a85933e665bccce3ce52a0e08df528a94a3f6e3" # commit-sha  #pragma: allowlist secret
-buildDate: "2026-12-08T17:15:50Z" # build-date
+version: "1.169.0" # version-tag
+buildId: "2185" # build-id
+commitSha: "f8eb97cecbd6a37fcf06e1ab8b00c86d4c488f65" # commit-sha  #pragma: allowlist secret
+buildDate: "2026-12-08T21:16:15Z" # build-date
 
 backend:
   replicaCount: 1
 
   image:
     repository: ghcr.io/silverbeer/missing-table-backend
-    tag: "2a85933" # backend-tag
+    tag: "f8eb97c" # backend-tag
     pullPolicy: IfNotPresent
 
   env:
@@ -69,7 +69,7 @@ frontend:
 
   image:
     repository: ghcr.io/silverbeer/missing-table-frontend
-    tag: "2a85933" # frontend-tag
+    tag: "f8eb97c" # frontend-tag
     pullPolicy: IfNotPresent
 
   # Production image uses nginx, not npm - override default command
@@ -114,7 +114,7 @@ cardRenderer:
   enabled: true
   image:
     repository: ghcr.io/silverbeer/missing-table-card-renderer
-    tag: "3be4291" # card-renderer-tag
+    tag: "fca3ed6" # card-renderer-tag
     pullPolicy: IfNotPresent
 
 sbNotify:
