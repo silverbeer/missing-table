@@ -797,6 +797,7 @@
             :initial-age-group-id="viewedAgeGroupId"
             :my-team-id="myTeamId"
             :motd-match-ids="motdMatchIds"
+            :tournament-name="selected.name"
             @select-match="viewMatch"
           />
           <template v-else-if="selected.matches && viewMode === 'bracket'">

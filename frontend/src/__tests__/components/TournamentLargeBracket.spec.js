@@ -168,4 +168,32 @@ describe('tournamentBrackets utils', () => {
     expect(pickBracket(u17, 99).group).toBe('AD · Cup Bracket A');
     expect(pickBracket([], 1)).toBeNull();
   });
+
+  it('offers Share once the bracket is on screen (SB-2088)', async () => {
+    const w = mountIt({
+      initialAgeGroupId: 5,
+      tournamentName: '2026 MLS NEXT Fest',
+    });
+    await flushPromises();
+    const share = w.find('[data-testid="large-bracket-share"]');
+    expect(share.exists()).toBe(true);
+    await share.trigger('click');
+    const modal = w.findComponent({ name: 'IgBracketModal' });
+    expect(modal.props()).toMatchObject({
+      open: true,
+      subject: 'U17 · AD · Cup Bracket A',
+      fileName: 'u17-ad-cup-bracket-a.png',
+      tournamentId: 9,
+      ageGroupId: 5,
+      group: 'AD · Cup Bracket A',
+    });
+    expect(modal.props('card').tournamentName).toBe('2026 MLS NEXT Fest');
+  });
+
+  it('no Share for a bracket that would not load', async () => {
+    route({ matches: [] });
+    const w = mountIt({ initialAgeGroupId: 5 });
+    await flushPromises();
+    expect(w.find('[data-testid="large-bracket-share"]').exists()).toBe(false);
+  });
 });

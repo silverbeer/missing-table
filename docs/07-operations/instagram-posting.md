@@ -1,4 +1,4 @@
-# Instagram posting (SB-2017, SB-2018, SB-2038, SB-2082)
+# Instagram posting (SB-2017, SB-2018, SB-2038, SB-2082, SB-2088)
 
 When the owner **live scores** a match, `@getmissingtable` follows along:
 
@@ -240,3 +240,46 @@ share modal. Nothing posts on its own.
     409 already posted, 429 near the daily limit, 502/503 could not post.
 - **Code:** `notifications/instagram_posts.post_motd_story`,
   `components/InstagramMotdPost.vue`.
+
+## A knockout bracket, shared or posted by hand (SB-2088)
+
+The Bracket view of a large tournament (Fest) has a **Share** button beside
+the bracket chips. It opens one modal for the bracket on screen (age group +
+bracket, e.g. "U16 · GA Cup Qualifier Bracket C"), like Club Day.
+
+- **The card** (`components/ig/IgBracket.vue`, built by `bracketCard` in
+  `utils/bracketLayout.js`): Fest dusk colours, the bracket's name as the
+  hero, then its rounds stacked Round of 16 → Final, two matches a row in
+  bracket order. A result shows its score (winner's in gold, loser dimmed);
+  a match not played shows no score, never 0; a match not drawn yet is a
+  dashed **TBD** box. A round whose matches share a day carries the date in
+  its header. At most four rounds: a 32-team bracket starts at the Round of
+  16 on the card (the page still shows all five). Once the final has a
+  winner the Story names the champion.
+- **Same placement as the page.** `placeBracket` (explicit
+  `tournament_round_order`, then feeder, then id order) is shared by
+  `TournamentBracket.vue` and the card, so they never disagree.
+- **Everyone logged in:** Story (1080×1920) or Post (1080×1350), Copy to
+  clipboard or Download PNG.
+- **Admin, Story chosen:** **Post to Instagram Story** → confirm → posts.
+  Admins only, while Instagram posting is configured (`can_post_club_day`).
+  A bracket can be posted again as results come in; the same bracket twice
+  within 10 minutes is refused. `components/BracketStoryPost.vue`.
+- **How it is drawn:** server-side, as the admin, through the card-renderer
+  with template `bracket-story`, keyed by one match of the bracket
+  (`bracket_anchor`: a bracket-round match, never a test match). The render
+  page (`RenderDayCard.vue`) reads the bracket from that match's tournament,
+  age group and `tournament_group`.
+- **API:**
+  - `GET /api/tournaments/{id}/instagram-bracket?age_group_id=&group=`
+    returns `{available, subject, last_posted_at, anchor}`. `available` is
+    false for anyone who may not post and for a bracket with no matches.
+    400 without both parameters.
+  - `POST` the same path with `{age_group_id, group}` returns `{media_id,
+    posted_at}`. Errors: 403 not allowed, 404 no matches, 409 posted in the
+    last 10 minutes, 429 the Story reserve reached, 502 drawing or Meta
+    failed, 503 Instagram or Redis unavailable.
+  - Redis: `mt:instagram:bracket-recent:{tournament}:{age}:{group}` (10 min
+    guard), `mt:instagram:bracket-last:…` (when it last posted, 30 days).
+- **Android:** SB-2089.
+
