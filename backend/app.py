@@ -9751,6 +9751,76 @@ async def post_instagram_day(
     return result
 
 
+def _motd_story_match(match_id: int, current_user: dict[str, Any]) -> dict[str, Any] | None:
+    """The match when it is one of its tournament's Matches of the Day that
+    day (any age group or stage), else None. A test match is never posted."""
+    # Read as the viewer sees it, then refused: a test match is never posted.
+    match = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
+    if not match or match.get("is_test"):
+        return None
+    tournament_id, day = match.get("tournament_id"), match.get("match_date")
+    if not tournament_id or not day:
+        return None
+    _visible_tournament_or_404(int(tournament_id), current_user)
+    picks = motd_dao.list_for_day(int(tournament_id), str(day)[:10], include_test=False)
+    return match if any((p.get("match") or {}).get("id") == match_id for p in picks) else None
+
+
+@app.get("/api/matches/{match_id}/instagram-motd-story")
+async def get_instagram_motd_story(
+    match_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Whether this viewer may post this Match of the Day card to the Story (SB-2082).
+
+    Returns ``{available, posted_at}``. ``available`` is false for anyone who
+    may not post (admins only, while Instagram posting is configured) and for
+    a match that is not a Match of the Day, so the share modal hides the
+    button. ``posted_at`` is when it went out, or null.
+    """
+    closed = {"available": False, "posted_at": None}
+    if not instagram_posts.can_post_club_day(current_user):
+        return closed
+    try:
+        if _motd_story_match(match_id, current_user) is None:
+            return closed
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("instagram.motd_lookup_failed", match_id=match_id)
+        return closed
+    return {"available": True, "posted_at": instagram_posts.motd_story_posted_at(match_id)}
+
+
+@app.post("/api/matches/{match_id}/instagram-motd-story")
+async def post_instagram_motd_story(
+    match_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+):
+    """Post the Match of the Day card to the MissingTable Instagram Story (SB-2082).
+
+    A person starts every post; the card is drawn as the caller, exactly as
+    the share modal previews it. Returns ``{media_id, posted_at}``. 403 for
+    anyone who may not post, 404 for a match that is not a Match of the Day,
+    409 once it has posted, 429 near the daily limit, 502/503 when it could
+    not post.
+    """
+    if not instagram_posts.can_post_club_day(current_user):
+        raise HTTPException(status_code=403, detail="You can't post this to Instagram")
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if _motd_story_match(match_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="This match is not a Match of the Day")
+    now_iso = datetime.now(UTC).isoformat()
+    try:
+        media_id = await instagram_posts.post_motd_story(match_id, credentials.credentials, now_iso)
+    except instagram_posts.MotdPostError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    logger.info("instagram.motd_posted", match_id=match_id)
+    return {"media_id": media_id, "posted_at": now_iso}
+
+
 @app.get("/api/tournaments/{tournament_id}/conference-standings")
 async def get_tournament_conference_standings(
     tournament_id: int,

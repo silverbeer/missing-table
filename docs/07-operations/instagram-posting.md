@@ -1,4 +1,4 @@
-# Instagram posting (SB-2017, SB-2018, SB-2038)
+# Instagram posting (SB-2017, SB-2018, SB-2038, SB-2082)
 
 When the owner **live scores** a match, `@getmissingtable` follows along:
 
@@ -204,3 +204,33 @@ An admin posts a day from the Fest tournament page. Nothing posts on its own.
   - `incomplete` means a later Story failed after an earlier one posted. The
     posted one stays up.
 - Errors go back to the person posting, not to the admin Slack channel.
+
+## The Match of the Day, posted by hand (SB-2082)
+
+An admin posts a tournament's Match of the Day card to the Story from the
+share modal. Nothing posts on its own.
+
+- **Where:** the share modal on a Fest match that is a Match of the Day. With
+  the **Match of the Day** card (`fest-motd`, 9:16) chosen, a **Post to
+  Instagram Story** button sits under Copy / Download. Tapping it asks first;
+  **Post** sends it. The card above is the preview: the backend draws the
+  same template through the card-renderer, as the admin.
+- **Who:** admins only, while Instagram posting is configured
+  (`can_post_club_day`, the same rule as a day). Everyone else sees no button.
+- **No photo.** The Story is drawn server-side without one, so the button is
+  disabled while a photo is on the card. Reopen the modal to post it without.
+- **Once per match.** `mt:instagram:posted:{match_id}:story:motd` holds when it
+  posted (60 days); the modal then says "Posted to the Story at …". A failed
+  post releases it.
+- **Quota:** like every Story, it stops when 10 or fewer of the 100 daily
+  posts are left (`STORY_QUOTA_RESERVE`).
+- **API:**
+  - `GET /api/matches/{id}/instagram-motd-story` returns `{available,
+    posted_at}`. `available` is false for anyone who may not post, for a
+    match that is not one of its tournament's Matches of the Day that day
+    (any age group or stage), and for a test match.
+  - `POST` the same path returns `{media_id, posted_at}`. Errors: 403 not
+    allowed, 404 not a Match of the Day (or the renderer would not draw it),
+    409 already posted, 429 near the daily limit, 502/503 could not post.
+- **Code:** `notifications/instagram_posts.post_motd_story`,
+  `components/InstagramMotdPost.vue`.

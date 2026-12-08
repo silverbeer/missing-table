@@ -269,6 +269,12 @@
           </button>
         </div>
 
+        <InstagramMotdPost
+          v-if="template === 'fest-motd' && motdPick && !renderTemplate"
+          :match-id="match.id"
+          :photo-chosen="!!localPhotoUrl"
+        />
+
         <p class="ig-hint" data-testid="ig-hint">
           <template v-if="cardShape === 'portrait'">
             The card is generated at 1080×1350 — Instagram's portrait post size.
@@ -323,6 +329,7 @@ import {
   withHtml2canvasBaselineFix,
 } from '../utils/igCapture';
 import IgShareCard from './IgShareCard.vue';
+import InstagramMotdPost from './InstagramMotdPost.vue';
 import { downloadBlob, prefersShareSheet, shareFile } from '../utils/saveImage';
 import { isUsableAccent, MT_ACCENT } from '@/composables/useIgShareData';
 import { useAuthStore } from '@/stores/auth';
@@ -472,7 +479,7 @@ const formatBytes = bytes => {
 
 export default {
   name: 'IgShareModal',
-  components: { IgShareCard },
+  components: { IgShareCard, InstagramMotdPost },
   props: {
     open: { type: Boolean, default: false },
     match: { type: Object, required: true },
