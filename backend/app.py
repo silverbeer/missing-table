@@ -9754,7 +9754,8 @@ async def post_instagram_day(
 def _motd_story_match(match_id: int, current_user: dict[str, Any]) -> dict[str, Any] | None:
     """The match when it is one of its tournament's Matches of the Day that
     day (any age group or stage), else None. A test match is never posted."""
-    match = match_dao.get_match_by_id(match_id)
+    # Read as the viewer sees it, then refused: a test match is never posted.
+    match = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
     if not match or match.get("is_test"):
         return None
     tournament_id, day = match.get("tournament_id"), match.get("match_date")
