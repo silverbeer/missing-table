@@ -610,3 +610,81 @@ async def post_day(
 
 def _claim_for(cache: Any, key: str, seconds: int) -> bool:
     return bool(cache.set(key, b"1", nx=True, ex=seconds))
+
+
+# ── a tournament's Match of the Day, posted by hand as a Story (SB-2082) ────
+
+MOTD_STORY_TEMPLATE = "fest-motd"
+# Once per match, ever: the key holds when it posted, so the modal can say so.
+MOTD_STORY_KEY = "mt:instagram:posted:{match_id}:story:motd"
+
+
+class MotdPostError(Exception):
+    """A Match of the Day Story that did not post; `message` is safe to show."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def motd_story_posted_at(match_id: int) -> str | None:
+    """When this match's MOTD Story posted, or None (also when unknown)."""
+    cache = share_cards.get_cache()
+    if cache is None:
+        return None
+    try:
+        value = cache.get(MOTD_STORY_KEY.format(match_id=match_id))
+    except Exception:
+        return None
+    if not value:
+        return None
+    text = value.decode() if isinstance(value, bytes) else str(value)
+    # A key from before it held a time still means "posted".
+    return text if text != "1" else ""
+
+
+async def post_motd_story(match_id: int, user_token: str, now_iso: str) -> str:
+    """Draw the Match of the Day card as the admin and post it as a Story.
+
+    The caller has checked that the match is a Match of the Day and that the
+    person may post. The card is drawn exactly as the share modal previews it
+    (without a photo). Returns the media id; raises MotdPostError.
+    """
+    config = InstagramConfig.from_env()
+    renderer = share_cards.renderer_url()
+    cache = share_cards.get_cache()
+    if not config.ready or not renderer or cache is None:
+        raise MotdPostError(503, "Posting to Instagram is unavailable right now.")
+    key = MOTD_STORY_KEY.format(match_id=match_id)
+    try:
+        claimed = bool(cache.set(key, now_iso.encode(), nx=True, ex=POSTED_TTL_SECONDS))
+    except Exception as e:
+        logger.warning("instagram.motd_claim_failed", match_id=match_id, error=str(e))
+        raise MotdPostError(503, "Posting to Instagram is unavailable right now.") from None
+    if not claimed:
+        raise MotdPostError(409, "This Match of the Day is already on the Story.")
+
+    try:
+        png = await share_cards.render_png(
+            renderer,
+            {"match_id": match_id, "template": MOTD_STORY_TEMPLATE, "side": "home", "token": user_token},
+        )
+    except HTTPException as e:
+        _release(cache, key)
+        logger.warning("instagram.motd_render_failed", match_id=match_id, status=e.status_code)
+        if e.status_code == 422:
+            raise MotdPostError(404, "This match is not a Match of the Day.") from None
+        raise MotdPostError(502, "The card could not be drawn. Try again.") from None
+    try:
+        url = share_cards.stash_public_card(share_cards.png_to_jpeg(png))
+        media_id = await InstagramClient(config).publish_image(url, kind="story", reserve=STORY_QUOTA_RESERVE)
+    except QuotaExhausted:
+        _release(cache, key)
+        raise MotdPostError(429, "Instagram's daily posting limit is nearly used up. Try again later.") from None
+    except Exception as e:
+        _release(cache, key)
+        logger.warning("instagram.motd_publish_failed", match_id=match_id, error_type=type(e).__name__, error=str(e))
+        raise MotdPostError(502, "Instagram did not accept the post. Try again.") from None
+    logger.info("instagram.posted", match_id=match_id, media_id=media_id, kind="story", template=MOTD_STORY_TEMPLATE)
+    return media_id
