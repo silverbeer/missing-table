@@ -160,9 +160,15 @@ jq '.data | {type, is_valid, expires_at, scopes}' /tmp/dbg.json; rm /tmp/dbg.jso
 
 An admin posts a day from the Fest tournament page. Nothing posts on its own.
 
-- **Where:** a "Post to Instagram" button, on web in the Club Day view (pick a
-  club, or "All … teams by day") and in the team view (pick a team). Android
-  is SB-2023, against the same API.
+- **Where:** for a **club's day**, inside the **Share day** modal on the Club
+  Day view (SB-2085), like the Match of the Day: pick the **Story** card
+  (beside the two 4:5 post designs) and an admin sees **Post to Instagram
+  Story** under Copy and Download. It asks first, then posts exactly that card
+  (`templates: ["club-day-story"]`), and shows "Posted to the Story at …". A
+  day can be posted again later as its record changes (the 10-minute repeat
+  guard still applies). `components/ClubDayStoryPost.vue`. For a **team**,
+  the "Post to Instagram" button in the team view (pick a team) is unchanged.
+  Android: SB-2023, moving into its share screen in SB-2086.
 - **What posts:**
 
   | Pick | Stories, in order |

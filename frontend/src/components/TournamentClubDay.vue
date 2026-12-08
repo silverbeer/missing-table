@@ -2,7 +2,8 @@
   <!--
     Club Day (SB-1953): every match one club plays on one day of a tournament,
     across all its age groups and stages, in kickoff order. Stage headers only
-    when the day has more than one stage. "Share day" draws the Instagram card.
+    when the day has more than one stage. "Share day" draws the Instagram card,
+    and posts its Story for an admin (SB-2085).
   -->
   <section data-testid="club-day">
     <div
@@ -42,13 +43,6 @@
         >
           Share day
         </button>
-        <!-- The same day, straight to Instagram Stories (SB-2019). -->
-        <InstagramDayPost
-          v-if="rows.length"
-          :tournament-id="tournamentId"
-          :club-id="club.id"
-          :date="day"
-        />
       </div>
       <TournamentDayStrip
         v-if="days.length"
@@ -129,6 +123,9 @@
       :open="shareOpen"
       :schedule="schedule"
       :file-name="`club-day-${club.id}-${day}.png`"
+      :tournament-id="tournamentId"
+      :club-id="club.id"
+      :date="day"
       @close="shareOpen = false"
     />
   </section>
@@ -139,7 +136,6 @@ import { computed, ref, watch } from 'vue';
 import ClubLogo from './shared/ClubLogo.vue';
 import TournamentDayStrip from './TournamentDayStrip.vue';
 import IgClubDayModal from './IgClubDayModal.vue';
-import InstagramDayPost from './InstagramDayPost.vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
 import {
