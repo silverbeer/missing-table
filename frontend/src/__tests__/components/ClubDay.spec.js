@@ -73,6 +73,9 @@ describe('TournamentClubDay', () => {
     expect(w.findAll('[data-testid="club-day-row"]')).toHaveLength(2);
     expect(w.find('[data-testid="club-day-stage"]').exists()).toBe(false);
     expect(w.find('[data-testid="club-day-share"]').exists()).toBe(true);
+    // SB-2085: one Share day button; posting lives inside its modal.
+    expect(w.findComponent({ name: 'InstagramDayPost' }).exists()).toBe(false);
+    expect(w.text()).not.toContain('Post to Instagram');
     // Unplayed: a kickoff, never 0–0.
     expect(w.find('[data-testid="club-day-status"]').text()).not.toContain('–');
   });
