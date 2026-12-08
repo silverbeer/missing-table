@@ -11,7 +11,7 @@
  * people out of a password the server would accept; lower, and the form
  * promises something the server refuses.
  */
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 8;
 
 /**
  * Said on the form before submit, not only after a rejection.
@@ -21,7 +21,7 @@ export const MIN_PASSWORD_LENGTH = 12;
  * allowlist pragma on a line that holds no secret is the wrong signal to
  * leave for whoever reads it next.
  */
-export const LENGTH_HINT = `At least ${MIN_PASSWORD_LENGTH} characters. Length matters more than symbols.`;
+export const LENGTH_HINT = `At least ${MIN_PASSWORD_LENGTH} characters. A short phrase works — no symbols needed.`;
 
 /**
  * The reason this password cannot be set, or null when the client can see

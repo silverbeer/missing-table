@@ -29,32 +29,23 @@
 
         <div class="form-group">
           <label for="password">Password:</label>
-          <input
+          <!--
+            The rule, stated before submit and counted while typing (SB-1123,
+            SB-2080). Login stays lenient on purpose — an account with an
+            older, shorter password still has to be able to sign in.
+          -->
+          <PasswordInput
             id="password"
             v-model="form.password"
-            type="password"
-            required
             :disabled="authStore.state.loading"
-            placeholder="Enter your password"
-            :minlength="isSignup ? MIN_PASSWORD_LENGTH : undefined"
-            :aria-describedby="isSignup ? 'password-hint' : undefined"
-            data-testid="password-input"
+            :placeholder="
+              isSignup
+                ? `At least ${MIN_PASSWORD_LENGTH} characters`
+                : 'Enter your password'
+            "
+            :autocomplete="isSignup ? 'new-password' : 'current-password'"
+            :show-policy="isSignup"
           />
-          <!--
-            The rule, stated before submit (SB-1123). It was only discoverable
-            by failing: the form said minlength 6, the server has required 12
-            since SB-640, and the rejection rendered as "[object Object]".
-            Login stays lenient on purpose — an account with an older, shorter
-            password still has to be able to sign in and change it.
-          -->
-          <p
-            v-if="isSignup"
-            id="password-hint"
-            class="text-xs text-fg-muted mt-1"
-            data-testid="password-hint"
-          >
-            {{ LENGTH_HINT }}
-          </p>
         </div>
 
         <div v-if="showInviteSignup" class="form-group">
@@ -292,20 +283,17 @@
 <script>
 import { ref, reactive, computed, onMounted, nextTick, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
-import {
-  MIN_PASSWORD_LENGTH,
-  LENGTH_HINT,
-  passwordProblem,
-} from '@/constants/password';
+import { MIN_PASSWORD_LENGTH, passwordProblem } from '@/constants/password';
 import { useTheme } from '@/composables/useTheme';
 import { getApiBaseUrl } from '../config/api';
 import SupportEmailLink from '@/components/SupportEmailLink.vue';
+import PasswordInput from '@/components/PasswordInput.vue';
 import logoFull from '@/assets/logo-full.png';
 import logoFullDark from '@/assets/logo-full-dark.png';
 
 export default {
   name: 'LoginForm',
-  components: { SupportEmailLink },
+  components: { SupportEmailLink, PasswordInput },
   emits: ['login-success', 'show-forgot-password'],
   setup(props, { emit }) {
     const authStore = useAuthStore();
@@ -545,7 +533,6 @@ export default {
       authStore,
       logoSrc,
       MIN_PASSWORD_LENGTH,
-      LENGTH_HINT,
       isSignup,
       showInviteSignup,
       form,

@@ -20,23 +20,35 @@ class TestTheRule:
         assert validate_password("correct horse battery") == "correct horse battery"
 
     def test_too_short_is_rejected_however_complex(self):
-        # 11 characters with every character class, still short.
+        # 7 characters with every character class, still short.
         with pytest.raises(ValueError, match="at least"):
-            validate_password("Aa1!Bb2@Cc3")
+            validate_password("Aa1!Bb2")
+
+    def test_the_minimum_is_eight(self):
+        # Lowered from 12 by owner decision, SB-2080.
+        assert MIN_PASSWORD_LENGTH == 8
 
     def test_the_minimum_length_is_accepted(self):
-        assert validate_password("a" * MIN_PASSWORD_LENGTH)
+        assert validate_password("kestrel7") == "kestrel7"
 
     def test_the_password_found_in_production_is_rejected(self):
-        # An eight-character dictionary word plus digits. Length alone stops
-        # this one; the blocklist below is what stops the longer variants.
+        # An eight-character dictionary word plus digits. Since SB-2080 the
+        # length floor no longer stops it; the blocklist does.
         with pytest.raises(ValueError):
             validate_password("password123")
 
     def test_a_common_word_padded_to_length_is_still_rejected(self):
         # Long enough to pass the length floor, so only the blocklist can
         # catch these — which is the point of having one.
-        for weak in ("password1234", "soccer123456", "letmein12345", "welcome123456", "qwerty123456"):
+        for weak in (
+            "password1234",
+            "soccer123456",
+            "letmein12345",
+            "welcome123456",
+            "qwerty123456",
+            "soccer12",
+            "iloveyou",
+        ):
             with pytest.raises(ValueError, match="too common"):
                 validate_password(weak)
 
@@ -44,6 +56,18 @@ class TestTheRule:
         # The blocklist matches the whole password, not a substring: banning
         # every password containing "test" would reject good passphrases.
         assert validate_password("the greatest testament")
+
+    def test_digits_alone_are_rejected(self):
+        # Stripping trailing digits leaves nothing to check against the
+        # blocklist, so `12345678` needs its own rule at an 8-character floor.
+        for weak in ("12345678", "11111111!", "987654321"):
+            with pytest.raises(ValueError, match="too common"):
+                validate_password(weak)
+
+    def test_one_or_two_repeated_characters_are_rejected(self):
+        for weak in ("aaaaaaaa", "abababab", "zzzzzzzzzzzz"):
+            with pytest.raises(ValueError, match="too common"):
+                validate_password(weak)
 
     def test_a_password_containing_the_username_is_rejected(self):
         with pytest.raises(ValueError, match="username"):

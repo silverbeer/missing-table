@@ -15,29 +15,26 @@
         <form @submit.prevent="handleSubmit" class="auth-form">
           <div class="form-group">
             <label for="rp-password">New Password:</label>
-            <input
+            <PasswordInput
               id="rp-password"
               v-model="newPassword"
-              type="password"
-              required
-              minlength="12"
+              testid="rp-password-input"
               :disabled="authStore.state.loading"
-              placeholder="At least 12 characters"
-              data-testid="rp-password-input"
+              :placeholder="`At least ${MIN_PASSWORD_LENGTH} characters`"
+              autocomplete="new-password"
+              show-policy
             />
           </div>
 
           <div class="form-group">
             <label for="rp-confirm">Confirm Password:</label>
-            <input
+            <PasswordInput
               id="rp-confirm"
               v-model="confirmPassword"
-              type="password"
-              required
-              minlength="12"
+              testid="rp-confirm-input"
               :disabled="authStore.state.loading"
               placeholder="Re-enter your password"
-              data-testid="rp-confirm-input"
+              autocomplete="new-password"
             />
           </div>
 
@@ -76,6 +73,8 @@
 <script>
 import { ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import PasswordInput from '@/components/PasswordInput.vue';
+import { MIN_PASSWORD_LENGTH, passwordProblem } from '@/constants/password';
 
 export default {
   name: 'ResetPasswordForm',
@@ -85,6 +84,7 @@ export default {
       required: true,
     },
   },
+  components: { PasswordInput },
   emits: ['back-to-login'],
   setup(props) {
     const authStore = useAuthStore();
@@ -96,6 +96,14 @@ export default {
     const handleSubmit = async () => {
       mismatchError.value = false;
       authStore.clearError();
+
+      // Checked here, not by a native `minlength`, so the reason shows
+      // inline instead of in a browser tooltip (SB-2080).
+      const problem = passwordProblem(newPassword.value);
+      if (problem) {
+        authStore.setError(problem);
+        return;
+      }
 
       if (newPassword.value !== confirmPassword.value) {
         mismatchError.value = true;
@@ -113,6 +121,7 @@ export default {
 
     return {
       authStore,
+      MIN_PASSWORD_LENGTH,
       newPassword,
       confirmPassword,
       mismatchError,
