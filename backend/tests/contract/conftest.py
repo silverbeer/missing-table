@@ -64,7 +64,7 @@ def api_client(api_base_url: str) -> MissingTableClient:
         yield client
 
 
-# Signup enforces the password policy (>= 12 characters, not containing the
+# Signup enforces the password policy (>= 8 characters, not containing the
 # username) and needs an email; a weak password is a 422 before signup runs.
 # The constant is for a local stack only; set CONTRACT_TEST_PASSWORD elsewhere.
 CONTRACT_PASSWORD = os.getenv("CONTRACT_TEST_PASSWORD") or "Kestrel-Harbor-Lantern-62"  # pragma: allowlist secret

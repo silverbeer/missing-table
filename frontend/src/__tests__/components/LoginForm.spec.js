@@ -308,7 +308,7 @@ describe('LoginForm', () => {
      * Test: Submitting signup form calls signupWithInvite
      */
     // The fixture password is 21 characters on purpose: the policy floor is
-    // 12 (SB-640) and the form now checks it before submitting (SB-1123), so
+    // 8 (SB-2080) and the form checks it before submitting (SB-1123), so
     // the old 'password123' never reaches the store. It would have been
     // refused in production too — 'password' is on the server's blocklist.
     it('calls signupWithInvite with form data', async () => {
@@ -542,7 +542,28 @@ describe('LoginForm — password policy', () => {
 
     const hint = wrapper.find('[data-testid="password-hint"]');
     expect(hint.exists()).toBe(true);
-    expect(hint.text()).toContain('12');
+    expect(hint.text()).toContain('8 characters');
+    // The placeholder, the most visible text in the field, says it too.
+    expect(
+      wrapper.find('[data-testid="password-input"]').attributes('placeholder')
+    ).toContain('8');
+  });
+
+  it('leaves the length to the form, not a browser tooltip (SB-2080)', async () => {
+    // A native minlength blocked submit with a tooltip that vanished on
+    // mobile: an invitee's signup never reached the server.
+    const wrapper = mountLoginForm();
+    await wrapper.find('[data-testid="signup-link"]').trigger('click');
+    const input = wrapper.find('[data-testid="password-input"]');
+    expect(input.attributes('minlength')).toBeUndefined();
+    expect(input.attributes('autocomplete')).toBe('new-password');
+  });
+
+  it('asks password managers for the saved password at login', () => {
+    const wrapper = mountLoginForm();
+    expect(
+      wrapper.find('[data-testid="password-input"]').attributes('autocomplete')
+    ).toBe('current-password');
   });
 
   it('does not nag about it on the login form', async () => {
@@ -554,7 +575,7 @@ describe('LoginForm — password policy', () => {
     const wrapper = mountLoginForm();
     await wrapper.find('[data-testid="signup-link"]').trigger('click');
     await wrapper.find('[data-testid="username-input"]').setValue('check');
-    await wrapper.find('[data-testid="password-input"]').setValue('short123');
+    await wrapper.find('[data-testid="password-input"]').setValue('short12');
     await wrapper.find('#inviteCode').setValue('GCYUZPX78RX6');
 
     await wrapper.find('form').trigger('submit');
@@ -562,7 +583,7 @@ describe('LoginForm — password policy', () => {
 
     expect(mockAuthStore.signupWithInvite).not.toHaveBeenCalled();
     expect(mockAuthStore.setError).toHaveBeenCalledWith(
-      expect.stringContaining('12')
+      expect.stringContaining('8 characters')
     );
   });
 
@@ -584,12 +605,12 @@ describe('LoginForm — password policy', () => {
   it('still lets an old short password sign in — rotation has to be possible', async () => {
     const wrapper = mountLoginForm();
     await wrapper.find('[data-testid="username-input"]').setValue('tom_ifa');
-    await wrapper.find('[data-testid="password-input"]').setValue('short123');
+    await wrapper.find('[data-testid="password-input"]').setValue('short');
 
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
-    expect(mockAuthStore.login).toHaveBeenCalledWith('tom_ifa', 'short123');
+    expect(mockAuthStore.login).toHaveBeenCalledWith('tom_ifa', 'short');
     expect(mockAuthStore.setError).not.toHaveBeenCalled();
   });
 });

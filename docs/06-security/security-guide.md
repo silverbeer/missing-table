@@ -115,11 +115,13 @@ Set wherever a password is chosen — signup and reset — and never at login,
 so an existing weak password can still authenticate long enough to be
 rotated.
 
-- Minimum 12 characters, maximum 72 bytes (bcrypt truncates past that, so
+- Minimum 8 characters, maximum 72 bytes (bcrypt truncates past that, so
   longer is not stronger, and hashing an unbounded string on a public
   endpoint is a free CPU sink).
 - Rejects common bases after stripping decorative digits, so `soccer123!`
   fails on `soccer`.
+- Rejects a password that is only digits and symbols (`12345678`) or one or
+  two repeated characters (`abababab`).
 - Rejects a password containing the account's own username.
 
 No composition rules and no expiry, following NIST SP 800-63B: forcing a
@@ -128,6 +130,19 @@ in `backend/constants/passwords.py`.
 
 Reset previously accepted six characters, which made it the way around
 whatever signup asked for.
+
+**Why 8, not 12 (SB-2080).** The floor was 12 from SB-640 until 2026-12-08,
+when it was lowered by owner decision because invitees were stalling on the
+signup form. This is knowingly below NIST SP 800-63B-4, which asks for 15
+characters when a password is the only factor, as it is here. The blocklist
+and the digits-only rule carry more of the weight at 8.
+
+**On the form.** Signup and reset state the rule in the placeholder and under
+the field, count characters as they are typed, and offer show/hide
+(`PasswordInput.vue`). There is no native `minlength`: the browser tooltip it
+raised blocked submit silently on mobile, so the form checks the length itself
+and shows its own error. `autocomplete` is `new-password` on signup and reset
+and `current-password` at login, so password managers generate and fill.
 
 ## 2b. Live Chat Moderation (SB-1309)
 
