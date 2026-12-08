@@ -9821,6 +9821,106 @@ async def post_instagram_motd_story(
     return {"media_id": media_id, "posted_at": now_iso}
 
 
+# ── Post a tournament's knockout bracket to the Instagram Story (SB-2088) ──
+
+
+class InstagramBracketPost(BaseModel):
+    age_group_id: int = Field(..., gt=0)
+    group: str = Field(..., min_length=1, max_length=200)
+
+
+def _instagram_bracket_anchor(tournament_id: int, age_group_id: int, group: str) -> dict[str, Any] | None:
+    """A match of this bracket to draw the card from, or None when it has none."""
+    # Test matches never reach the public account.
+    page = tournament_dao.get_tournament_matches(
+        tournament_id,
+        age_group_id=age_group_id,
+        group=group,
+        limit=200,
+        offset=0,
+        include_test=False,
+    )
+    return instagram_posts.bracket_anchor((page or {}).get("matches") or [])
+
+
+@app.get("/api/tournaments/{tournament_id}/instagram-bracket")
+async def get_instagram_bracket(
+    tournament_id: int,
+    age_group_id: str | None = Query(None, description="The bracket's age group"),
+    group: str | None = Query(None, description="The bracket (its tournament_group)"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Whether this viewer may post this bracket's card to the Story (SB-2088).
+
+    Returns ``{available, subject, last_posted_at, anchor}``. ``subject``
+    names the bracket ("U16 · GA Cup Qualifier Bracket C"); ``anchor``
+    (``{match_id, side}``) is the match the card is drawn from, for a
+    preview through /api/matches/{id}/share-card. ``available`` is false for
+    anyone who may not post (admins only, while Instagram posting is
+    configured) and for a bracket with no matches, so the clients hide the
+    button.
+    """
+    _visible_tournament_or_404(tournament_id, current_user)
+    age_id, age_ok = tournament_filters.parse_age_group_id(age_group_id)
+    if not age_ok or not age_id or not (group or "").strip():
+        raise HTTPException(status_code=400, detail="Give age_group_id and group")
+    closed = {"available": False, "subject": None, "last_posted_at": None, "anchor": None}
+    if not instagram_posts.can_post_club_day(current_user):
+        return closed
+    try:
+        match = _instagram_bracket_anchor(tournament_id, int(age_id), group)
+    except Exception:
+        logger.exception("instagram.bracket_lookup_failed", tournament_id=tournament_id)
+        return closed
+    if match is None:
+        return closed
+    return {
+        "available": True,
+        "subject": instagram_posts.bracket_subject((match.get("age_group") or {}).get("name"), group),
+        "last_posted_at": instagram_posts.last_bracket_post(tournament_id, int(age_id), group),
+        "anchor": {"match_id": int(match["id"]), "side": "home"},
+    }
+
+
+@app.post("/api/tournaments/{tournament_id}/instagram-bracket")
+async def post_instagram_bracket(
+    tournament_id: int,
+    body: InstagramBracketPost,
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+):
+    """Post a bracket's card to the MissingTable Instagram Story (SB-2088).
+
+    A person starts every post; the card is drawn as the caller, exactly as
+    the share modal previews it. Returns ``{media_id, posted_at}``. 403 for
+    anyone who may not post, 404 for a bracket with no matches, 409 for a
+    repeat within ten minutes, 429 near the daily limit, 502/503 when it
+    could not post.
+    """
+    _visible_tournament_or_404(tournament_id, current_user)
+    if not instagram_posts.can_post_club_day(current_user):
+        raise HTTPException(status_code=403, detail="You can't post this bracket to Instagram")
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    match = _instagram_bracket_anchor(tournament_id, body.age_group_id, body.group)
+    if match is None:
+        raise HTTPException(status_code=404, detail="This bracket has no matches to post")
+    now_iso = datetime.now(UTC).isoformat()
+    try:
+        media_id = await instagram_posts.post_bracket_story(
+            tournament_id=tournament_id,
+            age_group_id=body.age_group_id,
+            group=body.group,
+            match_id=int(match["id"]),
+            user_token=credentials.credentials,
+            now_iso=now_iso,
+        )
+    except instagram_posts.BracketPostError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    logger.info("instagram.bracket_posted", tournament_id=tournament_id, age_group_id=body.age_group_id)
+    return {"media_id": media_id, "posted_at": now_iso}
+
+
 @app.get("/api/tournaments/{tournament_id}/conference-standings")
 async def get_tournament_conference_standings(
     tournament_id: int,

@@ -132,4 +132,42 @@ describe('RenderDayCard', () => {
     ]);
     expect(w.emitted('render-state').at(-1)).toEqual(['error:no-conference']);
   });
+
+  it("draws the match's bracket as a Story (SB-2088)", async () => {
+    apiRequest.mockReset();
+    const bracketMatch = {
+      ...MATCH,
+      tournament_name: '2026 MLS NEXT Fest',
+      age_group_name: 'U16',
+      tournament_group: 'GA Cup Qualifier Bracket C',
+    };
+    apiRequest.mockResolvedValue({
+      matches: [
+        {
+          id: 601,
+          tournament_round: 'final',
+          home_team: { id: 1, name: 'IFA' },
+          away_team: { id: 2, name: 'NEFC' },
+          match_status: 'scheduled',
+          match_date: '2026-12-13',
+        },
+      ],
+    });
+    const w = mount(RenderDayCard, {
+      props: { template: 'bracket-story', match: bracketMatch, side: 'home' },
+    });
+    await flushPromises();
+    const u = new URL(apiRequest.mock.calls[0][0]);
+    expect(u.pathname).toBe('/api/tournaments/9/matches');
+    expect(u.searchParams.get('age_group_id')).toBe('4');
+    expect(u.searchParams.get('group')).toBe('GA Cup Qualifier Bracket C');
+    expect(w.find('[data-template="bracket"]').exists()).toBe(true);
+    expect(w.find('[data-format="story"]').exists()).toBe(true);
+    expect(w.emitted('render-state').at(-1)).toEqual(['ready']);
+  });
+
+  it('a match outside a bracket cannot draw one', async () => {
+    const w = await render('bracket-story', []);
+    expect(w.emitted('render-state').at(-1)).toEqual(['error:no-bracket']);
+  });
 });

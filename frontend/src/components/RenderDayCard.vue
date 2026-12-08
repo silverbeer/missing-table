@@ -7,6 +7,9 @@
                              Day card (SB-1953) as a 9:16 Story
       fest-conference-story  that side's team's league at that age group:
                              the conference table (SB-1971) as a Story
+      bracket-story          that match's knockout bracket (its age group
+                             and tournament_group): the bracket card
+                             (SB-2088) as a Story
 
     Emits render-state like IgShareModal: 'ready', or 'error:<reason>'.
   -->
@@ -16,12 +19,17 @@
   <div v-else-if="conference" data-testid="ig-capture-card" class="day-card">
     <IgFestConference :card="conference" />
   </div>
+  <div v-else-if="bracket" data-testid="ig-capture-card" class="day-card">
+    <IgBracket :card="bracket" format="story" />
+  </div>
 </template>
 
 <script setup>
 import { nextTick, ref } from 'vue';
 import IgFestSchedule from './ig/IgFestSchedule.vue';
 import IgFestConference from './ig/IgFestConference.vue';
+import IgBracket from './ig/IgBracket.vue';
+import { bracketCard } from '../utils/bracketLayout';
 import { getApiBaseUrl } from '../config/api';
 import { useAuthStore } from '../stores/auth';
 import { clubDayRows, clubDaySchedule } from '../utils/clubDay';
@@ -39,6 +47,7 @@ const emit = defineEmits(['render-state']);
 
 const schedule = ref(null);
 const conference = ref(null);
+const bracket = ref(null);
 const authStore = useAuthStore();
 const api = path => authStore.apiRequest(`${getApiBaseUrl()}${path}`);
 
@@ -87,6 +96,25 @@ const loadConference = async m => {
   return ready();
 };
 
+const loadBracket = async m => {
+  if (!m.tournament_group || !m.age_group_id) return fail('no-bracket');
+  const q = new URLSearchParams({
+    age_group_id: String(m.age_group_id),
+    group: m.tournament_group,
+    // A bracket is at most 31 matches; one page holds it whole.
+    limit: '200',
+  });
+  const data = await api(`/api/tournaments/${m.tournament_id}/matches?${q}`);
+  const card = bracketCard(data?.matches, {
+    tournamentName: m.tournament_name,
+    ageGroup: m.age_group_name,
+    group: m.tournament_group,
+  });
+  if (!card) return fail('no-bracket');
+  bracket.value = card;
+  return ready();
+};
+
 const load = async () => {
   const m = props.match;
   if (!m?.tournament_id) return fail('not-a-tournament-match');
@@ -94,6 +122,7 @@ const load = async () => {
     if (props.template === 'club-day-story') return await loadClubDay(m);
     if (props.template === 'fest-conference-story')
       return await loadConference(m);
+    if (props.template === 'bracket-story') return await loadBracket(m);
     return fail('bad-template');
   } catch {
     return fail('load');

@@ -688,3 +688,120 @@ async def post_motd_story(match_id: int, user_token: str, now_iso: str) -> str:
         raise MotdPostError(502, "Instagram did not accept the post. Try again.") from None
     logger.info("instagram.posted", match_id=match_id, media_id=media_id, kind="story", template=MOTD_STORY_TEMPLATE)
     return media_id
+
+
+# ── a tournament's knockout bracket, posted by hand as a Story (SB-2088) ────
+
+BRACKET_STORY_TEMPLATE = "bracket-story"
+# The rounds the bracket card draws (frontend utils/bracketLayout); the
+# anchor is one of them, so the card is drawn from a bracket match.
+BRACKET_CARD_ROUNDS = frozenset({"round_of_32", "round_of_16", "quarterfinal", "semifinal", "final"})
+# A bracket is posted again as results come in; the same tap twice is not.
+BRACKET_RECENT_KEY = "mt:instagram:bracket-recent:{tournament_id}:{age_group_id}:{group}"
+BRACKET_RECENT_SECONDS = DAY_RECENT_SECONDS
+BRACKET_LAST_KEY = "mt:instagram:bracket-last:{tournament_id}:{age_group_id}:{group}"
+BRACKET_LAST_TTL_SECONDS = 30 * 24 * 3600
+
+
+class BracketPostError(Exception):
+    """A bracket Story that did not post; `message` is safe to show."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def bracket_anchor(matches: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """A bracket match to key the card by: the renderer's one request shape.
+
+    The render page reads the bracket from its tournament, age group and
+    group, so any bracket match draws the same card. Test matches never.
+    """
+    for m in matches or []:
+        if m.get("id") and not m.get("is_test") and m.get("tournament_round") in BRACKET_CARD_ROUNDS:
+            return m
+    return None
+
+
+def bracket_subject(age_group: str | None, group: str) -> str:
+    """What the modal says is posting: "U16 · GA Cup Qualifier Bracket C"."""
+    return f"{age_group} · {group}" if age_group and age_group != "Unknown" else group
+
+
+def _bracket_key(template: str, tournament_id: int, age_group_id: int, group: str) -> str:
+    return template.format(tournament_id=tournament_id, age_group_id=age_group_id, group=group)
+
+
+def last_bracket_post(tournament_id: int, age_group_id: int, group: str) -> str | None:
+    """When this bracket last posted to the Story, or None (also when unknown)."""
+    cache = share_cards.get_cache()
+    if cache is None:
+        return None
+    try:
+        value = cache.get(_bracket_key(BRACKET_LAST_KEY, tournament_id, age_group_id, group))
+    except Exception:
+        return None
+    return value.decode() if isinstance(value, bytes) else value
+
+
+async def post_bracket_story(
+    *,
+    tournament_id: int,
+    age_group_id: int,
+    group: str,
+    match_id: int,
+    user_token: str,
+    now_iso: str,
+) -> str:
+    """Draw a bracket's card as the admin and post it as a Story.
+
+    The caller has checked the person may post and found ``match_id`` in the
+    bracket. The card is drawn exactly as the share modal previews it.
+    Returns the media id; raises BracketPostError. A repeat within
+    BRACKET_RECENT_SECONDS is refused (409).
+    """
+    config = InstagramConfig.from_env()
+    renderer = share_cards.renderer_url()
+    cache = share_cards.get_cache()
+    if not config.ready or not renderer or cache is None:
+        raise BracketPostError(503, "Posting to Instagram is unavailable right now.")
+    recent = _bracket_key(BRACKET_RECENT_KEY, tournament_id, age_group_id, group)
+    try:
+        claimed = _claim_for(cache, recent, BRACKET_RECENT_SECONDS)
+    except Exception as e:
+        logger.warning("instagram.bracket_claim_failed", error=str(e))
+        raise BracketPostError(503, "Posting to Instagram is unavailable right now.") from None
+    if not claimed:
+        raise BracketPostError(409, "This bracket was just posted. Try again in a few minutes.")
+
+    try:
+        png = await share_cards.render_png(
+            renderer,
+            {"match_id": match_id, "template": BRACKET_STORY_TEMPLATE, "side": "home", "token": user_token},
+        )
+    except HTTPException as e:
+        _release(cache, recent)
+        logger.warning("instagram.bracket_render_failed", match_id=match_id, status=e.status_code)
+        raise BracketPostError(502, "The card could not be drawn. Try again.") from None
+    try:
+        url = share_cards.stash_public_card(share_cards.png_to_jpeg(png))
+        media_id = await InstagramClient(config).publish_image(url, kind="story", reserve=STORY_QUOTA_RESERVE)
+    except QuotaExhausted:
+        _release(cache, recent)
+        raise BracketPostError(429, "Instagram's daily posting limit is nearly used up. Try again later.") from None
+    except Exception as e:
+        _release(cache, recent)
+        logger.warning("instagram.bracket_publish_failed", match_id=match_id, error_type=type(e).__name__, error=str(e))
+        raise BracketPostError(502, "Instagram did not accept the post. Try again.") from None
+
+    try:
+        cache.set(
+            _bracket_key(BRACKET_LAST_KEY, tournament_id, age_group_id, group),
+            now_iso.encode(),
+            ex=BRACKET_LAST_TTL_SECONDS,
+        )
+    except Exception as e:
+        logger.warning("instagram.bracket_last_unrecorded", error=str(e))
+    logger.info("instagram.posted", match_id=match_id, media_id=media_id, kind="story", template=BRACKET_STORY_TEMPLATE)
+    return media_id

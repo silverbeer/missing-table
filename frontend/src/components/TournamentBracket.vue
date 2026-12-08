@@ -96,6 +96,12 @@
 <script setup>
 import { computed, h } from 'vue';
 import { BRACKET_ROUND_ORDER } from '../utils/tournamentRounds';
+import {
+  BRACKET_COLUMN_HEADINGS,
+  bracketScore,
+  isBracketWinner,
+  placeBracket,
+} from '../utils/bracketLayout';
 
 const props = defineProps({
   matches: { type: Array, required: true },
@@ -109,147 +115,26 @@ const props = defineProps({
 
 defineEmits(['match-click']);
 
-// Column headings are plural where a round has several matches, so they are
-// kept here rather than taken from the shared (singular) round labels.
-const COLUMN_HEADINGS = {
-  round_of_32: 'Round of 32',
-  round_of_16: 'Round of 16',
-  quarterfinal: 'Quarterfinals',
-  semifinal: 'Semifinals',
-  final: 'Final',
-};
-
+// Placement (explicit order, then feeder, then id order) lives in
+// utils/bracketLayout so the bracket share card (SB-2088) places matches
+// exactly as this view does.
 const ROUNDS = BRACKET_ROUND_ORDER.map(key => ({
   key,
-  label: COLUMN_HEADINGS[key],
+  label: BRACKET_COLUMN_HEADINGS[key],
 }));
 
-// `tournament_round_order` is the explicit bracket-position field (0-based,
-// top of bracket = 0). When present, the match goes at that slot directly.
-// When absent, the match is placed via the per-round fallback chain below:
-//   R32: id-order
-//   R16 / QF / SF / Final: feeder-derived (pair (2k, 2k+1) → slot k), then id-order
-//
-// The mlssoccer.com canonical layout doesn't always match the order matches
-// were inserted into the DB, so id-order alone produces misaligned
-// brackets — tournament_round_order is the proper fix.
-
-// Place matches into a fixed-size slot array. Explicit tournament_round_order
-// wins; collisions and unordered matches drop into `unresolved` for the
-// caller's secondary placement strategy (feeder-derived or id-order).
-function placeWithExplicitOrder(matches, slotCount) {
-  const placed = Array.from({ length: slotCount }, () => null);
-  const unresolved = [];
-  for (const m of matches) {
-    const slot = m.tournament_round_order;
-    if (slot == null || slot < 0 || slot >= slotCount || placed[slot] != null) {
-      unresolved.push(m);
-      continue;
-    }
-    placed[slot] = m;
-  }
-  return { placed, unresolved };
-}
-
-// Drop unresolved matches into remaining empty slots in id order.
-function fillRemainingByIdOrder(placed, unresolved, slotCount) {
-  const remaining = [...unresolved].sort((a, b) => a.id - b.id);
-  let cursor = 0;
-  for (const m of remaining) {
-    while (cursor < slotCount && placed[cursor] != null) cursor++;
-    if (cursor >= slotCount) break;
-    placed[cursor] = m;
-  }
-  return placed;
-}
-
-// R32 has no feeder round — only explicit-order and id-order placement.
-const r32Matches = computed(() => {
-  const matches = props.matches.filter(
-    m => m.tournament_round === 'round_of_32'
-  );
-  const { placed, unresolved } = placeWithExplicitOrder(matches, 16);
-  return fillRemainingByIdOrder(placed, unresolved, 16);
-});
-
+const placed = computed(() => placeBracket(props.matches));
+const r32Matches = computed(() => placed.value.round_of_32);
 const hasAnyR32 = computed(() => r32Matches.value.some(m => m != null));
 
 // When R32 is present we render the canonical full 32-team layout below.
 // A full bracket is exactly "R32 has matches".
 const isFullBracket = computed(() => hasAnyR32.value);
 
-// ── Feeder-derived placement ──────────────────────────────────────────────
-// For R16 / QF / SF / Final, we don't just sort by id — we place each match
-// directly under its two feeder matches.
-//
-// In a single-elimination bracket, the pair (2k, 2k+1) of feeder slots feeds
-// into slot k of the next round. So if team A advanced from R32 slot 4 and
-// team B from R32 slot 5, the R16 match they meet in goes at R16 slot 2.
-//
-// We detect the feeder slot by looking up each team's id in the feeder
-// round's placement. Matches whose teams aren't in the feeder round (e.g.
-// placeholders before the feeder round is loaded, or off-bracket teams)
-// fall back to id-order placement in whatever slots remain.
-
-function buildFeederSlotByTeam(feederCells) {
-  const map = new Map();
-  feederCells.forEach((m, slot) => {
-    if (!m) return;
-    const homeId = m.home_team?.id;
-    const awayId = m.away_team?.id;
-    if (homeId != null) map.set(homeId, slot);
-    if (awayId != null) map.set(awayId, slot);
-  });
-  return map;
-}
-
-function placeByFeeder(roundKey, feederCells, slotCount) {
-  const matches = props.matches.filter(m => m.tournament_round === roundKey);
-
-  // Pass 1: respect explicit tournament_round_order.
-  const { placed, unresolved: needFeederOrId } = placeWithExplicitOrder(
-    matches,
-    slotCount
-  );
-
-  // Pass 2: for the remainder, derive slot from the two teams' feeder slots.
-  const feederSlotByTeam = buildFeederSlotByTeam(feederCells);
-  const stillUnresolved = [];
-  for (const m of needFeederOrId) {
-    const feederSlots = [];
-    const homeSlot = feederSlotByTeam.get(m.home_team?.id);
-    const awaySlot = feederSlotByTeam.get(m.away_team?.id);
-    if (homeSlot != null) feederSlots.push(homeSlot);
-    if (awaySlot != null) feederSlots.push(awaySlot);
-
-    if (feederSlots.length === 0) {
-      stillUnresolved.push(m);
-      continue;
-    }
-    const targetSlot = Math.floor(Math.min(...feederSlots) / 2);
-    if (
-      targetSlot < 0 ||
-      targetSlot >= slotCount ||
-      placed[targetSlot] != null
-    ) {
-      stillUnresolved.push(m);
-      continue;
-    }
-    placed[targetSlot] = m;
-  }
-
-  // Pass 3: id-order fallback for anything that didn't fit.
-  return fillRemainingByIdOrder(placed, stillUnresolved, slotCount);
-}
-
-const r16Cells = computed(() =>
-  placeByFeeder('round_of_16', r32Matches.value, 8)
-);
-const qfCells = computed(() =>
-  placeByFeeder('quarterfinal', r16Cells.value, 4)
-);
-const sfCells = computed(() => placeByFeeder('semifinal', qfCells.value, 2));
-const finalCell = computed(() => placeByFeeder('final', sfCells.value, 1)[0]);
+const r16Cells = computed(() => placed.value.round_of_16);
+const qfCells = computed(() => placed.value.quarterfinal);
+const sfCells = computed(() => placed.value.semifinal);
+const finalCell = computed(() => placed.value.final[0]);
 
 // ── Small-bracket (compact) layout ─────────────────────────────────────────
 // The full layout above hard-seeds a 16-slot Round of 32. Tournaments whose
@@ -462,42 +347,8 @@ const BracketCell = {
 
 // ── helpers ──
 
-function isWinner(match, side) {
-  if (!match || match.match_status !== 'completed') return false;
-  const h = match.home_score;
-  const a = match.away_score;
-  if (h == null || a == null) return false;
-  // PK shootout wins handled via penalty scores when regulation is tied.
-  if (h === a) {
-    const hp = match.home_penalty_score;
-    const ap = match.away_penalty_score;
-    if (hp == null || ap == null) return false;
-    return side === 'home' ? hp > ap : ap > hp;
-  }
-  return side === 'home' ? h > a : a > h;
-}
-
-function scoreCell(match, side) {
-  // A not-yet-played match can carry a stored 0:0 (create defaults scores to 0,
-  // and there is no write path to null them again). Only surface a score once the
-  // match is actually under way or has a result — otherwise it reads as a played
-  // 0:0 draw. A forfeit carries a real result (e.g. 3:0), so it counts too; this
-  // mirrors the backend, which treats ('completed', 'forfeit') as result-bearing.
-  if (
-    match.match_status !== 'completed' &&
-    match.match_status !== 'in_progress' &&
-    match.match_status !== 'forfeit'
-  )
-    return 'TBD';
-  if (match.home_score == null || match.away_score == null) return 'TBD';
-  const base = side === 'home' ? match.home_score : match.away_score;
-  if (match.home_penalty_score != null && match.away_penalty_score != null) {
-    const pk =
-      side === 'home' ? match.home_penalty_score : match.away_penalty_score;
-    return `${base} (${pk})`;
-  }
-  return String(base);
-}
+const isWinner = isBracketWinner;
+const scoreCell = bracketScore;
 
 function formatMatchDate(d) {
   if (!d) return '';

@@ -53,23 +53,39 @@
             {{ ag.name }}
           </button>
         </div>
-        <div role="group" aria-label="Bracket" class="flex flex-wrap gap-1.5">
-          <button
-            v-for="b in agesBrackets"
-            :key="b.group"
-            type="button"
-            :aria-pressed="b.group === group ? 'true' : 'false'"
-            :data-group="b.group"
-            data-testid="large-bracket-group"
-            :class="chipClass(b.group === group)"
-            @click="group = b.group"
+        <div class="flex items-start gap-2">
+          <div
+            role="group"
+            aria-label="Bracket"
+            class="flex flex-wrap gap-1.5 flex-1 min-w-0"
           >
-            {{ b.group }}
-            <span
-              v-if="myTeamId != null && b.team_ids.includes(myTeamId)"
-              class="ml-1 text-[10px] font-semibold uppercase tracking-wide opacity-80"
-              >Yours</span
+            <button
+              v-for="b in agesBrackets"
+              :key="b.group"
+              type="button"
+              :aria-pressed="b.group === group ? 'true' : 'false'"
+              :data-group="b.group"
+              data-testid="large-bracket-group"
+              :class="chipClass(b.group === group)"
+              @click="group = b.group"
             >
+              {{ b.group }}
+              <span
+                v-if="myTeamId != null && b.team_ids.includes(myTeamId)"
+                class="ml-1 text-[10px] font-semibold uppercase tracking-wide opacity-80"
+                >Yours</span
+              >
+            </button>
+          </div>
+          <!-- SB-2088: share this bracket as an Instagram card. -->
+          <button
+            v-if="shareCard"
+            type="button"
+            class="shrink-0 h-9 px-3 rounded-full text-sm font-semibold border border-brand-600 text-brand-600 bg-card hover:bg-brand-50 dark:border-brand-400 dark:text-brand-400 dark:hover:bg-brand-900/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            data-testid="large-bracket-share"
+            @click="shareOpen = true"
+          >
+            Share
           </button>
         </div>
       </div>
@@ -103,6 +119,18 @@
         @match-click="m => m && emit('select-match', m)"
       />
     </template>
+
+    <IgBracketModal
+      v-if="shareCard"
+      :open="shareOpen"
+      :card="shareCard"
+      :subject="shareSubject"
+      :file-name="shareFileName"
+      :tournament-id="tournamentId"
+      :age-group-id="ageGroupId"
+      :group="group"
+      @close="shareOpen = false"
+    />
   </div>
 </template>
 
@@ -111,6 +139,8 @@ import { computed, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import TournamentBracket from './TournamentBracket.vue';
+import IgBracketModal from './IgBracketModal.vue';
+import { bracketCard } from '../utils/bracketLayout';
 import { pickBracket, pickBracketAge } from '../utils/tournamentBrackets';
 
 const props = defineProps({
@@ -121,6 +151,8 @@ const props = defineProps({
   initialAgeGroupId: { type: Number, default: null },
   myTeamId: { type: Number, default: null },
   motdMatchIds: { type: Array, default: () => [] },
+  // For the share card's header (SB-2088).
+  tournamentName: { type: String, default: null },
 });
 
 const emit = defineEmits(['select-match']);
@@ -136,6 +168,7 @@ const group = ref(null);
 const matches = ref([]);
 const matchesLoading = ref(false);
 const matchesError = ref(false);
+const shareOpen = ref(false);
 
 // Ages with at least one bracket, in the tournament's age order.
 const bracketAges = computed(() => {
@@ -145,6 +178,31 @@ const bracketAges = computed(() => {
 
 const agesBrackets = computed(() =>
   brackets.value.filter(b => b.age_group_id === ageGroupId.value)
+);
+
+const ageName = computed(
+  () => props.ageGroups.find(ag => ag.id === ageGroupId.value)?.name ?? null
+);
+
+// The share card for the bracket on screen; null until its matches load.
+const shareCard = computed(() =>
+  matchesLoading.value || matchesError.value || !matches.value.length
+    ? null
+    : bracketCard(matches.value, {
+        tournamentName: props.tournamentName,
+        ageGroup: ageName.value,
+        group: group.value,
+      })
+);
+const shareSubject = computed(() =>
+  [ageName.value, group.value].filter(Boolean).join(' · ')
+);
+const shareFileName = computed(
+  () =>
+    `${shareSubject.value || 'bracket'}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') + '.png'
 );
 
 const chipClass = active => [
