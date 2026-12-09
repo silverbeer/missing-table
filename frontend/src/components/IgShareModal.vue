@@ -275,6 +275,13 @@
           :match-id="match.id"
           :photo-chosen="!!localPhotoUrl"
         />
+        <!-- SB-2099: any Fest match's Story card, in the chosen mode. -->
+        <InstagramMatchStoryPost
+          v-if="template === 'fest' && !renderTemplate"
+          :match-id="match.id"
+          :mode="mode"
+          :photo-chosen="!!localPhotoUrl"
+        />
 
         <p class="ig-hint" data-testid="ig-hint">
           <template v-if="cardShape === 'portrait'">
@@ -332,6 +339,7 @@ import {
 } from '../utils/igCapture';
 import IgShareCard from './IgShareCard.vue';
 import InstagramMotdPost from './InstagramMotdPost.vue';
+import InstagramMatchStoryPost from './InstagramMatchStoryPost.vue';
 import { downloadBlob, prefersShareSheet, shareFile } from '../utils/saveImage';
 import { isUsableAccent, MT_ACCENT } from '@/composables/useIgShareData';
 import { useAuthStore } from '@/stores/auth';
@@ -481,7 +489,7 @@ const formatBytes = bytes => {
 
 export default {
   name: 'IgShareModal',
-  components: { IgShareCard, InstagramMotdPost },
+  components: { IgShareCard, InstagramMotdPost, InstagramMatchStoryPost },
   props: {
     open: { type: Boolean, default: false },
     match: { type: Object, required: true },

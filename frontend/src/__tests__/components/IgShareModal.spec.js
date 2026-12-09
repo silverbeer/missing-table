@@ -520,9 +520,14 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     const wrapper = mountModal({ match: festMatch() });
     await flushPromises();
 
-    expect(mockAuthStore.apiRequest).toHaveBeenCalledTimes(1);
-    expect(mockAuthStore.apiRequest.mock.calls[0][0]).toBe(
-      'http://localhost:8000/api/matches/1/matchup'
+    // The Story post button (SB-2099) asks its own question; the matchup
+    // itself is fetched once.
+    const urls = mockAuthStore.apiRequest.mock.calls.map(c => c[0]);
+    expect(urls.filter(u => u.endsWith('/matchup'))).toEqual([
+      'http://localhost:8000/api/matches/1/matchup',
+    ]);
+    expect(urls).toContain(
+      'http://localhost:8000/api/matches/1/instagram-story?mode=preview'
     );
     const card = wrapper.findComponent({ name: 'IgFest' });
     expect(card.props('matchup')).toEqual(matchup);

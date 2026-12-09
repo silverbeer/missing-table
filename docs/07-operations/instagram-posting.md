@@ -218,6 +218,42 @@ An admin posts a day from the Fest tournament page. Nothing posts on its own.
     posted one stays up.
 - Errors go back to the person posting, not to the admin Slack channel.
 
+## Any Fest match's preview or result, posted by hand (SB-2099)
+
+An admin posts the Fest Story card (`fest`, 1080x1920) of **any** MLS NEXT
+Fest match to the Story, in the share modal's mode: **Preview** (the matchup)
+or **Result** (the score). Nothing posts on its own; it is independent of the
+live-scoring Stories switch.
+
+- **Where:** web, the share modal with the **Fest Story** card chosen: a
+  **Post to Instagram Story** button under Copy / Download, with a confirm
+  step. Android: the match screen's share sheet (SB-2100), same API.
+- **Who:** admins only, while Instagram posting is configured
+  (`can_post_club_day`).
+- **Which matches:** a match whose tournament name contains "MLS NEXT Fest"
+  (`instagram_posts.is_fest_match`, mirroring `utils/festCard.js`), never a
+  test match. **Result needs a score**: absent is not 0-0, so a match with no
+  score has no Result button.
+- **No photo.** Drawn server-side without one; the button is disabled while a
+  photo is on the card.
+- **Again, but not twice in a row.** A result is posted again as the score
+  moves, so a mode can post more than once; the same mode within 10 minutes
+  is refused (409, `mt:instagram:match-story-recent:{match_id}:{mode}`).
+  `mt:instagram:match-story-last:{match_id}:{mode}` holds when it last posted
+  (60 days), and the modal says so.
+- **Quota:** like every Story, it stops when 10 or fewer of the 100 daily
+  posts are left (`STORY_QUOTA_RESERVE`).
+- **API:**
+  - `GET /api/matches/{id}/instagram-story?mode=preview|result` returns
+    `{available, posted_at}`. `available` is false for anyone who may not
+    post, a non-Fest or test match, and `result` with no score.
+  - `POST` the same path with `{"mode": "preview"|"result"}` returns
+    `{media_id, posted_at}`. Errors: 403 not allowed, 404 no Fest Story card
+    for this match (or no score for a result), 409 same mode within 10
+    minutes, 422 a bad mode, 429 near the daily limit, 502/503 could not post.
+- **Code:** `notifications/instagram_posts.post_match_story`,
+  `components/InstagramMatchStoryPost.vue`.
+
 ## The Match of the Day, posted by hand (SB-2082)
 
 An admin posts a tournament's Match of the Day card to the Story from the
