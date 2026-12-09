@@ -16,6 +16,7 @@
       :template="query.template"
       :match="match"
       :side="query.side"
+      :mode="query.mode"
       @render-state="onState"
     />
     <IgShareModal

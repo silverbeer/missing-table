@@ -466,7 +466,8 @@ class TournamentDAO(BaseDAO):
             return self._with_side_leagues(self._league_page(ids, limit, offset, tournament_id))
         # A team's schedule says which side it plays for (SB-2054): a club
         # can bring a Homegrown and two Academy teams of one name to Fest.
-        sided = self._with_side_leagues if team_id is not None else (lambda page: page)
+        # A conference's matches say which sides play in it (SB-2102).
+        sided = self._with_side_leagues if team_id is not None or conference_id is not None else (lambda page: page)
         if league is not None:
             ids = self._league_match_ids(league=league, stage=stage, **filters)
             return sided(self._league_page(ids, limit, offset, tournament_id))
@@ -1039,6 +1040,14 @@ class TournamentDAO(BaseDAO):
             .select("id, team_id, age_group_id, division_id")
             .in_("division_id", ppp_ids)
         )
+
+    def conference(self, division_id: int) -> dict | None:
+        """One Homegrown or Academy conference, ``{id, name, league}``, or None."""
+        return next((c for c in self._conferences() if c["id"] == division_id), None)
+
+    def conference_team_ages(self, division_id: int) -> list[dict]:
+        """Every ``{team_id, age_group_id}`` placed in this conference; [] when it is not one."""
+        return self._conference_team_ages_or_none(division_id) or []
 
     def _conference_team_ages_or_none(self, division_id: int) -> list[dict] | None:
         """The conference's ``[{team_id, age_group_id}]``; None when it is not a conference.

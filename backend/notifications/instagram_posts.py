@@ -794,6 +794,158 @@ async def post_match_story(match_id: int, mode: str, user_token: str, now_iso: s
     return media_id
 
 
+# ── a conference's Fest day, posted by hand as a Story (SB-2102) ────────────
+
+CONFERENCE_DAY_TEMPLATE = "fest-conference-day-story"
+# The admin's words for the two moments -> the card's own modes.
+CONFERENCE_DAY_MODES: dict[str, str] = {"schedule": "preview", "results": "result"}
+CONFERENCE_DAY_RECENT_KEY = "mt:instagram:conf-day-recent:{tournament_id}:{subject}:{mode}"
+CONFERENCE_DAY_RECENT_SECONDS = DAY_RECENT_SECONDS
+CONFERENCE_DAY_LAST_KEY = "mt:instagram:conf-day-last:{tournament_id}:{subject}:{mode}"
+CONFERENCE_DAY_LAST_TTL_SECONDS = 30 * 24 * 3600
+
+
+class ConferenceDayPostError(Exception):
+    """A conference day Story that did not post; `message` is safe to show."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def conference_day_anchor(
+    matches: list[dict[str, Any]], placed: set[tuple[int, int]]
+) -> tuple[dict[str, Any], str] | None:
+    """A match of the day and the side whose team is placed in the conference.
+
+    The render page reads the conference from that side's team at the match's
+    age group, and the age group, stage and day from the match. Test matches
+    never.
+    """
+    for m in matches or []:
+        if not m.get("id") or m.get("is_test"):
+            continue
+        for side in ("home", "away"):
+            team = _team_id(m, side)
+            if team is not None and (team, m.get("age_group_id")) in placed:
+                return m, side
+    return None
+
+
+def has_any_score(matches: list[dict[str, Any]]) -> bool:
+    """A results card needs at least one score; absent is not 0-0."""
+    return any(m.get("home_score") is not None and m.get("away_score") is not None for m in matches or [])
+
+
+def conference_day_subject(conference: dict[str, Any], match: dict[str, Any], day: str | None) -> str:
+    """What the sheet says is posting: "U15 · Showcase · Northeast HG · Sat Dec 5"."""
+    league = {"Homegrown": "HG", "Academy": "AD"}.get(str(conference.get("league") or ""), "")
+    name = " ".join(p for p in (str(conference.get("name") or ""), league) if p)
+    age = match.get("age_group_name")
+    stage = match.get("stage_label") or _humanize(match.get("tournament_round"))
+    parts = [age if age and age != "Unknown" else None, stage, name, _short_day(day)]
+    return " · ".join(p for p in parts if p)
+
+
+def _humanize(key: Any) -> str | None:
+    text = str(key or "").strip()
+    return text.replace("_", " ").title() if text else None
+
+
+def conference_day_key(age_group_id: int, stage: str, conference_id: int, day: str) -> str:
+    return f"{age_group_id}:{stage}:{conference_id}:{day}"
+
+
+def last_conference_day_post(tournament_id: int, subject: str, mode: str) -> str | None:
+    """When this conference day last posted in this mode, or None (also when unknown)."""
+    cache = share_cards.get_cache()
+    if cache is None:
+        return None
+    try:
+        value = cache.get(CONFERENCE_DAY_LAST_KEY.format(tournament_id=tournament_id, subject=subject, mode=mode))
+    except Exception:
+        return None
+    return value.decode() if isinstance(value, bytes) else value
+
+
+async def post_conference_day(
+    *,
+    tournament_id: int,
+    subject: str,
+    mode: str,
+    anchor: tuple[int, str],
+    user_token: str,
+    now_iso: str,
+) -> str:
+    """Draw a conference day's card as the admin and post it as a Story.
+
+    The caller has checked the person may post and found the anchor. ``mode``
+    is schedule or results. Returns the media id; raises
+    ConferenceDayPostError. The same choice within
+    CONFERENCE_DAY_RECENT_SECONDS is refused (409).
+    """
+    if mode not in CONFERENCE_DAY_MODES:
+        raise ConferenceDayPostError(400, "mode must be schedule or results")
+    config = InstagramConfig.from_env()
+    renderer = share_cards.renderer_url()
+    cache = share_cards.get_cache()
+    if not config.ready or not renderer or cache is None:
+        raise ConferenceDayPostError(503, "Posting to Instagram is unavailable right now.")
+    recent = CONFERENCE_DAY_RECENT_KEY.format(tournament_id=tournament_id, subject=subject, mode=mode)
+    try:
+        claimed = _claim_for(cache, recent, CONFERENCE_DAY_RECENT_SECONDS)
+    except Exception as e:
+        logger.warning("instagram.conf_day_claim_failed", error=str(e))
+        raise ConferenceDayPostError(503, "Posting to Instagram is unavailable right now.") from None
+    if not claimed:
+        raise ConferenceDayPostError(409, "This was just posted. Try again in a few minutes.")
+
+    match_id, side = anchor
+    try:
+        png = await share_cards.render_png(
+            renderer,
+            {
+                "match_id": match_id,
+                "template": CONFERENCE_DAY_TEMPLATE,
+                "mode": CONFERENCE_DAY_MODES[mode],
+                "side": side,
+                "token": user_token,
+            },
+        )
+    except HTTPException as e:
+        _release(cache, recent)
+        logger.warning("instagram.conf_day_render_failed", match_id=match_id, status=e.status_code)
+        raise ConferenceDayPostError(502, "The card could not be drawn. Try again.") from None
+    try:
+        url = share_cards.stash_public_card(share_cards.png_to_jpeg(png))
+        media_id = await InstagramClient(config).publish_image(url, kind="story", reserve=STORY_QUOTA_RESERVE)
+    except QuotaExhausted:
+        _release(cache, recent)
+        raise ConferenceDayPostError(
+            429, "Instagram's daily posting limit is nearly used up. Try again later."
+        ) from None
+    except Exception as e:
+        _release(cache, recent)
+        logger.warning(
+            "instagram.conf_day_publish_failed", match_id=match_id, error_type=type(e).__name__, error=str(e)
+        )
+        raise ConferenceDayPostError(502, "Instagram did not accept the post. Try again.") from None
+
+    try:
+        cache.set(
+            CONFERENCE_DAY_LAST_KEY.format(tournament_id=tournament_id, subject=subject, mode=mode),
+            now_iso.encode(),
+            ex=CONFERENCE_DAY_LAST_TTL_SECONDS,
+        )
+    except Exception as e:
+        logger.warning("instagram.conf_day_last_unrecorded", error=str(e))
+    logger.info(
+        "instagram.posted", match_id=match_id, media_id=media_id, kind="story", template=CONFERENCE_DAY_TEMPLATE
+    )
+    return media_id
+
+
 # ── a tournament's knockout bracket, posted by hand as a Story (SB-2088) ────
 
 BRACKET_STORY_TEMPLATE = "bracket-story"

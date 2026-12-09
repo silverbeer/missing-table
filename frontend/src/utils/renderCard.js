@@ -25,6 +25,8 @@ export const RENDERABLE_TEMPLATES = [
   'fest-conference-story',
   // SB-2088: a knockout bracket, as a Story.
   'bracket-story',
+  // SB-2102: a conference's matches on a Fest day, as a Story.
+  'fest-conference-day-story',
 ];
 
 /**
@@ -35,6 +37,7 @@ export const DAY_TEMPLATES = [
   'club-day-story',
   'fest-conference-story',
   'bracket-story',
+  'fest-conference-day-story',
 ];
 
 /** True on the render page's path. */

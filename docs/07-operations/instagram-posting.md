@@ -254,6 +254,48 @@ live-scoring Stories switch.
 - **Code:** `notifications/instagram_posts.post_match_story`,
   `components/InstagramMatchStoryPost.vue`.
 
+## A conference's Fest day, posted by hand (SB-2102)
+
+An admin posts every match of one **age group + stage + conference** on one
+**day** to the Story, e.g. "U15 · Showcase · Northeast HG · Sat Dec 5": the
+**schedule** before play, the **results** later. Nothing posts on its own.
+
+- **Where:** web, the Fest page in day view. Once an age group, a stage and a
+  conference are all chosen, a **Post to Instagram** button sits on the day
+  heading. It opens a sheet with a Schedule / Results toggle and a preview
+  of the card exactly as it will post. Android: SB-2104, same API.
+- **Who:** admins only, while Instagram posting is configured
+  (`can_post_club_day`).
+- **The card:** `fest-conference-day-story` (1080x1920), drawn by
+  `RenderDayCard.vue` with `IgFestConferenceDay.vue`. Rows in kickoff order:
+  time, home vs away, the score once there is one (a match with no score
+  shows VS, never 0-0). The conference's own teams are lit. Past 10 rows it
+  shows 9 and "+N more". A results card says how many matches were played
+  ("7 of 9 matches played").
+- **How it is keyed:** like every card, by a match and a side. The backend
+  picks a match of the day whose side team is placed in the conference
+  (`conference_day_anchor`); the render page reads the conference and league
+  from that side (`{side}_team_conference_ids`, `{side}_team_league` on the
+  team's matches), and the age group, stage and day from the match. The
+  matches list now carries `home_team_conference_ids` /
+  `away_team_conference_ids` whenever it is filtered by team or conference.
+- **Results need a score.** Before any match of the day has one, Results is
+  not offered (GET `available` false; POST 404).
+- **Again, but not twice in a row.** Each mode can post again (results come
+  in through the day); the same choice within 10 minutes is refused (409,
+  `mt:instagram:conf-day-recent:...`). `mt:instagram:conf-day-last:...`
+  holds when each mode last posted (30 days).
+- **API:**
+  - `GET /api/tournaments/{id}/instagram-conference-day?age_group_id=&stage=&conference_id=&date=&mode=schedule|results`
+    returns `{available, subject, last_posted_at, anchor}`; preview the card
+    through `/api/matches/{anchor.match_id}/share-card?template=fest-conference-day-story&side=&mode=preview|result`.
+  - `POST` the same path with `{age_group_id, stage, conference_id, date, mode}`
+    returns `{media_id, posted_at}`. Errors: 400 bad date, 403 not allowed,
+    404 nothing to post (or no results yet), 409 same choice within 10
+    minutes, 422 bad mode, 429 near the daily limit, 502/503 could not post.
+- **Code:** `notifications/instagram_posts.post_conference_day`,
+  `components/ConferenceDayPost.vue`, `utils/festConferenceDay.js`.
+
 ## The Match of the Day, posted by hand (SB-2082)
 
 An admin posts a tournament's Match of the Day card to the Story from the

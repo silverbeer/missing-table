@@ -48,6 +48,8 @@ Template = Literal[
     "fest-conference-story",
     # SB-2088: a knockout bracket, as a Story.
     "bracket-story",
+    # SB-2102: a conference's matches on a Fest day, as a Story.
+    "fest-conference-day-story",
 ]
 
 CARD_SELECTOR = '[data-testid="ig-capture-card"]'
