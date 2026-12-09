@@ -258,7 +258,7 @@ describe('IgFest result (live Stories)', () => {
       events,
       goalEventId: 11,
     });
-    expect(byTest(w, 'ig-fest-goal-for').text()).toBe("Goal · IFA · 12'");
+    expect(byTest(w, 'ig-fest-goal-for').text()).toBe("IFA · 12'");
     expect(byTest(w, 'ig-fest-goal-scorer').text()).toBe('J. Smith');
     expect(byTest(w, 'ig-fest-goal-assist').text()).toBe('Assist: A. Jones');
     expect(byTest(w, 'ig-fest-eyebrow').text()).toBe('Goal');
@@ -271,7 +271,7 @@ describe('IgFest result (live Stories)', () => {
       events,
       goalEventId: 12,
     });
-    expect(byTest(w, 'ig-fest-goal-for').text()).toBe("Goal · AC River · 30'");
+    expect(byTest(w, 'ig-fest-goal-for').text()).toBe("AC River · 30'");
     expect(byTest(w, 'ig-fest-goal-scorer').exists()).toBe(false);
     expect(byTest(w, 'ig-fest-goal-assist').exists()).toBe(false);
   });
@@ -316,6 +316,42 @@ describe('IgFest result (live Stories)', () => {
     const home = byTest(w, 'ig-fest-scorers-home');
     expect(home.findAll('.scorer-row')).toHaveLength(4);
     expect(home.text()).toContain('+2 more');
+  });
+
+  // SB-2098: the moment leads; the kickoff shrinks to a small line.
+  it('a result drops the big kickoff date for the moment', () => {
+    const w = mountFest({
+      match: scored,
+      mode: 'result',
+      events,
+      goalEventId: 11,
+    });
+    expect(byTest(w, 'ig-fest-date').exists()).toBe(false);
+    expect(byTest(w, 'ig-fest-time').exists()).toBe(false);
+    expect(byTest(w, 'ig-fest-kickoff').text()).toContain('DEC 10');
+    expect(byTest(w, 'ig-fest-venue').exists()).toBe(true);
+  });
+
+  it('a long scorer name steps down in size', () => {
+    const long = [goal(21, 1, 5, 'Christopher Montgomery-Williams', null)];
+    const short = mountFest({
+      match: scored,
+      mode: 'result',
+      events: long,
+      goalEventId: 21,
+    });
+    expect(byTest(short, 'ig-fest-goal-scorer').attributes('style')).toContain(
+      '56px'
+    );
+    const w = mountFest({
+      match: scored,
+      mode: 'result',
+      events,
+      goalEventId: 11,
+    });
+    expect(byTest(w, 'ig-fest-goal-scorer').attributes('style')).toContain(
+      '96px'
+    );
   });
 
   it('the preview is unchanged: VS, no scorers', () => {
