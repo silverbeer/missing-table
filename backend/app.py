@@ -9921,6 +9921,130 @@ async def post_instagram_match_story(
     return {"media_id": media_id, "posted_at": now_iso}
 
 
+class InstagramConferenceDayPost(BaseModel):
+    age_group_id: int = Field(..., gt=0)
+    stage: str = Field(..., min_length=1, max_length=100)
+    conference_id: int = Field(..., gt=0)
+    date: str
+    mode: Literal["schedule", "results"]
+
+
+def _conference_day(
+    tournament_id: int, age_group_id: int, stage: str, conference_id: int, day: str
+) -> tuple[dict[str, Any], tuple[dict[str, Any], str] | None, list[dict[str, Any]]] | None:
+    """(conference, (anchor match, side) or None, the day's matches); None for an unknown conference."""
+    conference = tournament_dao.conference(conference_id)
+    if conference is None:
+        return None
+    # Test matches never reach the public account.
+    page = tournament_dao.get_tournament_matches(
+        tournament_id,
+        age_group_id=age_group_id,
+        stage=stage,
+        conference_id=conference_id,
+        on_date=day,
+        include_test=False,
+        limit=100,
+        offset=0,
+    )
+    matches = (page or {}).get("matches") or []
+    placed = {(r.get("team_id"), r.get("age_group_id")) for r in tournament_dao.conference_team_ages(conference_id)}
+    return conference, instagram_posts.conference_day_anchor(matches, placed), matches
+
+
+def _conference_day_day(date: str | None) -> str:
+    day = tournament_filters.parse_on_date(date)
+    if not day:
+        raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
+    return day
+
+
+@app.get("/api/tournaments/{tournament_id}/instagram-conference-day")
+async def get_instagram_conference_day(
+    tournament_id: int,
+    age_group_id: int = Query(..., gt=0, description="The age group"),
+    stage: str = Query(..., min_length=1, description="The stage key, as the stage filter takes it"),
+    conference_id: int = Query(..., gt=0, description="The conference (division id)"),
+    date: str = Query(..., description="The day (YYYY-MM-DD)"),
+    mode: Literal["schedule", "results"] = Query(..., description="schedule, or results with the scores"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Whether this viewer may post this conference's day to the Story, and what (SB-2102).
+
+    Returns ``{available, subject, last_posted_at, anchor}``. ``subject``
+    names it ("U15 · Showcase · Northeast HG · Sat Dec 5"); ``anchor``
+    (``{match_id, side}``) is what the card is drawn from, for a preview
+    through /api/matches/{id}/share-card with ``mode`` preview (schedule) or
+    result (results). ``available`` is false for anyone who may not post,
+    for a day with no matches, and for results before any score.
+    """
+    _visible_tournament_or_404(tournament_id, current_user)
+    day = _conference_day_day(date)
+    closed = {"available": False, "subject": None, "last_posted_at": None, "anchor": None}
+    if not instagram_posts.can_post_club_day(current_user):
+        return closed
+    try:
+        found = _conference_day(tournament_id, age_group_id, stage, conference_id, day)
+    except Exception:
+        logger.exception("instagram.conf_day_lookup_failed", tournament_id=tournament_id)
+        return closed
+    if found is None or found[1] is None:
+        return closed
+    conference, (match, side), matches = found
+    if mode == "results" and not instagram_posts.has_any_score(matches):
+        return closed
+    subject = instagram_posts.conference_day_key(age_group_id, stage, conference_id, day)
+    return {
+        "available": True,
+        "subject": instagram_posts.conference_day_subject(conference, match, day),
+        "last_posted_at": instagram_posts.last_conference_day_post(tournament_id, subject, mode),
+        "anchor": {"match_id": int(match["id"]), "side": side},
+    }
+
+
+@app.post("/api/tournaments/{tournament_id}/instagram-conference-day")
+async def post_instagram_conference_day(
+    tournament_id: int,
+    body: InstagramConferenceDayPost,
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+):
+    """Post a conference's Fest day to the MissingTable Instagram Story (SB-2102).
+
+    A person starts every post; the card is drawn as the caller. Returns
+    ``{media_id, posted_at}``. 403 for anyone who may not post, 404 for a day
+    with nothing to post (or results before any score), 409 the same choice
+    within ten minutes, 429 near the daily limit, 502/503 when it could not
+    post.
+    """
+    _visible_tournament_or_404(tournament_id, current_user)
+    day = _conference_day_day(body.date)
+    if not instagram_posts.can_post_club_day(current_user):
+        raise HTTPException(status_code=403, detail="You can't post this to Instagram")
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    found = _conference_day(tournament_id, body.age_group_id, body.stage, body.conference_id, day)
+    if found is None or found[1] is None:
+        raise HTTPException(status_code=404, detail="No matches to post for this conference on this day")
+    _conference, (match, side), matches = found
+    if body.mode == "results" and not instagram_posts.has_any_score(matches):
+        raise HTTPException(status_code=404, detail="No results to post yet")
+    now_iso = datetime.now(UTC).isoformat()
+    try:
+        media_id = await instagram_posts.post_conference_day(
+            tournament_id=tournament_id,
+            subject=instagram_posts.conference_day_key(body.age_group_id, body.stage, body.conference_id, day),
+            mode=body.mode,
+            anchor=(int(match["id"]), side),
+            user_token=credentials.credentials,
+            now_iso=now_iso,
+        )
+    except instagram_posts.ConferenceDayPostError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    logger.info("instagram.conf_day_posted", tournament_id=tournament_id, conference_id=body.conference_id)
+    return {"media_id": media_id, "posted_at": now_iso}
+
+
 @app.get("/api/tournaments/{tournament_id}/instagram-bracket")
 async def get_instagram_bracket(
     tournament_id: int,

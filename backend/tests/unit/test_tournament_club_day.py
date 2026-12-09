@@ -60,15 +60,28 @@ class TestSideLeagues:
         assert side_leagues(self._m(1, 2), CONFERENCES, PLACEMENTS) == {
             "home_team_league": "Homegrown",
             "away_team_league": "Academy",
+            # SB-2102: and the conferences each side plays in at that age.
+            "home_team_conference_ids": [11],
+            "away_team_conference_ids": [21],
         }
 
     def test_unplaced_or_other_age_is_none(self):
         out = side_leagues(self._m(1, 3, age=999), CONFERENCES, PLACEMENTS)
-        assert out == {"home_team_league": None, "away_team_league": None}
+        assert out == {
+            "home_team_league": None,
+            "away_team_league": None,
+            "home_team_conference_ids": [],
+            "away_team_conference_ids": [],
+        }
 
     def test_a_row_with_no_teams_is_none(self):
         out = side_leagues({"age_group": {"id": U15}}, CONFERENCES, PLACEMENTS)
-        assert out == {"home_team_league": None, "away_team_league": None}
+        assert out == {
+            "home_team_league": None,
+            "away_team_league": None,
+            "home_team_conference_ids": [],
+            "away_team_conference_ids": [],
+        }
 
 
 def _page_rows(*ids):
@@ -178,6 +191,16 @@ class TestTeamPageSides:
             out = dao.get_tournament_matches(9, team_id=2)
         m = out["matches"][0]
         assert (m["home_team_league"], m["away_team_league"]) == ("Academy", "Homegrown")
+
+    def test_a_conferences_page_says_which_sides_play_in_it(self, dao, no_placements):
+        # SB-2102: the conference day card lights the conference's own teams.
+        with (
+            patch.object(type(dao), "_conference_team_ages_or_none", return_value=[{"team_id": 1}]),
+            patch.object(type(dao), "_tournament_matches_page", return_value=self._page()),
+        ):
+            out = dao.get_tournament_matches(9, conference_id=11)
+        m = out["matches"][0]
+        assert (m["home_team_conference_ids"], m["away_team_conference_ids"]) == ([21], [11])
 
     def test_a_page_without_a_team_is_unchanged(self, dao, no_placements):
         with patch.object(type(dao), "_tournament_matches_page", return_value=self._page()):

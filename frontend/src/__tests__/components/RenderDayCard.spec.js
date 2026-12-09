@@ -170,4 +170,107 @@ describe('RenderDayCard', () => {
     const w = await render('bracket-story', []);
     expect(w.emitted('render-state').at(-1)).toEqual(['error:no-bracket']);
   });
+
+  describe('conference day (SB-2102)', () => {
+    const SHOWCASE = {
+      ...MATCH,
+      tournament_round: 'showcase',
+      tournament_group: 'Fest - Showcase',
+    };
+    const OWN = {
+      ...DAY_MATCH,
+      home_team_conference_ids: [31],
+      away_team_conference_ids: [32],
+    };
+    const DAY = [
+      {
+        ...OWN,
+        id: 501,
+        scheduled_kickoff: '2026-12-05T17:00:00Z',
+      },
+      {
+        ...OWN,
+        id: 502,
+        home_team: { id: 33, name: 'NEFC' },
+        away_team: { id: 34, name: 'FC Dallas' },
+        home_team_conference_ids: [31],
+        away_team_conference_ids: [],
+        match_status: 'completed',
+        home_score: 2,
+        away_score: 1,
+        scheduled_kickoff: '2026-12-05T15:00:00Z',
+      },
+    ];
+    const routes = [
+      ['team_id=11', { matches: [OWN] }],
+      [
+        '/conference-standings?',
+        { conferences: [{ id: 31, name: 'Northeast' }] },
+      ],
+      ['conference_id=31', { matches: DAY }],
+    ];
+    const draw = async mode => {
+      apiRequest.mockImplementation(async url => {
+        for (const [part, answer] of routes)
+          if (String(url).includes(part)) return answer;
+        return null;
+      });
+      const w = mount(RenderDayCard, {
+        props: {
+          template: 'fest-conference-day-story',
+          match: SHOWCASE,
+          side: 'home',
+          mode,
+        },
+      });
+      await flushPromises();
+      return w;
+    };
+
+    it("asks for the side's conference's matches at that age, stage and day", async () => {
+      await draw('preview');
+      const day = new URL(
+        apiRequest.mock.calls
+          .map(([u]) => u)
+          .find(u => u.includes('conference_id='))
+      );
+      expect(day.searchParams.get('conference_id')).toBe('31');
+      expect(day.searchParams.get('age_group_id')).toBe('4');
+      expect(day.searchParams.get('stage')).toBe('showcase');
+      expect(day.searchParams.get('on_date')).toBe('2026-12-05');
+    });
+
+    it('draws the schedule: kickoff order, the conference lit, no score made up', async () => {
+      const w = await draw('preview');
+      expect(
+        w.find('[data-template="fest-conference-day-story"]').exists()
+      ).toBe(true);
+      expect(w.find('[data-testid="fcd-conference"]').text()).toBe(
+        'Northeast HG'
+      );
+      const rows = w.findAll('[data-testid="fcd-row"]');
+      expect(rows).toHaveLength(2);
+      // The 15:00 match first; it has a score.
+      expect(rows[0].text()).toContain('2–1');
+      // No score is VS, never 0–0.
+      expect(rows[1].find('[data-testid="fcd-score"]').text()).toBe('VS');
+      expect(rows[1].findAll('.ours')).toHaveLength(1);
+      expect(w.emitted('render-state').at(-1)).toEqual(['ready']);
+    });
+
+    it('says Results in result mode', async () => {
+      const w = await draw('result');
+      expect(w.find('[data-testid="fcd-eyebrow"]').text()).toContain('Results');
+      expect(w.find('[data-testid="fcd-coverage"]').text()).toBe(
+        '1 of 2 matches played'
+      );
+    });
+
+    it('a side in no conference cannot draw one', async () => {
+      routes[0][1] = { matches: [{ ...OWN, home_team_conference_ids: [] }] };
+      const w = await draw('preview');
+      routes[0][1] = { matches: [OWN] };
+      expect(w.emitted('render-state').at(-1)).toEqual(['error:no-conference']);
+    });
+  });
 });

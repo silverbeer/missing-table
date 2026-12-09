@@ -558,12 +558,28 @@
                     >· {{ relativeDay(selectedDay) }}</span
                   >
                 </h3>
-                <span
-                  v-if="zoneLabel"
-                  class="text-xs text-fg-muted shrink-0"
-                  data-testid="tournament-zone-note"
-                  >Times {{ zoneLabel }}</span
-                >
+                <span class="flex items-center gap-2 shrink-0">
+                  <span
+                    v-if="zoneLabel"
+                    class="text-xs text-fg-muted"
+                    data-testid="tournament-zone-note"
+                    >Times {{ zoneLabel }}</span
+                  >
+                  <!-- A conference's day, to the Story (SB-2102): once age
+                       group, stage and conference are all chosen. -->
+                  <ConferenceDayPost
+                    v-if="
+                      viewedAgeGroupId &&
+                      selectedStage &&
+                      selectedConferenceId != null
+                    "
+                    :tournament-id="selected.id"
+                    :age-group-id="Number(viewedAgeGroupId)"
+                    :stage="selectedStage"
+                    :conference-id="Number(selectedConferenceId)"
+                    :date="selectedDay"
+                  />
+                </span>
               </div>
               <section
                 v-for="slot in timeSlots"
@@ -1004,6 +1020,7 @@ import TournamentLeagueToggle from './TournamentLeagueToggle.vue';
 import TournamentTeamSearch from './TournamentTeamSearch.vue';
 import TournamentClubDay from './TournamentClubDay.vue';
 import InstagramDayPost from './InstagramDayPost.vue';
+import ConferenceDayPost from './ConferenceDayPost.vue';
 import { clubFromTeam } from '@/utils/clubDay';
 import TournamentFollowPrompt from './TournamentFollowPrompt.vue';
 import ClubLogo from './shared/ClubLogo.vue';
@@ -1064,6 +1081,7 @@ export default {
   components: {
     TournamentClubDay,
     InstagramDayPost,
+    ConferenceDayPost,
     TournamentBracket,
     TournamentStandings,
     TournamentConferenceStandings,

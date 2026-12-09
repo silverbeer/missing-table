@@ -10,6 +10,10 @@
       bracket-story          that match's knockout bracket (its age group
                              and tournament_group): the bracket card
                              (SB-2088) as a Story
+      fest-conference-day-story  that side's team's conference, at that
+                             match's age group, stage and day: every match,
+                             as a schedule (mode preview) or results (mode
+                             result) Story (SB-2102)
 
     Emits render-state like IgShareModal: 'ready', or 'error:<reason>'.
   -->
@@ -22,6 +26,9 @@
   <div v-else-if="bracket" data-testid="ig-capture-card" class="day-card">
     <IgBracket :card="bracket" format="story" />
   </div>
+  <div v-else-if="conferenceDay" data-testid="ig-capture-card" class="day-card">
+    <IgFestConferenceDay :card="conferenceDay" />
+  </div>
 </template>
 
 <script setup>
@@ -29,6 +36,9 @@ import { nextTick, ref } from 'vue';
 import IgFestSchedule from './ig/IgFestSchedule.vue';
 import IgFestConference from './ig/IgFestConference.vue';
 import IgBracket from './ig/IgBracket.vue';
+import IgFestConferenceDay from './ig/IgFestConferenceDay.vue';
+import { conferenceDayCard } from '../utils/festConferenceDay';
+import { matchStage } from '../utils/tournamentStages';
 import { bracketCard } from '../utils/bracketLayout';
 import { getApiBaseUrl } from '../config/api';
 import { useAuthStore } from '../stores/auth';
@@ -42,12 +52,15 @@ const props = defineProps({
   template: { type: String, required: true },
   match: { type: Object, required: true },
   side: { type: String, default: 'home' },
+  // preview or result: the conference day's schedule or results (SB-2102).
+  mode: { type: String, default: null },
 });
 const emit = defineEmits(['render-state']);
 
 const schedule = ref(null);
 const conference = ref(null);
 const bracket = ref(null);
+const conferenceDay = ref(null);
 const authStore = useAuthStore();
 const api = path => authStore.apiRequest(`${getApiBaseUrl()}${path}`);
 
@@ -115,6 +128,53 @@ const loadBracket = async m => {
   return ready();
 };
 
+const loadConferenceDay = async m => {
+  const teamId = m[`${props.side}_team_id`];
+  if (!teamId) return fail('no-team');
+  const day = String(m.match_date || '').slice(0, 10);
+  const stage = matchStage(m)?.key;
+  if (!day || !stage || !m.age_group_id) return fail('no-day');
+  // The team's own matches carry its conference at this age (SB-2102).
+  const tq = new URLSearchParams({
+    team_id: String(teamId),
+    age_group_id: String(m.age_group_id),
+    on_date: day,
+    limit: '50',
+  });
+  const own = await api(`/api/tournaments/${m.tournament_id}/matches?${tq}`);
+  const row = (own?.matches || []).find(x => x.id === m.id);
+  const conferenceId = row?.[`${props.side}_team_conference_ids`]?.[0];
+  const league = row?.[`${props.side}_team_league`];
+  if (!conferenceId || !league) return fail('no-conference');
+  const sq = new URLSearchParams({
+    league: league.toLowerCase(),
+    age_group_id: String(m.age_group_id),
+  });
+  const standings = await api(
+    `/api/tournaments/${m.tournament_id}/conference-standings?${sq}`
+  );
+  const name = (standings?.conferences || []).find(
+    c => c.id === conferenceId
+  )?.name;
+  const q = new URLSearchParams({
+    age_group_id: String(m.age_group_id),
+    stage,
+    conference_id: String(conferenceId),
+    on_date: day,
+    limit: '100',
+  });
+  const data = await api(`/api/tournaments/${m.tournament_id}/matches?${q}`);
+  const card = conferenceDayCard(data?.matches, {
+    conference: { id: conferenceId, name: name || null },
+    league,
+    anchor: m,
+    mode: props.mode === 'result' ? 'result' : 'preview',
+  });
+  if (!card) return fail('no-matches');
+  conferenceDay.value = card;
+  return ready();
+};
+
 const load = async () => {
   const m = props.match;
   if (!m?.tournament_id) return fail('not-a-tournament-match');
@@ -123,6 +183,8 @@ const load = async () => {
     if (props.template === 'fest-conference-story')
       return await loadConference(m);
     if (props.template === 'bracket-story') return await loadBracket(m);
+    if (props.template === 'fest-conference-day-story')
+      return await loadConferenceDay(m);
     return fail('bad-template');
   } catch {
     return fail('load');
