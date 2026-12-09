@@ -273,4 +273,65 @@ describe('RenderDayCard', () => {
       expect(w.emitted('render-state').at(-1)).toEqual(['error:no-conference']);
     });
   });
+
+  it('draws the all-ages table with the side’s conference lit (SB-2103)', async () => {
+    const own = {
+      ...DAY_MATCH,
+      home_team_conference_ids: [2],
+      away_team_conference_ids: [],
+    };
+    apiRequest.mockImplementation(async url => {
+      if (String(url).includes('team_id=11')) return { matches: [own] };
+      if (String(url).includes('/conference-standings?'))
+        return {
+          conferences: [
+            {
+              id: 1,
+              name: 'Southeast',
+              mp: 3,
+              w: 2,
+              d: 0,
+              l: 1,
+              gd: 2,
+              pts: 6,
+            },
+            {
+              id: 2,
+              name: 'Northeast',
+              mp: 3,
+              w: 1,
+              d: 0,
+              l: 2,
+              gd: -2,
+              pts: 3,
+            },
+          ],
+          team_conference_id: null,
+        };
+      return null;
+    });
+    const w = mount(RenderDayCard, {
+      props: {
+        template: 'fest-conference-all-story',
+        match: MATCH,
+        side: 'home',
+      },
+    });
+    await flushPromises();
+    const standings = new URL(
+      apiRequest.mock.calls
+        .map(([u]) => u)
+        .find(u => u.includes('conference-standings'))
+    );
+    expect(standings.searchParams.get('league')).toBe('homegrown');
+    // Every age group: no age, no team.
+    expect(standings.searchParams.has('age_group_id')).toBe(false);
+    expect(w.find('[data-testid="fc-title"]').text()).toBe(
+      'All ages HG Conferences'
+    );
+    expect(w.find('[data-testid="fc-row"][data-ours="true"]').text()).toContain(
+      'Northeast'
+    );
+    expect(w.emitted('render-state').at(-1)).toEqual(['ready']);
+  });
 });

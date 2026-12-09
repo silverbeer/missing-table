@@ -92,4 +92,30 @@ describe('conferenceCard', () => {
     expect(card.rows).toHaveLength(CONFERENCE_CARD_MAX_ROWS);
     expect(card.rows.at(-1)).toMatchObject({ id: 15, rank: 15, ours: true });
   });
+
+  // SB-2103: from the Conference page, an admin lights a chosen conference.
+  it('lights a chosen conference over the team’s own', () => {
+    const card = conferenceCard(
+      { conferences: [conf(1, 9), conf(2, 6)], team_conference_id: 1 },
+      { conferenceId: 2 }
+    );
+    expect(card.rows.find(r => r.ours).id).toBe(2);
+    expect(card.oursName).toBe('Conference 2');
+  });
+
+  it('a chosen conference needs no team', () => {
+    const card = conferenceCard(
+      { conferences: [conf(1, 9)], team_conference_id: null },
+      { conferenceId: 1, league: 'homegrown', allAges: true }
+    );
+    expect(card.title).toBe('All ages HG Conferences');
+  });
+
+  it('an unknown age is not all ages', () => {
+    const card = conferenceCard(
+      { conferences: [conf(1, 9)], team_conference_id: 1 },
+      { ageGroup: null, league: 'homegrown' }
+    );
+    expect(card.title).toBe('HG Conferences');
+  });
 });

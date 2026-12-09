@@ -991,6 +991,9 @@
             :initial-age-group-id="viewedAgeGroupId"
             :initial-league="selectedLeague"
             :my-team-id="myTeamId"
+            :initial-conference-id="
+              selectedConferenceId != null ? Number(selectedConferenceId) : null
+            "
           />
         </div>
       </template>

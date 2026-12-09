@@ -80,6 +80,8 @@ const lastParams = () => new URL(apiRequest.mock.calls.at(-1)[0]).searchParams;
 const mountIt = (props = {}) =>
   mount(TournamentConferenceStandings, {
     props: { tournamentId: 9, ageGroups: AGES, ...props },
+    // The Instagram post (SB-2103) asks its own question; tested on its own.
+    global: { stubs: { ConferenceTablePost: true } },
   });
 
 beforeEach(() => {
@@ -222,5 +224,18 @@ describe('conferenceStandings utils', () => {
     ).toBe(
       'From 3 of 6 finished matches involving Homegrown teams. Left out: 1 against another league, 1 against a team in no conference, 1 within one conference.'
     );
+  });
+
+  it('offers the table to Instagram with the page filter and conferences (SB-2103)', async () => {
+    const w = mountIt({
+      initialAgeGroupId: AGES[0].id,
+      initialConferenceId: 5,
+    });
+    await flushPromises();
+    const post = w.findComponent({ name: 'ConferenceTablePost' });
+    expect(post.exists()).toBe(true);
+    expect(post.props('ageGroupId')).toBe(AGES[0].id);
+    expect(post.props('initialConferenceId')).toBe(5);
+    expect(post.props('conferences').length).toBeGreaterThan(0);
   });
 });

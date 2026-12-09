@@ -33,12 +33,17 @@ const signed = n => (n > 0 ? `+${n}` : String(n));
 /**
  * Standings `data` → the card's model, or null when there is no table to
  * show (no conference, or the team's conference is not in it).
+ * `conferenceId` lights that conference instead of the team's (SB-2103).
  *
  * Public copy says HG / AD, never the league's full name.
  */
-export function conferenceCard(data, { ageGroup = null, league } = {}) {
+export function conferenceCard(
+  data,
+  { ageGroup = null, league, conferenceId = null, allAges = false } = {}
+) {
   const all = data?.conferences || [];
-  const ours = data?.team_conference_id ?? null;
+  // The conference to light: a chosen one (SB-2103), else the team's own.
+  const ours = conferenceId ?? data?.team_conference_id ?? null;
   if (!all.length || ours == null || !all.some(c => c.id === ours)) return null;
 
   const rows = all.map((c, i) => ({
@@ -75,7 +80,9 @@ export function conferenceCard(data, { ageGroup = null, league } = {}) {
       : null;
 
   return {
-    title: [ageGroup, badge, 'Conferences'].filter(Boolean).join(' '),
+    title: [allAges ? 'All ages' : ageGroup, badge, 'Conferences']
+      .filter(Boolean)
+      .join(' '),
     rows: shown,
     oursName: rows.find(r => r.ours)?.name || null,
     coverageText,
