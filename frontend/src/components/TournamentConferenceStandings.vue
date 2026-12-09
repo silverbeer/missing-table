@@ -176,6 +176,16 @@
       >
         {{ coverageText }}
       </p>
+
+      <!-- The table as it stands, to the Story, one conference lit
+           (SB-2103). Admins only; the component hides itself otherwise. -->
+      <ConferenceTablePost
+        v-if="postable.length > 0"
+        :tournament-id="tournamentId"
+        :age-group-id="ageGroupId"
+        :conferences="postable"
+        :initial-conference-id="initialConferenceId ?? data.team_conference_id"
+      />
     </template>
   </div>
 </template>
@@ -184,6 +194,7 @@
 import { computed, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
+import ConferenceTablePost from './ConferenceTablePost.vue';
 import {
   LEAGUE_OPTIONS,
   coverageSentence,
@@ -199,6 +210,8 @@ const props = defineProps({
   // The match list's league ('Homegrown' | 'Academy' | null).
   initialLeague: { type: String, default: null },
   myTeamId: { type: Number, default: null },
+  // The match list's chosen conference: lit first in an Instagram post.
+  initialConferenceId: { type: Number, default: null },
 });
 
 const STAT_COLS = [
@@ -236,6 +249,15 @@ const coverageText = computed(() =>
 );
 
 const displayName = name => shortConferenceName(name, league.value);
+
+// Conferences with a match to show; the Pro Player Pathway has no Story card.
+const postable = computed(() =>
+  league.value === 'ppp'
+    ? []
+    : (data.value?.conferences || [])
+        .filter(c => c.mp > 0)
+        .map(c => ({ id: c.id, name: displayName(c.name) }))
+);
 
 const formatStat = (row, key) => {
   const value = row[key];

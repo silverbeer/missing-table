@@ -296,6 +296,40 @@ An admin posts every match of one **age group + stage + conference** on one
 - **Code:** `notifications/instagram_posts.post_conference_day`,
   `components/ConferenceDayPost.vue`, `utils/festConferenceDay.js`.
 
+## A conference's cross-conference table, posted by hand (SB-2103)
+
+From the Fest **Conference** view, an admin posts the conference-vs-
+conference table (SB-1971) to the Story with one conference lit: how strong
+and deep that conference is at Fest. Nothing posts on its own.
+
+- **Where:** web, under the table on the Conference view: **Post to
+  Instagram**. The sheet picks the conference to light (the match list's
+  chosen conference first, else the viewer's own), previews the card, and
+  posts. Android: SB-2104, same API.
+- **Which table:** the page's own filter. One age group posts
+  `fest-conference-story` (the team-day table card, SB-2019); **All ages**
+  posts `fest-conference-all-story`, the league's table across every age
+  group, titled "All ages HG Conferences". Homegrown and Academy only: the
+  Pro Player Pathway has no Story card.
+- **How it is keyed:** an anchor match whose side team is placed in the
+  conference (at the age group, when there is one). The one-age card lights
+  the side team's conference; the all-ages card reads the conference from
+  that side (`{side}_team_conference_ids`) and lights it
+  (`conferenceCard(..., { conferenceId })`).
+- **Who / repeats / quota:** admins only; the same table (conference + age
+  group) within 10 minutes is 409; `mt:instagram:conf-table-last:...` holds
+  when it last posted (30 days); the Story quota reserve applies.
+- **API:**
+  - `GET /api/tournaments/{id}/instagram-conference-table?conference_id=&age_group_id=`
+    (no `age_group_id`: all ages) returns `{available, subject, template,
+    last_posted_at, anchor}`; preview through
+    `/api/matches/{anchor.match_id}/share-card?template={template}&side=`.
+  - `POST` the same path with `{conference_id, age_group_id?}` returns
+    `{media_id, posted_at}`. Errors: 403, 404 the conference has no match
+    here, 409, 429, 502/503.
+- **Code:** `notifications/instagram_posts.post_conference_table`,
+  `components/ConferenceTablePost.vue`.
+
 ## The Match of the Day, posted by hand (SB-2082)
 
 An admin posts a tournament's Match of the Day card to the Story from the

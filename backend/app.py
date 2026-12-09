@@ -10045,6 +10045,110 @@ async def post_instagram_conference_day(
     return {"media_id": media_id, "posted_at": now_iso}
 
 
+class InstagramConferenceTablePost(BaseModel):
+    conference_id: int = Field(..., gt=0)
+    # Absent: every age group.
+    age_group_id: int | None = Field(None, gt=0)
+
+
+def _conference_table(
+    tournament_id: int, conference_id: int, age_group_id: int | None
+) -> tuple[dict[str, Any], tuple[dict[str, Any], str] | None] | None:
+    """(conference, (anchor match, side) or None); None for an unknown conference."""
+    conference = tournament_dao.conference(conference_id)
+    if conference is None:
+        return None
+    # Test matches never reach the public account.
+    page = tournament_dao.get_tournament_matches(
+        tournament_id,
+        age_group_id=age_group_id,
+        conference_id=conference_id,
+        include_test=False,
+        limit=50,
+        offset=0,
+    )
+    placed = {(r.get("team_id"), r.get("age_group_id")) for r in tournament_dao.conference_team_ages(conference_id)}
+    return conference, instagram_posts.conference_day_anchor((page or {}).get("matches") or [], placed)
+
+
+@app.get("/api/tournaments/{tournament_id}/instagram-conference-table")
+async def get_instagram_conference_table(
+    tournament_id: int,
+    conference_id: int = Query(..., gt=0, description="The conference to highlight (division id)"),
+    age_group_id: int | None = Query(None, gt=0, description="One age group; absent for every age group"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Whether this viewer may post this conference's cross-conference table to the Story (SB-2103).
+
+    Returns ``{available, subject, template, last_posted_at, anchor}``.
+    ``template`` is the card that posts (one age group, or all ages);
+    preview it through /api/matches/{anchor.match_id}/share-card.
+    ``available`` is false for anyone who may not post and for a conference
+    with no match at this tournament (at this age group).
+    """
+    _visible_tournament_or_404(tournament_id, current_user)
+    closed = {"available": False, "subject": None, "template": None, "last_posted_at": None, "anchor": None}
+    if not instagram_posts.can_post_club_day(current_user):
+        return closed
+    try:
+        found = _conference_table(tournament_id, conference_id, age_group_id)
+    except Exception:
+        logger.exception("instagram.conf_table_lookup_failed", tournament_id=tournament_id)
+        return closed
+    if found is None or found[1] is None:
+        return closed
+    conference, (match, side) = found
+    age = (match.get("age_group") or {}).get("name") or match.get("age_group_name") if age_group_id else None
+    return {
+        "available": True,
+        "subject": instagram_posts.conference_table_subject(conference, age),
+        "template": instagram_posts.conference_table_template(age_group_id),
+        "last_posted_at": instagram_posts.last_conference_table_post(
+            tournament_id, instagram_posts.conference_table_key(conference_id, age_group_id)
+        ),
+        "anchor": {"match_id": int(match["id"]), "side": side},
+    }
+
+
+@app.post("/api/tournaments/{tournament_id}/instagram-conference-table")
+async def post_instagram_conference_table(
+    tournament_id: int,
+    body: InstagramConferenceTablePost,
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+):
+    """Post a conference's cross-conference table to the MissingTable Instagram Story (SB-2103).
+
+    A person starts every post; the card is drawn as the caller. Returns
+    ``{media_id, posted_at}``. 403 for anyone who may not post, 404 for a
+    conference with no match here, 409 the same table within ten minutes,
+    429 near the daily limit, 502/503 when it could not post.
+    """
+    _visible_tournament_or_404(tournament_id, current_user)
+    if not instagram_posts.can_post_club_day(current_user):
+        raise HTTPException(status_code=403, detail="You can't post this to Instagram")
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    found = _conference_table(tournament_id, body.conference_id, body.age_group_id)
+    if found is None or found[1] is None:
+        raise HTTPException(status_code=404, detail="This conference has no matches to post here")
+    _conference, (match, side) = found
+    now_iso = datetime.now(UTC).isoformat()
+    try:
+        media_id = await instagram_posts.post_conference_table(
+            tournament_id=tournament_id,
+            subject=instagram_posts.conference_table_key(body.conference_id, body.age_group_id),
+            template=instagram_posts.conference_table_template(body.age_group_id),
+            anchor=(int(match["id"]), side),
+            user_token=credentials.credentials,
+            now_iso=now_iso,
+        )
+    except instagram_posts.ConferenceTablePostError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    logger.info("instagram.conf_table_posted", tournament_id=tournament_id, conference_id=body.conference_id)
+    return {"media_id": media_id, "posted_at": now_iso}
+
+
 @app.get("/api/tournaments/{tournament_id}/instagram-bracket")
 async def get_instagram_bracket(
     tournament_id: int,

@@ -946,6 +946,122 @@ async def post_conference_day(
     return media_id
 
 
+# ── a conference's cross-conference table, posted by hand (SB-2103) ────────
+
+# One age group draws the team-day table card; all ages has its own.
+CONFERENCE_TABLE_TEMPLATE = "fest-conference-story"
+CONFERENCE_TABLE_ALL_TEMPLATE = "fest-conference-all-story"
+CONFERENCE_TABLE_RECENT_KEY = "mt:instagram:conf-table-recent:{tournament_id}:{subject}"
+CONFERENCE_TABLE_RECENT_SECONDS = DAY_RECENT_SECONDS
+CONFERENCE_TABLE_LAST_KEY = "mt:instagram:conf-table-last:{tournament_id}:{subject}"
+CONFERENCE_TABLE_LAST_TTL_SECONDS = 30 * 24 * 3600
+
+
+class ConferenceTablePostError(Exception):
+    """A conference table Story that did not post; `message` is safe to show."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def conference_table_template(age_group_id: int | None) -> str:
+    return CONFERENCE_TABLE_TEMPLATE if age_group_id else CONFERENCE_TABLE_ALL_TEMPLATE
+
+
+def conference_table_key(conference_id: int, age_group_id: int | None) -> str:
+    return f"{conference_id}:{age_group_id or 'all'}"
+
+
+def conference_table_subject(conference: dict[str, Any], age_group: str | None) -> str:
+    """What the sheet says is posting: "Northeast HG · U15" or "Northeast HG · All ages"."""
+    league = {"Homegrown": "HG", "Academy": "AD"}.get(str(conference.get("league") or ""), "")
+    name = " ".join(p for p in (str(conference.get("name") or ""), league) if p)
+    age = age_group if age_group and age_group != "Unknown" else "All ages"
+    return f"{name} · {age}"
+
+
+def last_conference_table_post(tournament_id: int, subject: str) -> str | None:
+    """When this conference table last posted, or None (also when unknown)."""
+    cache = share_cards.get_cache()
+    if cache is None:
+        return None
+    try:
+        value = cache.get(CONFERENCE_TABLE_LAST_KEY.format(tournament_id=tournament_id, subject=subject))
+    except Exception:
+        return None
+    return value.decode() if isinstance(value, bytes) else value
+
+
+async def post_conference_table(
+    *,
+    tournament_id: int,
+    subject: str,
+    template: str,
+    anchor: tuple[int, str],
+    user_token: str,
+    now_iso: str,
+) -> str:
+    """Draw a conference table card as the admin and post it as a Story.
+
+    The caller has checked the person may post and found the anchor (a match
+    whose side team is placed in the conference). Returns the media id;
+    raises ConferenceTablePostError. The same table within
+    CONFERENCE_TABLE_RECENT_SECONDS is refused (409).
+    """
+    if template not in (CONFERENCE_TABLE_TEMPLATE, CONFERENCE_TABLE_ALL_TEMPLATE):
+        raise ConferenceTablePostError(400, "Unknown conference table card")
+    config = InstagramConfig.from_env()
+    renderer = share_cards.renderer_url()
+    cache = share_cards.get_cache()
+    if not config.ready or not renderer or cache is None:
+        raise ConferenceTablePostError(503, "Posting to Instagram is unavailable right now.")
+    recent = CONFERENCE_TABLE_RECENT_KEY.format(tournament_id=tournament_id, subject=subject)
+    try:
+        claimed = _claim_for(cache, recent, CONFERENCE_TABLE_RECENT_SECONDS)
+    except Exception as e:
+        logger.warning("instagram.conf_table_claim_failed", error=str(e))
+        raise ConferenceTablePostError(503, "Posting to Instagram is unavailable right now.") from None
+    if not claimed:
+        raise ConferenceTablePostError(409, "This table was just posted. Try again in a few minutes.")
+
+    match_id, side = anchor
+    try:
+        png = await share_cards.render_png(
+            renderer, {"match_id": match_id, "template": template, "side": side, "token": user_token}
+        )
+    except HTTPException as e:
+        _release(cache, recent)
+        logger.warning("instagram.conf_table_render_failed", match_id=match_id, status=e.status_code)
+        raise ConferenceTablePostError(502, "The card could not be drawn. Try again.") from None
+    try:
+        url = share_cards.stash_public_card(share_cards.png_to_jpeg(png))
+        media_id = await InstagramClient(config).publish_image(url, kind="story", reserve=STORY_QUOTA_RESERVE)
+    except QuotaExhausted:
+        _release(cache, recent)
+        raise ConferenceTablePostError(
+            429, "Instagram's daily posting limit is nearly used up. Try again later."
+        ) from None
+    except Exception as e:
+        _release(cache, recent)
+        logger.warning(
+            "instagram.conf_table_publish_failed", match_id=match_id, error_type=type(e).__name__, error=str(e)
+        )
+        raise ConferenceTablePostError(502, "Instagram did not accept the post. Try again.") from None
+
+    try:
+        cache.set(
+            CONFERENCE_TABLE_LAST_KEY.format(tournament_id=tournament_id, subject=subject),
+            now_iso.encode(),
+            ex=CONFERENCE_TABLE_LAST_TTL_SECONDS,
+        )
+    except Exception as e:
+        logger.warning("instagram.conf_table_last_unrecorded", error=str(e))
+    logger.info("instagram.posted", match_id=match_id, media_id=media_id, kind="story", template=template)
+    return media_id
+
+
 # ── a tournament's knockout bracket, posted by hand as a Story (SB-2088) ────
 
 BRACKET_STORY_TEMPLATE = "bracket-story"

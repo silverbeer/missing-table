@@ -10,6 +10,9 @@
       bracket-story          that match's knockout bracket (its age group
                              and tournament_group): the bracket card
                              (SB-2088) as a Story
+      fest-conference-all-story  that side's team's conference, lit in its
+                             league's table across every age group
+                             (SB-2103)
       fest-conference-day-story  that side's team's conference, at that
                              match's age group, stage and day: every match,
                              as a schedule (mode preview) or results (mode
@@ -128,6 +131,41 @@ const loadBracket = async m => {
   return ready();
 };
 
+// The side's conference and league at the match's age (SB-2102), from the
+// team's own matches, which carry them.
+const sideConference = async m => {
+  const teamId = m[`${props.side}_team_id`];
+  if (!teamId || !m.age_group_id) return null;
+  const tq = new URLSearchParams({
+    team_id: String(teamId),
+    age_group_id: String(m.age_group_id),
+    limit: '50',
+  });
+  const own = await api(`/api/tournaments/${m.tournament_id}/matches?${tq}`);
+  const row = (own?.matches || []).find(x => x.id === m.id);
+  const id = row?.[`${props.side}_team_conference_ids`]?.[0];
+  const league = row?.[`${props.side}_team_league`];
+  return id && league ? { id, league } : null;
+};
+
+const loadConferenceAll = async m => {
+  const conf = await sideConference(m);
+  if (!conf) return fail('no-conference');
+  const league = conf.league.toLowerCase();
+  const standings = await api(
+    `/api/tournaments/${m.tournament_id}/conference-standings?${new URLSearchParams({ league })}`
+  );
+  const card = conferenceCard(standings, {
+    ageGroup: null,
+    allAges: true,
+    league,
+    conferenceId: conf.id,
+  });
+  if (!card) return fail('no-conference');
+  conference.value = card;
+  return ready();
+};
+
 const loadConferenceDay = async m => {
   const teamId = m[`${props.side}_team_id`];
   if (!teamId) return fail('no-team');
@@ -183,6 +221,8 @@ const load = async () => {
     if (props.template === 'fest-conference-story')
       return await loadConference(m);
     if (props.template === 'bracket-story') return await loadBracket(m);
+    if (props.template === 'fest-conference-all-story')
+      return await loadConferenceAll(m);
     if (props.template === 'fest-conference-day-story')
       return await loadConferenceDay(m);
     return fail('bad-template');
