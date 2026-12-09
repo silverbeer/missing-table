@@ -194,18 +194,32 @@
       </div>
 
       <div class="abs sun-head">
-        <div class="eyebrow sun-eyebrow" data-testid="ig-fest-eyebrow">
-          {{ isResult ? resultEyebrow : eyebrowLabel }}
+        <!-- SB-2098: a result leads with the moment; the kickoff shrinks
+             to the eyebrow. -->
+        <template v-if="isResult">
+          <div
+            v-if="photoDateLine"
+            class="eyebrow sun-eyebrow"
+            data-testid="ig-fest-kickoff"
+          >
+            {{ photoDateLine }}
+          </div>
+          <div class="anton sun-result" data-testid="ig-fest-eyebrow">
+            {{ resultEyebrow }}
+          </div>
+        </template>
+        <div v-else class="eyebrow sun-eyebrow" data-testid="ig-fest-eyebrow">
+          {{ eyebrowLabel }}
         </div>
         <div
-          v-if="kickoff.date"
+          v-if="!isResult && kickoff.date"
           class="anton sun-date"
           data-testid="ig-fest-date"
         >
           {{ kickoff.date }}
         </div>
         <div
-          v-if="sunTimeLine"
+          v-if="!isResult && sunTimeLine"
           class="anton sun-time"
           data-testid="ig-fest-time"
         >
@@ -246,6 +260,7 @@
           <div
             v-if="goal.scorer"
             class="banner-text goal-scorer"
+            :style="{ fontSize: `${goal.scorerSize}px` }"
             data-testid="ig-fest-goal-scorer"
           >
             {{ goal.scorer }}
@@ -524,9 +539,18 @@ export default {
         g.side === 'home' ? data.homeTeamName.value : data.awayTeamName.value;
       return {
         ...g,
-        eyebrow: ['Goal', team, g.minute].filter(Boolean).join(' · '),
+        eyebrow: [team, g.minute].filter(Boolean).join(' · '),
+        // SB-2098: a long name steps down so it stays on the card.
+        scorerSize: scorerFontSize(g.scorer),
       };
     });
+
+    const scorerFontSize = name => {
+      const n = (name || '').length;
+      if (n <= 14) return 96;
+      if (n <= 20) return 72;
+      return 56;
+    };
 
     const resultEyebrow = computed(() =>
       resultLabel(props.match, !!goal.value)
@@ -593,7 +617,6 @@ export default {
 /* Team names: shrink by length (inline font-size), wrap, two lines max. */
 .team-name {
   line-height: 1.05;
-  overflow-wrap: anywhere;
   max-width: 100%;
   text-align: center;
 }
@@ -861,15 +884,37 @@ export default {
   margin: 0 8px;
 }
 
+/* SB-2098: the goal leads a result card, under the moment. */
+.sun-result {
+  font-size: 200px;
+  line-height: 0.9;
+  margin-top: 14px;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.goal-banner {
+  top: 540px;
+  gap: 28px;
+  padding: 26px 36px;
+}
+
+.goal-banner .banner-eyebrow {
+  font-size: 28px;
+  letter-spacing: 5px;
+}
+
 .goal-scorer {
-  font-size: 46px;
-  line-height: 1.1;
+  font-family: 'Anton', sans-serif;
+  font-weight: 400;
+  font-size: 96px;
+  line-height: 1.05;
 }
 
 .goal-assist {
-  font-size: 28px;
-  font-weight: 700;
-  margin-top: 4px;
+  font-size: 40px;
+  font-weight: 800;
+  margin-top: 6px;
 }
 
 .scorer-panel {
