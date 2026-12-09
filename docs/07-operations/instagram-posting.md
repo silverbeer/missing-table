@@ -218,6 +218,38 @@ An admin posts a day from the Fest tournament page. Nothing posts on its own.
     posted one stays up.
 - Errors go back to the person posting, not to the admin Slack channel.
 
+## Any share card, posted from the modal (SB-2106)
+
+On web, **every** card in the share modal has a **Post to Instagram Story**
+button under Copy / Download: Fest Story, Fest Photo, Fest Post, Schedule
+Post / Story, Match of the Day, Stadium, Tournament Round, Team's Path, and
+the rest. Nothing posts on its own.
+
+- **What posts:** the PNG the modal draws for Download (`captureBlob`,
+  html2canvas), so a photo card, the team picked for a team card and the card
+  colours post exactly as previewed. The server draws nothing.
+- **Shape:** a 9:16 card fills the Story. A square or 4:5 post card is fitted
+  inside a 1080x1920 Story and centred on the Fest dusk (`#1c1226`), never
+  cropped (`story_canvas`).
+- **Who:** admins only, while Instagram posting is configured. Any match but
+  a test match, in any competition.
+- **Repeats:** each card can post again later (a score moves); the same card
+  within 10 minutes is refused (409, `mt:instagram:image-story-recent:{match}:{card}`).
+  `mt:instagram:image-story-last:...` holds when it last posted (60 days).
+- **Limits:** PNG or JPEG, at most 10 MiB and 4096 px a side; anything else
+  is 400.
+- **API:**
+  - `GET /api/matches/{id}/instagram-story/image?template=` returns
+    `{available, posted_at}`.
+  - `POST` the same path, multipart: `file` (the PNG) and `template` (the
+    card's name, used only for the repeat guard and logs). Returns
+    `{media_id, posted_at}`. Errors: 400, 403, 404 (no such match, or a test
+    match), 409, 429, 502/503.
+- **Android** still uses the server-drawn endpoints (SB-2099, SB-2082): it
+  has no photo cards.
+- **Code:** `notifications/instagram_posts.post_image_story`,
+  `components/InstagramStoryPost.vue`.
+
 ## Any Fest match's preview or result, posted by hand (SB-2099)
 
 An admin posts the Fest Story card (`fest`, 1080x1920) of **any** MLS NEXT
@@ -225,9 +257,9 @@ Fest match to the Story, in the share modal's mode: **Preview** (the matchup)
 or **Result** (the score). Nothing posts on its own; it is independent of the
 live-scoring Stories switch.
 
-- **Where:** web, the share modal with the **Fest Story** card chosen: a
-  **Post to Instagram Story** button under Copy / Download, with a confirm
-  step. Android: the match screen's share sheet (SB-2100), same API.
+- **Where:** Android: the match screen's share sheet (SB-2100). The web
+  share modal used this until SB-2106; it now posts the card it draws (see
+  "Any share card, posted from the modal" below).
 - **Who:** admins only, while Instagram posting is configured
   (`can_post_club_day`).
 - **Which matches:** a match whose tournament name contains "MLS NEXT Fest"
@@ -251,8 +283,7 @@ live-scoring Stories switch.
     `{media_id, posted_at}`. Errors: 403 not allowed, 404 no Fest Story card
     for this match (or no score for a result), 409 same mode within 10
     minutes, 422 a bad mode, 429 near the daily limit, 502/503 could not post.
-- **Code:** `notifications/instagram_posts.post_match_story`,
-  `components/InstagramMatchStoryPost.vue`.
+- **Code:** `notifications/instagram_posts.post_match_story`.
 
 ## A conference's Fest day, posted by hand (SB-2102)
 
@@ -335,11 +366,10 @@ and deep that conference is at Fest. Nothing posts on its own.
 An admin posts a tournament's Match of the Day card to the Story from the
 share modal. Nothing posts on its own.
 
-- **Where:** the share modal on a Fest match that is a Match of the Day. With
-  the **Match of the Day** card (`fest-motd`, 9:16) chosen, a **Post to
-  Instagram Story** button sits under Copy / Download. Tapping it asks first;
-  **Post** sends it. The card above is the preview: the backend draws the
-  same template through the card-renderer, as the admin.
+- **Where:** Android, the share sheet with the **Match of the Day** card
+  (`fest-motd`, 9:16) chosen (SB-2083); the backend draws the same template
+  through the card-renderer, as the admin. The web share modal now posts
+  the card it draws instead (SB-2106, below).
 - **Who:** admins only, while Instagram posting is configured
   (`can_post_club_day`, the same rule as a day). Everyone else sees no button.
 - **No photo.** The Story is drawn server-side without one, so the button is
@@ -357,8 +387,7 @@ share modal. Nothing posts on its own.
   - `POST` the same path returns `{media_id, posted_at}`. Errors: 403 not
     allowed, 404 not a Match of the Day (or the renderer would not draw it),
     409 already posted, 429 near the daily limit, 502/503 could not post.
-- **Code:** `notifications/instagram_posts.post_motd_story`,
-  `components/InstagramMotdPost.vue`.
+- **Code:** `notifications/instagram_posts.post_motd_story`.
 
 ## A knockout bracket, shared or posted by hand (SB-2088)
 

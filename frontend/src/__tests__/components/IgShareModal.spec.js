@@ -60,9 +60,43 @@ const mountModal = (props = {}) =>
       canPersistPhoto: true,
       ...props,
     },
+    // The Story post button (SB-2106) asks its own question; tested on its own.
+    global: { stubs: { InstagramStoryPost: true } },
   });
 
 describe('IgShareModal', () => {
+  describe('Post to Instagram Story (SB-2106)', () => {
+    beforeEach(() => {
+      mockAuthStore = createMockAuthStore();
+    });
+
+    it('sits under every card, with the card on screen and its drawing', async () => {
+      const wrapper = mountModal();
+      const ids = wrapper
+        .findAll('[data-testid^="ig-template-"]')
+        .map(o => o.attributes('data-testid').replace('ig-template-', ''))
+        .filter(id => id !== 'picker');
+      expect(ids.length).toBeGreaterThan(1);
+      for (const id of ids) {
+        await wrapper
+          .find(`[data-testid="ig-template-${id}"]`)
+          .trigger('click');
+        const post = wrapper.findComponent({ name: 'InstagramStoryPost' });
+        expect(post.exists()).toBe(true);
+        expect(post.props('template')).toBe(id);
+        expect(post.props('matchId')).toBe(wrapper.props('match').id);
+        expect(typeof post.props('capture')).toBe('function');
+      }
+    });
+
+    it('is not on the render page', () => {
+      const wrapper = mountModal({ renderTemplate: 'stadium' });
+      expect(
+        wrapper.findComponent({ name: 'InstagramStoryPost' }).exists()
+      ).toBe(false);
+    });
+  });
+
   beforeEach(() => {
     mockAuthStore = createMockAuthStore();
   });
@@ -520,14 +554,9 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     const wrapper = mountModal({ match: festMatch() });
     await flushPromises();
 
-    // The Story post button (SB-2099) asks its own question; the matchup
-    // itself is fetched once.
-    const urls = mockAuthStore.apiRequest.mock.calls.map(c => c[0]);
-    expect(urls.filter(u => u.endsWith('/matchup'))).toEqual([
-      'http://localhost:8000/api/matches/1/matchup',
-    ]);
-    expect(urls).toContain(
-      'http://localhost:8000/api/matches/1/instagram-story?mode=preview'
+    expect(mockAuthStore.apiRequest).toHaveBeenCalledTimes(1);
+    expect(mockAuthStore.apiRequest.mock.calls[0][0]).toBe(
+      'http://localhost:8000/api/matches/1/matchup'
     );
     const card = wrapper.findComponent({ name: 'IgFest' });
     expect(card.props('matchup')).toEqual(matchup);
