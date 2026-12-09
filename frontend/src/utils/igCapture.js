@@ -88,3 +88,19 @@ export async function withHtml2canvasBaselineFix(capture) {
     style.remove();
   }
 }
+
+const TRANSPARENT = /^(transparent|rgba\(\s*0,\s*0,\s*0,\s*0\s*\))$/i;
+
+/**
+ * The colour actually painted behind `el`: its own background, else the
+ * nearest ancestor's that is not transparent, else null (SB-2109). A capture
+ * filled with it has no see-through gaps between its sections, and matches
+ * the panel it sits on in light and dark mode.
+ */
+export function paintedBackground(el) {
+  for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+    const color = getComputedStyle(node).backgroundColor;
+    if (color && !TRANSPARENT.test(color.trim())) return color;
+  }
+  return null;
+}
