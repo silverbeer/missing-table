@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   inlineSvgsAsImages,
+  paintedBackground,
   svgDataUri,
   withHtml2canvasBaselineFix,
 } from '@/utils/igCapture';
@@ -95,5 +96,32 @@ describe('withHtml2canvasBaselineFix (SB-1916)', () => {
     expect(
       document.head.querySelectorAll('style[data-ig-capture]')
     ).toHaveLength(0);
+  });
+});
+
+describe('paintedBackground (SB-2109)', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it("uses the nearest ancestor's colour when the element has none", () => {
+    document.body.innerHTML =
+      '<div id="panel" style="background-color: rgb(26, 34, 53)"><div><div id="el"></div></div></div>';
+    expect(paintedBackground(document.getElementById('el'))).toBe(
+      'rgb(26, 34, 53)'
+    );
+  });
+
+  it("prefers the element's own colour", () => {
+    document.body.innerHTML =
+      '<div style="background-color: rgb(1, 2, 3)"><div id="el" style="background-color: rgb(9, 9, 9)"></div></div>';
+    expect(paintedBackground(document.getElementById('el'))).toBe(
+      'rgb(9, 9, 9)'
+    );
+  });
+
+  it('is null when nothing is painted', () => {
+    document.body.innerHTML = '<div id="el"></div>';
+    expect(paintedBackground(document.getElementById('el'))).toBeNull();
   });
 });

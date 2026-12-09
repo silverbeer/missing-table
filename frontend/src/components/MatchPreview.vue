@@ -34,8 +34,12 @@
 
     <!-- Content -->
     <div v-else-if="preview || scoutingTab" data-testid="preview-content">
-      <!-- Tab bar -->
-      <div class="border-b border-line mb-4">
+      <!-- Tab bar. Left out of the copied scoreboard (SB-2109). -->
+      <div
+        class="border-b border-line mb-4"
+        data-html2canvas-ignore="true"
+        data-testid="preview-tab-bar"
+      >
         <nav class="flex space-x-1" aria-label="Match preview sections">
           <button
             v-for="tab in tabs"

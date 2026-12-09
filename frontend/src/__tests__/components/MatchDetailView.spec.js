@@ -509,6 +509,46 @@ describe('MatchDetailView', () => {
       expect(hero.find('[data-testid="share-button"]').exists()).toBe(false);
     });
 
+    it('copies the hero and the preview below it, not the tab bar (SB-2109)', async () => {
+      mockAuthStore.apiRequest = createMockApiRequestForMatch(fest());
+      const wrapper = mountMatchDetailView();
+      await flushPromises();
+      const capture = wrapper.find('[data-testid="scoreboard-capture"]');
+      expect(capture.find('[data-testid="scoreboard"]').exists()).toBe(true);
+      expect(
+        capture.find('[data-testid="match-preview-section"]').exists()
+      ).toBe(true);
+      // The share actions stay out of it.
+      expect(capture.find('[data-testid="share-button"]').exists()).toBe(false);
+      const tabBar = capture.find('[data-testid="preview-tab-bar"]');
+      if (tabBar.exists())
+        expect(tabBar.attributes('data-html2canvas-ignore')).toBe('true');
+    });
+
+    it('draws the copy with the baseline fix in place (SB-2109)', async () => {
+      const html2canvas = (await import('html2canvas')).default;
+      let probe = null;
+      html2canvas.mockImplementationOnce(() => {
+        probe = document.querySelector('style[data-ig-capture]');
+        return Promise.resolve({
+          toBlob: cb => cb(new Blob(['x'], { type: 'image/png' })),
+        });
+      });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { write: vi.fn() },
+        configurable: true,
+      });
+      globalThis.ClipboardItem = class {};
+      mockAuthStore.apiRequest = createMockApiRequestForMatch(fest());
+      const wrapper = mountMatchDetailView();
+      await flushPromises();
+      await wrapper.find('[data-testid="share-button"]').trigger('click');
+      await flushPromises();
+      expect(probe).not.toBeNull();
+      // And it is gone once the copy is drawn.
+      expect(document.querySelector('style[data-ig-capture]')).toBeNull();
+    });
+
     it('offers Follow for both squads, left out of the copied scoreboard (SB-1921)', async () => {
       mockAuthStore.apiRequest = createMockApiRequestForMatch(fest());
       const wrapper = mountMatchDetailView();

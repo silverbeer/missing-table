@@ -200,475 +200,486 @@
 
     <!-- Match content -->
     <div v-else-if="match" data-testid="match-content">
-      <!-- The hero: what Copy Scoreboard captures. Theme tokens, so it reads
-           the same in light and dark mode (SB-1906). -->
-      <div
-        ref="scoreboardRef"
-        class="rounded-xl border border-line overflow-hidden"
-        data-testid="scoreboard"
-      >
+      <!-- What Copy Scoreboard captures (SB-2109): the hero and the body
+           below it (the open preview tab, without its tab bar). -->
+      <div ref="scoreboardRef" data-testid="scoreboard-capture">
+        <!-- The hero. Theme tokens, so it reads the same in light and dark
+           mode (SB-1906). -->
         <div
-          class="scoreboard bg-brand-50 dark:bg-surface-alt px-3 py-5 sm:px-8 sm:py-8"
+          class="rounded-xl border border-line overflow-hidden"
+          data-testid="scoreboard"
         >
           <div
-            class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-8"
+            class="scoreboard bg-brand-50 dark:bg-surface-alt px-3 py-5 sm:px-8 sm:py-8"
           >
-            <!-- Home Team -->
             <div
-              class="flex flex-col sm:flex-row items-center gap-2 sm:gap-5 text-center sm:text-left min-w-0"
+              class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-8"
             >
+              <!-- Home Team -->
               <div
-                class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center bg-card overflow-hidden border-2 flex-shrink-0"
-                :style="{ borderColor: homeTeamColor }"
+                class="flex flex-col sm:flex-row items-center gap-2 sm:gap-5 text-center sm:text-left min-w-0"
               >
-                <img
-                  v-if="match.home_team_club?.logo_url"
-                  :src="match.home_team_club.logo_url"
-                  :alt="`${match.home_team_name} logo`"
-                  class="w-12 h-12 sm:w-20 sm:h-20 object-contain"
-                />
-                <div v-else class="text-lg sm:text-2xl font-bold text-fg-muted">
-                  {{ getTeamInitials(match.home_team_name) }}
-                </div>
-              </div>
-              <div class="min-w-0">
-                <h2
-                  class="text-base sm:text-2xl font-extrabold text-fg leading-tight break-words"
-                >
-                  {{ match.home_team_name }}
-                </h2>
-                <span
-                  class="text-[11px] font-bold text-fg-muted uppercase tracking-wider"
-                  >Home</span
-                >
-                <!-- SB-1921: follow this squad for alerts. Left out of the
-                     copied scoreboard image. -->
                 <div
-                  v-if="match.home_team_id"
-                  class="mt-2 flex justify-center sm:justify-start"
-                  data-html2canvas-ignore="true"
-                  data-testid="home-follow"
+                  class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center bg-card overflow-hidden border-2 flex-shrink-0"
+                  :style="{ borderColor: homeTeamColor }"
                 >
-                  <FollowButton
-                    :team-id="match.home_team_id"
-                    :team-name="match.home_team_name"
-                    :age-group-id="match.age_group_id || null"
-                    variant="surface"
+                  <img
+                    v-if="match.home_team_club?.logo_url"
+                    :src="match.home_team_club.logo_url"
+                    :alt="`${match.home_team_name} logo`"
+                    class="w-12 h-12 sm:w-20 sm:h-20 object-contain"
                   />
+                  <div
+                    v-else
+                    class="text-lg sm:text-2xl font-bold text-fg-muted"
+                  >
+                    {{ getTeamInitials(match.home_team_name) }}
+                  </div>
+                </div>
+                <div class="min-w-0">
+                  <h2
+                    class="text-base sm:text-2xl font-extrabold text-fg leading-tight break-words"
+                  >
+                    {{ match.home_team_name }}
+                  </h2>
+                  <span
+                    class="text-[11px] font-bold text-fg-muted uppercase tracking-wider"
+                    >Home</span
+                  >
+                  <!-- SB-1921: follow this squad for alerts. Left out of the
+                     copied scoreboard image. -->
+                  <div
+                    v-if="match.home_team_id"
+                    class="mt-2 flex justify-center sm:justify-start"
+                    data-html2canvas-ignore="true"
+                    data-testid="home-follow"
+                  >
+                    <FollowButton
+                      :team-id="match.home_team_id"
+                      :team-name="match.home_team_name"
+                      :age-group-id="match.age_group_id || null"
+                      variant="surface"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <!-- Centre: status, then the score once there is one, otherwise
+              <!-- Centre: status, then the score once there is one, otherwise
                  when the match kicks off (SB-892). -->
-            <div class="flex flex-col items-center text-center min-w-[96px]">
-              <div
-                v-if="match.match_status === 'live'"
-                class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-600 text-white font-bold uppercase tracking-wider text-xs animate-pulse"
-                data-testid="status-badge"
-              >
-                <span
-                  class="w-1.5 h-1.5 rounded-full bg-white animate-ping"
-                ></span>
-                LIVE
-              </div>
-              <div v-else class="flex flex-wrap justify-center gap-1.5">
+              <div class="flex flex-col items-center text-center min-w-[96px]">
                 <div
-                  class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
-                  :class="statusBadgeClass"
+                  v-if="match.match_status === 'live'"
+                  class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-600 text-white font-bold uppercase tracking-wider text-xs animate-pulse"
                   data-testid="status-badge"
                 >
-                  {{ match.match_status || 'scheduled' }}
+                  <span
+                    class="w-1.5 h-1.5 rounded-full bg-white animate-ping"
+                  ></span>
+                  LIVE
                 </div>
-                <!-- SB-1801: no name or role, just the fact. -->
-                <div
-                  v-if="
-                    match.match_status === 'completed' &&
-                    match.scoring_mode === 'live'
-                  "
-                  class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider text-fg-muted bg-card border border-line"
-                  data-testid="scored-live-badge"
-                >
-                  <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                  Scored live
+                <div v-else class="flex flex-wrap justify-center gap-1.5">
+                  <div
+                    class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
+                    :class="statusBadgeClass"
+                    data-testid="status-badge"
+                  >
+                    {{ match.match_status || 'scheduled' }}
+                  </div>
+                  <!-- SB-1801: no name or role, just the fact. -->
+                  <div
+                    v-if="
+                      match.match_status === 'completed' &&
+                      match.scoring_mode === 'live'
+                    "
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider text-fg-muted bg-card border border-line"
+                    data-testid="scored-live-badge"
+                  >
+                    <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                    Scored live
+                  </div>
                 </div>
-              </div>
 
-              <div
-                v-if="hasResult"
-                class="flex items-center gap-2 sm:gap-4 mt-3"
-                data-testid="score-display"
-              >
-                <span
-                  class="score-number text-5xl sm:text-7xl font-extrabold text-fg tabular-nums leading-none"
-                  data-testid="home-score"
+                <div
+                  v-if="hasResult"
+                  class="flex items-center gap-2 sm:gap-4 mt-3"
+                  data-testid="score-display"
                 >
-                  {{ match.home_score }}
-                </span>
-                <span class="text-2xl sm:text-4xl font-light text-fg-muted"
-                  >-</span
-                >
-                <span
-                  class="score-number text-5xl sm:text-7xl font-extrabold text-fg tabular-nums leading-none"
-                  data-testid="away-score"
-                >
-                  {{ match.away_score }}
-                </span>
-              </div>
-              <!-- An MLS NEXT Flex fixture cannot end level: a draw is decided
+                  <span
+                    class="score-number text-5xl sm:text-7xl font-extrabold text-fg tabular-nums leading-none"
+                    data-testid="home-score"
+                  >
+                    {{ match.home_score }}
+                  </span>
+                  <span class="text-2xl sm:text-4xl font-light text-fg-muted"
+                    >-</span
+                  >
+                  <span
+                    class="score-number text-5xl sm:text-7xl font-extrabold text-fg tabular-nums leading-none"
+                    data-testid="away-score"
+                  >
+                    {{ match.away_score }}
+                  </span>
+                </div>
+                <!-- An MLS NEXT Flex fixture cannot end level: a draw is decided
                    on penalties (SB-1020). -->
-              <div
-                v-if="hasShootout"
-                class="mt-1 text-sm sm:text-base font-semibold text-fg-muted tabular-nums"
-                data-testid="penalty-display"
-              >
-                {{ match.home_penalty_score }}&thinsp;–&thinsp;{{
-                  match.away_penalty_score
-                }}&nbsp;pk
-              </div>
-              <div
-                v-if="hasResult"
-                class="mt-2 text-xs sm:text-sm font-semibold text-fg-muted"
-              >
-                {{ formatDate(match.match_date) }}
-              </div>
-              <div v-else class="mt-3" data-testid="kickoff-display">
                 <div
-                  v-if="kickoffClock"
-                  class="text-3xl sm:text-6xl font-extrabold text-fg tabular-nums leading-none tracking-tight whitespace-nowrap"
+                  v-if="hasShootout"
+                  class="mt-1 text-sm sm:text-base font-semibold text-fg-muted tabular-nums"
+                  data-testid="penalty-display"
                 >
-                  {{ kickoffClock }}
+                  {{ match.home_penalty_score }}&thinsp;–&thinsp;{{
+                    match.away_penalty_score
+                  }}&nbsp;pk
                 </div>
                 <div
-                  v-else
-                  class="text-2xl sm:text-3xl font-light text-fg-muted leading-none"
+                  v-if="hasResult"
+                  class="mt-2 text-xs sm:text-sm font-semibold text-fg-muted"
                 >
-                  vs
+                  {{ formatDate(match.match_date) }}
                 </div>
-                <div
-                  v-if="kickoffDayLabel"
-                  class="mt-2 text-xs sm:text-sm font-semibold text-fg"
-                >
-                  {{ kickoffDayLabel
-                  }}<span
-                    v-if="kickoff?.zone"
-                    class="text-fg-muted font-medium"
-                    data-testid="kickoff-zone"
+                <div v-else class="mt-3" data-testid="kickoff-display">
+                  <div
+                    v-if="kickoffClock"
+                    class="text-3xl sm:text-6xl font-extrabold text-fg tabular-nums leading-none tracking-tight whitespace-nowrap"
                   >
-                    · {{ kickoff.zone }}</span
+                    {{ kickoffClock }}
+                  </div>
+                  <div
+                    v-else
+                    class="text-2xl sm:text-3xl font-light text-fg-muted leading-none"
                   >
-                </div>
-                <div
-                  v-if="kickoff?.yourTime"
-                  class="mt-0.5 text-xs text-fg-muted"
-                  data-testid="kickoff-your-time"
-                >
-                  {{ kickoff.yourTime }} your time
+                    vs
+                  </div>
+                  <div
+                    v-if="kickoffDayLabel"
+                    class="mt-2 text-xs sm:text-sm font-semibold text-fg"
+                  >
+                    {{ kickoffDayLabel
+                    }}<span
+                      v-if="kickoff?.zone"
+                      class="text-fg-muted font-medium"
+                      data-testid="kickoff-zone"
+                    >
+                      · {{ kickoff.zone }}</span
+                    >
+                  </div>
+                  <div
+                    v-if="kickoff?.yourTime"
+                    class="mt-0.5 text-xs text-fg-muted"
+                    data-testid="kickoff-your-time"
+                  >
+                    {{ kickoff.yourTime }} your time
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <!-- Away Team -->
-            <div
-              class="flex flex-col sm:flex-row-reverse items-center gap-2 sm:gap-5 text-center sm:text-right min-w-0"
-            >
+              <!-- Away Team -->
               <div
-                class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center bg-card overflow-hidden border-2 flex-shrink-0"
-                :style="{ borderColor: awayTeamColor }"
+                class="flex flex-col sm:flex-row-reverse items-center gap-2 sm:gap-5 text-center sm:text-right min-w-0"
               >
-                <img
-                  v-if="match.away_team_club?.logo_url"
-                  :src="match.away_team_club.logo_url"
-                  :alt="`${match.away_team_name} logo`"
-                  class="w-12 h-12 sm:w-20 sm:h-20 object-contain"
-                />
-                <div v-else class="text-lg sm:text-2xl font-bold text-fg-muted">
-                  {{ getTeamInitials(match.away_team_name) }}
+                <div
+                  class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center bg-card overflow-hidden border-2 flex-shrink-0"
+                  :style="{ borderColor: awayTeamColor }"
+                >
+                  <img
+                    v-if="match.away_team_club?.logo_url"
+                    :src="match.away_team_club.logo_url"
+                    :alt="`${match.away_team_name} logo`"
+                    class="w-12 h-12 sm:w-20 sm:h-20 object-contain"
+                  />
+                  <div
+                    v-else
+                    class="text-lg sm:text-2xl font-bold text-fg-muted"
+                  >
+                    {{ getTeamInitials(match.away_team_name) }}
+                  </div>
                 </div>
-              </div>
-              <div class="min-w-0">
-                <h2
-                  class="text-base sm:text-2xl font-extrabold text-fg leading-tight break-words"
-                >
-                  {{ match.away_team_name }}
-                </h2>
-                <span
-                  class="text-[11px] font-bold text-fg-muted uppercase tracking-wider"
-                  >Away</span
-                >
-                <!-- SB-1921: follow this squad for alerts. Left out of the
+                <div class="min-w-0">
+                  <h2
+                    class="text-base sm:text-2xl font-extrabold text-fg leading-tight break-words"
+                  >
+                    {{ match.away_team_name }}
+                  </h2>
+                  <span
+                    class="text-[11px] font-bold text-fg-muted uppercase tracking-wider"
+                    >Away</span
+                  >
+                  <!-- SB-1921: follow this squad for alerts. Left out of the
                      copied scoreboard image. -->
-                <div
-                  v-if="match.away_team_id"
-                  class="mt-2 flex justify-center sm:justify-end"
-                  data-html2canvas-ignore="true"
-                  data-testid="away-follow"
+                  <div
+                    v-if="match.away_team_id"
+                    class="mt-2 flex justify-center sm:justify-end"
+                    data-html2canvas-ignore="true"
+                    data-testid="away-follow"
+                  >
+                    <FollowButton
+                      :team-id="match.away_team_id"
+                      :team-name="match.away_team_name"
+                      :age-group-id="match.age_group_id || null"
+                      variant="surface"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Countdown to kickoff -->
+            <div
+              v-if="
+                (match.match_status === 'scheduled' ||
+                  match.match_status === 'tbd') &&
+                match.scheduled_kickoff &&
+                !countdown.expired
+              "
+              class="flex justify-center mt-5"
+              data-testid="countdown"
+            >
+              <div
+                class="inline-flex items-baseline gap-2 px-4 py-2 rounded-lg bg-card border border-line tabular-nums"
+              >
+                <span class="text-xs sm:text-sm text-fg-muted"
+                  >Kicks off in</span
                 >
-                  <FollowButton
-                    :team-id="match.away_team_id"
-                    :team-name="match.away_team_name"
-                    :age-group-id="match.age_group_id || null"
-                    variant="surface"
-                  />
+                <span class="text-sm sm:text-base font-bold text-fg">
+                  <template v-if="countdown.days > 0"
+                    >{{ countdown.days }}
+                    {{ countdown.days === 1 ? 'day' : 'days' }}
+                  </template>
+                  {{ String(countdown.hours).padStart(2, '0') }} hrs
+                  {{ String(countdown.minutes).padStart(2, '0') }} min
+                </span>
+              </div>
+            </div>
+
+            <!-- Goal Scorers -->
+            <div
+              v-if="homeGoals.length || awayGoals.length"
+              class="flex justify-center gap-4 mt-5 pt-4 border-t border-line"
+            >
+              <div class="flex-1 text-right max-w-[220px]">
+                <div
+                  v-for="goal in homeGoals"
+                  :key="goal.id"
+                  class="text-sm text-fg mb-1"
+                >
+                  {{ goal.player_name }} {{ formatMinute(goal) }}
+                </div>
+              </div>
+              <div class="w-px bg-line flex-shrink-0"></div>
+              <div class="flex-1 text-left max-w-[220px]">
+                <div
+                  v-for="goal in awayGoals"
+                  :key="goal.id"
+                  class="text-sm text-fg mb-1"
+                >
+                  {{ goal.player_name }} {{ formatMinute(goal) }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Cards -->
+            <div
+              v-if="homeCards.length || awayCards.length"
+              class="flex justify-center gap-4 mt-3 pt-3 border-t border-line"
+            >
+              <div class="flex-1 text-right max-w-[220px]">
+                <div
+                  v-for="card in homeCards"
+                  :key="card.id"
+                  class="text-sm text-fg mb-1"
+                >
+                  {{ card.player_name }}
+                  <svg
+                    width="10"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    class="inline-block align-middle mx-0.5"
+                    aria-hidden="true"
+                  >
+                    <rect
+                      x="4"
+                      width="16"
+                      height="24"
+                      rx="2"
+                      :fill="
+                        card.event_type === 'red_card' ? '#EA3323' : '#FBBF24'
+                      "
+                    />
+                  </svg>
+                  {{ formatMinute(card) }}
+                </div>
+              </div>
+              <div class="w-px bg-line flex-shrink-0"></div>
+              <div class="flex-1 text-left max-w-[220px]">
+                <div
+                  v-for="card in awayCards"
+                  :key="card.id"
+                  class="text-sm text-fg mb-1"
+                >
+                  {{ card.player_name }}
+                  <svg
+                    width="10"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    class="inline-block align-middle mx-0.5"
+                    aria-hidden="true"
+                  >
+                    <rect
+                      x="4"
+                      width="16"
+                      height="24"
+                      rx="2"
+                      :fill="
+                        card.event_type === 'red_card' ? '#EA3323' : '#FBBF24'
+                      "
+                    />
+                  </svg>
+                  {{ formatMinute(card) }}
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Countdown to kickoff -->
-          <div
-            v-if="
-              (match.match_status === 'scheduled' ||
-                match.match_status === 'tbd') &&
-              match.scheduled_kickoff &&
-              !countdown.expired
-            "
-            class="flex justify-center mt-5"
-            data-testid="countdown"
+          <!-- Match details: one wrapping line under the hero, not a box with
+             the same weight as the kickoff (SB-1906). -->
+          <dl
+            class="flex flex-wrap justify-center gap-x-5 gap-y-1.5 px-4 py-3 bg-card border-t border-line text-xs sm:text-sm"
+            data-testid="match-meta"
           >
             <div
-              class="inline-flex items-baseline gap-2 px-4 py-2 rounded-lg bg-card border border-line tabular-nums"
+              v-for="item in metaItems"
+              :key="item.label"
+              class="flex gap-1.5 min-w-0"
+              :data-testid="`match-meta-${item.key}`"
             >
-              <span class="text-xs sm:text-sm text-fg-muted">Kicks off in</span>
-              <span class="text-sm sm:text-base font-bold text-fg">
-                <template v-if="countdown.days > 0"
-                  >{{ countdown.days }}
-                  {{ countdown.days === 1 ? 'day' : 'days' }}
-                </template>
-                {{ String(countdown.hours).padStart(2, '0') }} hrs
-                {{ String(countdown.minutes).padStart(2, '0') }} min
-              </span>
+              <dt class="text-fg-muted">{{ item.label }}</dt>
+              <dd class="m-0 font-semibold text-fg break-words">
+                {{ item.value }}
+              </dd>
             </div>
-          </div>
-
-          <!-- Goal Scorers -->
-          <div
-            v-if="homeGoals.length || awayGoals.length"
-            class="flex justify-center gap-4 mt-5 pt-4 border-t border-line"
-          >
-            <div class="flex-1 text-right max-w-[220px]">
-              <div
-                v-for="goal in homeGoals"
-                :key="goal.id"
-                class="text-sm text-fg mb-1"
-              >
-                {{ goal.player_name }} {{ formatMinute(goal) }}
-              </div>
-            </div>
-            <div class="w-px bg-line flex-shrink-0"></div>
-            <div class="flex-1 text-left max-w-[220px]">
-              <div
-                v-for="goal in awayGoals"
-                :key="goal.id"
-                class="text-sm text-fg mb-1"
-              >
-                {{ goal.player_name }} {{ formatMinute(goal) }}
-              </div>
-            </div>
-          </div>
-
-          <!-- Cards -->
-          <div
-            v-if="homeCards.length || awayCards.length"
-            class="flex justify-center gap-4 mt-3 pt-3 border-t border-line"
-          >
-            <div class="flex-1 text-right max-w-[220px]">
-              <div
-                v-for="card in homeCards"
-                :key="card.id"
-                class="text-sm text-fg mb-1"
-              >
-                {{ card.player_name }}
-                <svg
-                  width="10"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  class="inline-block align-middle mx-0.5"
-                  aria-hidden="true"
-                >
-                  <rect
-                    x="4"
-                    width="16"
-                    height="24"
-                    rx="2"
-                    :fill="
-                      card.event_type === 'red_card' ? '#EA3323' : '#FBBF24'
-                    "
-                  />
-                </svg>
-                {{ formatMinute(card) }}
-              </div>
-            </div>
-            <div class="w-px bg-line flex-shrink-0"></div>
-            <div class="flex-1 text-left max-w-[220px]">
-              <div
-                v-for="card in awayCards"
-                :key="card.id"
-                class="text-sm text-fg mb-1"
-              >
-                {{ card.player_name }}
-                <svg
-                  width="10"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  class="inline-block align-middle mx-0.5"
-                  aria-hidden="true"
-                >
-                  <rect
-                    x="4"
-                    width="16"
-                    height="24"
-                    rx="2"
-                    :fill="
-                      card.event_type === 'red_card' ? '#EA3323' : '#FBBF24'
-                    "
-                  />
-                </svg>
-                {{ formatMinute(card) }}
-              </div>
-            </div>
-          </div>
+          </dl>
         </div>
 
-        <!-- Match details: one wrapping line under the hero, not a box with
-             the same weight as the kickoff (SB-1906). -->
-        <dl
-          class="flex flex-wrap justify-center gap-x-5 gap-y-1.5 px-4 py-3 bg-card border-t border-line text-xs sm:text-sm"
-          data-testid="match-meta"
-        >
-          <div
-            v-for="item in metaItems"
-            :key="item.label"
-            class="flex gap-1.5 min-w-0"
-            :data-testid="`match-meta-${item.key}`"
+        <!-- Body: Match of the Week, then the preview across the full width.
+           Starting lineups are one of its tabs (SB-1915). -->
+        <div v-if="hasMain" class="mt-4 sm:mt-6 flex flex-col gap-4">
+          <!-- Match of the Week (SB-1577) -->
+          <section
+            v-if="isMotw && (motwBlurb || motwHasReasons)"
+            class="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-col gap-2"
+            data-testid="motw-detail"
           >
-            <dt class="text-fg-muted">{{ item.label }}</dt>
-            <dd class="m-0 font-semibold text-fg break-words">
-              {{ item.value }}
-            </dd>
+            <span
+              class="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300"
+            >
+              <span aria-hidden="true">◆</span> Match of the Week
+            </span>
+            <p
+              v-if="motwBlurb"
+              class="m-0 text-sm text-fg"
+              data-testid="motw-detail-blurb"
+            >
+              {{ motwBlurb }}
+            </p>
+            <MotwReasons :reasons="motwReasons" />
+          </section>
+          <!-- Match Preview (scheduled/tbd matches only) -->
+          <div v-if="isUpcoming" data-testid="match-preview-section">
+            <MatchPreview
+              :homeTeamId="match.home_team_id"
+              :homeTeamName="match.home_team_name"
+              :awayTeamId="match.away_team_id"
+              :awayTeamName="match.away_team_name"
+              :seasonId="match.season_id"
+              :ageGroupId="match.age_group_id"
+              :matchTypeId="match.match_type_id"
+              :matchId="match.id"
+              :tournamentId="match.tournament_id ?? null"
+              :lineup-tab="showLineupTab"
+            >
+              <template #lineup>
+                <section data-testid="lineup-section">
+                  <div
+                    v-if="lineupDataLoading"
+                    class="text-fg-muted text-sm text-center py-6"
+                  >
+                    Loading lineups...
+                  </div>
+                  <template v-else>
+                    <!-- A manager with no roster for either team: say what to do -->
+                    <p
+                      v-if="
+                        canManageLineup &&
+                        rostersLoaded &&
+                        !homeRoster.length &&
+                        !awayRoster.length &&
+                        !lineupSet
+                      "
+                      class="m-0 mb-3 text-fg-muted text-sm"
+                      data-testid="no-roster-message"
+                    >
+                      Neither team has a roster yet. Add players to a team
+                      roster to set lineups.
+                    </p>
+                    <div class="flex gap-2 mb-3">
+                      <button
+                        v-for="t in lineupTeams"
+                        :key="t.side"
+                        type="button"
+                        @click="activeLineupTab = t.side"
+                        :data-testid="`lineup-tab-${t.side}`"
+                        :aria-pressed="activeLineupTab === t.side"
+                        class="flex-1 min-h-[44px] py-2 px-3 text-sm font-semibold rounded-lg border-2 transition-colors truncate"
+                        :class="
+                          activeLineupTab === t.side
+                            ? 'border-brand-600 bg-brand-50 text-brand-700 dark:border-brand-300 dark:bg-brand-900/40 dark:text-brand-200'
+                            : 'border-line text-fg-muted hover:text-fg'
+                        "
+                      >
+                        {{ t.name }}
+                      </button>
+                    </div>
+
+                    <!-- The pitch is drawn dark in both themes, as in live scoring. -->
+                    <div class="rounded-lg bg-slate-900 p-2 sm:p-4">
+                      <template v-for="t in lineupTeams" :key="t.side">
+                        <div v-if="activeLineupTab === t.side">
+                          <template v-if="t.canEdit">
+                            <div
+                              v-if="!t.roster.length"
+                              class="text-slate-300 text-sm text-center py-4"
+                              :data-testid="`no-roster-${t.side}`"
+                            >
+                              No roster available for {{ t.name }}.
+                            </div>
+                            <LineupManager
+                              v-else
+                              :team-id="t.id"
+                              :team-name="t.name"
+                              :roster="t.roster"
+                              :initial-lineup="t.lineup"
+                              :saving="savingLineup"
+                              :sport-type="sportType"
+                              @save="handleSaveLineup(t.id, $event)"
+                            />
+                          </template>
+                          <LineupPitch
+                            v-else
+                            :lineup="t.lineup"
+                            :team-name="t.name"
+                            :sport-type="sportType"
+                          />
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                </section>
+              </template>
+            </MatchPreview>
           </div>
-        </dl>
+        </div>
       </div>
       <!-- End capture area -->
-
-      <!-- Body: Match of the Week, then the preview across the full width.
-           Starting lineups are one of its tabs (SB-1915). -->
-      <div v-if="hasMain" class="mt-4 sm:mt-6 flex flex-col gap-4">
-        <!-- Match of the Week (SB-1577) -->
-        <section
-          v-if="isMotw && (motwBlurb || motwHasReasons)"
-          class="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-col gap-2"
-          data-testid="motw-detail"
-        >
-          <span
-            class="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300"
-          >
-            <span aria-hidden="true">◆</span> Match of the Week
-          </span>
-          <p
-            v-if="motwBlurb"
-            class="m-0 text-sm text-fg"
-            data-testid="motw-detail-blurb"
-          >
-            {{ motwBlurb }}
-          </p>
-          <MotwReasons :reasons="motwReasons" />
-        </section>
-        <!-- Match Preview (scheduled/tbd matches only) -->
-        <div v-if="isUpcoming" data-testid="match-preview-section">
-          <MatchPreview
-            :homeTeamId="match.home_team_id"
-            :homeTeamName="match.home_team_name"
-            :awayTeamId="match.away_team_id"
-            :awayTeamName="match.away_team_name"
-            :seasonId="match.season_id"
-            :ageGroupId="match.age_group_id"
-            :matchTypeId="match.match_type_id"
-            :matchId="match.id"
-            :tournamentId="match.tournament_id ?? null"
-            :lineup-tab="showLineupTab"
-          >
-            <template #lineup>
-              <section data-testid="lineup-section">
-                <div
-                  v-if="lineupDataLoading"
-                  class="text-fg-muted text-sm text-center py-6"
-                >
-                  Loading lineups...
-                </div>
-                <template v-else>
-                  <!-- A manager with no roster for either team: say what to do -->
-                  <p
-                    v-if="
-                      canManageLineup &&
-                      rostersLoaded &&
-                      !homeRoster.length &&
-                      !awayRoster.length &&
-                      !lineupSet
-                    "
-                    class="m-0 mb-3 text-fg-muted text-sm"
-                    data-testid="no-roster-message"
-                  >
-                    Neither team has a roster yet. Add players to a team roster
-                    to set lineups.
-                  </p>
-                  <div class="flex gap-2 mb-3">
-                    <button
-                      v-for="t in lineupTeams"
-                      :key="t.side"
-                      type="button"
-                      @click="activeLineupTab = t.side"
-                      :data-testid="`lineup-tab-${t.side}`"
-                      :aria-pressed="activeLineupTab === t.side"
-                      class="flex-1 min-h-[44px] py-2 px-3 text-sm font-semibold rounded-lg border-2 transition-colors truncate"
-                      :class="
-                        activeLineupTab === t.side
-                          ? 'border-brand-600 bg-brand-50 text-brand-700 dark:border-brand-300 dark:bg-brand-900/40 dark:text-brand-200'
-                          : 'border-line text-fg-muted hover:text-fg'
-                      "
-                    >
-                      {{ t.name }}
-                    </button>
-                  </div>
-
-                  <!-- The pitch is drawn dark in both themes, as in live scoring. -->
-                  <div class="rounded-lg bg-slate-900 p-2 sm:p-4">
-                    <template v-for="t in lineupTeams" :key="t.side">
-                      <div v-if="activeLineupTab === t.side">
-                        <template v-if="t.canEdit">
-                          <div
-                            v-if="!t.roster.length"
-                            class="text-slate-300 text-sm text-center py-4"
-                            :data-testid="`no-roster-${t.side}`"
-                          >
-                            No roster available for {{ t.name }}.
-                          </div>
-                          <LineupManager
-                            v-else
-                            :team-id="t.id"
-                            :team-name="t.name"
-                            :roster="t.roster"
-                            :initial-lineup="t.lineup"
-                            :saving="savingLineup"
-                            :sport-type="sportType"
-                            @save="handleSaveLineup(t.id, $event)"
-                          />
-                        </template>
-                        <LineupPitch
-                          v-else
-                          :lineup="t.lineup"
-                          :team-name="t.name"
-                          :sport-type="sportType"
-                        />
-                      </div>
-                    </template>
-                  </div>
-                </template>
-              </section>
-            </template>
-          </MatchPreview>
-        </div>
-      </div>
 
       <!-- Post-Match Stats Editor (completed matches, authorized users only) -->
       <PostMatchEditor
@@ -711,6 +722,10 @@ import { subscribeToMatch } from '@/composables/useMatchRealtime';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import html2canvas from 'html2canvas';
+import {
+  paintedBackground,
+  withHtml2canvasBaselineFix,
+} from '../utils/igCapture';
 import { useMatchLineup } from '../composables/useMatchLineup';
 import LineupManager from './live/LineupManager.vue';
 import PostMatchEditor from './PostMatchEditor.vue';
@@ -1145,13 +1160,19 @@ export default {
       shareStatus.value = 'copying';
 
       try {
-        const canvas = await html2canvas(scoreboardRef.value, {
-          backgroundColor: null, // the hero paints its own, light or dark
-          scale: 2, // Higher resolution
-          logging: false,
-          useCORS: true, // Enable CORS for cross-origin images (logos)
-          allowTaint: false, // Don't taint canvas (safer)
-        });
+        // Text otherwise lands a line low in the PNG (SB-2109), as it did
+        // on the Instagram cards: see withHtml2canvasBaselineFix.
+        const canvas = await withHtml2canvasBaselineFix(() =>
+          html2canvas(scoreboardRef.value, {
+            // The page's own background: no transparent gaps between the
+            // hero and the tab below it, light or dark.
+            backgroundColor: paintedBackground(scoreboardRef.value),
+            scale: 2, // Higher resolution
+            logging: false,
+            useCORS: true, // Enable CORS for cross-origin images (logos)
+            allowTaint: false, // Don't taint canvas (safer)
+          })
+        );
 
         canvas.toBlob(async blob => {
           try {
