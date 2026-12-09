@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from datetime import date
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -790,6 +791,130 @@ async def post_match_story(match_id: int, mode: str, user_token: str, now_iso: s
         logger.warning("instagram.match_story_last_unrecorded", match_id=match_id, error=str(e))
     logger.info(
         "instagram.posted", match_id=match_id, media_id=media_id, kind="story", template=STORY_TEMPLATE, mode=mode
+    )
+    return media_id
+
+
+# ── any share card, exactly as the modal drew it, posted by hand (SB-2106) ──
+
+# The modal posts the PNG it draws for Download, so a photo card, a team side
+# and the card colours post as previewed. Server-drawn Stories above stay for
+# the apps.
+IMAGE_STORY_RECENT_KEY = "mt:instagram:image-story-recent:{match_id}:{template}"
+IMAGE_STORY_RECENT_SECONDS = DAY_RECENT_SECONDS
+IMAGE_STORY_LAST_KEY = "mt:instagram:image-story-last:{match_id}:{template}"
+MAX_STORY_IMAGE_BYTES = 10 * 1024 * 1024
+# A share card is at most 1080x1920; anything far past it is not one.
+MAX_STORY_IMAGE_SIDE = 4096
+STORY_SIZE = (1080, 1920)
+# Behind a card that is not 9:16 (a square or 4:5 post): the Fest dusk.
+STORY_BACKGROUND = (28, 18, 38)
+_TEMPLATE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+
+
+class ImageStoryPostError(Exception):
+    """A card Story that did not post; `message` is safe to show."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def valid_template_name(template: str | None) -> bool:
+    """A card's name, as the modal calls it ("fest-photo"); only used in keys and logs."""
+    return bool(template and _TEMPLATE_NAME.match(template))
+
+
+def story_canvas(image: bytes) -> bytes:
+    """The uploaded card as a 1080x1920 Story JPEG. Raises ValueError if it is not an image.
+
+    A 9:16 card is scaled to fill; any other shape (a square or 4:5 post) is
+    fitted inside and centred on the Fest dusk, so nothing is cropped.
+    """
+    import io
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(image)) as img:
+        if img.format not in ("PNG", "JPEG"):
+            raise ValueError("not a PNG or JPEG")
+        w, h = img.size
+        if not (0 < w <= MAX_STORY_IMAGE_SIDE and 0 < h <= MAX_STORY_IMAGE_SIDE):
+            raise ValueError("image size out of range")
+        rgba = img.convert("RGBA")
+    target_w, target_h = STORY_SIZE
+    scale = min(target_w / w, target_h / h)
+    size = (max(1, round(w * scale)), max(1, round(h * scale)))
+    card = rgba.resize(size, Image.Resampling.LANCZOS)
+    canvas = Image.new("RGB", STORY_SIZE, STORY_BACKGROUND)
+    canvas.paste(card, ((target_w - size[0]) // 2, (target_h - size[1]) // 2), mask=card.split()[3])
+    out = io.BytesIO()
+    canvas.save(out, format="JPEG", quality=share_cards.JPEG_QUALITY)
+    return out.getvalue()
+
+
+def image_story_posted_at(match_id: int, template: str) -> str | None:
+    """When this match's card last posted to the Story, or None (also when unknown)."""
+    cache = share_cards.get_cache()
+    if cache is None:
+        return None
+    try:
+        value = cache.get(IMAGE_STORY_LAST_KEY.format(match_id=match_id, template=template))
+    except Exception:
+        return None
+    if not value:
+        return None
+    return value.decode() if isinstance(value, bytes) else str(value)
+
+
+async def post_image_story(match_id: int, template: str, image: bytes, now_iso: str) -> str:
+    """Post a card the admin's browser drew as a Story. Returns the media id.
+
+    The caller has checked the person may post and the match is not a test
+    match. Raises ImageStoryPostError: 400 not a card image, 409 the same
+    card within IMAGE_STORY_RECENT_SECONDS, 429/502/503 as other Stories.
+    """
+    if not valid_template_name(template):
+        raise ImageStoryPostError(400, "Unknown card")
+    if not image or len(image) > MAX_STORY_IMAGE_BYTES:
+        raise ImageStoryPostError(400, "The card image is missing or too large.")
+    try:
+        jpeg = story_canvas(image)
+    except Exception:
+        raise ImageStoryPostError(400, "The card is not an image.") from None
+    config = InstagramConfig.from_env()
+    cache = share_cards.get_cache()
+    if not config.ready or cache is None:
+        raise ImageStoryPostError(503, "Posting to Instagram is unavailable right now.")
+    recent = IMAGE_STORY_RECENT_KEY.format(match_id=match_id, template=template)
+    try:
+        claimed = _claim_for(cache, recent, IMAGE_STORY_RECENT_SECONDS)
+    except Exception as e:
+        logger.warning("instagram.image_story_claim_failed", match_id=match_id, error=str(e))
+        raise ImageStoryPostError(503, "Posting to Instagram is unavailable right now.") from None
+    if not claimed:
+        raise ImageStoryPostError(409, "This card was just posted. Try again in a few minutes.")
+    try:
+        url = share_cards.stash_public_card(jpeg)
+        media_id = await InstagramClient(config).publish_image(url, kind="story", reserve=STORY_QUOTA_RESERVE)
+    except QuotaExhausted:
+        _release(cache, recent)
+        raise ImageStoryPostError(429, "Instagram's daily posting limit is nearly used up. Try again later.") from None
+    except Exception as e:
+        _release(cache, recent)
+        logger.warning(
+            "instagram.image_story_publish_failed", match_id=match_id, error_type=type(e).__name__, error=str(e)
+        )
+        raise ImageStoryPostError(502, "Instagram did not accept the post. Try again.") from None
+    try:
+        cache.set(
+            IMAGE_STORY_LAST_KEY.format(match_id=match_id, template=template), now_iso.encode(), ex=POSTED_TTL_SECONDS
+        )
+    except Exception as e:
+        logger.warning("instagram.image_story_last_unrecorded", match_id=match_id, error=str(e))
+    logger.info(
+        "instagram.posted", match_id=match_id, media_id=media_id, kind="story", template=template, source="modal"
     )
     return media_id
 

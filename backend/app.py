@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from gotrue.errors import AuthApiError
@@ -10146,6 +10146,68 @@ async def post_instagram_conference_table(
     except instagram_posts.ConferenceTablePostError as e:
         raise HTTPException(status_code=e.status, detail=e.message) from None
     logger.info("instagram.conf_table_posted", tournament_id=tournament_id, conference_id=body.conference_id)
+    return {"media_id": media_id, "posted_at": now_iso}
+
+
+def _image_story_match(match_id: int, current_user: dict[str, Any]) -> dict[str, Any] | None:
+    """The match when a card of it may go to the Story: one the viewer sees, never a test match."""
+    match = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
+    if not match or match.get("is_test"):
+        return None
+    return match
+
+
+@app.get("/api/matches/{match_id}/instagram-story/image")
+async def get_instagram_image_story(
+    match_id: int,
+    template: str = Query(..., description="The share modal's card, e.g. fest-photo"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Whether this viewer may post a share card of this match to the Story (SB-2106).
+
+    Returns ``{available, posted_at}``: false for anyone who may not post
+    (admins only, while Instagram posting is configured) and for a test
+    match. ``posted_at`` is when this card last posted, or null.
+    """
+    closed = {"available": False, "posted_at": None}
+    if not instagram_posts.can_post_club_day(current_user) or not instagram_posts.valid_template_name(template):
+        return closed
+    try:
+        if _image_story_match(match_id, current_user) is None:
+            return closed
+    except Exception:
+        logger.exception("instagram.image_story_lookup_failed", match_id=match_id)
+        return closed
+    return {"available": True, "posted_at": instagram_posts.image_story_posted_at(match_id, template)}
+
+
+@app.post("/api/matches/{match_id}/instagram-story/image")
+async def post_instagram_image_story(
+    match_id: int,
+    file: UploadFile = File(...),
+    template: str = Form(...),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Post a share card, exactly as the admin's share modal drew it, to the Story (SB-2106).
+
+    The modal sends the PNG it draws for Download, so a photo card, a team
+    side and the card colours post as previewed. A card that is not 9:16 is
+    centred on a 1080x1920 Story. Returns ``{media_id, posted_at}``. 400 not
+    a card image, 403 not allowed, 404 no such match (or a test match), 409
+    the same card within ten minutes, 429 near the daily limit, 502/503 when
+    it could not post.
+    """
+    if not instagram_posts.can_post_club_day(current_user):
+        raise HTTPException(status_code=403, detail="You can't post this to Instagram")
+    if _image_story_match(match_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Match not found")
+    image = await file.read(instagram_posts.MAX_STORY_IMAGE_BYTES + 1)
+    now_iso = datetime.now(UTC).isoformat()
+    try:
+        media_id = await instagram_posts.post_image_story(match_id, template, image, now_iso)
+    except instagram_posts.ImageStoryPostError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    logger.info("instagram.image_story_posted", match_id=match_id, template=template)
     return {"media_id": media_id, "posted_at": now_iso}
 
 

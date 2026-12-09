@@ -1,34 +1,33 @@
 <template>
   <!--
-    SB-2099: an admin posts any Fest match's Story card, as previewed above,
-    in its current mode (preview or result) to @getmissingtable's Story.
-    Hidden for everyone else, for a match that is not a Fest match, and for
-    a result with no score. A result is posted again as the score moves, so
-    the button stays after a post.
+    SB-2106: an admin posts the card on screen — any card, exactly as drawn
+    here, photo and all — to @getmissingtable's Story. The modal hands over
+    the PNG it draws for Download (`capture`), so what posts is what is
+    previewed. Hidden for everyone else and for a test match. A card can be
+    posted again later (a score moves), but not twice in ten minutes.
   -->
   <div
     v-if="state?.available"
-    class="ig-match-story"
-    data-testid="ig-match-story"
+    class="ig-story-post"
+    data-testid="ig-story-post"
   >
     <p
       v-if="postedText && !confirming"
-      class="ig-match-story__done"
-      data-testid="ig-match-story-posted"
+      class="ig-story-post__done"
+      data-testid="ig-story-posted"
     >
-      {{ modeLabel }} last posted to the Story at {{ postedText }}.
+      Last posted to the Story at {{ postedText }}.
     </p>
 
     <template v-if="confirming">
-      <p class="ig-match-story__ask">
-        Post this {{ modeLabel.toLowerCase() }} card to the MissingTable
-        Instagram Story?
+      <p class="ig-story-post__ask">
+        Post this card to the MissingTable Instagram Story?
       </p>
-      <div class="ig-match-story__row">
+      <div class="ig-story-post__row">
         <button
           type="button"
           class="ig-action-button ig-action-secondary"
-          data-testid="ig-match-story-cancel"
+          data-testid="ig-story-cancel"
           :disabled="busy"
           @click="confirming = false"
         >
@@ -37,7 +36,7 @@
         <button
           type="button"
           class="ig-action-button ig-action-primary"
-          data-testid="ig-match-story-confirm"
+          data-testid="ig-story-confirm"
           :disabled="busy"
           @click="post"
         >
@@ -46,33 +45,20 @@
       </div>
     </template>
 
-    <template v-else>
-      <button
-        type="button"
-        class="ig-action-button ig-action-primary ig-match-story__open"
-        data-testid="ig-match-story-open"
-        :disabled="photoChosen"
-        @click="open"
-      >
-        {{
-          postedText
-            ? 'Post to Instagram Story again'
-            : 'Post to Instagram Story'
-        }}
-      </button>
-      <!-- The Story is drawn server-side without a photo, so a card with one
-           would not be the card that posts. -->
-      <p
-        v-if="photoChosen"
-        class="ig-match-story__hint"
-        data-testid="ig-match-story-photo-hint"
-      >
-        Stories post without a photo. Close and reopen to post this card without
-        one.
-      </p>
-    </template>
+    <button
+      v-else
+      type="button"
+      class="ig-action-button ig-action-primary ig-story-post__open"
+      data-testid="ig-story-open"
+      :disabled="disabled"
+      @click="open"
+    >
+      {{
+        postedText ? 'Post to Instagram Story again' : 'Post to Instagram Story'
+      }}
+    </button>
 
-    <p v-if="error" class="ig-error" data-testid="ig-match-story-error">
+    <p v-if="error" class="ig-error" data-testid="ig-story-error">
       {{ error }}
     </p>
   </div>
@@ -85,10 +71,12 @@ import { getApiBaseUrl } from '../config/api';
 
 const props = defineProps({
   matchId: { type: Number, required: true },
-  // 'preview' (the matchup) or 'result' (the score): the modal's toggle.
-  mode: { type: String, required: true },
-  // A photo is on the card: the server cannot post that card.
-  photoChosen: { type: Boolean, default: false },
+  // The modal's card ("fest-photo", "stadium", ...): keys the repeat guard.
+  template: { type: String, required: true },
+  // Draws the card as shown; resolves to a PNG Blob.
+  capture: { type: Function, required: true },
+  // The card is not ready to draw (a team card still loading).
+  disabled: { type: Boolean, default: false },
 });
 
 const authStore = useAuthStore();
@@ -98,11 +86,7 @@ const busy = ref(false);
 const error = ref('');
 
 const url = () =>
-  `${getApiBaseUrl()}/api/matches/${props.matchId}/instagram-story`;
-
-const modeLabel = computed(() =>
-  props.mode === 'result' ? 'Result' : 'Preview'
-);
+  `${getApiBaseUrl()}/api/matches/${props.matchId}/instagram-story/image`;
 
 let request = 0;
 const load = async () => {
@@ -111,23 +95,23 @@ const load = async () => {
   confirming.value = false;
   error.value = '';
   try {
-    const data = await authStore.apiRequest(
-      `${url()}?mode=${encodeURIComponent(props.mode)}`
-    );
+    const q = new URLSearchParams({ template: props.template });
+    const data = await authStore.apiRequest(`${url()}?${q}`);
     if (mine === request) state.value = data;
   } catch {
     // No button is the safe answer; it is an admin extra, not the card.
     if (mine === request) state.value = null;
   }
 };
-watch(() => [props.matchId, props.mode], load, { immediate: true });
+watch(() => [props.matchId, props.template], load, { immediate: true });
 
 const postedText = computed(() => {
   const at = state.value?.posted_at;
   if (!at) return null;
   const d = new Date(at);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return Number.isNaN(d.getTime())
+    ? null
+    : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 });
 
 const open = () => {
@@ -139,11 +123,18 @@ const post = async () => {
   if (busy.value) return;
   busy.value = true;
   error.value = '';
+  const template = props.template;
   try {
+    const blob = await props.capture();
+    if (!blob) throw new Error('The card could not be drawn. Try again.');
+    const form = new FormData();
+    form.append('template', template);
+    form.append('file', blob, `${template}.png`);
     const result = await authStore.apiRequest(url(), {
       method: 'POST',
-      body: JSON.stringify({ mode: props.mode }),
+      body: form,
     });
+    if (template !== props.template) return;
     state.value = {
       ...state.value,
       posted_at: result?.posted_at || new Date().toISOString(),
@@ -158,33 +149,33 @@ const post = async () => {
 </script>
 
 <style scoped>
-.ig-match-story {
+.ig-story-post {
   margin-top: 0.75rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
 
-.ig-match-story__row {
+.ig-story-post__row {
   display: flex;
   gap: 0.5rem;
   justify-content: flex-end;
 }
 
-.ig-match-story__open {
+.ig-story-post__open {
   align-self: flex-end;
 }
 
-.ig-match-story__ask,
-.ig-match-story__done,
-.ig-match-story__hint {
+.ig-story-post__ask,
+.ig-story-post__done,
+.ig-story-post__hint {
   margin: 0;
   font-size: 0.875rem;
   color: rgb(var(--color-fg));
   text-align: right;
 }
 
-.ig-match-story__hint {
+.ig-story-post__hint {
   color: rgb(var(--color-fg-muted));
 }
 

@@ -270,17 +270,13 @@
           </button>
         </div>
 
-        <InstagramMotdPost
-          v-if="template === 'fest-motd' && motdPick && !renderTemplate"
+        <!-- SB-2106: any card, as drawn here, to the Story (admins). -->
+        <InstagramStoryPost
+          v-if="!renderTemplate"
           :match-id="match.id"
-          :photo-chosen="!!localPhotoUrl"
-        />
-        <!-- SB-2099: any Fest match's Story card, in the chosen mode. -->
-        <InstagramMatchStoryPost
-          v-if="template === 'fest' && !renderTemplate"
-          :match-id="match.id"
-          :mode="mode"
-          :photo-chosen="!!localPhotoUrl"
+          :template="template"
+          :capture="captureBlob"
+          :disabled="busy || captureBlocked"
         />
 
         <p class="ig-hint" data-testid="ig-hint">
@@ -338,8 +334,7 @@ import {
   withHtml2canvasBaselineFix,
 } from '../utils/igCapture';
 import IgShareCard from './IgShareCard.vue';
-import InstagramMotdPost from './InstagramMotdPost.vue';
-import InstagramMatchStoryPost from './InstagramMatchStoryPost.vue';
+import InstagramStoryPost from './InstagramStoryPost.vue';
 import { downloadBlob, prefersShareSheet, shareFile } from '../utils/saveImage';
 import { isUsableAccent, MT_ACCENT } from '@/composables/useIgShareData';
 import { useAuthStore } from '@/stores/auth';
@@ -489,7 +484,7 @@ const formatBytes = bytes => {
 
 export default {
   name: 'IgShareModal',
-  components: { IgShareCard, InstagramMotdPost, InstagramMatchStoryPost },
+  components: { IgShareCard, InstagramStoryPost },
   props: {
     open: { type: Boolean, default: false },
     match: { type: Object, required: true },
@@ -1176,6 +1171,7 @@ export default {
       teamCard,
       scheduleError,
       captureBlocked,
+      captureBlob,
       needsPhotoHint,
       isFestTemplate,
       matchup,
