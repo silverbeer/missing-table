@@ -9843,6 +9843,84 @@ def _instagram_bracket_anchor(tournament_id: int, age_group_id: int, group: str)
     return instagram_posts.bracket_anchor((page or {}).get("matches") or [])
 
 
+class InstagramMatchStoryPost(BaseModel):
+    mode: Literal["preview", "result"]
+
+
+def _match_story_match(match_id: int, mode: str, current_user: dict[str, Any]) -> dict[str, Any] | None:
+    """The match when its Fest Story card can be posted in this mode, else None.
+
+    A Fest match the viewer can see, never a test match, and for a result
+    one with a score (SB-2099).
+    """
+    match = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
+    if not match or match.get("is_test") or not instagram_posts.is_fest_match(match):
+        return None
+    if match.get("tournament_id"):
+        _visible_tournament_or_404(int(match["tournament_id"]), current_user)
+    if mode == "result" and not instagram_posts.has_score(match):
+        return None
+    return match
+
+
+@app.get("/api/matches/{match_id}/instagram-story")
+async def get_instagram_match_story(
+    match_id: int,
+    mode: Literal["preview", "result"] = Query(..., description="preview (the matchup) or result (the score)"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Whether this viewer may post this Fest match's Story card in this mode (SB-2099).
+
+    Returns ``{available, posted_at}``. ``available`` is false for anyone who
+    may not post (admins only, while Instagram posting is configured), for a
+    match that is not a Fest match, a test match, and for ``result`` on a
+    match with no score, so the clients hide the button. ``posted_at`` is
+    when this mode last posted, or null.
+    """
+    closed = {"available": False, "posted_at": None}
+    if not instagram_posts.can_post_club_day(current_user):
+        return closed
+    try:
+        if _match_story_match(match_id, mode, current_user) is None:
+            return closed
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("instagram.match_story_lookup_failed", match_id=match_id)
+        return closed
+    return {"available": True, "posted_at": instagram_posts.match_story_posted_at(match_id, mode)}
+
+
+@app.post("/api/matches/{match_id}/instagram-story")
+async def post_instagram_match_story(
+    match_id: int,
+    body: InstagramMatchStoryPost,
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+):
+    """Post a Fest match's preview or result card to the MissingTable Instagram Story (SB-2099).
+
+    A person starts every post; the card is drawn as the caller, exactly as
+    the share modal previews it. Returns ``{media_id, posted_at}``. 403 for
+    anyone who may not post, 404 for a match that is not a Fest match (or a
+    result with no score), 409 for the same mode within ten minutes, 429
+    near the daily limit, 502/503 when it could not post.
+    """
+    if not instagram_posts.can_post_club_day(current_user):
+        raise HTTPException(status_code=403, detail="You can't post this to Instagram")
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if _match_story_match(match_id, body.mode, current_user) is None:
+        raise HTTPException(status_code=404, detail="There is no Fest Story card to post for this match")
+    now_iso = datetime.now(UTC).isoformat()
+    try:
+        media_id = await instagram_posts.post_match_story(match_id, body.mode, credentials.credentials, now_iso)
+    except instagram_posts.MatchStoryPostError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    logger.info("instagram.match_story_posted", match_id=match_id, mode=body.mode)
+    return {"media_id": media_id, "posted_at": now_iso}
+
+
 @app.get("/api/tournaments/{tournament_id}/instagram-bracket")
 async def get_instagram_bracket(
     tournament_id: int,

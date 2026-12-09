@@ -691,6 +691,109 @@ async def post_motd_story(match_id: int, user_token: str, now_iso: str) -> str:
     return media_id
 
 
+# ── any Fest match's preview or result card, posted by hand (SB-2099) ──────
+
+# The Fest Story card, the same one live scoring posts (STORY_TEMPLATE).
+MATCH_STORY_MODES = ("preview", "result")
+# A result is posted again as the score moves; the same tap twice is not.
+MATCH_STORY_RECENT_KEY = "mt:instagram:match-story-recent:{match_id}:{mode}"
+MATCH_STORY_RECENT_SECONDS = DAY_RECENT_SECONDS
+MATCH_STORY_LAST_KEY = "mt:instagram:match-story-last:{match_id}:{mode}"
+
+
+class MatchStoryPostError(Exception):
+    """A match Story that did not post; `message` is safe to show."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def is_fest_match(match: dict[str, Any] | None) -> bool:
+    """Mirrors the frontend's isFestTournament (utils/festCard.js)."""
+    return "mls next fest" in str((match or {}).get("tournament_name") or "").lower()
+
+
+def has_score(match: dict[str, Any] | None) -> bool:
+    """A result card needs a score; absent is not 0-0."""
+    m = match or {}
+    return m.get("home_score") is not None and m.get("away_score") is not None
+
+
+def match_story_posted_at(match_id: int, mode: str) -> str | None:
+    """When this match's card in this mode last posted to the Story, or None."""
+    cache = share_cards.get_cache()
+    if cache is None:
+        return None
+    try:
+        value = cache.get(MATCH_STORY_LAST_KEY.format(match_id=match_id, mode=mode))
+    except Exception:
+        return None
+    if not value:
+        return None
+    return value.decode() if isinstance(value, bytes) else str(value)
+
+
+async def post_match_story(match_id: int, mode: str, user_token: str, now_iso: str) -> str:
+    """Draw a Fest match's Story card as the admin and post it as a Story.
+
+    The caller has checked that the person may post and that the match is a
+    Fest match (and, for a result, has a score). The card is drawn exactly as
+    the share modal previews it, without a photo. Returns the media id;
+    raises MatchStoryPostError. A repeat within MATCH_STORY_RECENT_SECONDS
+    is refused (409).
+    """
+    if mode not in MATCH_STORY_MODES:
+        raise MatchStoryPostError(400, "mode must be preview or result")
+    config = InstagramConfig.from_env()
+    renderer = share_cards.renderer_url()
+    cache = share_cards.get_cache()
+    if not config.ready or not renderer or cache is None:
+        raise MatchStoryPostError(503, "Posting to Instagram is unavailable right now.")
+    recent = MATCH_STORY_RECENT_KEY.format(match_id=match_id, mode=mode)
+    try:
+        claimed = _claim_for(cache, recent, MATCH_STORY_RECENT_SECONDS)
+    except Exception as e:
+        logger.warning("instagram.match_story_claim_failed", match_id=match_id, error=str(e))
+        raise MatchStoryPostError(503, "Posting to Instagram is unavailable right now.") from None
+    if not claimed:
+        raise MatchStoryPostError(409, "This card was just posted. Try again in a few minutes.")
+
+    try:
+        png = await share_cards.render_png(
+            renderer,
+            {"match_id": match_id, "template": STORY_TEMPLATE, "mode": mode, "side": "home", "token": user_token},
+        )
+    except HTTPException as e:
+        _release(cache, recent)
+        logger.warning("instagram.match_story_render_failed", match_id=match_id, mode=mode, status=e.status_code)
+        if e.status_code == 422:
+            raise MatchStoryPostError(404, "This match has no Fest Story card.") from None
+        raise MatchStoryPostError(502, "The card could not be drawn. Try again.") from None
+    try:
+        url = share_cards.stash_public_card(share_cards.png_to_jpeg(png))
+        media_id = await InstagramClient(config).publish_image(url, kind="story", reserve=STORY_QUOTA_RESERVE)
+    except QuotaExhausted:
+        _release(cache, recent)
+        raise MatchStoryPostError(429, "Instagram's daily posting limit is nearly used up. Try again later.") from None
+    except Exception as e:
+        _release(cache, recent)
+        logger.warning(
+            "instagram.match_story_publish_failed", match_id=match_id, error_type=type(e).__name__, error=str(e)
+        )
+        raise MatchStoryPostError(502, "Instagram did not accept the post. Try again.") from None
+
+    try:
+        cache.set(MATCH_STORY_LAST_KEY.format(match_id=match_id, mode=mode), now_iso.encode(), ex=POSTED_TTL_SECONDS)
+    except Exception as e:
+        logger.warning("instagram.match_story_last_unrecorded", match_id=match_id, error=str(e))
+    logger.info(
+        "instagram.posted", match_id=match_id, media_id=media_id, kind="story", template=STORY_TEMPLATE, mode=mode
+    )
+    return media_id
+
+
 # ── a tournament's knockout bracket, posted by hand as a Story (SB-2088) ────
 
 BRACKET_STORY_TEMPLATE = "bracket-story"
