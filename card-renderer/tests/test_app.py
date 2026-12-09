@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app import RenderRequest, Settings, card_url, create_app
 
@@ -93,6 +94,17 @@ def test_url_is_built_from_typed_fields():
         card_url("https://mt.example", req)
         == "https://mt.example/render/card?match=7&template=fest-post&side=away&mode=result"
     )
+
+
+def test_url_names_the_goal_of_a_goal_story():
+    """SB-2097: the card names this goal's scorer and assist."""
+    req = RenderRequest(match_id=7, template="fest", mode="result", goal=88, token="t")
+    assert card_url("https://mt.example", req).endswith("&mode=result&goal=88")
+
+
+def test_a_goal_must_be_a_positive_id():
+    with pytest.raises(ValidationError):
+        RenderRequest(match_id=7, template="fest", goal=0, token="t")
 
 
 def test_url_leaves_mode_to_the_card_when_unset():

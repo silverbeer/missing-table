@@ -345,16 +345,17 @@ async def post_story_task(
             logger.info("instagram.skipped", match_id=match_id, moment=moment, reason="test_match")
             _release(cache, key)
             return
-        png = await share_cards.render_png(
-            renderer,
-            {
-                "match_id": match_id,
-                "template": STORY_TEMPLATE,
-                "mode": STORY_MODES[moment],
-                "side": "home",
-                "token": user_token,
-            },
-        )
+        payload: dict[str, Any] = {
+            "match_id": match_id,
+            "template": STORY_TEMPLATE,
+            "mode": STORY_MODES[moment],
+            "side": "home",
+            "token": user_token,
+        }
+        # A goal Story names this goal's scorer and assist (SB-2097).
+        if moment == "goal" and goal_event_id:
+            payload["goal"] = goal_event_id
+        png = await share_cards.render_png(renderer, payload)
         url = share_cards.stash_public_card(share_cards.png_to_jpeg(png))
         media_id = await InstagramClient(config).publish_image(url, kind="story", reserve=STORY_QUOTA_RESERVE)
         logger.info("instagram.posted", match_id=match_id, media_id=media_id, kind="story", moment=moment)

@@ -437,6 +437,9 @@ export function useIgShareData(
         return {
           id: e.id,
           name: e.player_name || 'Goal',
+          // SB-2097: whether a scorer was recorded, and who assisted.
+          named: !!e.player_name,
+          assist: e.assist_player_name || null,
           minute: formatGoalMinute(e),
           goalCount,
           isMultiGoal: goalCount >= 2,

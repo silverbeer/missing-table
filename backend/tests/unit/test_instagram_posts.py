@@ -430,6 +430,17 @@ class TestStories:
         assert len(poster["published"]) == 2
         assert _story_claimed(poster, "goal:1") and _story_claimed(poster, "goal:2")
 
+    async def test_a_goal_story_names_its_goal_for_the_card(self, poster):
+        """SB-2097: the card is told which goal, to name its scorer and assist."""
+        await instagram_posts.post_story_task(501, "t", "goal", goal_event_id=77)
+        (render,) = poster["renders"]
+        assert render["mode"] == "result" and render["goal"] == 77
+
+    async def test_kickoff_and_halftime_name_no_goal(self, poster):
+        await instagram_posts.post_story_task(501, "t", "kickoff")
+        await instagram_posts.post_story_task(501, "t", "halftime")
+        assert all("goal" not in r for r in poster["renders"])
+
     async def test_an_undone_goal_never_posts(self, poster, monkeypatch):
         slept = []
 

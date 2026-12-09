@@ -132,6 +132,17 @@
       >
         {{ dateLine }}
       </div>
+      <!-- SB-2097: who scored, where it was recorded. -->
+      <template v-if="isResult">
+        <div
+          v-for="line in scorerLines"
+          :key="line.side"
+          class="scorer-line"
+          :data-testid="`ig-fest-scorers-${line.side}`"
+        >
+          <span class="scorer-team">{{ line.team }}</span> {{ line.text }}
+        </div>
+      </template>
       <div v-if="venueLine" class="venue-line" data-testid="ig-fest-venue">
         {{ venueLine }}
       </div>
@@ -151,6 +162,7 @@
 
 <script>
 import { computed, ref, toRefs } from 'vue';
+import { scorerLine } from '@/utils/igGoals';
 import { useIgShareData } from '@/composables/useIgShareData';
 import { festKickoff, festNameSize, festVenueLine } from '@/utils/festCard';
 import festLockup from '@/assets/ig/mls-next-fest-reversed.png';
@@ -191,6 +203,22 @@ export default {
 
     const venueLine = computed(() => festVenueLine(props.match));
 
+    // SB-2097: one line per side that has a goal to name.
+    const scorerLines = computed(() =>
+      [
+        {
+          side: 'home',
+          team: data.homeTeamName.value,
+          text: scorerLine(data.homeScorers.value),
+        },
+        {
+          side: 'away',
+          team: data.awayTeamName.value,
+          text: scorerLine(data.awayScorers.value),
+        },
+      ].filter(l => l.text)
+    );
+
     return {
       root,
       ...data,
@@ -198,6 +226,7 @@ export default {
       eyebrow,
       dateLine,
       venueLine,
+      scorerLines,
       nameSize: festNameSize,
       festLockup,
       mtLogo,
@@ -408,6 +437,21 @@ export default {
   color: #fff6e6;
   text-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
   white-space: nowrap;
+}
+
+.scorer-line {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #fff6e6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scorer-team {
+  color: #f6b637;
+  font-weight: 800;
 }
 
 .venue-line {

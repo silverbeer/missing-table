@@ -48,9 +48,10 @@ const positiveInt = value => {
 };
 
 /**
- * `?match=&template=&mode=&side=` → `{ matchId, template, mode, side }`, or
- * `{ error }` naming the first thing wrong. `mode` and `side` are optional:
- * the card's own default mode, and the home side.
+ * `?match=&template=&mode=&side=&goal=` → `{ matchId, template, mode, side,
+ * goal }`, or `{ error }` naming the first thing wrong. `mode`, `side` and
+ * `goal` are optional: the card's own default mode, the home side, and no
+ * goal. `goal` (SB-2097) is the goal event a live goal Story is about.
  */
 export function parseRenderQuery(search) {
   const q = new URLSearchParams(search || '');
@@ -64,7 +65,10 @@ export function parseRenderQuery(search) {
     return { error: 'bad-mode' };
   const side = q.get('side') ?? 'home';
   if (!['home', 'away'].includes(side)) return { error: 'bad-side' };
-  return { matchId, template, mode: mode || null, side };
+  const goalRaw = q.get('goal');
+  const goal = goalRaw == null ? null : positiveInt(goalRaw);
+  if (goalRaw != null && !goal) return { error: 'bad-goal' };
+  return { matchId, template, mode: mode || null, side, goal };
 }
 
 /**

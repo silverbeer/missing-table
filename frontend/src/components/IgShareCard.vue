@@ -12,6 +12,7 @@
     :photo-is-cross-origin="photoIsCrossOrigin"
     :events="events"
     :mode="mode"
+    :goal-event-id="template === 'fest' ? goalEventId : null"
     :accent-preference="accentPreference"
     :blurb="blurb"
     :week-number="weekNumber"
@@ -111,6 +112,8 @@ export default {
     path: { type: Object, default: null },
     // SB-1930: the Match of the Day pick, from GET /api/tournaments/{id}/motd.
     motd: { type: Object, default: null },
+    // SB-2097: the goal a live goal Story names (fest only).
+    goalEventId: { type: Number, default: null },
   },
   setup(props) {
     const inner = ref(null);
