@@ -26,6 +26,7 @@
       :render-template="query.template"
       :render-side="query.side"
       :render-mode="query.mode"
+      :render-goal="query.goal"
       @render-state="onState"
     />
   </div>

@@ -119,6 +119,13 @@ get the kickoff Story.
   left (`STORY_QUOTA_RESERVE`), so final-score posts still go out. Hitting the
   reserve is logged (`story_quota_reserve`), not alerted.
 - A Story takes no caption: the card is the whole message.
+- **Who scored (SB-2097).** Goal and half-time Stories use the `fest` card's
+  result layout: the score in place of VS and each side's goals (minute and
+  scorer, at most four, then "+N more"). A goal Story also names that goal:
+  `Goal · <team> · <minute>`, the scorer and "Assist: …", each only when it
+  was recorded. The backend passes the goal's event id to the renderer
+  (`goal`), and the render page takes it as `?goal=`. The final post's
+  `fest-post` card lists the scorers per side; `stadium` already did.
 
 ## Configuration
 

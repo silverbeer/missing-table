@@ -195,7 +195,7 @@
 
       <div class="abs sun-head">
         <div class="eyebrow sun-eyebrow" data-testid="ig-fest-eyebrow">
-          {{ eyebrowLabel }}
+          {{ isResult ? resultEyebrow : eyebrowLabel }}
         </div>
         <div
           v-if="kickoff.date"
@@ -216,7 +216,54 @@
         </div>
       </div>
 
-      <div v-if="banner" class="abs banner" data-testid="ig-fest-banner">
+      <!-- SB-2097: the goal this Story is about, and who scored it. -->
+      <div
+        v-if="isResult && goal"
+        class="abs banner goal-banner"
+        data-testid="ig-fest-goal"
+      >
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          style="flex-shrink: 0"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="10"
+            fill="none"
+            stroke="#1C1226"
+            stroke-width="2"
+          />
+          <path d="M12 7l4 3-1.5 4.5h-5L8 10z" fill="#1C1226" />
+        </svg>
+        <div class="banner-copy">
+          <div class="eyebrow banner-eyebrow" data-testid="ig-fest-goal-for">
+            {{ goal.eyebrow }}
+          </div>
+          <div
+            v-if="goal.scorer"
+            class="banner-text goal-scorer"
+            data-testid="ig-fest-goal-scorer"
+          >
+            {{ goal.scorer }}
+          </div>
+          <div
+            v-if="goal.assist"
+            class="goal-assist"
+            data-testid="ig-fest-goal-assist"
+          >
+            Assist: {{ goal.assist }}
+          </div>
+        </div>
+      </div>
+      <div
+        v-else-if="!isResult && banner"
+        class="abs banner"
+        data-testid="ig-fest-banner"
+      >
         <svg
           width="34"
           height="34"
@@ -244,7 +291,15 @@
         <div v-else class="crest crest--300 crest-initials">
           {{ homeInitials }}
         </div>
-        <div class="anton sun-vs">VS</div>
+        <div
+          v-if="isResult"
+          class="anton sun-score"
+          data-testid="ig-fest-score"
+        >
+          <span>{{ homeScore }}</span
+          ><span class="sun-score-dash">–</span><span>{{ awayScore }}</span>
+        </div>
+        <div v-else class="anton sun-vs">VS</div>
         <div
           v-if="awayLogoUrl"
           class="crest crest--300"
@@ -273,7 +328,20 @@
             {{ col.stats.conference }}
           </div>
           <div
-            v-if="col.showPanel"
+            v-if="isResult && col.scorers.length"
+            class="stat-panel scorer-panel"
+            :data-testid="`ig-fest-scorers-${col.side}`"
+          >
+            <div v-for="g in col.scorers" :key="g.id" class="scorer-row">
+              <span class="anton scorer-min">{{ g.minute }}</span>
+              <span class="scorer-name">{{ g.label }}</span>
+            </div>
+            <div v-if="col.moreGoals" class="eyebrow scorer-more">
+              +{{ col.moreGoals }} more
+            </div>
+          </div>
+          <div
+            v-else-if="!isResult && col.showPanel"
             class="stat-panel"
             :data-testid="`ig-fest-stats-${col.side}`"
           >
@@ -339,7 +407,11 @@ import {
   ordinal,
   sideStats,
 } from '@/utils/festCard';
+import { goalHighlight, resultLabel } from '@/utils/igGoals';
 import festLockup from '@/assets/ig/mls-next-fest-reversed.png';
+
+// A side's goals on a result card (SB-2097); the rest are "+N more".
+const MAX_SCORER_ROWS = 4;
 import mtLogo from '@/assets/ig/mt-logo-clear.png';
 
 export default {
@@ -357,6 +429,9 @@ export default {
     // GET /api/matches/{id}/matchup. Null while loading or when it failed:
     // the card is complete without it, it just has no stat panels.
     matchup: { type: Object, default: null },
+    // SB-2097: the goal a live goal Story is about (its event id). Null for
+    // every other card: half-time and the share modal list the scorers.
+    goalEventId: { type: Number, default: null },
   },
   setup(props) {
     const root = ref(null);
@@ -420,10 +495,42 @@ export default {
       };
     };
 
+    // SB-2097: a result lists each side's goals, at most MAX_SCORER_ROWS.
+    const scorerRows = list => {
+      const rows = list.map(g => ({
+        id: g.id,
+        minute: g.minute,
+        label: g.named ? g.name : 'Goal',
+      }));
+      const shown = rows.slice(0, MAX_SCORER_ROWS);
+      return { scorers: shown, moreGoals: rows.length - shown.length };
+    };
+
     const columns = computed(() => [
-      column('home', data.homeTeamName.value, homeStats.value),
-      column('away', data.awayTeamName.value, awayStats.value),
+      {
+        ...column('home', data.homeTeamName.value, homeStats.value),
+        ...scorerRows(data.homeScorers.value),
+      },
+      {
+        ...column('away', data.awayTeamName.value, awayStats.value),
+        ...scorerRows(data.awayScorers.value),
+      },
     ]);
+
+    const goal = computed(() => {
+      const g = goalHighlight(props.events, props.goalEventId, props.match);
+      if (!g) return null;
+      const team =
+        g.side === 'home' ? data.homeTeamName.value : data.awayTeamName.value;
+      return {
+        ...g,
+        eyebrow: ['Goal', team, g.minute].filter(Boolean).join(' · '),
+      };
+    });
+
+    const resultEyebrow = computed(() =>
+      resultLabel(props.match, !!goal.value)
+    );
 
     return {
       root,
@@ -438,6 +545,8 @@ export default {
       photoDateLine,
       venueLine,
       columns,
+      goal,
+      resultEyebrow,
       nameSize: festNameSize,
       festLockup,
       mtLogo,
@@ -739,6 +848,60 @@ export default {
   justify-content: center;
   align-items: center;
   gap: 56px;
+}
+
+.sun-score {
+  font-size: 128px;
+  line-height: 1;
+  color: #1c1226;
+  white-space: nowrap;
+}
+
+.sun-score-dash {
+  margin: 0 8px;
+}
+
+.goal-scorer {
+  font-size: 46px;
+  line-height: 1.1;
+}
+
+.goal-assist {
+  font-size: 28px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.scorer-panel {
+  gap: 10px;
+}
+
+.scorer-row {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+}
+
+.scorer-min {
+  font-size: 30px;
+  color: #f6b637;
+  flex-shrink: 0;
+}
+
+.scorer-name {
+  font-size: 30px;
+  font-weight: 800;
+  color: #fff6e6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.scorer-more {
+  font-size: 20px;
+  color: #e9c9f0;
 }
 
 .sun-vs {

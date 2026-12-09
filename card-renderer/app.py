@@ -78,6 +78,8 @@ class RenderRequest(BaseModel):
     template: Template
     mode: Literal["preview", "result"] | None = None
     side: Literal["home", "away"] = "home"
+    # The goal a live goal Story is about (SB-2097): the card names its scorer.
+    goal: int | None = Field(default=None, gt=0)
     token: str = Field(min_length=1, repr=False)
 
 
@@ -93,6 +95,8 @@ def card_url(base_url: str, req: RenderRequest) -> str:
     q = {"match": req.match_id, "template": req.template, "side": req.side}
     if req.mode:
         q["mode"] = req.mode
+    if req.goal:
+        q["goal"] = req.goal
     return f"{base_url}/render/card?{urlencode(q)}"
 
 

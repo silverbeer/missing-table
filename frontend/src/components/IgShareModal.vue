@@ -227,6 +227,7 @@
               :photo-src="localPhotoUrl"
               :events="events"
               :mode="mode"
+              :goal-event-id="renderGoal"
               :template="template"
               :blurb="blurb"
               :week-number="weekNumber"
@@ -307,6 +308,7 @@
         :photo-src="localPhotoUrl"
         :events="events"
         :mode="mode"
+        :goal-event-id="renderGoal"
         :template="template"
         :blurb="blurb"
         :week-number="weekNumber"
@@ -509,6 +511,8 @@ export default {
     renderTemplate: { type: String, default: null },
     renderSide: { type: String, default: 'home' },
     renderMode: { type: String, default: null },
+    // SB-2097: the goal a live goal Story names, for the fest card.
+    renderGoal: { type: Number, default: null },
   },
   emits: ['close', 'photo-uploaded', 'render-state'],
   setup(props, { emit }) {

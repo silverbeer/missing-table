@@ -25,6 +25,7 @@ describe('renderCard (SB-2006)', () => {
       template: 'fest-post',
       mode: 'result',
       side: 'away',
+      goal: null,
     });
   });
 
@@ -34,7 +35,20 @@ describe('renderCard (SB-2006)', () => {
       template: 'fest',
       mode: null,
       side: 'home',
+      goal: null,
     });
+  });
+
+  it('reads the goal of a goal Story (SB-2097)', () => {
+    expect(
+      parseRenderQuery('?match=7&template=fest&mode=result&goal=88').goal
+    ).toBe(88);
+    expect(parseRenderQuery('?match=7&template=fest&goal=0').error).toBe(
+      'bad-goal'
+    );
+    expect(parseRenderQuery('?match=7&template=fest&goal=x').error).toBe(
+      'bad-goal'
+    );
   });
 
   it('names the first bad field', () => {

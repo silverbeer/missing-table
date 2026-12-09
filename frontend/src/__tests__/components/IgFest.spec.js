@@ -210,3 +210,117 @@ describe('IgFest', () => {
     expect(w.find('[data-template="fest"]').exists()).toBe(true);
   });
 });
+
+// SB-2097: a result names who scored; a goal Story names its goal.
+describe('IgFest result (live Stories)', () => {
+  const goal = (id, team_id, minute, player_name, assist_player_name) => ({
+    id,
+    event_type: 'goal',
+    team_id,
+    match_minute: minute,
+    player_name,
+    assist_player_name,
+  });
+  const scored = festMatch({
+    home_team_id: 1,
+    away_team_id: 2,
+    home_score: 2,
+    away_score: 1,
+    match_status: 'in_progress',
+  });
+  const events = [
+    goal(11, 1, 12, 'J. Smith', 'A. Jones'),
+    goal(12, 2, 30, null, null),
+    goal(13, 1, 41, 'K. Lee', null),
+  ];
+
+  it('shows the score in place of VS', () => {
+    const w = mountFest({ match: scored, mode: 'result', events });
+    expect(byTest(w, 'ig-fest-score').text().replace(/\s/g, '')).toBe('2–1');
+    expect(w.text()).not.toContain('VS');
+  });
+
+  it("lists each side's scorers; an unnamed goal is its minute", () => {
+    const w = mountFest({ match: scored, mode: 'result', events });
+    const home = byTest(w, 'ig-fest-scorers-home').text();
+    expect(home).toContain("12'");
+    expect(home).toContain('J. Smith');
+    expect(home).toContain('K. Lee');
+    const away = byTest(w, 'ig-fest-scorers-away').text();
+    expect(away).toContain("30'");
+    expect(away).toContain('Goal');
+  });
+
+  it('names the goal, its scorer and assist on a goal Story', () => {
+    const w = mountFest({
+      match: scored,
+      mode: 'result',
+      events,
+      goalEventId: 11,
+    });
+    expect(byTest(w, 'ig-fest-goal-for').text()).toBe("Goal · IFA · 12'");
+    expect(byTest(w, 'ig-fest-goal-scorer').text()).toBe('J. Smith');
+    expect(byTest(w, 'ig-fest-goal-assist').text()).toBe('Assist: A. Jones');
+    expect(byTest(w, 'ig-fest-eyebrow').text()).toBe('Goal');
+  });
+
+  it('a goal with no scorer or assist recorded names neither', () => {
+    const w = mountFest({
+      match: scored,
+      mode: 'result',
+      events,
+      goalEventId: 12,
+    });
+    expect(byTest(w, 'ig-fest-goal-for').text()).toBe("Goal · AC River · 30'");
+    expect(byTest(w, 'ig-fest-goal-scorer').exists()).toBe(false);
+    expect(byTest(w, 'ig-fest-goal-assist').exists()).toBe(false);
+  });
+
+  it('a scorer with no assist has no assist line', () => {
+    const w = mountFest({
+      match: scored,
+      mode: 'result',
+      events,
+      goalEventId: 13,
+    });
+    expect(byTest(w, 'ig-fest-goal-scorer').text()).toBe('K. Lee');
+    expect(byTest(w, 'ig-fest-goal-assist').exists()).toBe(false);
+  });
+
+  it('says half-time at the interval, and lists no goal highlight', () => {
+    const w = mountFest({
+      match: { ...scored, halftime_start: '2026-12-11T03:40:00Z' },
+      mode: 'result',
+      events,
+    });
+    expect(byTest(w, 'ig-fest-eyebrow').text()).toBe('Half-time');
+    expect(byTest(w, 'ig-fest-goal').exists()).toBe(false);
+  });
+
+  it('a result with no recorded goals has no scorer panels', () => {
+    const w = mountFest({
+      match: { ...scored, home_score: 0, away_score: 0 },
+      mode: 'result',
+    });
+    expect(byTest(w, 'ig-fest-scorers-home').exists()).toBe(false);
+    expect(byTest(w, 'ig-fest-scorers-away').exists()).toBe(false);
+  });
+
+  it('caps a side at four scorers and counts the rest', () => {
+    const many = [1, 2, 3, 4, 5, 6].map(i => goal(100 + i, 1, i * 5, `P${i}`));
+    const w = mountFest({
+      match: { ...scored, home_score: 6 },
+      mode: 'result',
+      events: many,
+    });
+    const home = byTest(w, 'ig-fest-scorers-home');
+    expect(home.findAll('.scorer-row')).toHaveLength(4);
+    expect(home.text()).toContain('+2 more');
+  });
+
+  it('the preview is unchanged: VS, no scorers', () => {
+    const w = mountFest({ match: scored, mode: 'preview', events });
+    expect(w.text()).toContain('VS');
+    expect(byTest(w, 'ig-fest-scorers-home').exists()).toBe(false);
+  });
+});
