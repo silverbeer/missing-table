@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   inlineSvgsAsImages,
   paintedBackground,
   svgDataUri,
+  svgToPng,
   withHtml2canvasBaselineFix,
 } from '@/utils/igCapture';
+
+const PNG = 'data:image/png;base64,AAAA';
+const fakeRasterize = vi.fn(async () => PNG);
 
 const decode = uri =>
   decodeURIComponent(uri.replace('data:image/svg+xml;charset=utf-8,', ''));
@@ -51,14 +55,13 @@ describe('svgDataUri (SB-1916)', () => {
   });
 });
 
-describe('inlineSvgsAsImages (SB-1916)', () => {
+describe('inlineSvgsAsImages (SB-1916, SB-2110)', () => {
   it('replaces each svg with a positioned background-image div', async () => {
     const card = mesaCard();
-    await inlineSvgsAsImages(card);
+    await inlineSvgsAsImages(card, { rasterize: fakeRasterize });
     expect(card.querySelector('svg')).toBeNull();
     const div = card.querySelector('[aria-hidden="true"]');
     expect(div.tagName).toBe('DIV');
-    expect(div.style.backgroundImage).toContain('data:image/svg+xml');
     expect(div.style.top).toBe('740px');
     expect(div.style.width).toBe('1080px');
     expect(div.style.height).toBe('340px');
@@ -66,10 +69,107 @@ describe('inlineSvgsAsImages (SB-1916)', () => {
     expect(div.getAttribute('style')).not.toContain('transition');
   });
 
+  it('paints a PNG, never the SVG itself, which taints the canvas in Safari', async () => {
+    const card = mesaCard();
+    const rasterize = vi.fn(async () => PNG);
+    await inlineSvgsAsImages(card, { rasterize });
+    const div = card.querySelector('[aria-hidden="true"]');
+    expect(div.style.backgroundImage).toContain(PNG);
+    expect(div.getAttribute('style')).not.toContain('image/svg+xml');
+    const [uri, width, height] = rasterize.mock.calls[0];
+    expect(uri).toMatch(/^data:image\/svg\+xml/);
+    expect(width).toBe(1080);
+    expect(height).toBe(340);
+  });
+
+  it('drops a drawing it cannot rasterise rather than failing the card', async () => {
+    const card = mesaCard();
+    await inlineSvgsAsImages(card, { rasterize: async () => null });
+    expect(card.querySelector('svg')).toBeNull();
+    const div = card.querySelector('[aria-hidden="true"]');
+    expect(div.style.backgroundImage).toBe('');
+    expect(div.getAttribute('style')).not.toContain('image/svg+xml');
+  });
+
   it('leaves other elements alone', async () => {
     const card = mesaCard();
-    await inlineSvgsAsImages(card);
+    await inlineSvgsAsImages(card, { rasterize: fakeRasterize });
     expect(card.querySelector('.band')).not.toBeNull();
+  });
+});
+
+describe('svgToPng (SB-2110)', () => {
+  it('returns null for an empty box', async () => {
+    expect(await svgToPng('data:image/svg+xml,x', 0, 10)).toBeNull();
+  });
+
+  it('returns null instead of throwing when the image will not load', async () => {
+    const OrigImage = globalThis.Image;
+    globalThis.Image = class {
+      set src(_v) {
+        queueMicrotask(() => this.onerror(new Error('nope')));
+      }
+    };
+    try {
+      expect(await svgToPng('data:image/svg+xml,x', 10, 10)).toBeNull();
+    } finally {
+      globalThis.Image = OrigImage;
+    }
+  });
+
+  it('returns null when the canvas is tainted', async () => {
+    const OrigImage = globalThis.Image;
+    globalThis.Image = class {
+      set src(_v) {
+        queueMicrotask(() => this.onload());
+      }
+    };
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue({ drawImage: () => {} });
+    const toDataURL = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+      .mockImplementation(() => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      });
+    try {
+      expect(await svgToPng('data:image/svg+xml,x', 10, 10)).toBeNull();
+    } finally {
+      globalThis.Image = OrigImage;
+      getContext.mockRestore();
+      toDataURL.mockRestore();
+    }
+  });
+
+  it('returns the PNG data URI of the drawn image', async () => {
+    const OrigImage = globalThis.Image;
+    globalThis.Image = class {
+      set src(_v) {
+        queueMicrotask(() => this.onload());
+      }
+    };
+    const drawImage = vi.fn();
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue({ drawImage });
+    const toDataURL = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+      .mockReturnValue(PNG);
+    try {
+      expect(await svgToPng('data:image/svg+xml,x', 1080, 340)).toBe(PNG);
+      expect(drawImage).toHaveBeenCalledWith(
+        expect.anything(),
+        0,
+        0,
+        1080,
+        340
+      );
+      expect(toDataURL).toHaveBeenCalledWith('image/png');
+    } finally {
+      globalThis.Image = OrigImage;
+      getContext.mockRestore();
+      toDataURL.mockRestore();
+    }
   });
 });
 

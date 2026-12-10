@@ -311,6 +311,13 @@ bugs made them differ, both fixed in the capture step, not in the templates:
   `<svg>` for a div painting it as a background image (`inlineSvgsAsImages`).
   The SVG is serialised without its inline styles: html2canvas writes every
   computed style onto the clone, and that markup renders blank.
+- **Safari refused to export (SB-2110).** The background image must be a
+  PNG, not the SVG: WebKit (Safari, every iPhone browser) treats an SVG image
+  drawn in the capture as cross-origin and taints the canvas, so `toBlob()`
+  threw `SecurityError: The operation is insecure` and Download PNG / Copy
+  failed on every Fest card. `svgToPng` rasterises each SVG on a scratch
+  canvas first; one that cannot be rasterised is dropped, not the card.
+  Chrome never showed it — test exports in Safari or Playwright WebKit.
 
 Both live in `frontend/src/utils/igCapture.js`. Check an export, not the
 preview, when changing a card.
