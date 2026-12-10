@@ -3,8 +3,8 @@
  *
  * html2canvas drops inline <svg> on our cards: the Fest mesa silhouettes
  * were on screen but missing from every exported PNG, so the sun hung over
- * an empty dark sky. Swapping each SVG in the capture clone for an <img> of
- * the same markup renders it as an ordinary image, which html2canvas draws.
+ * an empty dark sky. Swapping each SVG in the capture clone for a PNG of the
+ * same drawing renders it as an ordinary image, which html2canvas draws.
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -27,40 +27,83 @@ export function svgDataUri(svg) {
 }
 
 /**
+ * Draw an SVG data URI onto a canvas of `width` x `height` and return it as a
+ * PNG data URI, or null if it cannot be drawn (SB-2110).
+ *
+ * WebKit (Safari, every iPhone browser) counts an SVG image drawn inside the
+ * html2canvas capture as cross-origin and taints the canvas, so the export's
+ * `toBlob()` threw "SecurityError: The operation is insecure" and Download
+ * PNG / Copy failed on every Fest card. A PNG never taints. If this scratch
+ * canvas is tainted itself, `toDataURL()` throws here instead, and the caller
+ * drops the drawing rather than the whole card.
+ */
+export async function svgToPng(uri, width, height) {
+  try {
+    if (!(width > 0) || !(height > 0)) return null;
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = uri;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width);
+    canvas.height = Math.round(height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Replace every <svg> under `root` with a <div> painting it as a CSS
  * background image, at the same position and size. A background image, not
  * an <img>, because that is what the crests and lockup already use and
  * html2canvas draws them. Only the box is carried over: in the capture clone
  * html2canvas has inlined every computed style onto the element (down to
  * `transition: all`), and copying that onto the div left it unpainted.
- * Resolves once every image has decoded.
+ *
+ * The image is a PNG rasterised from the SVG, never the SVG itself: an SVG
+ * image taints the canvas in WebKit (SB-2110). An SVG that cannot be
+ * rasterised is removed, so the card still exports, just without it.
+ * Resolves once every image is ready.
  */
-export async function inlineSvgsAsImages(root) {
+export async function inlineSvgsAsImages(root, { rasterize = svgToPng } = {}) {
   const doc = root.ownerDocument;
   const view = doc.defaultView || window;
-  const pending = [...root.querySelectorAll('svg')].map(svg => {
+  const pending = [...root.querySelectorAll('svg')].map(async svg => {
     const uri = svgDataUri(svg);
     const cs = view.getComputedStyle(svg);
     // The computed size, or the width/height attributes where there is no
     // layout to compute one from.
     const size = (prop, attr) =>
       /px$/.test(cs[prop]) ? cs[prop] : `${svg.getAttribute(attr) || 0}px`;
-    const div = doc.createElement('div');
-    div.setAttribute('aria-hidden', 'true');
-    div.style.cssText = [
+    const width = size('width', 'width');
+    const height = size('height', 'height');
+    const box = [
       `position: ${cs.position}`,
       `left: ${cs.left}`,
       `top: ${cs.top}`,
-      `width: ${size('width', 'width')}`,
-      `height: ${size('height', 'height')}`,
-      `background-image: url("${uri}")`,
-      'background-size: 100% 100%',
-      'background-repeat: no-repeat',
-    ].join('; ');
+      `width: ${width}`,
+      `height: ${height}`,
+    ];
+    const png = await rasterize(uri, parseFloat(width), parseFloat(height));
+    const div = doc.createElement('div');
+    div.setAttribute('aria-hidden', 'true');
+    div.style.cssText = (
+      png
+        ? [
+            ...box,
+            `background-image: url("${png}")`,
+            'background-size: 100% 100%',
+            'background-repeat: no-repeat',
+          ]
+        : box
+    ).join('; ');
     svg.replaceWith(div);
-    const img = new Image();
-    img.src = uri;
-    return img.decode ? img.decode().catch(() => {}) : Promise.resolve();
   });
   await Promise.all(pending);
 }
