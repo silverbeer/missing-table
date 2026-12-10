@@ -28,10 +28,13 @@ Rules:
   `@invalidates_cache` is a no-op there. The score-bearing tournament reads —
   list, admin list, detail, match pages, facets — are cached for 60 seconds
   (`TOURNAMENT_SCORE_CACHE_TTL` in `dao/tournament_dao.py`, SB-1756) rather
-  than the 24-hour default. League standings (`MatchDAO.get_standings`) and
-  single-match detail (`get_match_by_id`) are not covered: they keep the
-  24-hour default and stay stale after a worker write until an API-side write
-  or a deploy clears them.
+  than the 24-hour default. Single-match detail (`get_match_by_id`, the match
+  page, MOTD card and share modal) uses the same 60 seconds
+  (`MATCH_BY_ID_CACHE_TTL` in `dao/match_dao.py`, SB-2111): on the default, a
+  played Match of the Day stayed "Scheduled" all evening while the tournament
+  list showed its result. League standings (`MatchDAO.get_standings`) are not
+  covered: they keep the 24-hour default and stay stale after a worker write
+  until an API-side write or a deploy clears them.
 - **Direct SQL through Supabase Studio bypasses this entirely** — no decorator
   runs. Pair a Studio fix with an API write or `redis-cli DEL`.
 - **A new namespace goes in `CACHE_TYPES`** (`dao/base_dao.py`). The admin

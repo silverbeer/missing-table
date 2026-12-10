@@ -31,7 +31,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from dao.match_dao import MatchDAO
+from dao.match_dao import MATCH_BY_ID_CACHE_TTL, MatchDAO
 from dao.tournament_dao import TOURNAMENT_PAGE_CACHE_TTL, TOURNAMENT_SCORE_CACHE_TTL, TournamentDAO
 from tests.utils.fake_redis import FakeRedis
 
@@ -134,6 +134,26 @@ def _scraped_match(match_id: int) -> dict:
     }
 
 
+def _with_match_page_columns(supabase: _Supabase) -> None:
+    """Give match 1 every column the single-match read flattens (SB-2111)."""
+    supabase.tables["matches"][0].update(
+        {
+            "home_team_id": 1,
+            "away_team_id": 2,
+            "season_id": SEASON_ID,
+            "season": {"id": SEASON_ID, "name": "2026-2027", "start_date": "2026-08-01"},
+            "age_group_id": 5,
+            "age_group": {"id": 5, "name": "U13"},
+            "match_type_id": 4,
+            "match_type": {"id": 4, "name": "Tournament"},
+            "division": None,
+            "tournament": {"id": TOURNAMENT_ID, "name": "Fest", "logo_url": None, "location": None},
+            "created_at": "2026-11-29T15:15:43+00:00",
+            "updated_at": "2026-11-29T15:15:43+00:00",
+        }
+    )
+
+
 def _dao(cls, supabase: _Supabase):
     dao = cls.__new__(cls)
     dao.connection_holder = MagicMock()
@@ -184,6 +204,16 @@ class TestScoreBearingReadsUseTheShortTtl:
 
         stored.assert_called_once_with(f"mt:dao:tournaments:visibility:{TOURNAMENT_ID}", result, 60)
 
+    def test_one_match_is_stored_for_sixty_seconds(self, supabase, stored):
+        # The match page, MOTD card and share modal read this. On the 24-hour
+        # default a played MOTD stayed "Scheduled" all evening (SB-2111).
+        assert MATCH_BY_ID_CACHE_TTL == TOURNAMENT_SCORE_CACHE_TTL
+        _with_match_page_columns(supabase)
+        result = _dao(MatchDAO, supabase).get_match_by_id(1, include_test=False)
+
+        assert result is not None
+        stored.assert_called_once_with("mt:dao:matches:by_id:1:False", result, 60)
+
     def test_age_groups_keep_the_default_they_do_not_depend_on_matches(self, tournaments, stored):
         result = tournaments.get_tournament_age_groups(TOURNAMENT_ID)
 
@@ -229,6 +259,26 @@ class TestACachedReadChangesAfterAnIngestWrite:
         after = tournaments.get_tournament_by_id(TOURNAMENT_ID, include_test=False)
         assert self._score(after) == (2, 1)
         assert after["matches"][0]["match_status"] == "completed"
+
+    def test_the_match_page_shows_the_score_once_the_ttl_has_passed(self, supabase, redis):
+        # SB-2111: the played MOTD stayed "Scheduled" on its own page while the
+        # tournament list showed the result.
+        _with_match_page_columns(supabase)
+        matches = _dao(MatchDAO, supabase)
+
+        def page():
+            m = matches.get_match_by_id(1, include_test=False)
+            return m["match_status"], m["home_score"], m["away_score"]
+
+        assert page() == ("scheduled", None, None)
+
+        self._worker_writes_score(supabase)
+
+        redis.advance(MATCH_BY_ID_CACHE_TTL - 1)
+        assert page() == ("scheduled", None, None)
+
+        redis.advance(1)
+        assert page() == ("completed", 2, 1)
 
     def test_a_match_the_worker_creates_is_counted_once_the_ttl_has_passed(self, tournaments, supabase, redis):
         def count():
