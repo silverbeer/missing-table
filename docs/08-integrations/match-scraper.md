@@ -879,10 +879,12 @@ cached for 60 seconds (`TOURNAMENT_SCORE_CACHE_TTL` in
 `dao/tournament_dao.py`), so the Tournaments page shows a scraped score or a
 newly created match within about a minute, with no signal from the worker.
 
-That is all it covers. League standings (`MatchDAO.get_standings`) and
-single-match detail (`MatchDAO.get_match_by_id`) are still cached for 24
-hours, and still stale after a worker write until an API-side write or a
-deploy's cache flush clears them.
+Single-match detail (`MatchDAO.get_match_by_id` — the match page, the MOTD
+card, the share modal) is bounded the same way since SB-2111
+(`MATCH_BY_ID_CACHE_TTL`, 60 seconds). League standings
+(`MatchDAO.get_standings`) are still cached for 24 hours, and still stale
+after a worker write until an API-side write or a deploy's cache flush clears
+them.
 
 #### What drops a tournament match
 

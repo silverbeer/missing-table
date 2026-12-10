@@ -38,6 +38,14 @@ logger = structlog.get_logger()
 # Cache patterns for invalidation
 MATCHES_CACHE_PATTERN = "mt:dao:matches:*"
 
+# How long one match (the match page, the MOTD card, the share modal) stays
+# cached. The ingest worker writes scores where it cannot clear the API's
+# cache, so this TTL is what bounds how long a scraped score stays invisible
+# there. The default 24 hours left a played Match of the Day "Scheduled" all
+# evening while the tournament list beside it showed the result (SB-2111).
+# Same bound as the tournament reads (TOURNAMENT_SCORE_CACHE_TTL, SB-1756).
+MATCH_BY_ID_CACHE_TTL = 60
+
 
 class _Unset:
     """A field the caller never mentioned, as distinct from one set to null.
@@ -644,7 +652,8 @@ class MatchDAO(BaseDAO):
         has neither and cannot clear the API's cache, so there this is a
         plain write. The tournament page is then stale for about a minute at
         most: the tournament reads expire on a short TTL
-        (TOURNAMENT_SCORE_CACHE_TTL in tournament_dao, SB-1756).
+        (TOURNAMENT_SCORE_CACHE_TTL in tournament_dao, SB-1756), and so does
+        the single-match read (MATCH_BY_ID_CACHE_TTL, SB-2111).
         """
         response = self.client.table("matches").update(updates).eq("id", match_id).execute()
         return bool(response.data)
@@ -1451,7 +1460,7 @@ class MatchDAO(BaseDAO):
             logger.exception("Error updating match")
             return None
 
-    @dao_cache("matches:by_id:{match_id}:{include_test}")
+    @dao_cache("matches:by_id:{match_id}:{include_test}", ttl=MATCH_BY_ID_CACHE_TTL)
     def get_match_by_id(
         self, match_id: int, include_test: bool = False, *, raise_on_error: bool = False
     ) -> dict | None:
