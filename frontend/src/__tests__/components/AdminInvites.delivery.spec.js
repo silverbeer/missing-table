@@ -136,3 +136,36 @@ describe('AdminInvites delivery chip', () => {
     ).toBe('Check the address before resending');
   });
 });
+
+describe('AdminInvites: "Sending…" moves on by itself (SB-2113)', () => {
+  it('fetches again until the webhook has reported, then stops', async () => {
+    vi.useFakeTimers();
+    try {
+      const answers = [
+        [invite({ email_status: 'sent' })],
+        [invite({ email_status: 'delivered' })],
+      ];
+      let calls = 0;
+      global.fetch = vi.fn(url =>
+        url.includes('/api/invites/my-invites')
+          ? jsonResponse(answers[Math.min(calls++, answers.length - 1)])
+          : jsonResponse([])
+      );
+      const wrapper = mount(AdminInvites);
+      await flushPromises();
+      expect(wrapper.text()).toContain('Sending…');
+
+      await vi.advanceTimersByTimeAsync(3000);
+      await flushPromises();
+      expect(wrapper.text()).toContain('Delivered');
+      expect(wrapper.text()).not.toContain('Sending…');
+
+      const fetched = calls;
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(calls).toBe(fetched);
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

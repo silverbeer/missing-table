@@ -981,6 +981,7 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import { useDeliveryPoll } from '@/composables/useDeliveryPoll';
 import { getApiBaseUrl } from '../../config/api';
 import { errorMessage } from '../../utils/apiError';
 import {
@@ -1163,6 +1164,10 @@ const fetchReferenceData = async () => {
   }
 };
 
+// "Sending…" becomes Delivered by webhook a moment later: fetch again
+// quietly until it does, for up to a minute (SB-2113).
+const deliveryPoll = useDeliveryPoll(() => fetchInvites());
+
 // Fetch invites
 const fetchInvites = async () => {
   try {
@@ -1174,6 +1179,7 @@ const fetchInvites = async () => {
 
     const response = await fetch(url, { headers });
     invites.value = await response.json();
+    deliveryPoll.afterLoad(invites.value);
   } catch (error) {
     console.error('Error fetching invites:', error);
   }
@@ -1292,7 +1298,8 @@ const createInvite = async () => {
       androidUser: false,
     };
 
-    // Refresh invites list
+    // Refresh invites list; a new email gets its own minute to report in.
+    deliveryPoll.restart();
     await fetchInvites();
   } catch (error) {
     console.error('Error creating invite:', error);
@@ -1341,6 +1348,7 @@ const resendInvite = async invite => {
       throw new Error(data.detail || response.statusText);
     }
     alert(`Sent the invite to ${invite.email}.`);
+    deliveryPoll.restart();
     await fetchInvites();
     if (selectedInvite.value?.id === invite.id) {
       selectedInvite.value =
