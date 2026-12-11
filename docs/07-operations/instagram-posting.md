@@ -352,7 +352,10 @@ and deep that conference is at Fest. Nothing posts on its own.
   post the table after Day 1 while Day 2 is under way. Later matches leave
   the table and its coverage line alike. When a day is picked, the card says
   so ("After Day 1 · Sat Dec 5"); "Now" carries no such line. Days count
-  from the tournament's `start_date`; a day before it shows the date alone.
+  per age group from its first main-event day (SB-2115): U15 at 2026 Fest
+  played the GA Cup qualifier Dec 8-9 and its main event from Dec 10, so Dec
+  10 is Day 1 and the qualifier days show as dates ("After Tue Dec 8"). The
+  all-ages table always shows dates.
   The days come from the standings' `result_days`.
 - **How it is keyed:** an anchor match whose side team is placed in the
   conference (at the age group, when there is one). The one-age card lights

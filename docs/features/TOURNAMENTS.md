@@ -961,7 +961,10 @@ a team, counting only finished (`completed`, `forfeit`) matches between two
 **different** conferences of `league`. Rows are ranked by `ppg`, then `pts`,
 `gd`, `gf`. `through` (SB-2112) gives the table as it stood after that day:
 later matches leave the table and its coverage, and `through_day` is its
-number counted from the tournament's `start_date` (Day 1). `result_days` lists
+number for the age group: Day 1 is the age group's first day with a match
+outside the GA Cup qualifier (SB-2115), since Fest staggers its ages and
+plays the qualifier first. Qualifier days, and every-age-group tables, have
+no number (`day: null`) and show as dates. `result_days` lists
 every day with a result as `{date, day}`, whatever `through` is. A `through` that is not a date is 400.
 
 | `league` | Conferences |

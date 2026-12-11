@@ -180,11 +180,24 @@ def rows_through(rows: list[dict], through: str | None) -> list[dict]:
     return [r for r in rows if r.get("match_date") and str(r["match_date"])[:10] <= through]
 
 
-def tournament_day(start_date: str | None, day: str | None) -> int | None:
-    """Day ``day`` is of a tournament starting ``start_date``: 1 on the first day (SB-2112).
+def main_event_start(rows: list[dict]) -> str | None:
+    """An age group's Day 1 at a tournament: its first day with a non-qualifier match (SB-2115).
 
-    None when either is missing or not a date, or the day is before the start:
-    a card then names the date alone rather than a wrong day number.
+    Fest staggers its age groups and runs the GA Cup qualifier before the main
+    event (U15 2026: qualifier Dec 8-9, main event from Dec 10), so neither the
+    tournament's start date nor the first match of any kind is Day 1. None when
+    there is no such match: days then show as dates only.
+    """
+    days = [str(r["match_date"])[:10] for r in rows if r.get("match_date") and not is_qualifier(r)]
+    return min(days) if days else None
+
+
+def tournament_day(start_date: str | None, day: str | None) -> int | None:
+    """Day ``day`` is, counting ``start_date`` as Day 1 (SB-2112).
+
+    None when either is missing or not a date, or the day is before the start
+    (a qualifier day before the main event): a card then names the date alone
+    rather than a wrong day number.
     """
     from datetime import date
 

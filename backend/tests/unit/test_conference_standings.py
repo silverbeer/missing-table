@@ -8,6 +8,7 @@ from dao.conference_standings import (
     build_conference_standings,
     conference_league,
     is_qualifier,
+    main_event_start,
     parse_conference_league,
     pathway_conferences,
     result_days,
@@ -290,6 +291,28 @@ class TestThrough:
         assert result_days(rows, None) == [{"date": DAY1, "day": None}, {"date": DAY2, "day": None}]
 
 
+class TestMainEventStart:
+    """SB-2115: an age group's Day 1 is its first day outside the GA Cup qualifier."""
+
+    def test_qualifier_days_come_before_day_one(self):
+        rows = [
+            match(10, 20, 1, 0, day="2026-12-08", group="GA Cup Qualifier · Group A"),
+            match(10, 30, 0, 2, day="2026-12-09", group="GA Cup Qualifier · Group A"),
+            match(11, 20, status="scheduled", day="2026-12-10", group="Showcase · Group 3"),
+            match(11, 30, status="scheduled", day="2026-12-11"),
+        ]
+        start = main_event_start(rows)
+        assert start == "2026-12-10"
+        assert tournament_day(start, "2026-12-10") == 1
+        assert tournament_day(start, "2026-12-11") == 2
+        assert tournament_day(start, "2026-12-08") is None
+
+    def test_only_a_qualifier_is_no_day_one(self):
+        rows = [match(10, 20, 1, 0, day="2026-12-08", group="GA Cup Qualifier · Group A")]
+        assert main_event_start(rows) is None
+        assert main_event_start([]) is None
+
+
 class TestTournamentDay:
     def test_the_start_date_is_day_one(self):
         assert tournament_day("2026-12-05", "2026-12-05") == 1
@@ -316,7 +339,6 @@ class TestDao:
         )
         dao._conferences = MagicMock(return_value=CONFERENCES)
         dao._ppp_placements = MagicMock(return_value=[])
-        dao._tournament_start_date = MagicMock(return_value=DAY1)
         dao._conference_placements = MagicMock(
             side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
         )
@@ -328,6 +350,11 @@ class TestDao:
         assert out["through_day"] == 1
         assert out["result_days"] == [{"date": DAY1, "day": 1}, {"date": DAY2, "day": 2}]
 
+        # Every age group at once: their calendars differ, so dates only.
+        every = dao.get_conference_standings(9, league="homegrown", age_group_id=None, through=DAY1)
+        assert every["through_day"] is None
+        assert every["result_days"] == [{"date": DAY1, "day": None}, {"date": DAY2, "day": None}]
+
     def test_reads_placements_for_every_side_age_and_names_the_team_conference(self):
         from unittest.mock import MagicMock
 
@@ -337,7 +364,6 @@ class TestDao:
         dao._tournament_result_rows = MagicMock(return_value=[match(10, 20, 1, 0)])
         dao._conferences = MagicMock(return_value=CONFERENCES)
         dao._ppp_placements = MagicMock(return_value=[])
-        dao._tournament_start_date = MagicMock(return_value=DAY1)
         dao._conference_placements = MagicMock(
             side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
         )
