@@ -10336,7 +10336,8 @@ async def get_tournament_conference_standings(
 
     ``through`` (SB-2112) is the table as it stood after that day: later
     matches are left out of the table and its coverage; ``through_day`` is
-    its number in the tournament (1 on the start date). ``result_days`` lists
+    its number for the age group (1 on its first main-event day, SB-2115;
+    null for every age group at once). ``result_days`` lists
     every day with a result as ``{date, day}``, to pick from. A ``through`` that is not a date
     is 400.
 
