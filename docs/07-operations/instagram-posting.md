@@ -342,22 +342,37 @@ and deep that conference is at Fest. Nothing posts on its own.
   posts `fest-conference-all-story`, the league's table across every age
   group, titled "All ages HG Conferences". Homegrown and Academy only: the
   Pro Player Pathway has no Story card.
+- **The card (SB-2112):** columns MP W D L GD PTS **PPG**. The table is
+  ranked by points per game (then PTS, GD, GF), so PPG is the big last
+  column and the card says "Ranked by points per game": a conference that
+  played more can have more points and still sit lower. No counted match
+  shows "—", never 0.00.
+- **As of a day (SB-2112):** the sheet's **Table as of** picks "Now" (every
+  result so far) or a day with results, e.g. "After Sat Dec 5" to post the
+  table after Day 1 while Day 2 is under way. Later matches leave the table
+  and its coverage line alike. The card carries the "After …" line. The
+  days come from the standings' `result_days`.
 - **How it is keyed:** an anchor match whose side team is placed in the
   conference (at the age group, when there is one). The one-age card lights
   the side team's conference; the all-ages card reads the conference from
   that side (`{side}_team_conference_ids`) and lights it
   (`conferenceCard(..., { conferenceId })`).
 - **Who / repeats / quota:** admins only; the same table (conference + age
-  group) within 10 minutes is 409; `mt:instagram:conf-table-last:...` holds
+  group + day it stands after) within 10 minutes is 409; `mt:instagram:conf-table-last:...` holds
   when it last posted (30 days); the Story quota reserve applies.
 - **API:**
-  - `GET /api/tournaments/{id}/instagram-conference-table?conference_id=&age_group_id=`
-    (no `age_group_id`: all ages) returns `{available, subject, template,
-    last_posted_at, anchor}`; preview through
-    `/api/matches/{anchor.match_id}/share-card?template={template}&side=`.
-  - `POST` the same path with `{conference_id, age_group_id?}` returns
-    `{media_id, posted_at}`. Errors: 403, 404 the conference has no match
-    here, 409, 429, 502/503.
+  - `GET /api/tournaments/{id}/instagram-conference-table?conference_id=&age_group_id=&through=`
+    (no `age_group_id`: all ages; no `through`: now) returns `{available,
+    subject, template, last_posted_at, anchor, through}`; preview through
+    `/api/matches/{anchor.match_id}/share-card?template={template}&side=&through=`.
+  - `POST` the same path with `{conference_id, age_group_id?, through?}`
+    returns `{media_id, posted_at}`. Errors: 400 `through` is not
+    YYYY-MM-DD, 403, 404 the conference has no match here, 409, 429,
+    502/503.
+  - `GET /api/tournaments/{id}/conference-standings` takes the same
+    optional `through`, and returns `through` and `result_days`.
+  - The card renderer's `/render` takes `through` and passes it to
+    `/render/card?through=`.
 - **Code:** `notifications/instagram_posts.post_conference_table`,
   `components/ConferenceTablePost.vue`.
 

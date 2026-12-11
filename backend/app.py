@@ -10049,6 +10049,18 @@ class InstagramConferenceTablePost(BaseModel):
     conference_id: int = Field(..., gt=0)
     # Absent: every age group.
     age_group_id: int | None = Field(None, gt=0)
+    # Absent: the table now; a day: the table as it stood after it (SB-2112).
+    through: str | None = None
+
+
+def _through_day(value: str | None) -> str | None:
+    """An optional ``through`` day: None when absent, 400 when not a date (SB-2112)."""
+    if value is None or not str(value).strip():
+        return None
+    day = tournament_filters.parse_on_date(value)
+    if not day:
+        raise HTTPException(status_code=400, detail="through must be YYYY-MM-DD")
+    return day
 
 
 def _conference_table(
@@ -10076,18 +10088,29 @@ async def get_instagram_conference_table(
     tournament_id: int,
     conference_id: int = Query(..., gt=0, description="The conference to highlight (division id)"),
     age_group_id: int | None = Query(None, gt=0, description="One age group; absent for every age group"),
+    through: str | None = Query(None, description="The table after this day (YYYY-MM-DD); absent for now"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """Whether this viewer may post this conference's cross-conference table to the Story (SB-2103).
 
-    Returns ``{available, subject, template, last_posted_at, anchor}``.
+    Returns ``{available, subject, template, last_posted_at, anchor, through}``.
+    ``through`` (SB-2112) posts the table as it stood after that day; the
+    preview passes it on to /share-card. 400 when it is not a date.
     ``template`` is the card that posts (one age group, or all ages);
     preview it through /api/matches/{anchor.match_id}/share-card.
     ``available`` is false for anyone who may not post and for a conference
     with no match at this tournament (at this age group).
     """
     _visible_tournament_or_404(tournament_id, current_user)
-    closed = {"available": False, "subject": None, "template": None, "last_posted_at": None, "anchor": None}
+    through_day = _through_day(through)
+    closed = {
+        "available": False,
+        "subject": None,
+        "template": None,
+        "last_posted_at": None,
+        "anchor": None,
+        "through": through_day,
+    }
     if not instagram_posts.can_post_club_day(current_user):
         return closed
     try:
@@ -10104,9 +10127,10 @@ async def get_instagram_conference_table(
         "subject": instagram_posts.conference_table_subject(conference, age),
         "template": instagram_posts.conference_table_template(age_group_id),
         "last_posted_at": instagram_posts.last_conference_table_post(
-            tournament_id, instagram_posts.conference_table_key(conference_id, age_group_id)
+            tournament_id, instagram_posts.conference_table_key(conference_id, age_group_id, through_day)
         ),
         "anchor": {"match_id": int(match["id"]), "side": side},
+        "through": through_day,
     }
 
 
@@ -10125,6 +10149,7 @@ async def post_instagram_conference_table(
     429 near the daily limit, 502/503 when it could not post.
     """
     _visible_tournament_or_404(tournament_id, current_user)
+    through_day = _through_day(body.through)
     if not instagram_posts.can_post_club_day(current_user):
         raise HTTPException(status_code=403, detail="You can't post this to Instagram")
     if not credentials:
@@ -10137,9 +10162,10 @@ async def post_instagram_conference_table(
     try:
         media_id = await instagram_posts.post_conference_table(
             tournament_id=tournament_id,
-            subject=instagram_posts.conference_table_key(body.conference_id, body.age_group_id),
+            subject=instagram_posts.conference_table_key(body.conference_id, body.age_group_id, through_day),
             template=instagram_posts.conference_table_template(body.age_group_id),
             anchor=(int(match["id"]), side),
+            through=through_day,
             user_token=credentials.credentials,
             now_iso=now_iso,
         )
@@ -10295,6 +10321,7 @@ async def get_tournament_conference_standings(
     league: str = Query(..., description="homegrown, academy or ppp (Pro Player Pathway)"),
     age_group_id: str | None = Query(None, description="Only this age group; every age group when absent"),
     team_id: str | None = Query(None, description="Name the conference this team plays for, to highlight it"),
+    through: str | None = Query(None, description="Only matches on or before this day (YYYY-MM-DD)"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """Conference-vs-conference standings of one league at a tournament (logged-in, SB-1971).
@@ -10303,8 +10330,13 @@ async def get_tournament_conference_standings(
     between two different conferences of ``league``. Returns ``{league,
     label, conferences: [{id, name, mp, w, d, l, gf, ga, gd, pts, ppg}],
     coverage: {counted, total, same_conference, other_league, unplaced,
-    qualifier, to_play}, team_conference_id}``; ``ppg`` is null for a
-    conference with no counted match, never zero.
+    qualifier, to_play}, team_conference_id, through, result_days}``; ``ppg``
+    is null for a conference with no counted match, never zero.
+
+    ``through`` (SB-2112) is the table as it stood after that day: later
+    matches are left out of the table and its coverage. ``result_days`` lists
+    every day with a result, to pick from. A ``through`` that is not a date
+    is 400.
 
     A league other than homegrown, academy or ppp is 400. An age group or
     team that is not an id is 200 with an empty table, as on the match
@@ -10314,19 +10346,25 @@ async def get_tournament_conference_standings(
     parsed_league = parse_conference_league(league)
     if parsed_league is None:
         raise HTTPException(status_code=400, detail="league must be homegrown, academy or ppp")
+    through_day = _through_day(through)
     try:
         include_test = viewer_sees_test_content(current_user)
         _visible_tournament_or_404(tournament_id, current_user)
         age_id, age_ok = tournament_filters.parse_age_group_id(age_group_id)
         team, team_ok = tournament_filters.parse_age_group_id(team_id)
         if not age_ok:
-            return build_conference_standings([], [], [], parsed_league) | {"team_conference_id": None}
+            return build_conference_standings([], [], [], parsed_league) | {
+                "team_conference_id": None,
+                "through": through_day,
+                "result_days": [],
+            }
         return tournament_dao.get_conference_standings(
             tournament_id,
             league=parsed_league,
             age_group_id=age_id,
             include_test=include_test,
             team_id=team if team_ok else None,
+            through=through_day,
         )
     except HTTPException:
         raise

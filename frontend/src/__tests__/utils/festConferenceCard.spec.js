@@ -6,6 +6,8 @@ import {
   CONFERENCE_CARD_MAX_ROWS,
   conferenceCard,
   conferenceLeagueOf,
+  formatPpg,
+  throughLabel,
 } from '@/utils/festConferenceCard';
 
 const conf = (id, pts, extra = {}) => ({
@@ -51,6 +53,47 @@ describe('conferenceCard', () => {
     team_conference_id: 11,
     coverage: { counted: 18, total: 40 },
   };
+
+  it('shows PPG, the column it is ranked by (SB-2112)', () => {
+    const card = conferenceCard(
+      {
+        conferences: [
+          conf(10, 6, { mp: 2, ppg: 3 }),
+          conf(11, 7, { mp: 4, ppg: 1.75 }),
+          conf(12, 0, { mp: 0, ppg: null }),
+        ],
+        team_conference_id: 11,
+      },
+      { ageGroup: 'U15', league: 'homegrown' }
+    );
+    // More points, lower down: the card has to say why.
+    expect(card.rows.map(r => [r.pts, r.ppg])).toEqual([
+      [6, '3.00'],
+      [7, '1.75'],
+      [0, '—'],
+    ]);
+    expect(card.rankedBy).toBe('Ranked by points per game');
+  });
+
+  it('never shows an unplayed conference as 0.00', () => {
+    expect(formatPpg(null)).toBe('—');
+    expect(formatPpg(undefined)).toBe('—');
+    expect(formatPpg(0)).toBe('0.00');
+    expect(formatPpg(2)).toBe('2.00');
+  });
+
+  it('labels a table cut off after a day, and only then', () => {
+    expect(throughLabel('2026-12-05')).toBe('After Sat Dec 5');
+    expect(throughLabel(null)).toBe(null);
+    expect(throughLabel('Saturday')).toBe(null);
+    const card = conferenceCard(data, {
+      ageGroup: 'U15',
+      league: 'homegrown',
+      through: '2026-12-05',
+    });
+    expect(card.asOf).toBe('After Sat Dec 5');
+    expect(conferenceCard(data, { league: 'homegrown' }).asOf).toBe(null);
+  });
 
   it("ranks the conferences and lights the team's own", () => {
     const card = conferenceCard(data, { ageGroup: 'U15', league: 'homegrown' });

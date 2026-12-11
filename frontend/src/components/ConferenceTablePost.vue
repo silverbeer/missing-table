@@ -57,6 +57,20 @@
           </select>
         </label>
 
+        <label v-if="days.length" class="block text-sm text-fg">
+          <span class="block mb-1 font-semibold">Table as of</span>
+          <select
+            v-model="through"
+            class="w-full h-10 rounded-lg border border-line bg-card text-fg px-2"
+            data-testid="conf-table-through"
+          >
+            <option :value="null">Now: every result so far</option>
+            <option v-for="d in days" :key="d" :value="d">
+              {{ throughLabel(d) }}
+            </option>
+          </select>
+        </label>
+
         <p
           v-if="state?.subject"
           class="text-sm text-fg text-center"
@@ -135,6 +149,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
 import { fetchCardPreview } from '@/utils/cardPreview';
+import { throughLabel } from '@/utils/festConferenceCard';
 
 const props = defineProps({
   tournamentId: { type: Number, required: true },
@@ -144,10 +159,15 @@ const props = defineProps({
   conferences: { type: Array, default: () => [] },
   // Lit first: the page's chosen conference, else the viewer's own.
   initialConferenceId: { type: Number, default: null },
+  // YYYY-MM-DD days with a result (SB-2112): a table can post as it stood
+  // after one of them, e.g. after Day 1 while Day 2 is under way.
+  days: { type: Array, default: () => [] },
 });
 
 const authStore = useAuthStore();
 const conferenceId = ref(null);
+// null: the table now; a day: as it stood after it (SB-2112).
+const through = ref(null);
 const state = ref(null);
 // Whether this viewer may post at all: asked once, for the first conference.
 const offered = ref(false);
@@ -169,6 +189,7 @@ const pickInitial = () => {
 const ask = async id => {
   const q = new URLSearchParams({ conference_id: String(id) });
   if (props.ageGroupId != null) q.set('age_group_id', String(props.ageGroupId));
+  if (through.value) q.set('through', through.value);
   try {
     return await authStore.apiRequest(`${url()}?${q}`);
   } catch {
@@ -203,6 +224,8 @@ watch(
   () => {
     offered.value = false;
     conferenceId.value = pickInitial();
+    if (through.value && !props.days.includes(through.value))
+      through.value = null;
     load();
   },
   { immediate: true }
@@ -210,6 +233,7 @@ watch(
 watch(conferenceId, (now, before) => {
   if (before != null && now !== before) load();
 });
+watch(through, () => load());
 
 const revoke = () => {
   if (preview.value.url) URL.revokeObjectURL(preview.value.url);
@@ -224,11 +248,17 @@ const drawPreview = async () => {
   }
   preview.value = { status: 'loading' };
   const wanted = conferenceId.value;
+  const wantedDay = through.value;
   const card = await fetchCardPreview(s.anchor.match_id, {
     templates: [s.template],
     side: s.anchor.side,
+    through: wantedDay,
   });
-  if (!sheetOpen.value || conferenceId.value !== wanted) {
+  if (
+    !sheetOpen.value ||
+    conferenceId.value !== wanted ||
+    through.value !== wantedDay
+  ) {
     if (card.url) URL.revokeObjectURL(card.url);
     return;
   }
@@ -266,6 +296,7 @@ const post = async () => {
   try {
     const body = { conference_id: conferenceId.value };
     if (props.ageGroupId != null) body.age_group_id = props.ageGroupId;
+    if (through.value) body.through = through.value;
     const result = await authStore.apiRequest(url(), {
       method: 'POST',
       body: JSON.stringify(body),

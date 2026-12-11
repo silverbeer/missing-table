@@ -102,6 +102,19 @@ def test_url_names_the_goal_of_a_goal_story():
     assert card_url("https://mt.example", req).endswith("&mode=result&goal=88")
 
 
+def test_url_names_the_day_a_conference_table_stands_after():
+    """SB-2112: the table as it stood after this day."""
+    req = RenderRequest(
+        match_id=7, template="fest-conference-story", through="2026-12-05", token="t"
+    )
+    assert card_url("https://mt.example", req).endswith("&through=2026-12-05")
+
+
+def test_a_through_must_be_a_day():
+    with pytest.raises(ValidationError):
+        RenderRequest(match_id=7, template="fest", through="Saturday", token="t")
+
+
 def test_a_goal_must_be_a_positive_id():
     with pytest.raises(ValidationError):
         RenderRequest(match_id=7, template="fest", goal=0, token="t")

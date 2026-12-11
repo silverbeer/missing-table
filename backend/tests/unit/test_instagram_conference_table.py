@@ -41,6 +41,17 @@ class TestPure:
     def test_one_age_and_all_ages_are_separate_posts(self):
         assert instagram_posts.conference_table_key(11, U15) != instagram_posts.conference_table_key(11, None)
 
+    def test_each_day_a_table_stands_after_is_its_own_post(self):
+        now = instagram_posts.conference_table_key(11, U15)
+        day1 = instagram_posts.conference_table_key(11, U15, "2026-12-05")
+        day2 = instagram_posts.conference_table_key(11, U15, "2026-12-06")
+        assert len({now, day1, day2}) == 3
+
+    def test_the_table_now_keeps_its_sb_2103_key(self):
+        # A post from before SB-2112 is still found by "last posted at".
+        assert instagram_posts.conference_table_key(11, U15) == "11:3"
+        assert instagram_posts.conference_table_key(11, None) == "11:all"
+
 
 @pytest.fixture
 def poster(monkeypatch, on):  # noqa: F811
@@ -69,9 +80,15 @@ def poster(monkeypatch, on):  # noqa: F811
 SUBJECT = instagram_posts.conference_table_key(11, None)
 
 
-async def _post(template="fest-conference-all-story"):
+async def _post(template="fest-conference-all-story", through=None):
     return await instagram_posts.post_conference_table(
-        tournament_id=9, subject=SUBJECT, template=template, anchor=(701, "away"), user_token="tok", now_iso=NOW
+        tournament_id=9,
+        subject=SUBJECT,
+        template=template,
+        anchor=(701, "away"),
+        user_token="tok",
+        now_iso=NOW,
+        through=through,
     )
 
 
@@ -119,6 +136,12 @@ class TestPostConferenceTable:
         assert e.value.status == 503
 
 
+class TestThroughRender:
+    async def test_a_table_after_a_day_tells_the_renderer_the_day(self, poster):
+        assert await _post(through="2026-12-05") == "media-1"
+        assert poster["renders"][0]["through"] == "2026-12-05"
+
+
 class TestEndpoints:
     def _call(self, monkeypatch, user, method, *, matches=(M1,), conference=NORTHEAST, error=None, params=None):
         from app import app
@@ -148,7 +171,7 @@ class TestEndpoints:
                 if method == "GET":
                     r = client.get(url, headers=headers, params=p)
                 else:
-                    body = {k: int(v) for k, v in p.items()}
+                    body = {k: (int(v) if str(v).isdigit() else v) for k, v in p.items()}
                     r = client.post(url, headers=headers, json=body)
                 calls["dao"] = tdao.get_tournament_matches.call_args
         finally:
@@ -164,6 +187,7 @@ class TestEndpoints:
             "template": "fest-conference-story",
             "last_posted_at": None,
             "anchor": {"match_id": 701, "side": "away"},
+            "through": None,
         }
         kw = calls["dao"].kwargs
         assert (kw["age_group_id"], kw["conference_id"], kw["include_test"]) == (U15, 11, False)
@@ -192,6 +216,26 @@ class TestEndpoints:
         assert calls["template"] == "fest-conference-story"
         assert calls["anchor"] == (701, "away")
         assert calls["subject"] == "11:3"
+        assert calls["through"] is None
+
+    def test_an_admin_posts_the_table_after_a_day(self, monkeypatch, on):  # noqa: F811
+        params = {"conference_id": "11", "age_group_id": "3", "through": "2026-12-05"}
+        r, calls = self._call(monkeypatch, ADMIN, "POST", params=params)
+        assert r.status_code == 200
+        assert calls["through"] == "2026-12-05"
+        assert calls["subject"] == "11:3:through-2026-12-05"
+
+    def test_get_echoes_the_day(self, monkeypatch, on):  # noqa: F811
+        params = {"conference_id": "11", "age_group_id": "3", "through": "2026-12-05"}
+        r, _ = self._call(monkeypatch, ADMIN, "GET", params=params)
+        assert r.json()["through"] == "2026-12-05"
+
+    @pytest.mark.parametrize("method", ["GET", "POST"])
+    def test_a_through_that_is_not_a_day_is_400(self, monkeypatch, on, method):  # noqa: F811
+        params = {"conference_id": "11", "age_group_id": "3", "through": "Saturday"}
+        r, calls = self._call(monkeypatch, ADMIN, method, params=params)
+        assert r.status_code == 400
+        assert "anchor" not in calls
 
     def test_anyone_else_is_403(self, monkeypatch, on):  # noqa: F811
         r, calls = self._call(monkeypatch, MANAGER, "POST")

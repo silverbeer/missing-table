@@ -185,6 +185,7 @@
         :age-group-id="ageGroupId"
         :conferences="postable"
         :initial-conference-id="initialConferenceId ?? data.team_conference_id"
+        :days="data.result_days || []"
       />
     </template>
   </div>

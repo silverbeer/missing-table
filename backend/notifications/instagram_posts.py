@@ -1095,8 +1095,13 @@ def conference_table_template(age_group_id: int | None) -> str:
     return CONFERENCE_TABLE_TEMPLATE if age_group_id else CONFERENCE_TABLE_ALL_TEMPLATE
 
 
-def conference_table_key(conference_id: int, age_group_id: int | None) -> str:
-    return f"{conference_id}:{age_group_id or 'all'}"
+def conference_table_key(conference_id: int, age_group_id: int | None, through: str | None = None) -> str:
+    """One table: a conference, an age group (or all), and the day it stands after (SB-2112).
+
+    The table now keeps its SB-2103 key, so a post from before stays known.
+    """
+    key = f"{conference_id}:{age_group_id or 'all'}"
+    return f"{key}:through-{through}" if through else key
 
 
 def conference_table_subject(conference: dict[str, Any], age_group: str | None) -> str:
@@ -1127,6 +1132,7 @@ async def post_conference_table(
     anchor: tuple[int, str],
     user_token: str,
     now_iso: str,
+    through: str | None = None,
 ) -> str:
     """Draw a conference table card as the admin and post it as a Story.
 
@@ -1152,10 +1158,11 @@ async def post_conference_table(
         raise ConferenceTablePostError(409, "This table was just posted. Try again in a few minutes.")
 
     match_id, side = anchor
+    payload = {"match_id": match_id, "template": template, "side": side, "token": user_token}
+    if through:
+        payload["through"] = through
     try:
-        png = await share_cards.render_png(
-            renderer, {"match_id": match_id, "template": template, "side": side, "token": user_token}
-        )
+        png = await share_cards.render_png(renderer, payload)
     except HTTPException as e:
         _release(cache, recent)
         logger.warning("instagram.conf_table_render_failed", match_id=match_id, status=e.status_code)

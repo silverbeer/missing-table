@@ -167,6 +167,36 @@ def _finish(row: dict) -> dict:
     }
 
 
+def rows_through(rows: list[dict], through: str | None) -> list[dict]:
+    """The match rows played on or before ``through`` (``YYYY-MM-DD``), SB-2112.
+
+    None keeps every row: the table as it stands now. With a day, a match
+    after it is left out entirely, from the table and from ``coverage``
+    alike, so a table "after Day 1" states Day 1's denominator. A row with no
+    date cannot be placed on a day and is left out too.
+    """
+    if not through:
+        return list(rows)
+    return [r for r in rows if r.get("match_date") and str(r["match_date"])[:10] <= through]
+
+
+def result_days(rows: list[dict]) -> list[str]:
+    """Each day with at least one counted result, oldest first (SB-2112).
+
+    The days a table can be shown "after". A result is a counted status with
+    both scores, as in the table itself.
+    """
+    days = {
+        str(r["match_date"])[:10]
+        for r in rows
+        if r.get("match_date")
+        and r.get("match_status") in COUNTED_STATUSES
+        and r.get("home_score") is not None
+        and r.get("away_score") is not None
+    }
+    return sorted(days)
+
+
 def _sort_key(row: dict):
     ppg = row["ppg"]
     return (ppg is None, -(ppg or 0), -row["pts"], -row["gd"], -row["gf"], (row["name"] or "").casefold(), row["id"])

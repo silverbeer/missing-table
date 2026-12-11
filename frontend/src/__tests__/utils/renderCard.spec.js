@@ -26,6 +26,7 @@ describe('renderCard (SB-2006)', () => {
       mode: 'result',
       side: 'away',
       goal: null,
+      through: null,
     });
   });
 
@@ -36,6 +37,7 @@ describe('renderCard (SB-2006)', () => {
       mode: null,
       side: 'home',
       goal: null,
+      through: null,
     });
   });
 
@@ -49,6 +51,17 @@ describe('renderCard (SB-2006)', () => {
     expect(parseRenderQuery('?match=7&template=fest&goal=x').error).toBe(
       'bad-goal'
     );
+  });
+
+  it('reads the day a conference table stands after (SB-2112)', () => {
+    expect(
+      parseRenderQuery(
+        '?match=7&template=fest-conference-story&through=2026-12-05'
+      ).through
+    ).toBe('2026-12-05');
+    expect(
+      parseRenderQuery('?match=7&template=fest&through=Saturday').error
+    ).toBe('bad-through');
   });
 
   it('names the first bad field', () => {

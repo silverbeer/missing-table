@@ -11,7 +11,13 @@ import structlog
 from postgrest.exceptions import APIError
 
 from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, dao_cache, invalidates_cache
-from dao.conference_standings import build_conference_standings, is_ppp_conference, team_conference_id
+from dao.conference_standings import (
+    build_conference_standings,
+    is_ppp_conference,
+    result_days,
+    rows_through,
+    team_conference_id,
+)
 from dao.tournament_announcement import normalize_announcement
 from dao.tournament_brackets import build_bracket_options
 from dao.tournament_filters import (
@@ -149,7 +155,7 @@ _SIDE_SELECT = (
 # The match columns the conference standings are computed from (SB-1971):
 # both sides, the result and what competition the match belongs to.
 _RESULT_SELECT = (
-    "id, age_group_id, home_team_id, away_team_id, home_age_group_id, away_age_group_id,"
+    "id, match_date, age_group_id, home_team_id, away_team_id, home_age_group_id, away_age_group_id,"
     " home_score, away_score, match_status, tournament_group"
 )
 
@@ -912,6 +918,7 @@ class TournamentDAO(BaseDAO):
         age_group_id: int | None = None,
         include_test: bool = False,
         team_id: int | None = None,
+        through: str | None = None,
     ) -> dict:
         """Conference-vs-conference standings of one league (SB-1971).
 
@@ -920,21 +927,28 @@ class TournamentDAO(BaseDAO):
         the conference that team plays for at ``age_group_id``
         (``team_conference_id``), so the page can highlight it; None when it
         plays for none or no age group was given.
+
+        ``through`` (``YYYY-MM-DD``, SB-2112) counts only matches on or
+        before that day: the table as it stood after it. The payload lists
+        ``result_days``, every day with a result, whatever ``through`` is.
         """
-        rows = self._tournament_result_rows(tournament_id, age_group_id, include_test)
+        all_rows = self._tournament_result_rows(tournament_id, age_group_id, include_test)
+        rows = rows_through(all_rows, through)
         conferences = self._conferences()
         ages = sorted({age for _, age in match_sides(rows)} | ({age_group_id} if age_group_id is not None else set()))
         placements = [p for age in ages for p in self._conference_placements(age)]
         payload = build_conference_standings(
             rows, conferences, placements, league, ppp_placements=self._ppp_placements()
         )
+        payload["through"] = through
+        payload["result_days"] = result_days(all_rows)
         payload["team_conference_id"] = (
             team_conference_id(conferences, placements, team_id, age_group_id) if team_id is not None else None
         )
         return payload
 
     @dao_cache(
-        "tournaments:results:{tournament_id}:age{age_group_id}:test{include_test}",
+        "tournaments:results:v2:{tournament_id}:age{age_group_id}:test{include_test}",
         ttl=TOURNAMENT_SCORE_CACHE_TTL,
     )
     def _tournament_result_rows(self, tournament_id: int, age_group_id: int | None, include_test: bool) -> list[dict]:
