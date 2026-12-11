@@ -120,15 +120,20 @@ describe('ConferenceTablePost', () => {
     const post = vi.fn(() => ({ posted_at: '2026-12-09T15:00:00Z' }));
     const w = await mountWith({
       post,
-      props: { days: ['2026-12-05', '2026-12-06'] },
+      props: {
+        days: [
+          { date: '2026-12-05', day: 1 },
+          { date: '2026-12-06', day: 2 },
+        ],
+      },
     });
     await find(w, 'conf-table-post-open').trigger('click');
     await flushPromises();
     const select = find(w, 'conf-table-through');
     expect(select.findAll('option').map(o => o.text())).toEqual([
       'Now: every result so far',
-      'After Sat Dec 5',
-      'After Sun Dec 6',
+      'After Day 1 · Sat Dec 5',
+      'After Day 2 · Sun Dec 6',
     ]);
     await select.setValue('2026-12-05');
     await flushPromises();

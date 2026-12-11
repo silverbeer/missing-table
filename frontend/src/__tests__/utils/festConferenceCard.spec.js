@@ -83,7 +83,11 @@ describe('conferenceCard', () => {
   });
 
   it('labels a table cut off after a day, and only then', () => {
+    expect(throughLabel('2026-12-05', 1)).toBe('After Day 1 · Sat Dec 5');
+    expect(throughLabel('2026-12-06', 2)).toBe('After Day 2 · Sun Dec 6');
+    // No day number known: the date alone, never a guessed one.
     expect(throughLabel('2026-12-05')).toBe('After Sat Dec 5');
+    expect(throughLabel('2026-12-05', 0)).toBe('After Sat Dec 5');
     expect(throughLabel(null)).toBe(null);
     expect(throughLabel('Saturday')).toBe(null);
     const card = conferenceCard(data, {
@@ -92,6 +96,12 @@ describe('conferenceCard', () => {
       through: '2026-12-05',
     });
     expect(card.asOf).toBe('After Sat Dec 5');
+    const numbered = conferenceCard(
+      { ...data, through: '2026-12-06', through_day: 2 },
+      { ageGroup: 'U15', league: 'homegrown', through: '2026-12-06' }
+    );
+    expect(numbered.asOf).toBe('After Day 2 · Sun Dec 6');
+    // The table now says nothing about a day.
     expect(conferenceCard(data, { league: 'homegrown' }).asOf).toBe(null);
   });
 

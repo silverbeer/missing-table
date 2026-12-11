@@ -37,11 +37,18 @@ const signed = n => (n > 0 ? `+${n}` : String(n));
 export const formatPpg = ppg =>
   ppg == null || Number.isNaN(Number(ppg)) ? '—' : Number(ppg).toFixed(2);
 
-/** "After Sat Dec 5" for a table cut off after that day; null for now. */
-export function throughLabel(through) {
+/**
+ * "After Day 1 · Sat Dec 5" for a table cut off after that day (SB-2112);
+ * "After Sat Dec 5" when the tournament's day number is unknown; null for
+ * the table now, which says nothing.
+ */
+export function throughLabel(through, dayNumber = null) {
   if (!isDateKey(through)) return null;
   const { weekday, month, day } = dayChipParts(through);
-  return `After ${weekday} ${month} ${day}`;
+  const date = `${weekday} ${month} ${day}`;
+  return Number.isInteger(dayNumber) && dayNumber > 0
+    ? `After Day ${dayNumber} · ${date}`
+    : `After ${date}`;
 }
 
 /**
@@ -108,7 +115,7 @@ export function conferenceCard(
     rows: shown,
     // The table is ranked by PPM, so a fuller table can sit below a smaller one.
     rankedBy: 'Ranked by points per match',
-    asOf: throughLabel(through),
+    asOf: throughLabel(through, data?.through_day ?? null),
     oursName: rows.find(r => r.ours)?.name || null,
     coverageText,
   };

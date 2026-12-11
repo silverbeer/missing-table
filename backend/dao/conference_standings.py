@@ -180,11 +180,27 @@ def rows_through(rows: list[dict], through: str | None) -> list[dict]:
     return [r for r in rows if r.get("match_date") and str(r["match_date"])[:10] <= through]
 
 
-def result_days(rows: list[dict]) -> list[str]:
+def tournament_day(start_date: str | None, day: str | None) -> int | None:
+    """Day ``day`` is of a tournament starting ``start_date``: 1 on the first day (SB-2112).
+
+    None when either is missing or not a date, or the day is before the start:
+    a card then names the date alone rather than a wrong day number.
+    """
+    from datetime import date
+
+    try:
+        n = (date.fromisoformat(str(day)[:10]) - date.fromisoformat(str(start_date)[:10])).days + 1
+    except (TypeError, ValueError):
+        return None
+    return n if n >= 1 else None
+
+
+def result_days(rows: list[dict], start_date: str | None = None) -> list[dict]:
     """Each day with at least one counted result, oldest first (SB-2112).
 
-    The days a table can be shown "after". A result is a counted status with
-    both scores, as in the table itself.
+    The days a table can be shown "after", as ``{date, day}``: ``day`` is the
+    tournament's own numbering (Day 1, Day 2), None when it is not known. A
+    result is a counted status with both scores, as in the table itself.
     """
     days = {
         str(r["match_date"])[:10]
@@ -194,7 +210,7 @@ def result_days(rows: list[dict]) -> list[str]:
         and r.get("home_score") is not None
         and r.get("away_score") is not None
     }
-    return sorted(days)
+    return [{"date": d, "day": tournament_day(start_date, d)} for d in sorted(days)]
 
 
 def _sort_key(row: dict):

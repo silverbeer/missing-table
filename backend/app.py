@@ -10330,12 +10330,14 @@ async def get_tournament_conference_standings(
     between two different conferences of ``league``. Returns ``{league,
     label, conferences: [{id, name, mp, w, d, l, gf, ga, gd, pts, ppg}],
     coverage: {counted, total, same_conference, other_league, unplaced,
-    qualifier, to_play}, team_conference_id, through, result_days}``; ``ppg``
-    is null for a conference with no counted match, never zero.
+    qualifier, to_play}, team_conference_id, through, through_day,
+    result_days}``; ``ppg`` is null for a conference with no counted match,
+    never zero.
 
     ``through`` (SB-2112) is the table as it stood after that day: later
-    matches are left out of the table and its coverage. ``result_days`` lists
-    every day with a result, to pick from. A ``through`` that is not a date
+    matches are left out of the table and its coverage; ``through_day`` is
+    its number in the tournament (1 on the start date). ``result_days`` lists
+    every day with a result as ``{date, day}``, to pick from. A ``through`` that is not a date
     is 400.
 
     A league other than homegrown, academy or ppp is 400. An age group or
@@ -10356,6 +10358,7 @@ async def get_tournament_conference_standings(
             return build_conference_standings([], [], [], parsed_league) | {
                 "team_conference_id": None,
                 "through": through_day,
+                "through_day": None,
                 "result_days": [],
             }
         return tournament_dao.get_conference_standings(

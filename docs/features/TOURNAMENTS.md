@@ -960,8 +960,9 @@ whose round is not drawn yet reads **TBD**.
 a team, counting only finished (`completed`, `forfeit`) matches between two
 **different** conferences of `league`. Rows are ranked by `ppg`, then `pts`,
 `gd`, `gf`. `through` (SB-2112) gives the table as it stood after that day:
-later matches leave the table and its coverage; `result_days` lists every day
-with a result, whatever `through` is. A `through` that is not a date is 400.
+later matches leave the table and its coverage, and `through_day` is its
+number counted from the tournament's `start_date` (Day 1). `result_days` lists
+every day with a result as `{date, day}`, whatever `through` is. A `through` that is not a date is 400.
 
 | `league` | Conferences |
 |---|---|
@@ -985,7 +986,8 @@ of any other kind, it is ambiguous and treated as unplaced, never guessed.
                "unplaced": 1, "to_play": 107},
   "team_conference_id": 1,
   "through": null,
-  "result_days": ["2026-12-05", "2026-12-06"]
+  "through_day": null,
+  "result_days": [{"date": "2026-12-05", "day": 1}, {"date": "2026-12-06", "day": 2}]
 }
 ```
 

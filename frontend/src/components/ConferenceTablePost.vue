@@ -65,8 +65,8 @@
             data-testid="conf-table-through"
           >
             <option :value="null">Now: every result so far</option>
-            <option v-for="d in days" :key="d" :value="d">
-              {{ throughLabel(d) }}
+            <option v-for="d in days" :key="d.date" :value="d.date">
+              {{ throughLabel(d.date, d.day) }}
             </option>
           </select>
         </label>
@@ -159,8 +159,8 @@ const props = defineProps({
   conferences: { type: Array, default: () => [] },
   // Lit first: the page's chosen conference, else the viewer's own.
   initialConferenceId: { type: Number, default: null },
-  // YYYY-MM-DD days with a result (SB-2112): a table can post as it stood
-  // after one of them, e.g. after Day 1 while Day 2 is under way.
+  // [{ date: YYYY-MM-DD, day: 1 }]: days with a result (SB-2112). A table
+  // can post as it stood after one, e.g. after Day 1 while Day 2 is on.
   days: { type: Array, default: () => [] },
 });
 
@@ -224,7 +224,7 @@ watch(
   () => {
     offered.value = false;
     conferenceId.value = pickInitial();
-    if (through.value && !props.days.includes(through.value))
+    if (through.value && !props.days.some(d => d.date === through.value))
       through.value = null;
     load();
   },

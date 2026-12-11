@@ -142,6 +142,8 @@ describe('RenderDayCard', () => {
               },
             ],
             team_conference_id: 1,
+            through: '2026-12-05',
+            through_day: 1,
           },
         ],
         ['/matches?', { matches: [DAY_MATCH] }],
@@ -152,7 +154,9 @@ describe('RenderDayCard', () => {
       .map(([u]) => u)
       .find(u => u.includes('conference-standings'));
     expect(standings).toContain('through=2026-12-05');
-    expect(w.find('[data-testid="fc-as-of"]').text()).toBe('After Sat Dec 5');
+    expect(w.find('[data-testid="fc-as-of"]').text()).toBe(
+      'After Day 1 · Sat Dec 5'
+    );
     expect(w.find('[data-testid="fc-ppg"]').text()).toBe('3.00');
     expect(w.emitted('render-state').at(-1)).toEqual(['ready']);
   });

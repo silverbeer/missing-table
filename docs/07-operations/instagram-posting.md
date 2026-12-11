@@ -348,10 +348,12 @@ and deep that conference is at Fest. Nothing posts on its own.
   played more can have more points and still sit lower. No counted match
   shows "—", never 0.00.
 - **As of a day (SB-2112):** the sheet's **Table as of** picks "Now" (every
-  result so far) or a day with results, e.g. "After Sat Dec 5" to post the
-  table after Day 1 while Day 2 is under way. Later matches leave the table
-  and its coverage line alike. The card carries the "After …" line. The
-  days come from the standings' `result_days`.
+  result so far) or a day with results, e.g. "After Day 1 · Sat Dec 5" to
+  post the table after Day 1 while Day 2 is under way. Later matches leave
+  the table and its coverage line alike. When a day is picked, the card says
+  so ("After Day 1 · Sat Dec 5"); "Now" carries no such line. Days count
+  from the tournament's `start_date`; a day before it shows the date alone.
+  The days come from the standings' `result_days`.
 - **How it is keyed:** an anchor match whose side team is placed in the
   conference (at the age group, when there is one). The one-age card lights
   the side team's conference; the all-ages card reads the conference from

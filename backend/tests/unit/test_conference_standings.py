@@ -14,6 +14,7 @@ from dao.conference_standings import (
     rows_through,
     side_conferences,
     team_conference_id,
+    tournament_day,
 )
 
 U15, U17 = 15, 17
@@ -281,7 +282,26 @@ class TestThrough:
             match(20, 30, 1, 1, status="live", day="2026-12-07"),
             match(20, 30, status="completed", day="2026-12-08"),
         ]
-        assert result_days(rows) == [DAY1, DAY2]
+        assert [d["date"] for d in result_days(rows)] == [DAY1, DAY2]
+
+    def test_result_days_carry_the_tournaments_day_number(self):
+        rows = [match(10, 20, 1, 0, day=DAY1), match(10, 30, 0, 2, day=DAY2)]
+        assert result_days(rows, DAY1) == [{"date": DAY1, "day": 1}, {"date": DAY2, "day": 2}]
+        assert result_days(rows, None) == [{"date": DAY1, "day": None}, {"date": DAY2, "day": None}]
+
+
+class TestTournamentDay:
+    def test_the_start_date_is_day_one(self):
+        assert tournament_day("2026-12-05", "2026-12-05") == 1
+        assert tournament_day("2026-12-05", "2026-12-06") == 2
+        assert tournament_day("2026-12-05", "2026-12-08T10:00:00") == 4
+
+    @pytest.mark.parametrize(
+        ("start", "day"),
+        [(None, "2026-12-05"), ("2026-12-05", None), ("soon", "2026-12-05"), ("2026-12-06", "2026-12-05")],
+    )
+    def test_no_number_rather_than_a_wrong_one(self, start, day):
+        assert tournament_day(start, day) is None
 
 
 class TestDao:
@@ -296,6 +316,7 @@ class TestDao:
         )
         dao._conferences = MagicMock(return_value=CONFERENCES)
         dao._ppp_placements = MagicMock(return_value=[])
+        dao._tournament_start_date = MagicMock(return_value=DAY1)
         dao._conference_placements = MagicMock(
             side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
         )
@@ -304,7 +325,8 @@ class TestDao:
 
         assert row_of(out, NE)["mp"] == 1
         assert out["through"] == DAY1
-        assert out["result_days"] == [DAY1, DAY2]
+        assert out["through_day"] == 1
+        assert out["result_days"] == [{"date": DAY1, "day": 1}, {"date": DAY2, "day": 2}]
 
     def test_reads_placements_for_every_side_age_and_names_the_team_conference(self):
         from unittest.mock import MagicMock
@@ -315,6 +337,7 @@ class TestDao:
         dao._tournament_result_rows = MagicMock(return_value=[match(10, 20, 1, 0)])
         dao._conferences = MagicMock(return_value=CONFERENCES)
         dao._ppp_placements = MagicMock(return_value=[])
+        dao._tournament_start_date = MagicMock(return_value=DAY1)
         dao._conference_placements = MagicMock(
             side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
         )

@@ -17,6 +17,7 @@ from dao.conference_standings import (
     result_days,
     rows_through,
     team_conference_id,
+    tournament_day,
 )
 from dao.tournament_announcement import normalize_announcement
 from dao.tournament_brackets import build_bracket_options
@@ -929,8 +930,10 @@ class TournamentDAO(BaseDAO):
         plays for none or no age group was given.
 
         ``through`` (``YYYY-MM-DD``, SB-2112) counts only matches on or
-        before that day: the table as it stood after it. The payload lists
-        ``result_days``, every day with a result, whatever ``through`` is.
+        before that day: the table as it stood after it, and ``through_day``
+        is its number in the tournament (Day 1, Day 2). The payload lists
+        ``result_days``, every day with a result as ``{date, day}``, whatever
+        ``through`` is.
         """
         all_rows = self._tournament_result_rows(tournament_id, age_group_id, include_test)
         rows = rows_through(all_rows, through)
@@ -940,12 +943,22 @@ class TournamentDAO(BaseDAO):
         payload = build_conference_standings(
             rows, conferences, placements, league, ppp_placements=self._ppp_placements()
         )
+        start = self._tournament_start_date(tournament_id)
         payload["through"] = through
-        payload["result_days"] = result_days(all_rows)
+        payload["through_day"] = tournament_day(start, through) if through else None
+        payload["result_days"] = result_days(all_rows, start)
         payload["team_conference_id"] = (
             team_conference_id(conferences, placements, team_id, age_group_id) if team_id is not None else None
         )
         return payload
+
+    @dao_cache("tournaments:start_date:{tournament_id}", ttl=TOURNAMENT_PAGE_CACHE_TTL)
+    def _tournament_start_date(self, tournament_id: int) -> str | None:
+        """The tournament's first day (``YYYY-MM-DD``), numbering Day 1; None when unknown."""
+        rows = (
+            self.client.table("tournaments").select("start_date").eq("id", tournament_id).limit(1).execute().data or []
+        )
+        return rows[0].get("start_date") if rows else None
 
     @dao_cache(
         "tournaments:results:v2:{tournament_id}:age{age_group_id}:test{include_test}",
