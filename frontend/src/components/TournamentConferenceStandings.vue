@@ -185,6 +185,7 @@
         :age-group-id="ageGroupId"
         :conferences="postable"
         :initial-conference-id="initialConferenceId ?? data.team_conference_id"
+        :days="data.result_days || []"
       />
     </template>
   </div>
@@ -223,7 +224,7 @@ const STAT_COLS = [
   { key: 'ga', label: 'GA', mobileHidden: true },
   { key: 'gd', label: 'GD' },
   { key: 'pts', label: 'PTS', mobileHidden: true },
-  { key: 'ppg', label: 'PPG', title: 'Points per game' },
+  { key: 'ppg', label: 'PPM', title: 'Points per match' },
 ];
 
 const authStore = useAuthStore();

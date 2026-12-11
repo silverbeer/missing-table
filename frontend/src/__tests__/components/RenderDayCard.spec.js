@@ -40,14 +40,14 @@ const DAY_MATCH = {
   match_date: '2026-12-05',
 };
 
-const render = async (template, routes) => {
+const render = async (template, routes, extra = {}) => {
   apiRequest.mockImplementation(async url => {
     for (const [part, answer] of routes)
       if (String(url).includes(part)) return answer;
     return null;
   });
   const w = mount(RenderDayCard, {
-    props: { template, match: MATCH, side: 'home' },
+    props: { template, match: MATCH, side: 'home', ...extra },
   });
   await flushPromises();
   return w;
@@ -118,6 +118,46 @@ describe('RenderDayCard', () => {
     expect(w.find('[data-testid="fc-row"][data-ours="true"]').text()).toContain(
       'Northeast'
     );
+    expect(w.emitted('render-state').at(-1)).toEqual(['ready']);
+  });
+
+  it('draws the table as it stood after a day (SB-2112)', async () => {
+    const w = await render(
+      'fest-conference-story',
+      [
+        [
+          '/conference-standings?',
+          {
+            conferences: [
+              {
+                id: 1,
+                name: 'Northeast',
+                mp: 2,
+                w: 2,
+                d: 0,
+                l: 0,
+                gd: 3,
+                pts: 6,
+                ppg: 3,
+              },
+            ],
+            team_conference_id: 1,
+            through: '2026-12-05',
+            through_day: 1,
+          },
+        ],
+        ['/matches?', { matches: [DAY_MATCH] }],
+      ],
+      { through: '2026-12-05' }
+    );
+    const standings = apiRequest.mock.calls
+      .map(([u]) => u)
+      .find(u => u.includes('conference-standings'));
+    expect(standings).toContain('through=2026-12-05');
+    expect(w.find('[data-testid="fc-as-of"]').text()).toBe(
+      'After Day 1 · Sat Dec 5'
+    );
+    expect(w.find('[data-testid="fc-ppg"]').text()).toBe('3.00');
     expect(w.emitted('render-state').at(-1)).toEqual(['ready']);
   });
 

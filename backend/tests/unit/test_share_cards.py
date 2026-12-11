@@ -102,6 +102,15 @@ class TestRender:
             {"match_id": 501, "template": "fest-schedule", "mode": "result", "side": "away", "token": "tok-abc"}
         ]
 
+    def test_a_table_after_a_day_tells_the_renderer_the_day(self, env):
+        """SB-2112: the preview is the post, cut off after the same day."""
+        get(env, template="fest-conference-story", through="2026-12-05")
+        assert env["calls"][0]["through"] == "2026-12-05"
+
+    def test_without_a_day_the_renderer_is_not_told_one(self, env):
+        get(env)
+        assert "through" not in env["calls"][0]
+
     def test_mode_defaults_to_the_cards_own_and_side_to_home(self, env):
         get(env)
         assert env["calls"][0]["mode"] is None
@@ -109,7 +118,13 @@ class TestRender:
 
     @pytest.mark.parametrize(
         "params",
-        [{"template": "overlay"}, {"template": "fest-photo"}, {"mode": "live"}, {"side": "neutral"}],
+        [
+            {"template": "overlay"},
+            {"template": "fest-photo"},
+            {"mode": "live"},
+            {"side": "neutral"},
+            {"through": "Saturday"},
+        ],
     )
     def test_bad_parameters_never_reach_the_renderer(self, env, params):
         assert get(env, **params).status_code == 422
@@ -130,6 +145,12 @@ class TestCache:
         env["match"] = {**MATCH, "match_status": "completed", "home_score": 2, "away_score": 1}
         assert get(env).headers["x-cache"] == "miss"
         assert len(env["calls"]) == 2
+
+    def test_each_day_a_table_stands_after_is_its_own_entry(self, env):
+        get(env, template="fest-conference-story")
+        get(env, template="fest-conference-story", through="2026-12-05")
+        get(env, template="fest-conference-story", through="2026-12-06")
+        assert len(env["calls"]) == 3
 
     def test_each_card_and_side_is_its_own_entry(self, env):
         get(env, template="fest")

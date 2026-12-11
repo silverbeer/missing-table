@@ -167,6 +167,52 @@ def _finish(row: dict) -> dict:
     }
 
 
+def rows_through(rows: list[dict], through: str | None) -> list[dict]:
+    """The match rows played on or before ``through`` (``YYYY-MM-DD``), SB-2112.
+
+    None keeps every row: the table as it stands now. With a day, a match
+    after it is left out entirely, from the table and from ``coverage``
+    alike, so a table "after Day 1" states Day 1's denominator. A row with no
+    date cannot be placed on a day and is left out too.
+    """
+    if not through:
+        return list(rows)
+    return [r for r in rows if r.get("match_date") and str(r["match_date"])[:10] <= through]
+
+
+def tournament_day(start_date: str | None, day: str | None) -> int | None:
+    """Day ``day`` is of a tournament starting ``start_date``: 1 on the first day (SB-2112).
+
+    None when either is missing or not a date, or the day is before the start:
+    a card then names the date alone rather than a wrong day number.
+    """
+    from datetime import date
+
+    try:
+        n = (date.fromisoformat(str(day)[:10]) - date.fromisoformat(str(start_date)[:10])).days + 1
+    except (TypeError, ValueError):
+        return None
+    return n if n >= 1 else None
+
+
+def result_days(rows: list[dict], start_date: str | None = None) -> list[dict]:
+    """Each day with at least one counted result, oldest first (SB-2112).
+
+    The days a table can be shown "after", as ``{date, day}``: ``day`` is the
+    tournament's own numbering (Day 1, Day 2), None when it is not known. A
+    result is a counted status with both scores, as in the table itself.
+    """
+    days = {
+        str(r["match_date"])[:10]
+        for r in rows
+        if r.get("match_date")
+        and r.get("match_status") in COUNTED_STATUSES
+        and r.get("home_score") is not None
+        and r.get("away_score") is not None
+    }
+    return [{"date": d, "day": tournament_day(start_date, d)} for d in sorted(days)]
+
+
 def _sort_key(row: dict):
     ppg = row["ppg"]
     return (ppg is None, -(ppg or 0), -row["pts"], -row["gd"], -row["gf"], (row["name"] or "").casefold(), row["id"])

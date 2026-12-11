@@ -955,10 +955,14 @@ viewer's team's bracket (`team_ids`), else the list view's age group, else the
 first, and tints the team's rows in every round (`highlightTeamId`). A slot
 whose round is not drawn yet reads **TBD**.
 
-**`GET /api/tournaments/{id}/conference-standings?league=<l>&age_group_id=<id>&team_id=<id>`**
+**`GET /api/tournaments/{id}/conference-standings?league=<l>&age_group_id=<id>&team_id=<id>&through=<YYYY-MM-DD>`**
 (SB-1971) — conference vs conference. Each row is a conference, treated like
 a team, counting only finished (`completed`, `forfeit`) matches between two
-**different** conferences of `league`:
+**different** conferences of `league`. Rows are ranked by `ppg`, then `pts`,
+`gd`, `gf`. `through` (SB-2112) gives the table as it stood after that day:
+later matches leave the table and its coverage, and `through_day` is its
+number counted from the tournament's `start_date` (Day 1). `result_days` lists
+every day with a result as `{date, day}`, whatever `through` is. A `through` that is not a date is 400.
 
 | `league` | Conferences |
 |---|---|
@@ -980,7 +984,10 @@ of any other kind, it is ambiguous and treated as unplaced, never guessed.
   ],
   "coverage": {"counted": 55, "total": 62, "same_conference": 0, "other_league": 6,
                "unplaced": 1, "to_play": 107},
-  "team_conference_id": 1
+  "team_conference_id": 1,
+  "through": null,
+  "through_day": null,
+  "result_days": [{"date": "2026-12-05", "day": 1}, {"date": "2026-12-06", "day": 2}]
 }
 ```
 

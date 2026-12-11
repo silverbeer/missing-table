@@ -57,6 +57,8 @@ const props = defineProps({
   side: { type: String, default: 'home' },
   // preview or result: the conference day's schedule or results (SB-2102).
   mode: { type: String, default: null },
+  // YYYY-MM-DD: a conference table as it stood after that day (SB-2112).
+  through: { type: String, default: null },
 });
 const emit = defineEmits(['render-state']);
 
@@ -99,6 +101,7 @@ const loadConference = async m => {
   if (!league) return fail('no-conference');
   const sq = new URLSearchParams({ league, team_id: String(teamId) });
   if (m.age_group_id) sq.set('age_group_id', String(m.age_group_id));
+  if (props.through) sq.set('through', props.through);
   const standings = await api(
     `/api/tournaments/${m.tournament_id}/conference-standings?${sq}`
   );
@@ -106,6 +109,7 @@ const loadConference = async m => {
   const card = conferenceCard(standings, {
     ageGroup: age && age !== 'Unknown' ? age : null,
     league,
+    through: props.through,
   });
   if (!card) return fail('no-conference');
   conference.value = card;
@@ -152,14 +156,17 @@ const loadConferenceAll = async m => {
   const conf = await sideConference(m);
   if (!conf) return fail('no-conference');
   const league = conf.league.toLowerCase();
+  const sq = new URLSearchParams({ league });
+  if (props.through) sq.set('through', props.through);
   const standings = await api(
-    `/api/tournaments/${m.tournament_id}/conference-standings?${new URLSearchParams({ league })}`
+    `/api/tournaments/${m.tournament_id}/conference-standings?${sq}`
   );
   const card = conferenceCard(standings, {
     ageGroup: null,
     allAges: true,
     league,
     conferenceId: conf.id,
+    through: props.through,
   });
   if (!card) return fail('no-conference');
   conference.value = card;

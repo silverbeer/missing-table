@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from datetime import date  # noqa: TC003 — FastAPI resolves it at runtime
 from typing import Any, Literal
 
 import httpx
@@ -94,10 +95,12 @@ def get_cache() -> Any:
     return _bytes_redis
 
 
-def cache_key(user_id: str, match_id: int, template: str, mode: str | None, side: str, stamp: str) -> str:
-    """Per user (the card is drawn with their visibility) and per match state."""
+def cache_key(
+    user_id: str, match_id: int, template: str, mode: str | None, side: str, stamp: str, through: str | None = None
+) -> str:
+    """Per user (the card is drawn with their visibility), per match state, per day a table stands after."""
     stamp_hash = hashlib.sha256(stamp.encode()).hexdigest()[:12]
-    return f"mt:share-card:v1:{user_id}:{match_id}:{template}:{mode or '-'}:{side}:{stamp_hash}"
+    return f"mt:share-card:v1:{user_id}:{match_id}:{template}:{mode or '-'}:{side}:{through or '-'}:{stamp_hash}"
 
 
 def match_stamp(match: dict[str, Any]) -> str:
@@ -164,6 +167,7 @@ async def get_share_card(
     template: Template = Query(...),
     mode: Literal["preview", "result"] | None = Query(None),
     side: Literal["home", "away"] = Query("home"),
+    through: date | None = Query(None, description="A conference table as it stood after this day (SB-2112)"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
@@ -172,7 +176,8 @@ async def get_share_card(
     `template` is one of the web's cards that need nothing picked by hand (no
     uploaded photo, no Match of the Week blurb). `mode` is preview or result
     (default: the card's own, by match status); `side` picks the team for the
-    team cards (schedule, path). 404 for an unknown match; 422 with a reason
+    team cards (schedule, path); `through` cuts a conference table card off
+    after that day. 404 for an unknown match; 422 with a reason
     when the card is not offered for this match (a Fest card outside the Fest,
     the Match of the Day card for a match that is not the pick); 503 when the
     renderer is down; 504 when the card takes too long.
@@ -189,7 +194,8 @@ async def get_share_card(
         raise HTTPException(404, "Match not found")
 
     user_id = str(current_user.get("user_id") or "")
-    key = cache_key(user_id, match_id, template, mode, side, match_stamp(match))
+    through_day = through.isoformat() if through else None
+    key = cache_key(user_id, match_id, template, mode, side, match_stamp(match), through_day)
     cache = get_cache()
     if cache is not None:
         try:
@@ -199,16 +205,16 @@ async def get_share_card(
         except Exception as e:
             logger.warning("share_card_cache_read_failed", error=str(e))
 
-    png = await render_png(
-        base,
-        {
-            "match_id": match_id,
-            "template": template,
-            "mode": mode,
-            "side": side,
-            "token": credentials.credentials,
-        },
-    )
+    payload = {
+        "match_id": match_id,
+        "template": template,
+        "mode": mode,
+        "side": side,
+        "token": credentials.credentials,
+    }
+    if through_day:
+        payload["through"] = through_day
+    png = await render_png(base, payload)
     if cache is not None:
         try:
             cache.setex(key, CACHE_TTL_SECONDS, png)

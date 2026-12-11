@@ -1,8 +1,8 @@
 <template>
   <!--
     Fest conference table Story (SB-2019): one league's conferences at an age
-    group, ranked against each other (SB-1971), the team's own conference
-    lit. 9:16, 1080×1920, in the Fest cards' dusk palette (IgFestSchedule).
+    group, ranked against each other (SB-1971) by points per match, which the
+    last column shows (SB-2112), the team's own conference lit. 9:16, 1080×1920, in the Fest cards' dusk palette (IgFestSchedule).
     Images are CSS backgrounds, not <img> (SB-2015).
   -->
   <div
@@ -32,6 +32,9 @@
 
       <div class="hero">
         <div class="eyebrow">Conference table</div>
+        <div v-if="card.asOf" class="as-of" data-testid="fc-as-of">
+          {{ card.asOf }}
+        </div>
         <div class="anton title" data-testid="fc-title">{{ card.title }}</div>
         <div v-if="card.oursName" class="team ours-line" data-testid="fc-ours">
           {{ card.oursName }}
@@ -47,7 +50,8 @@
           <span class="c-n">D</span>
           <span class="c-n">L</span>
           <span class="c-n">GD</span>
-          <span class="c-pts">PTS</span>
+          <span class="c-n">PTS</span>
+          <span class="c-pts">PPM</span>
         </div>
         <div
           v-for="row in card.rows"
@@ -64,10 +68,14 @@
           <span class="c-n">{{ row.d }}</span>
           <span class="c-n">{{ row.l }}</span>
           <span class="c-n">{{ row.gd }}</span>
-          <span class="c-pts anton">{{ row.pts }}</span>
+          <span class="c-n">{{ row.pts }}</span>
+          <span class="c-pts anton" data-testid="fc-ppg">{{ row.ppg }}</span>
         </div>
       </div>
 
+      <div v-if="card.rankedBy" class="ranked-by" data-testid="fc-ranked-by">
+        {{ card.rankedBy }}
+      </div>
       <div v-if="card.coverageText" class="coverage" data-testid="fc-coverage">
         {{ card.coverageText }}
       </div>
@@ -228,11 +236,11 @@ defineProps({
   font-size: 22px;
 }
 .c-n {
-  width: 62px;
+  width: 56px;
   text-align: center;
 }
 .c-pts {
-  width: 80px;
+  width: 104px;
   text-align: right;
   font-size: 40px;
 }
@@ -240,8 +248,22 @@ defineProps({
   font-family: Inter, sans-serif;
   font-size: 22px;
 }
-.coverage {
+.as-of {
+  font-weight: 800;
+  font-size: 34px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: #fff6e6;
+}
+.ranked-by {
   margin-top: 24px;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 700;
+  color: #f6b637;
+}
+.coverage {
+  margin-top: 12px;
   text-align: center;
   font-size: 24px;
   color: #b9a7c9;

@@ -8,6 +8,8 @@
  * same list (`RENDERABLE_TEMPLATES`, SB-2008); change both together.
  */
 
+import { isDateKey } from './tournamentDays';
+
 export const RENDER_PATH = /^\/render\/card\/?$/;
 
 export const RENDERABLE_TEMPLATES = [
@@ -54,10 +56,12 @@ const positiveInt = value => {
 };
 
 /**
- * `?match=&template=&mode=&side=&goal=` → `{ matchId, template, mode, side,
- * goal }`, or `{ error }` naming the first thing wrong. `mode`, `side` and
- * `goal` are optional: the card's own default mode, the home side, and no
- * goal. `goal` (SB-2097) is the goal event a live goal Story is about.
+ * `?match=&template=&mode=&side=&goal=&through=` → `{ matchId, template,
+ * mode, side, goal, through }`, or `{ error }` naming the first thing wrong.
+ * `mode`, `side`, `goal` and `through` are optional: the card's own default
+ * mode, the home side, no goal, and the table as it stands now. `goal`
+ * (SB-2097) is the goal event a live goal Story is about; `through`
+ * (SB-2112, YYYY-MM-DD) cuts a conference table off after that day.
  */
 export function parseRenderQuery(search) {
   const q = new URLSearchParams(search || '');
@@ -74,7 +78,9 @@ export function parseRenderQuery(search) {
   const goalRaw = q.get('goal');
   const goal = goalRaw == null ? null : positiveInt(goalRaw);
   if (goalRaw != null && !goal) return { error: 'bad-goal' };
-  return { matchId, template, mode: mode || null, side, goal };
+  const through = q.get('through');
+  if (through != null && !isDateKey(through)) return { error: 'bad-through' };
+  return { matchId, template, mode: mode || null, side, goal, through };
 }
 
 /**

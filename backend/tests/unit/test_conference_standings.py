@@ -10,8 +10,11 @@ from dao.conference_standings import (
     is_qualifier,
     parse_conference_league,
     pathway_conferences,
+    result_days,
+    rows_through,
     side_conferences,
     team_conference_id,
+    tournament_day,
 )
 
 U15, U17 = 15, 17
@@ -30,9 +33,10 @@ def place(team_id, division, age=U15):
     return {"team_id": team_id, "age_group_id": age, "division_id": division["id"]}
 
 
-def match(home, away, hs=None, as_=None, *, status="completed", age=U15, group=None, mid=None):
+def match(home, away, hs=None, as_=None, *, status="completed", age=U15, group=None, mid=None, day="2026-12-05"):
     return {
         "id": mid or (home * 1000 + away),
+        "match_date": day,
         "age_group_id": age,
         "home_team_id": home,
         "away_team_id": away,
@@ -232,7 +236,98 @@ class TestHighlight:
 # ── DAO, with its reads stubbed ─────────────────────────────────────────────
 
 
+DAY1, DAY2 = "2026-12-05", "2026-12-06"
+
+
+class TestThrough:
+    """The table as it stood after a day (SB-2112)."""
+
+    def test_none_keeps_every_match(self):
+        rows = [match(10, 20, 1, 0, day=DAY1), match(10, 30, 0, 2, day=DAY2)]
+        assert rows_through(rows, None) == rows
+
+    def test_a_day_keeps_that_day_and_before(self):
+        d1 = match(10, 20, 1, 0, day=DAY1)
+        d2 = match(10, 30, 0, 2, day=DAY2)
+        assert rows_through([d1, d2], DAY1) == [d1]
+        assert rows_through([d1, d2], DAY2) == [d1, d2]
+
+    def test_an_undated_match_cannot_be_placed_on_a_day(self):
+        undated = match(10, 20, 1, 0, day=None)
+        assert rows_through([undated], DAY1) == []
+
+    def test_a_timestamp_compares_by_its_day(self):
+        late = match(10, 20, 1, 0, day="2026-12-05T23:30:00")
+        assert rows_through([late], DAY1) == [late]
+
+    def test_the_table_after_day_one_leaves_day_two_out_of_the_coverage_too(self):
+        rows = [
+            match(10, 20, 1, 0, day=DAY1),
+            match(10, 30, 0, 2, day=DAY2),
+            match(11, 20, status="scheduled", day=DAY2),
+        ]
+        out = standings(rows_through(rows, DAY1))
+        assert row_of(out, NE)["mp"] == 1
+        assert row_of(out, NE)["ppg"] == 3.0
+        assert all(r["mp"] == 0 for r in out["conferences"] if r["id"] == SW["id"])
+        assert out["coverage"]["counted"] == 1
+        assert out["coverage"]["to_play"] == 0
+
+    def test_result_days_are_the_days_with_a_counted_score(self):
+        rows = [
+            match(10, 20, 1, 0, day=DAY2),
+            match(10, 30, 0, 2, day=DAY1),
+            match(11, 20, 2, 2, day=DAY1),
+            match(11, 30, status="scheduled", day="2026-12-07"),
+            match(20, 30, 1, 1, status="live", day="2026-12-07"),
+            match(20, 30, status="completed", day="2026-12-08"),
+        ]
+        assert [d["date"] for d in result_days(rows)] == [DAY1, DAY2]
+
+    def test_result_days_carry_the_tournaments_day_number(self):
+        rows = [match(10, 20, 1, 0, day=DAY1), match(10, 30, 0, 2, day=DAY2)]
+        assert result_days(rows, DAY1) == [{"date": DAY1, "day": 1}, {"date": DAY2, "day": 2}]
+        assert result_days(rows, None) == [{"date": DAY1, "day": None}, {"date": DAY2, "day": None}]
+
+
+class TestTournamentDay:
+    def test_the_start_date_is_day_one(self):
+        assert tournament_day("2026-12-05", "2026-12-05") == 1
+        assert tournament_day("2026-12-05", "2026-12-06") == 2
+        assert tournament_day("2026-12-05", "2026-12-08T10:00:00") == 4
+
+    @pytest.mark.parametrize(
+        ("start", "day"),
+        [(None, "2026-12-05"), ("2026-12-05", None), ("soon", "2026-12-05"), ("2026-12-06", "2026-12-05")],
+    )
+    def test_no_number_rather_than_a_wrong_one(self, start, day):
+        assert tournament_day(start, day) is None
+
+
 class TestDao:
+    def test_through_cuts_the_table_but_not_the_days_to_pick_from(self):
+        from unittest.mock import MagicMock
+
+        from dao.tournament_dao import TournamentDAO
+
+        dao = TournamentDAO.__new__(TournamentDAO)
+        dao._tournament_result_rows = MagicMock(
+            return_value=[match(10, 20, 1, 0, day=DAY1), match(10, 30, 0, 2, day=DAY2)]
+        )
+        dao._conferences = MagicMock(return_value=CONFERENCES)
+        dao._ppp_placements = MagicMock(return_value=[])
+        dao._tournament_start_date = MagicMock(return_value=DAY1)
+        dao._conference_placements = MagicMock(
+            side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
+        )
+
+        out = dao.get_conference_standings(9, league="homegrown", age_group_id=U15, through=DAY1)
+
+        assert row_of(out, NE)["mp"] == 1
+        assert out["through"] == DAY1
+        assert out["through_day"] == 1
+        assert out["result_days"] == [{"date": DAY1, "day": 1}, {"date": DAY2, "day": 2}]
+
     def test_reads_placements_for_every_side_age_and_names_the_team_conference(self):
         from unittest.mock import MagicMock
 
@@ -242,6 +337,7 @@ class TestDao:
         dao._tournament_result_rows = MagicMock(return_value=[match(10, 20, 1, 0)])
         dao._conferences = MagicMock(return_value=CONFERENCES)
         dao._ppp_placements = MagicMock(return_value=[])
+        dao._tournament_start_date = MagicMock(return_value=DAY1)
         dao._conference_placements = MagicMock(
             side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
         )
@@ -285,7 +381,25 @@ class TestEndpoint:
         assert r.status_code == 200
         args, kwargs = mock.get_conference_standings.call_args
         assert args == (9,)
-        assert kwargs == {"league": "ppp", "age_group_id": 17, "include_test": False, "team_id": 42}
+        assert kwargs == {
+            "league": "ppp",
+            "age_group_id": 17,
+            "include_test": False,
+            "team_id": 42,
+            "through": None,
+        }
+
+    def test_through_reaches_the_dao_as_a_day(self, client):
+        http, mock = client
+        r = http.get(PATH, params={"league": "homegrown", "through": "2026-12-05"})
+        assert r.status_code == 200
+        assert mock.get_conference_standings.call_args.kwargs["through"] == "2026-12-05"
+
+    @pytest.mark.parametrize("through", ["Saturday", "2026-13-01", "12/05/2026"])
+    def test_a_through_that_is_not_a_day_is_400(self, client, through):
+        http, mock = client
+        assert http.get(PATH, params={"league": "homegrown", "through": through}).status_code == 400
+        mock.get_conference_standings.assert_not_called()
 
     @pytest.mark.parametrize("league", ["Flex", "pro", ""])
     def test_an_unknown_league_is_400(self, client, league):

@@ -4,7 +4,7 @@
  * conference picked out. Pure functions only; RenderConferenceTable.vue
  * fetches, these shape, IgFestConference.vue draws.
  */
-import { leagueBadge } from './tournamentDays';
+import { dayChipParts, isDateKey, leagueBadge } from './tournamentDays';
 
 /** Rows the 9:16 card holds before it trims. */
 export const CONFERENCE_CARD_MAX_ROWS = 12;
@@ -31,15 +31,43 @@ export function conferenceLeagueOf(matches, teamId) {
 const signed = n => (n > 0 ? `+${n}` : String(n));
 
 /**
+ * Points per match for the card (SB-2112): the column the table is ranked by.
+ * No counted match is no rate: an em dash, never 0.00.
+ */
+export const formatPpg = ppg =>
+  ppg == null || Number.isNaN(Number(ppg)) ? '—' : Number(ppg).toFixed(2);
+
+/**
+ * "After Day 1 · Sat Dec 5" for a table cut off after that day (SB-2112);
+ * "After Sat Dec 5" when the tournament's day number is unknown; null for
+ * the table now, which says nothing.
+ */
+export function throughLabel(through, dayNumber = null) {
+  if (!isDateKey(through)) return null;
+  const { weekday, month, day } = dayChipParts(through);
+  const date = `${weekday} ${month} ${day}`;
+  return Number.isInteger(dayNumber) && dayNumber > 0
+    ? `After Day ${dayNumber} · ${date}`
+    : `After ${date}`;
+}
+
+/**
  * Standings `data` → the card's model, or null when there is no table to
  * show (no conference, or the team's conference is not in it).
  * `conferenceId` lights that conference instead of the team's (SB-2103).
+ * `through` (YYYY-MM-DD) labels a table cut off after that day (SB-2112).
  *
  * Public copy says HG / AD, never the league's full name.
  */
 export function conferenceCard(
   data,
-  { ageGroup = null, league, conferenceId = null, allAges = false } = {}
+  {
+    ageGroup = null,
+    league,
+    conferenceId = null,
+    allAges = false,
+    through = null,
+  } = {}
 ) {
   const all = data?.conferences || [];
   // The conference to light: a chosen one (SB-2103), else the team's own.
@@ -56,6 +84,7 @@ export function conferenceCard(
     l: c.l,
     gd: signed(c.gd ?? 0),
     pts: c.pts,
+    ppg: formatPpg(c.ppg),
     ours: c.id === ours,
   }));
   let shown = rows;
@@ -84,6 +113,9 @@ export function conferenceCard(
       .filter(Boolean)
       .join(' '),
     rows: shown,
+    // The table is ranked by PPM, so a fuller table can sit below a smaller one.
+    rankedBy: 'Ranked by points per match',
+    asOf: throughLabel(through, data?.through_day ?? null),
     oursName: rows.find(r => r.ours)?.name || null,
     coverageText,
   };

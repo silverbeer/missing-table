@@ -21,6 +21,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import date  # noqa: TC003 — pydantic resolves it at runtime
 from typing import Literal
 from urllib.parse import urlencode
 
@@ -84,6 +85,8 @@ class RenderRequest(BaseModel):
     side: Literal["home", "away"] = "home"
     # The goal a live goal Story is about (SB-2097): the card names its scorer.
     goal: int | None = Field(default=None, gt=0)
+    # A conference table as it stood after this day (SB-2112).
+    through: date | None = None
     token: str = Field(min_length=1, repr=False)
 
 
@@ -101,6 +104,8 @@ def card_url(base_url: str, req: RenderRequest) -> str:
         q["mode"] = req.mode
     if req.goal:
         q["goal"] = req.goal
+    if req.through:
+        q["through"] = req.through.isoformat()
     return f"{base_url}/render/card?{urlencode(q)}"
 
 

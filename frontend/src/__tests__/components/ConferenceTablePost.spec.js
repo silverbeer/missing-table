@@ -85,6 +85,7 @@ describe('ConferenceTablePost', () => {
     expect(fetchCardPreview).toHaveBeenCalledWith(702, {
       templates: ['fest-conference-story'],
       side: 'home',
+      through: null,
     });
     expect(find(w, 'conf-table-subject').text()).toBe('Conference 2 · U15');
     await find(w, 'conf-table-confirm').trigger('click');
@@ -106,6 +107,46 @@ describe('ConferenceTablePost', () => {
     await flushPromises();
     expect(idOf(apiRequest.mock.calls.at(-1)[0])).toBe(1);
     expect(fetchCardPreview.mock.calls.at(-1)[0]).toBe(701);
+  });
+
+  it('offers no day choice when no day has a result', async () => {
+    const w = await mountWith();
+    await find(w, 'conf-table-post-open').trigger('click');
+    await flushPromises();
+    expect(find(w, 'conf-table-through').exists()).toBe(false);
+  });
+
+  it('posts the table as it stood after a chosen day (SB-2112)', async () => {
+    const post = vi.fn(() => ({ posted_at: '2026-12-09T15:00:00Z' }));
+    const w = await mountWith({
+      post,
+      props: {
+        days: [
+          { date: '2026-12-05', day: 1 },
+          { date: '2026-12-06', day: 2 },
+        ],
+      },
+    });
+    await find(w, 'conf-table-post-open').trigger('click');
+    await flushPromises();
+    const select = find(w, 'conf-table-through');
+    expect(select.findAll('option').map(o => o.text())).toEqual([
+      'Now: every result so far',
+      'After Day 1 · Sat Dec 5',
+      'After Day 2 · Sun Dec 6',
+    ]);
+    await select.setValue('2026-12-05');
+    await flushPromises();
+    const asked = new URL(apiRequest.mock.calls.at(-1)[0]);
+    expect(asked.searchParams.get('through')).toBe('2026-12-05');
+    expect(fetchCardPreview.mock.calls.at(-1)[1].through).toBe('2026-12-05');
+    await find(w, 'conf-table-confirm').trigger('click');
+    await flushPromises();
+    expect(JSON.parse(post.mock.calls[0][0].body)).toEqual({
+      conference_id: 2,
+      age_group_id: 3,
+      through: '2026-12-05',
+    });
   });
 
   it('cannot post until the card has drawn', async () => {
