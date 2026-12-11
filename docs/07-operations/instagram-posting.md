@@ -342,9 +342,9 @@ and deep that conference is at Fest. Nothing posts on its own.
   posts `fest-conference-all-story`, the league's table across every age
   group, titled "All ages HG Conferences". Homegrown and Academy only: the
   Pro Player Pathway has no Story card.
-- **The card (SB-2112):** columns MP W D L GD PTS **PPG**. The table is
-  ranked by points per game (then PTS, GD, GF), so PPG is the big last
-  column and the card says "Ranked by points per game": a conference that
+- **The card (SB-2112):** columns MP W D L GD PTS **PPM** (points per match; the API field is `ppg`). The table is
+  ranked by points per match (then PTS, GD, GF), so PPM is the big last
+  column and the card says "Ranked by points per match": a conference that
   played more can have more points and still sit lower. No counted match
   shows "—", never 0.00.
 - **As of a day (SB-2112):** the sheet's **Table as of** picks "Now" (every

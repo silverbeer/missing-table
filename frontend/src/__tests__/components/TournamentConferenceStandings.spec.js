@@ -3,7 +3,7 @@
  *
  * The table is the server's; the component asks for the selected league and
  * age group, highlights the viewer's conference, renders absent as absent
- * (no PPG is "—", never 0.00), and always states its denominator.
+ * (no PPM is "—", never 0.00), and always states its denominator.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';

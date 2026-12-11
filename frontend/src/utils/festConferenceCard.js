@@ -31,7 +31,7 @@ export function conferenceLeagueOf(matches, teamId) {
 const signed = n => (n > 0 ? `+${n}` : String(n));
 
 /**
- * Points per game for the card (SB-2112): the column the table is ranked by.
+ * Points per match for the card (SB-2112): the column the table is ranked by.
  * No counted match is no rate: an em dash, never 0.00.
  */
 export const formatPpg = ppg =>
@@ -106,8 +106,8 @@ export function conferenceCard(
       .filter(Boolean)
       .join(' '),
     rows: shown,
-    // The table is ranked by PPG, so a fuller table can sit below a smaller one.
-    rankedBy: 'Ranked by points per game',
+    // The table is ranked by PPM, so a fuller table can sit below a smaller one.
+    rankedBy: 'Ranked by points per match',
     asOf: throughLabel(through),
     oursName: rows.find(r => r.ours)?.name || null,
     coverageText,

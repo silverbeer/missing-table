@@ -54,7 +54,7 @@ describe('conferenceCard', () => {
     coverage: { counted: 18, total: 40 },
   };
 
-  it('shows PPG, the column it is ranked by (SB-2112)', () => {
+  it('shows PPM, the column it is ranked by (SB-2112)', () => {
     const card = conferenceCard(
       {
         conferences: [
@@ -72,7 +72,7 @@ describe('conferenceCard', () => {
       [7, '1.75'],
       [0, '—'],
     ]);
-    expect(card.rankedBy).toBe('Ranked by points per game');
+    expect(card.rankedBy).toBe('Ranked by points per match');
   });
 
   it('never shows an unplayed conference as 0.00', () => {

@@ -1,7 +1,7 @@
 <template>
   <!--
     Fest conference table Story (SB-2019): one league's conferences at an age
-    group, ranked against each other (SB-1971) by points per game, which the
+    group, ranked against each other (SB-1971) by points per match, which the
     last column shows (SB-2112), the team's own conference lit. 9:16, 1080×1920, in the Fest cards' dusk palette (IgFestSchedule).
     Images are CSS backgrounds, not <img> (SB-2015).
   -->
@@ -51,7 +51,7 @@
           <span class="c-n">L</span>
           <span class="c-n">GD</span>
           <span class="c-n">PTS</span>
-          <span class="c-pts">PPG</span>
+          <span class="c-pts">PPM</span>
         </div>
         <div
           v-for="row in card.rows"
