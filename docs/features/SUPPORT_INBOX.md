@@ -213,6 +213,8 @@ An invitation's `status` of `pending` means "not redeemed yet" — it says nothi
 
 **Deploy order.** Run `migrate prod` before ticking the new events in Resend: the webhook looks invitations up by `resend_email_id`, and a lookup against a database without the column is a 500 that Resend retries. The send path is tolerant either way — recording the id is best effort and never fails an invite.
 
+**The page catches up by itself (SB-2113).** The `delivered` webhook usually lands a second or two after the send, so a list fetched at send time shows **Sending…**. While any invite on Admin → Invites shows **Sending…**, the page quietly re-fetches the list every 3 seconds, for at most a minute (`composables/useDeliveryPoll.js`). Creating or resending an invite starts a fresh minute, and leaving the page stops it. An invite still showing **Sending…** after that minute really is waiting on Resend, or hit the gap below.
+
 **Known gap.** If Resend's `email.sent` / `email.delivered` reaches the webhook before the send call has returned and the id has been stored (a sub-second race), that event is ignored and the invite stays at **Sending…**. Resend → Emails is the source of truth if a chip looks stuck.
 
 ### Support reply delivery status (SB-1821)
