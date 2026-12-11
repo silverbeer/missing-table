@@ -478,6 +478,16 @@ def _team_id(match: dict[str, Any], side: str) -> Any:
     return match.get(f"{side}_team_id") or (match.get(f"{side}_team") or {}).get("id")
 
 
+def _age_group_id(match: dict[str, Any]) -> Any:
+    """The match's age group id. Tournament match pages carry it only as
+    ``age_group: {id, name}``, single matches as ``age_group_id`` (SB-2114)."""
+    return match.get("age_group_id") or (match.get("age_group") or {}).get("id")
+
+
+def _age_group_name(match: dict[str, Any]) -> Any:
+    return match.get("age_group_name") or (match.get("age_group") or {}).get("name")
+
+
 def pick_anchor(matches: list[dict[str, Any]], scope: str, subject_id: int) -> tuple[int, str] | None:
     """A match of the club's or team's day to key the cards by, and its side.
 
@@ -953,7 +963,7 @@ def conference_day_anchor(
             continue
         for side in ("home", "away"):
             team = _team_id(m, side)
-            if team is not None and (team, m.get("age_group_id")) in placed:
+            if team is not None and (team, _age_group_id(m)) in placed:
                 return m, side
     return None
 
@@ -967,7 +977,7 @@ def conference_day_subject(conference: dict[str, Any], match: dict[str, Any], da
     """What the sheet says is posting: "U15 · Showcase · Northeast HG · Sat Dec 5"."""
     league = {"Homegrown": "HG", "Academy": "AD"}.get(str(conference.get("league") or ""), "")
     name = " ".join(p for p in (str(conference.get("name") or ""), league) if p)
-    age = match.get("age_group_name")
+    age = _age_group_name(match)
     stage = match.get("stage_label") or _humanize(match.get("tournament_round"))
     parts = [age if age and age != "Unknown" else None, stage, name, _short_day(day)]
     return " · ".join(p for p in parts if p)

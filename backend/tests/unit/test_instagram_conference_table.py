@@ -19,9 +19,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.backend]
 NOW = "2026-12-09T15:00:00+00:00"
 U15 = 3
 NORTHEAST = {"id": 11, "name": "Northeast", "league": "Homegrown"}
+# The shape get_tournament_matches returns: the age group as an object only,
+# no age_group_id (SB-2114).
 M1 = {
     "id": 701,
-    "age_group_id": U15,
     "age_group": {"id": U15, "name": "U15"},
     "home_team_id": 2,
     "away_team_id": 1,

@@ -49,6 +49,14 @@ class TestPure:
         placed = {(1, U15)}
         assert instagram_posts.conference_day_anchor([M_OTHER, M1], placed) == (M1, "away")
 
+    def test_a_tournament_page_row_carries_its_age_group_as_an_object(self):
+        """SB-2114: get_tournament_matches rows have age_group {id, name} and no
+        age_group_id; reading only age_group_id found no anchor, ever."""
+        row = {k: v for k, v in M1.items() if k not in ("age_group_id", "age_group_name")}
+        row["age_group"] = {"id": U15, "name": "U15"}
+        assert instagram_posts.conference_day_anchor([row], {(1, U15)}) == (row, "away")
+        assert instagram_posts.conference_day_subject(NORTHEAST, row, "2026-12-05").startswith("U15 · ")
+
     def test_a_team_placed_at_another_age_does_not_count(self):
         assert instagram_posts.conference_day_anchor([M1], {(1, 99)}) is None
 
