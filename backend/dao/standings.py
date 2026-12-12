@@ -155,9 +155,13 @@ def awards_shootout_points(match: dict) -> bool:
     Read from `match_types.shootout_points`, joined onto the match — never
     from the competition's name, and never from whether a shootout happens to
     be recorded. Tournament matches record shootouts too, and there they are
-    knockout progression, not table points (SB-1027).
+    knockout progression, not table points (SB-1027) — unless the match's
+    tournament says otherwise: `tournaments.shootout_points`, joined as
+    `tournament` (MLS NEXT Fest, SB-2122). A missing key reads as off.
     """
-    return bool((match.get("match_type") or {}).get("shootout_points"))
+    if (match.get("match_type") or {}).get("shootout_points"):
+        return True
+    return bool((match.get("tournament") or {}).get("shootout_points"))
 
 
 def shootout_result(match: dict) -> str | None:
@@ -185,8 +189,15 @@ def shootout_competitions(matches: list[dict]) -> list[str]:
     """The competitions among these matches whose shootouts are worth points."""
     names: set[str] = set()
     for m in matches:
-        name = (m.get("match_type") or {}).get("name")
-        if name and awards_shootout_points(m):
+        if not awards_shootout_points(m):
+            continue
+        match_type = m.get("match_type") or {}
+        # A tournament that scores shootouts under a competition that does not
+        # ("Tournament") is named itself: the competition's name would claim
+        # the rule for every tournament (SB-2122).
+        owner = match_type if match_type.get("shootout_points") else (m.get("tournament") or {})
+        name = owner.get("name")
+        if name:
             names.add(name)
     return sorted(names)
 
@@ -206,6 +217,7 @@ def calculate_standings(matches: list[dict], only_team_ids: set[int] | None = No
             - home_score: int or None
             - away_score: int or None
             - match_type: dict with "name" and "shootout_points" keys
+            - tournament: optional dict with a "shootout_points" key (SB-2122)
             - home_penalty_score / away_penalty_score: int or None
 
     Returns:
@@ -238,6 +250,8 @@ def calculate_standings(matches: list[dict], only_team_ids: set[int] | None = No
           shootout winner takes 2 and the loser 1. The rule belongs to the
           competition, not the match, so a combined table can hold a League
           draw at 1-1 and a Flex shootout at 2-1 side by side (SB-1027).
+          A tournament can carry the rule too (`tournaments.shootout_points`,
+          MLS NEXT Fest, SB-2122).
         - Matches without scores are skipped
 
     only_team_ids restricts which teams get a *row*, without discarding the

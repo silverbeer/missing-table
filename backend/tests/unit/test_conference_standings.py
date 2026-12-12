@@ -339,6 +339,7 @@ class TestDao:
         )
         dao._conferences = MagicMock(return_value=CONFERENCES)
         dao._ppp_placements = MagicMock(return_value=[])
+        dao.tournament_shootout_points = MagicMock(return_value=False)
         dao._conference_placements = MagicMock(
             side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
         )
@@ -364,6 +365,7 @@ class TestDao:
         dao._tournament_result_rows = MagicMock(return_value=[match(10, 20, 1, 0)])
         dao._conferences = MagicMock(return_value=CONFERENCES)
         dao._ppp_placements = MagicMock(return_value=[])
+        dao.tournament_shootout_points = MagicMock(return_value=False)
         dao._conference_placements = MagicMock(
             side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
         )
@@ -512,3 +514,72 @@ class TestGaCupQualifier:
     def test_two_pathway_conferences_is_not_guessed(self):
         ppp = [place(60, NE_PPP, U17), place(60, CEN_PPP, 19)]
         assert pathway_conferences(CONFERENCES, ppp) == {}
+
+
+class TestShootoutPoints:
+    """A tournament that scores shootouts (SB-2122, MLS NEXT Fest): 2 / 1."""
+
+    @staticmethod
+    def shootout(home, away, score, pens):
+        m = match(home, away, score, score)
+        m["home_penalty_score"], m["away_penalty_score"] = pens
+        return m
+
+    def test_flagged_shootout_is_two_and_one_and_still_a_draw_in_d(self):
+        result = build_conference_standings(
+            [self.shootout(10, 20, 1, (5, 4))], CONFERENCES, PLACEMENTS, "homegrown", shootout_points=True
+        )
+        ne, fl = row_of(result, NE), row_of(result, FL)
+        assert (ne["d"], ne["sw"], ne["sl"], ne["pts"]) == (1, 1, 0, 2)
+        assert (fl["d"], fl["sw"], fl["sl"], fl["pts"]) == (1, 0, 1, 1)
+        assert result["shootout_points"] is True
+
+    def test_flagged_draw_without_a_shootout_is_a_point_each(self):
+        result = build_conference_standings(
+            [match(10, 20, 0, 0)], CONFERENCES, PLACEMENTS, "homegrown", shootout_points=True
+        )
+        for conf in (NE, FL):
+            assert (row_of(result, conf)["pts"], row_of(result, conf)["sw"], row_of(result, conf)["sl"]) == (1, 0, 0)
+
+    def test_unflagged_shootout_is_a_draw(self):
+        result = standings([self.shootout(10, 20, 1, (5, 4))])
+        assert row_of(result, NE)["pts"] == 1 and row_of(result, FL)["pts"] == 1
+        assert row_of(result, NE)["sw"] == 0
+        assert result["shootout_points"] is False
+
+    def test_the_dao_passes_the_tournaments_flag(self):
+        from unittest.mock import MagicMock
+
+        from dao.tournament_dao import TournamentDAO
+
+        dao = TournamentDAO.__new__(TournamentDAO)
+        dao._tournament_result_rows = MagicMock(return_value=[self.shootout(10, 20, 1, (5, 4))])
+        dao._conferences = MagicMock(return_value=CONFERENCES)
+        dao._ppp_placements = MagicMock(return_value=[])
+        dao.tournament_shootout_points = MagicMock(return_value=True)
+        dao._conference_placements = MagicMock(
+            side_effect=lambda age: [p for p in PLACEMENTS if p["age_group_id"] == age]
+        )
+
+        out = dao.get_conference_standings(9, league="homegrown", age_group_id=U15)
+
+        dao.tournament_shootout_points.assert_called_once_with(9)
+        assert row_of(out, NE)["pts"] == 2 and out["shootout_points"] is True
+
+    def test_match_rows_carry_their_tournaments_flag(self):
+        from dao.tournament_dao import TournamentDAO
+
+        def row(tournament):
+            return {"home_team": {"id": 1}, "away_team": {"id": 2}, "tournament": tournament}
+
+        rows = TournamentDAO._flatten_clubs(
+            [
+                row({"id": 9, "shootout_points": True}),
+                row({"id": 4, "shootout_points": False}),
+                row({"id": 3}),
+                row(None),
+            ]
+        )
+        assert [r["tournament_shootout_points"] for r in rows] == [True, False, False, False]
+        # The join is reduced to the flag, not shipped whole.
+        assert all("tournament" not in r for r in rows)

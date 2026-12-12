@@ -239,3 +239,39 @@ describe('conferenceStandings utils', () => {
     expect(post.props('conferences').length).toBeGreaterThan(0);
   });
 });
+
+// SB-2122: a tournament that scores shootouts (MLS NEXT Fest) says so, and
+// shows which way its draws went on penalties. Every other one is unchanged.
+describe('TournamentConferenceStandings — shootout points', () => {
+  const headers = w => w.findAll('thead th').map(th => th.text());
+
+  it('adds PKW / PKL and a note where the tournament scores shootouts', async () => {
+    apiRequest.mockResolvedValue(
+      payload({
+        shootout_points: true,
+        conferences: [row(1, 'Northeast', { d: 1, sw: 1, sl: 0, pts: 5 })],
+      })
+    );
+    const w = mountIt();
+    await flushPromises();
+    expect(headers(w)).toEqual(expect.arrayContaining(['PKW', 'PKL']));
+    const cells = w
+      .find('[data-testid="conference-row"]')
+      .findAll('td')
+      .map(td => td.text());
+    const pkw = headers(w).indexOf('PKW');
+    expect(cells[pkw]).toBe('1');
+    expect(
+      w.find('[data-testid="conference-standings-shootout-note"]').text()
+    ).toContain('shootout winner 2');
+  });
+
+  it('has neither without the flag', async () => {
+    const w = mountIt();
+    await flushPromises();
+    expect(headers(w)).not.toContain('PKW');
+    expect(
+      w.find('[data-testid="conference-standings-shootout-note"]').exists()
+    ).toBe(false);
+  });
+});

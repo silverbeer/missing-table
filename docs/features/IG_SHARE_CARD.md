@@ -204,6 +204,18 @@ The card follows the Fest:
 
 A live match shows a LIVE chip and does not count toward the record.
 Knockout rows carry their stage label; a shootout shows the penalties.
+
+**Shootouts worth points (SB-2122).** At MLS NEXT Fest a level Showcase game
+goes straight to PKs: winner 2 points, loser 1. Every tournament match row
+from the API carries `tournament_shootout_points` (the tournament's flag;
+`get_match_by_id` has it too). With it on, `teamResult` makes a level match
+with both PK scores a W or an L in any round, and the chip reads "W 1–1" with
+"5–4 PK" under the score (one line would squeeze the opponent's name), not on
+the sub line. The record reads **W-L** ("2-0", captioned W · L) while the team
+has no draw; one draw brings back W-D-L. A level match with no shootout
+recorded is a draw ("D 0–0"), as the source reports it. The group finish
+scores the shootout 2 / 1 as well. Without the flag every card is as before:
+a group shootout is a draw (SB-1918), a knockout shootout reads "4–3 pens".
 More than 4 matches tighten the rows (`rowDensity`).
 
 Recap extras are fetched only for a recap and are absent, never zero:
@@ -257,7 +269,8 @@ bracket.
   Premier Playoff, from the knockout matches' `tournament_group`), age group.
 - **Group block:** group, W-D-L, each game. A group draw decided by a
   shootout (the GA Cup's bonus point) is still a draw: penalties decide only
-  knockout rounds (`SHOOTOUT_ROUNDS`).
+  knockout rounds (`SHOOTOUT_ROUNDS`) — unless the tournament scores
+  shootouts (`tournament_shootout_points`, SB-2122).
 - **Ladder:** the team's first bracket round (R32 or R16) to the final, plus
   a third-place game when there was one. Played rounds show the opponent and
   score (and the shootout); the next scheduled round is highlighted with its

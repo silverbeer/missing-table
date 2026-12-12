@@ -103,7 +103,7 @@
                 Conference
               </th>
               <th
-                v-for="col in STAT_COLS"
+                v-for="col in statCols"
                 :key="col.key"
                 :title="col.title"
                 :class="[
@@ -153,7 +153,7 @@
                 </div>
               </td>
               <td
-                v-for="col in STAT_COLS"
+                v-for="col in statCols"
                 :key="col.key"
                 :class="[
                   'px-1.5 sm:px-2 py-2 text-center tabular-nums',
@@ -167,6 +167,17 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Why the points are not 3 / 1 (SB-2122), as LeagueTable says it
+           for Flex (SB-1027). -->
+      <p
+        v-if="data.shootout_points"
+        class="text-xs text-fg-muted leading-relaxed mb-1"
+        data-testid="conference-standings-shootout-note"
+      >
+        A match level after regulation goes to penalties: shootout winner 2 pts,
+        loser 1. Counted as a draw in D; PKW / PKL say which way it went.
+      </p>
 
       <!-- The denominator (CLAUDE.md rule 3): what the table counts and
            what it leaves out. -->
@@ -220,6 +231,19 @@ const STAT_COLS = [
   { key: 'w', label: 'W' },
   { key: 'd', label: 'D' },
   { key: 'l', label: 'L' },
+  // Shown only where the tournament scores shootouts (SB-2122).
+  {
+    key: 'sw',
+    label: 'PKW',
+    title: 'Draws won on penalties (2 pts)',
+    pk: true,
+  },
+  {
+    key: 'sl',
+    label: 'PKL',
+    title: 'Draws lost on penalties (1 pt)',
+    pk: true,
+  },
   { key: 'gf', label: 'GF', mobileHidden: true },
   { key: 'ga', label: 'GA', mobileHidden: true },
   { key: 'gd', label: 'GD' },
@@ -228,6 +252,10 @@ const STAT_COLS = [
 ];
 
 const authStore = useAuthStore();
+
+const statCols = computed(() =>
+  STAT_COLS.filter(col => !col.pk || data.value?.shootout_points)
+);
 
 const league = ref(initialConferenceLeague(props.initialLeague));
 const ageGroupId = ref(props.initialAgeGroupId);

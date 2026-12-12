@@ -48,6 +48,9 @@ _TO_PLAY_STATUSES = ("scheduled", "tbd", "live")
 
 POINTS_WIN = 3
 POINTS_DRAW = 1
+# A tournament that scores shootouts (SB-2122): a level match with a shootout
+# recorded is worth this to its winner, POINTS_DRAW to its loser.
+POINTS_SHOOTOUT_WIN = 2
 
 
 def parse_conference_league(value: str | None) -> str | None:
@@ -139,25 +142,49 @@ def _new_row(conf: dict) -> dict:
         "w": 0,
         "d": 0,
         "l": 0,
+        # Of the draws, those won / lost on penalties where the tournament
+        # scores shootouts (SB-2122); always 0 elsewhere.
+        "sw": 0,
+        "sl": 0,
         "gf": 0,
         "ga": 0,
     }
 
 
-def _record(row: dict, scored: int, conceded: int) -> None:
+def _shootout(row: dict, side: str) -> str | None:
+    """``won`` / ``lost`` for ``side`` when a shootout settled this level match, else None.
+
+    Both penalty scores, and not level, or it settled nothing: a level match
+    with no shootout recorded is a draw, as the source reports it (SB-2122).
+    """
+    home, away = row.get("home_penalty_score"), row.get("away_penalty_score")
+    if home is None or away is None or home == away or row.get("home_score") != row.get("away_score"):
+        return None
+    home_won = home > away
+    return "won" if home_won == (side == "home") else "lost"
+
+
+def _record(row: dict, scored: int, conceded: int, shootout: str | None = None) -> None:
     row["mp"] += 1
     row["gf"] += scored
     row["ga"] += conceded
     if scored > conceded:
         row["w"] += 1
     elif scored == conceded:
+        # Level after regulation is a draw in D, as in the Flex standings;
+        # a shootout only changes the points (SB-1027, SB-2122).
         row["d"] += 1
+        if shootout == "won":
+            row["sw"] += 1
+        elif shootout == "lost":
+            row["sl"] += 1
     else:
         row["l"] += 1
 
 
 def _finish(row: dict) -> dict:
-    pts = row["w"] * POINTS_WIN + row["d"] * POINTS_DRAW
+    # Every draw is worth POINTS_DRAW; a shootout win adds the difference.
+    pts = row["w"] * POINTS_WIN + row["d"] * POINTS_DRAW + row["sw"] * (POINTS_SHOOTOUT_WIN - POINTS_DRAW)
     return {
         **row,
         "gd": row["gf"] - row["ga"],
@@ -237,6 +264,7 @@ def build_conference_standings(
     placements: list[dict],
     league: str,
     ppp_placements: list[dict] | None = None,
+    shootout_points: bool = False,
 ) -> dict:
     """The selected league's conferences as a standings table, with its coverage.
 
@@ -257,6 +285,12 @@ def build_conference_standings(
     ``ppp_placements`` put in a Pro Player Pathway conference at any age plays
     for that conference — the U15 qualifier is pro academies, which have no
     conference at U15; every other side plays for its own conference.
+
+    ``shootout_points`` is the tournament's flag (SB-2122, MLS NEXT Fest): a
+    level match with both penalty scores is then worth 2 to the shootout's
+    winner and 1 to its loser, counted in ``d`` and in ``sw`` / ``sl``. A
+    level match with no shootout is a draw either way. The payload echoes the
+    flag so the table can say why its points are not 3 / 1.
     """
     league_of = {c["id"]: conference_league(c) for c in conferences}
     by_id = {c["id"]: c for c in conferences}
@@ -313,8 +347,8 @@ def build_conference_standings(
         else:
             coverage["counted"] += 1
             home, away = int(row["home_score"]), int(row["away_score"])
-            _record(table[confs[0]], home, away)
-            _record(table[confs[1]], away, home)
+            _record(table[confs[0]], home, away, _shootout(row, "home") if shootout_points else None)
+            _record(table[confs[1]], away, home, _shootout(row, "away") if shootout_points else None)
 
     standings = sorted((_finish(r) for r in table.values()), key=_sort_key)
     return {
@@ -322,6 +356,7 @@ def build_conference_standings(
         "label": LEAGUE_LABELS[league],
         "conferences": standings,
         "coverage": coverage,
+        "shootout_points": shootout_points,
     }
 
 

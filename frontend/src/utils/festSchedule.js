@@ -39,8 +39,20 @@ export function opponentInitials(name) {
 }
 
 /**
+ * Whether the match's tournament scores a level match's shootout, winner 2 /
+ * loser 1 (SB-2122, MLS NEXT Fest): the row's `tournament_shootout_points`,
+ * set by the API on every tournament match row.
+ */
+export const scoresShootouts = m => m?.tournament_shootout_points === true;
+
+/**
  * The team's result in one final match: W/D/L from its own side, the score
  * with its goals first, and the shootout when a level match went to one.
+ *
+ * In a tournament that scores shootouts (SB-2122) a level match with both PK
+ * scores is a W or an L, whatever the round, and the shootout reads
+ * "5–4 PK". A level match with no shootout recorded is a draw there too, as
+ * the source reports it.
  */
 export function teamResult(match, teamId) {
   const side = sideOf(match, teamId);
@@ -52,18 +64,22 @@ export function teamResult(match, teamId) {
   const oppPens =
     side === 'home' ? match.away_penalty_score : match.home_penalty_score;
   // Only a knockout is decided on penalties. A group game that went to a
-  // shootout (the GA Cup's bonus point) is still a draw (SB-1918).
+  // shootout (the GA Cup's bonus point) is still a draw (SB-1918) — unless
+  // the tournament scores shootouts (SB-2122).
+  const shootoutPoints = scoresShootouts(match);
   const shootout =
     own === opp &&
     ownPens != null &&
     oppPens != null &&
-    SHOOTOUT_ROUNDS.has(match.tournament_round);
+    (shootoutPoints || SHOOTOUT_ROUNDS.has(match.tournament_round));
   let letter = own > opp ? 'W' : own < opp ? 'L' : 'D';
   if (shootout && ownPens !== oppPens) letter = ownPens > oppPens ? 'W' : 'L';
+  const pensWord = shootoutPoints ? 'PK' : 'pens';
   return {
     letter,
     score: `${own}–${opp}`,
-    pens: shootout ? `${ownPens}–${oppPens} pens` : null,
+    pens: shootout ? `${ownPens}–${oppPens} ${pensWord}` : null,
+    shootoutPoints,
     live: isLive(match),
     own,
     opp,
@@ -127,6 +143,7 @@ export function scheduleRows(matches, teamId, tournamentLocation = null) {
         field: fieldOf(m.location),
         status: result?.live ? 'live' : result ? 'final' : 'upcoming',
         result,
+        shootoutPoints: scoresShootouts(m),
         isNext: false,
       };
     });
@@ -143,6 +160,20 @@ export function schedulePhase(rows) {
   const finals = (rows || []).filter(r => r.status === 'final').length;
   if (!finals) return 'preview';
   return finals === rows.length ? 'recap' : 'progress';
+}
+
+/**
+ * "2-0" (W-L) when the rows' tournament scores shootouts (SB-2122) and the
+ * team has no draw; "1-1-0" (W-D-L) otherwise. A draw is never hidden: a
+ * level match with no shootout recorded stays a D, and then so does the D
+ * column. `label` is the record's caption.
+ */
+export function recordFormat(record, rows) {
+  const r = record || { w: 0, d: 0, l: 0 };
+  if ((rows || []).some(row => row.shootoutPoints) && !r.d) {
+    return { text: `${r.w}-${r.l}`, label: 'W · L' };
+  }
+  return { text: `${r.w}-${r.d}-${r.l}`, label: 'W · D · L' };
 }
 
 /** W-D-L and goals over the final matches only. */
@@ -180,7 +211,8 @@ export const ordinal = n => {
  * The team's finish in its group, from that group's matches: points, then
  * goal difference, then goals for. Only when every match in the group is
  * final; a table with games still to play is not a finish. Null otherwise,
- * or when the team is not in it.
+ * or when the team is not in it. Where the tournament scores shootouts
+ * (SB-2122) a level match's shootout is 2 to its winner, 1 to its loser.
  */
 export function groupFinish(groupMatches, teamId) {
   const ms = groupMatches || [];
@@ -197,9 +229,14 @@ export function groupFinish(groupMatches, teamId) {
     a.gf += m.away_score;
     h.gd += m.home_score - m.away_score;
     a.gd += m.away_score - m.home_score;
+    const hp = m.home_penalty_score;
+    const ap = m.away_penalty_score;
     if (m.home_score > m.away_score) h.pts += 3;
     else if (m.home_score < m.away_score) a.pts += 3;
-    else {
+    else if (scoresShootouts(m) && hp != null && ap != null && hp !== ap) {
+      h.pts += hp > ap ? 2 : 1;
+      a.pts += hp > ap ? 1 : 2;
+    } else {
       h.pts += 1;
       a.pts += 1;
     }

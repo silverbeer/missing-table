@@ -6,7 +6,7 @@
  */
 import { festKickoff } from './festCard';
 import { leagueBadge } from './tournamentDays';
-import { opponentInitials } from './festSchedule';
+import { opponentInitials, scoresShootouts } from './festSchedule';
 import { matchStage } from './tournamentStages';
 
 /** Rows one 9:16 card holds; past it the card shows MAX - 1 and "+N more". */
@@ -45,7 +45,10 @@ export function conferenceDayRows(matches, conferenceId) {
           : 'upcoming';
       const pens =
         m.home_penalty_score != null && m.away_penalty_score != null
-          ? `${m.home_penalty_score}–${m.away_penalty_score} pens`
+          ? `${m.home_penalty_score}–${m.away_penalty_score} ${
+              // Worth points at Fest, so said as on the other cards (SB-2122).
+              scoresShootouts(m) ? 'PK' : 'pens'
+            }`
           : null;
       return {
         id: m.id,

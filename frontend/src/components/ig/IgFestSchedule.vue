@@ -87,7 +87,9 @@
       <div v-if="phase !== 'preview'" class="record" data-testid="fs-record">
         <div v-if="format === 'post'" class="stat">
           <div class="anton stat-value">{{ recordText }}</div>
-          <div class="stat-label">W · D · L</div>
+          <div class="stat-label" data-testid="fs-record-label">
+            {{ recordLabel }}
+          </div>
         </div>
         <div class="stat">
           <div class="anton stat-value">{{ record.gf }}</div>
@@ -141,6 +143,12 @@
           </div>
           <div class="anton chip" :class="chipClass(row)" data-testid="fs-chip">
             {{ chipText(row) }}
+            <!-- A shootout worth points (SB-2122) is part of the result, so
+                 it sits on the chip, under the score: on one line it would
+                 squeeze the opponent's name. -->
+            <div v-if="chipPk(row)" class="chip-pk" data-testid="fs-chip-pk">
+              {{ chipPk(row) }}
+            </div>
           </div>
         </div>
         <!-- Club Day (SB-1953): a day with more matches than the card holds
@@ -173,7 +181,7 @@
 <script>
 import { computed, ref } from 'vue';
 import { festNameSize } from '@/utils/festCard';
-import { ordinal } from '@/utils/festSchedule';
+import { ordinal, recordFormat } from '@/utils/festSchedule';
 import { groupLabel } from '@/utils/festCard';
 import festLockup from '@/assets/ig/mls-next-fest-reversed.png';
 import mtLogo from '@/assets/ig/mt-logo-clear.png';
@@ -205,9 +213,12 @@ export default {
     const record = computed(
       () => props.schedule.record || { w: 0, d: 0, l: 0, gf: 0, ga: 0 }
     );
-    const recordText = computed(
-      () => `${record.value.w}-${record.value.d}-${record.value.l}`
+    // W-L where the tournament scores shootouts and there is no draw (SB-2122).
+    const recordShape = computed(() =>
+      recordFormat(record.value, props.schedule.rows)
     );
+    const recordText = computed(() => recordShape.value.text);
+    const recordLabel = computed(() => recordShape.value.label);
     const eyebrow = computed(() => props.schedule.eyebrow || 'Fest schedule');
 
     // Group finish only on the recap: a table mid-Fest is not a finish.
@@ -241,7 +252,8 @@ export default {
       else if (row.stage) parts.push(row.stage);
       // A result needs no "Final": the chip already shows it (SB-1968).
       if (row.status === 'final') {
-        if (row.result?.pens) parts.push(row.result.pens);
+        // A scored shootout is on the chip instead (SB-2122).
+        if (row.result?.pens && !chipPk(row)) parts.push(row.result.pens);
       } else if (row.status === 'live') {
         parts.push('Live now');
       } else if (row.isNext && row.time) {
@@ -252,6 +264,13 @@ export default {
       if (row.status !== 'final' && row.field) parts.push(row.field);
       return parts.join(' · ');
     };
+
+    // "5–4 PK" under a final's score where the shootout is worth points.
+    function chipPk(row) {
+      return row.status === 'final' && row.result?.shootoutPoints
+        ? row.result.pens
+        : null;
+    }
 
     const chipText = row => {
       if (row.status === 'final')
@@ -273,6 +292,7 @@ export default {
       density,
       record,
       recordText,
+      recordLabel,
       eyebrow,
       finishOrdinal,
       finishText,
@@ -281,6 +301,7 @@ export default {
       crestStyle,
       subLine,
       chipText,
+      chipPk,
       chipClass,
       nameSize: festNameSize,
       festLockup,
@@ -673,6 +694,16 @@ export default {
 .fs--tight .chip {
   font-size: 30px;
   min-width: 130px;
+}
+.chip-pk {
+  font-family: Inter, sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 1px;
+}
+.fs--tight .chip-pk {
+  font-size: 16px;
 }
 .chip--W {
   background: #2b8a3e;
