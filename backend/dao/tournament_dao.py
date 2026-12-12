@@ -93,6 +93,10 @@ TOURNAMENT_SELECT = (
 
 # The columns of one match in a tournament's match list. Shared by the detail
 # endpoint and the paged one so a row is the same shape from either (SB-1749).
+# The tournament is joined for its shootout_points flag (SB-2122), one column
+# only: PostgREST would otherwise send the whole tournament row with every
+# match. Its migration ships ahead of this code. _flatten_clubs reduces it to
+# the one flag.
 TOURNAMENT_MATCH_SELECT = """
                     id,
                     match_date,
@@ -108,7 +112,8 @@ TOURNAMENT_MATCH_SELECT = """
                     location,
                     age_group:age_groups!matches_age_group_id_fkey(id, name),
                     home_team:teams!matches_home_team_id_fkey(id, name, club:clubs(id, name, logo_url)),
-                    away_team:teams!matches_away_team_id_fkey(id, name, club:clubs(id, name, logo_url))
+                    away_team:teams!matches_away_team_id_fkey(id, name, club:clubs(id, name, logo_url)),
+                    tournament:tournaments(shootout_points)
                 """
 
 # The same columns without matches.location, for a database the SB-1874
@@ -155,10 +160,11 @@ _SIDE_SELECT = (
 )
 
 # The match columns the conference standings are computed from (SB-1971):
-# both sides, the result and what competition the match belongs to.
+# both sides, the result (with any shootout, SB-2122) and what competition
+# the match belongs to.
 _RESULT_SELECT = (
     "id, match_date, age_group_id, home_team_id, away_team_id, home_age_group_id, away_age_group_id,"
-    " home_score, away_score, match_status, tournament_group"
+    " home_score, away_score, home_penalty_score, away_penalty_score, match_status, tournament_group"
 )
 
 # The match columns a league page is cut from: the page order and both sides.
@@ -359,8 +365,14 @@ class TournamentDAO(BaseDAO):
         Matches the shape used by `/api/matches` and consumed by
         MatchDetailView / MatchesView, so the frontend club-logo code paths
         stay consistent across endpoints.
+
+        The joined tournament becomes `tournament_shootout_points`, its flag
+        (SB-2122), so a card drawn from these rows alone knows a level match
+        with a shootout is a PK win or loss, as get_match_by_id's row does.
         """
         for m in matches:
+            tournament = m.pop("tournament", None) or {}
+            m["tournament_shootout_points"] = tournament.get("shootout_points") is True
             home = m.get("home_team") or {}
             away = m.get("away_team") or {}
             m["home_team_club"] = home.pop("club", None)
@@ -395,6 +407,18 @@ class TournamentDAO(BaseDAO):
             or []
         )
         return rows[0] if rows else None
+
+    @dao_cache("tournaments:shootout_points:{tournament_id}", ttl=TOURNAMENT_SCORE_CACHE_TTL)
+    def tournament_shootout_points(self, tournament_id: int) -> bool:
+        """Whether this tournament scores a level match's shootout, winner 2 / loser 1 (SB-2122).
+
+        No such tournament is off.
+        """
+        rows = (
+            self.client.table("tournaments").select("shootout_points").eq("id", tournament_id).limit(1).execute().data
+            or []
+        )
+        return bool(rows) and rows[0].get("shootout_points") is True
 
     # Default TTL: a tournament's age groups do not depend on its matches.
     @dao_cache("tournaments:age_groups:{tournament_id}")
@@ -943,7 +967,12 @@ class TournamentDAO(BaseDAO):
         ages = sorted({age for _, age in match_sides(rows)} | ({age_group_id} if age_group_id is not None else set()))
         placements = [p for age in ages for p in self._conference_placements(age)]
         payload = build_conference_standings(
-            rows, conferences, placements, league, ppp_placements=self._ppp_placements()
+            rows,
+            conferences,
+            placements,
+            league,
+            ppp_placements=self._ppp_placements(),
+            shootout_points=self.tournament_shootout_points(tournament_id),
         )
         start = main_event_start(all_rows) if age_group_id is not None else None
         payload["through"] = through
@@ -955,11 +984,11 @@ class TournamentDAO(BaseDAO):
         return payload
 
     @dao_cache(
-        "tournaments:results:v2:{tournament_id}:age{age_group_id}:test{include_test}",
+        "tournaments:results:v3:{tournament_id}:age{age_group_id}:test{include_test}",
         ttl=TOURNAMENT_SCORE_CACHE_TTL,
     )
     def _tournament_result_rows(self, tournament_id: int, age_group_id: int | None, include_test: bool) -> list[dict]:
-        """Both sides, the score, status and group of each match (SB-1971)."""
+        """Both sides, the score and shootout, status and group of each match (SB-1971, SB-2122)."""
 
         def query():
             q = self.client.table(MATCHES_READ_RELATION).select(_RESULT_SELECT).eq("tournament_id", tournament_id)

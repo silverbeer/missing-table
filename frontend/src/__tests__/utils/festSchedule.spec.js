@@ -4,6 +4,7 @@ import {
   groupFinish,
   opponentInitials,
   ordinal,
+  recordFormat,
   rowDensity,
   scheduleEyebrow,
   schedulePhase,
@@ -286,5 +287,108 @@ describe('helpers', () => {
       'compact',
       'tight',
     ]);
+  });
+});
+
+// SB-2122: at MLS NEXT Fest a level Showcase match goes straight to PKs, worth
+// 2 to the winner and 1 to the loser. The API flags every row of such a
+// tournament with tournament_shootout_points. Real case: Bayside FC 1–1 FC
+// Delco, 5–4 on penalties (match 12540, Showcase · Group 6).
+describe('a tournament that scores shootouts (SB-2122)', () => {
+  const bayside = team(501, 'Bayside FC');
+  const delco = team(502, 'FC Delco');
+  const fest = { tournament_shootout_points: true };
+  const showcase = (id, home, away, kickoff, hs, as, extra = {}) =>
+    final(
+      match(id, home, away, kickoff, {
+        tournament_group: 'Showcase · Group 6',
+        ...fest,
+      }),
+      hs,
+      as,
+      extra
+    );
+  const bayVsDelco = showcase(
+    12540,
+    bayside,
+    delco,
+    '2026-12-05T17:00:00Z',
+    1,
+    1,
+    { home_penalty_score: 5, away_penalty_score: 4 }
+  );
+
+  it('a level group match with both PKs is a W or an L, said "PK"', () => {
+    expect(teamResult(bayVsDelco, 501)).toMatchObject({
+      letter: 'W',
+      score: '1–1',
+      pens: '5–4 PK',
+      shootoutPoints: true,
+    });
+    expect(teamResult(bayVsDelco, 502)).toMatchObject({
+      letter: 'L',
+      score: '1–1',
+      pens: '4–5 PK',
+    });
+  });
+
+  it('a level match with no shootout recorded is a draw', () => {
+    const draw = showcase(12541, bayside, delco, '2026-12-06T17:00:00Z', 0, 0);
+    expect(teamResult(draw, 501)).toMatchObject({ letter: 'D', pens: null });
+  });
+
+  it('the record is W-L when there is no draw: "2-0"', () => {
+    const other = showcase(
+      12542,
+      team(503, 'Third FC'),
+      bayside,
+      '2026-12-06T17:00:00Z',
+      0,
+      2
+    );
+    const rows = scheduleRows([bayVsDelco, other], 501);
+    const record = scheduleRecord(rows);
+    expect(record).toMatchObject({ w: 2, d: 0, l: 0 });
+    expect(recordFormat(record, rows)).toEqual({
+      text: '2-0',
+      label: 'W · L',
+    });
+  });
+
+  it('keeps the D column once there is a draw', () => {
+    const draw = showcase(12541, bayside, delco, '2026-12-06T17:00:00Z', 0, 0);
+    const rows = scheduleRows([bayVsDelco, draw], 501);
+    expect(recordFormat(scheduleRecord(rows), rows)).toEqual({
+      text: '1-1-0',
+      label: 'W · D · L',
+    });
+  });
+
+  it('without the flag the same match is a draw and the record W-D-L', () => {
+    const unflagged = { ...bayVsDelco, tournament_shootout_points: false };
+    expect(teamResult(unflagged, 501)).toMatchObject({
+      letter: 'D',
+      pens: null,
+      shootoutPoints: false,
+    });
+    const rows = scheduleRows([unflagged], 501);
+    expect(recordFormat(scheduleRecord(rows), rows)).toEqual({
+      text: '0-1-0',
+      label: 'W · D · L',
+    });
+  });
+
+  it('a group finish scores the shootout 2 / 1', () => {
+    const third = team(503, 'Third FC');
+    const group = [
+      bayVsDelco,
+      showcase(2, delco, third, '2026-12-06T17:00:00Z', 2, 0),
+      showcase(3, bayside, third, '2026-12-07T17:00:00Z', 1, 0),
+    ];
+    // Bayside 2 + 3 = 5, Delco 1 + 3 = 4: Bayside first. Scored as a plain
+    // draw both would have 4, and Delco's goal difference would win it.
+    expect(groupFinish(group, 501)).toEqual({ position: 1, size: 3 });
+    const plain = group.map(m => ({ ...m, tournament_shootout_points: false }));
+    expect(groupFinish(plain, 502)).toEqual({ position: 1, size: 3 });
   });
 });

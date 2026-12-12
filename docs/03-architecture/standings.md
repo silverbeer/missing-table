@@ -129,6 +129,7 @@ views put two models in one table (SB-1027).
 | Homegrown League | it is a draw | 1 each |
 | MLS NEXT Flex | penalty shootout | **winner 2, loser 1** |
 | Tournament | penalty shootout | 1 each — the shootout is knockout progression, not points |
+| Tournament with `tournaments.shootout_points` (MLS NEXT Fest) | penalty shootout | **winner 2, loser 1** (SB-2122) |
 
 A regulation win is 3 everywhere. Sources: the 2026-27 Allstate Homegrown
 Division Rules and Regulations (section k, Standings: Win 3 / Tie 1 / Loss 0)
@@ -145,6 +146,17 @@ standings code reads. `calculate_standings` never looks at a competition's
 name, and never infers the rule from a shootout being present — a Tournament
 match records its shootout too. It reads the flag, and only then the
 `home_penalty_score` / `away_penalty_score` columns.
+
+**A tournament can carry the rule too (SB-2122).** Every MLS NEXT Fest match
+is match type "Tournament", which the GA Cup shares, and only Fest settles a
+level Showcase game on penalties for points. So `tournaments.shootout_points`
+sits beside the match type's flag, joined as `tournament`, and
+`awards_shootout_points` is true when either is. Fest 2026 (tournament 9) is
+flagged by its migration; there is no admin control for it yet. A level Fest
+match with no shootout recorded is a draw: the U17/U19 Showcase draws the
+source reports without a shootout, and every Pro Player Pathway draw.
+`coverage.shootout_points` names such a tournament rather than "Tournament",
+which would claim the rule for every tournament.
 
 Three consequences worth knowing:
 

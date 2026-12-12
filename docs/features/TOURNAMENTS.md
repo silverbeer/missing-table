@@ -982,9 +982,10 @@ of any other kind, it is ambiguous and treated as unplaced, never guessed.
 {
   "league": "homegrown", "label": "Homegrown",
   "conferences": [
-    {"id": 1, "name": "Northeast", "mp": 16, "w": 8, "d": 3, "l": 5,
-     "gf": 25, "ga": 20, "gd": 5, "pts": 27, "ppg": 1.69}
+    {"id": 1, "name": "Northeast", "mp": 16, "w": 8, "d": 3, "l": 5, "sw": 2, "sl": 1,
+     "gf": 25, "ga": 20, "gd": 5, "pts": 29, "ppg": 1.81}
   ],
+  "shootout_points": true,
   "coverage": {"counted": 55, "total": 62, "same_conference": 0, "other_league": 6,
                "unplaced": 1, "to_play": 107},
   "team_conference_id": 1,
@@ -994,6 +995,13 @@ of any other kind, it is ambiguous and treated as unplaced, never guessed.
 }
 ```
 
+- **Shootouts (SB-2122).** `shootout_points` is the tournament's flag
+  (`tournaments.shootout_points`, on for MLS NEXT Fest 2026). With it, a
+  level match with both penalty scores is worth 2 to the shootout's winner and
+  1 to its loser; it stays in `d`, and `sw` / `sl` say which way it went, as
+  the Flex standings do (SB-1027). A level match with no shootout recorded is
+  a draw, 1 each. The Conferences view adds PKW / PKL columns and a note only
+  when the flag is on. Without it `sw` / `sl` are 0 and points are 3 / 1.
 - Sorted by **`ppg`**, not points: conferences send different numbers of teams.
   A conference with teams here but no counted match has `mp: 0` and
   `ppg: null` — no rate, not a rate of zero.

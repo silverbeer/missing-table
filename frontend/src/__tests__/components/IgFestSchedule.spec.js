@@ -153,3 +153,65 @@ describe('IgFestSchedule (SB-1917)', () => {
     expect(w.find('.opp-initials').text()).toBe('NAS');
   });
 });
+
+// SB-2122: MLS NEXT Fest scores a level Showcase match's shootout 2 / 1.
+// Bayside FC 1–1 FC Delco, 5–4 on penalties, was drawn as "D 1-1" with a
+// 1-1-0 record; it is a win, the PKs under the score, and a 2-0 W · L record.
+describe('IgFestSchedule — shootouts worth points (SB-2122)', () => {
+  const pkWin = (id, score, pens) =>
+    final(id, 'W', score, {
+      shootoutPoints: true,
+      result: {
+        letter: 'W',
+        score,
+        pens,
+        shootoutPoints: true,
+        live: false,
+        own: 1,
+        opp: 1,
+      },
+    });
+
+  it('a PK win: "W 1–1" with "5–4 PK" under it, and a W · L record', () => {
+    const w = mountCard({
+      phase: 'recap',
+      rows: [
+        pkWin(12540, '1–1', '5–4 PK'),
+        final(2, 'W', '2–0', { shootoutPoints: true }),
+      ],
+      record: { w: 2, d: 0, l: 0, gf: 3, ga: 1 },
+    });
+    const chip = w.find('[data-testid="fs-chip"]');
+    expect(chip.classes()).toContain('chip--W');
+    expect(chip.text()).toContain('W 1–1');
+    expect(w.find('[data-testid="fs-chip-pk"]').text()).toBe('5–4 PK');
+    // Said once: on the chip, not again on the sub line.
+    expect(w.find('.sub').text()).not.toContain('PK');
+    expect(w.find('[data-testid="fs-record"]').text()).toContain('2-0');
+    expect(w.find('[data-testid="fs-record-label"]').text()).toBe('W · L');
+  });
+
+  it('a draw keeps the D column, flagged or not', () => {
+    const w = mountCard({
+      phase: 'recap',
+      rows: [
+        pkWin(12540, '1–1', '5–4 PK'),
+        final(2, 'D', '0–0', { shootoutPoints: true }),
+      ],
+      record: { w: 1, d: 1, l: 0, gf: 1, ga: 1 },
+    });
+    expect(w.find('[data-testid="fs-record"]').text()).toContain('1-1-0');
+    expect(w.find('[data-testid="fs-record-label"]').text()).toBe('W · D · L');
+  });
+
+  it('unflagged rows are drawn as before: W · D · L, pens on the sub line', () => {
+    const w = mountCard({
+      phase: 'recap',
+      rows: [final(1, 'W', '2–1')],
+      record: { w: 1, d: 0, l: 0, gf: 2, ga: 1 },
+    });
+    expect(w.find('[data-testid="fs-record"]').text()).toContain('1-0-0');
+    expect(w.find('[data-testid="fs-record-label"]').text()).toBe('W · D · L');
+    expect(w.find('[data-testid="fs-chip-pk"]').exists()).toBe(false);
+  });
+});

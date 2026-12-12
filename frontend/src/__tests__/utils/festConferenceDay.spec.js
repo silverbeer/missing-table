@@ -72,6 +72,24 @@ describe('conferenceDayRows', () => {
     );
     expect(row.pens).toBe('4–3 pens');
   });
+
+  it('says "PK" where the tournament scores shootouts (SB-2122)', () => {
+    const [row] = conferenceDayRows(
+      [
+        m(1, {
+          match_status: 'completed',
+          home_score: 1,
+          away_score: 1,
+          home_penalty_score: 5,
+          away_penalty_score: 4,
+          tournament_shootout_points: true,
+        }),
+      ],
+      7
+    );
+    expect(row.score).toBe('1–1');
+    expect(row.pens).toBe('5–4 PK');
+  });
 });
 
 describe('conferenceDayCard', () => {

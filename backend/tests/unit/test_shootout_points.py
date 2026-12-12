@@ -265,3 +265,59 @@ class TestFormAndExtras:
         # ahead on goal difference. The shootout win is what moved Orlando up.
         assert orlando["position_change"] == 1
         assert row(table, "NEFC")["position_change"] == -1
+
+
+# ── A tournament that scores shootouts (SB-2122) ────────────────────────
+# MLS NEXT Fest plays under match type "Tournament", which the GA Cup shares,
+# so the rule is the tournament's: tournaments.shootout_points, joined as
+# `tournament`. Real case: Bayside FC 1-1 FC Delco, 5-4 on penalties (match
+# 12540, 2026 MLS NEXT Fest, Showcase · Group 6).
+FEST = {"id": 9, "name": "2026 MLS NEXT Fest", "shootout_points": True}
+GA_CUP = {"id": 4, "name": "2026 Generation adidas Cup", "shootout_points": False}
+BAYSIDE = team(11, "Bayside FC")
+DELCO = team(12, "FC Delco")
+
+
+def in_tournament(m: dict, tournament: dict | None) -> dict:
+    return {**m, "tournament": tournament}
+
+
+@pytest.mark.unit
+class TestTournamentFlag:
+    def test_a_fest_shootout_is_two_points_and_one(self):
+        m = in_tournament(match(BAYSIDE, DELCO, 1, 1, match_type=TOURNAMENT, pens=(5, 4), match_id=12540), FEST)
+        table = calculate_standings([m])
+        bayside, delco = row(table, "Bayside FC"), row(table, "FC Delco")
+        assert (bayside["points"], bayside["shootout_wins"], bayside["draws"]) == (2, 1, 1)
+        assert (delco["points"], delco["shootout_losses"], delco["draws"]) == (1, 1, 1)
+
+    def test_a_fest_draw_with_no_shootout_is_a_draw(self):
+        # U17/U19 Showcase draws and every Pro Player Pathway draw: the
+        # source reports no shootout, so there is none to score.
+        m = in_tournament(match(BAYSIDE, DELCO, 0, 0, match_type=TOURNAMENT), FEST)
+        table = calculate_standings([m])
+        assert {r["points"] for r in table} == {1}
+        assert {r["shootout_wins"] + r["shootout_losses"] for r in table} == {0}
+
+    def test_half_a_fest_shootout_is_a_draw(self):
+        m = in_tournament(match(BAYSIDE, DELCO, 1, 1, match_type=TOURNAMENT), FEST)
+        m["home_penalty_score"] = 5
+        assert shootout_result(m) is None
+
+    def test_an_unflagged_tournament_shootout_is_still_a_draw(self):
+        # The GA Cup's group shootout is a bonus, not a result (SB-1918).
+        m = in_tournament(match(BAYSIDE, DELCO, 1, 1, match_type=TOURNAMENT, pens=(5, 4)), GA_CUP)
+        assert {r["points"] for r in calculate_standings([m])} == {1}
+
+    def test_a_missing_tournament_or_flag_reads_as_off(self):
+        no_flag = {"id": 9, "name": "2026 MLS NEXT Fest"}
+        for tournament in (None, no_flag):
+            m = in_tournament(match(BAYSIDE, DELCO, 1, 1, match_type=TOURNAMENT, pens=(5, 4)), tournament)
+            assert awards_shootout_points(m) is False
+
+    def test_shootout_competitions_names_the_tournament_not_the_match_type(self):
+        # "Tournament" would claim the rule for the GA Cup too.
+        fest = in_tournament(match(BAYSIDE, DELCO, 1, 1, match_type=TOURNAMENT, pens=(5, 4)), FEST)
+        ga_cup = in_tournament(match(BAYSIDE, DELCO, 1, 1, match_type=TOURNAMENT, pens=(5, 4)), GA_CUP)
+        flex = match(ORLANDO, NEFC, 1, 1, pens=(4, 2))
+        assert shootout_competitions([fest, ga_cup, flex]) == ["2026 MLS NEXT Fest", "Flex"]

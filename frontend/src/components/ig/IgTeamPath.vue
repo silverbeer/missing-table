@@ -263,7 +263,7 @@ export default {
         parts.push(when || 'Final');
         if (r.result?.pens) {
           parts.push(
-            `${r.state === 'won' ? 'won' : 'lost'} ${r.result.pens.replace(' pens', '')} on pens`
+            `${r.state === 'won' ? 'won' : 'lost'} ${r.result.pens.replace(/ (pens|PK)$/, '')} on pens`
           );
         }
       } else if (r.state === 'live') {

@@ -173,7 +173,20 @@ class TestReadsReturnTheLocation:
         select.eq.return_value.execute.return_value = MagicMock(data=[_raw_row(tournament=tournament)])
 
         assert dao.get_match_by_id(900, include_test=True)["tournament_location"] == "Mesa, Arizona"
-        assert "location" in dao.client.table.return_value.select.call_args.args[0].split("tournaments(")[1]
+        # Named columns, the shootout flag among them (SB-2122): never the whole row.
+        joined = dao.client.table.return_value.select.call_args.args[0].split("tournaments(")[1].split(")")[0]
+        assert "location" in joined and "shootout_points" in joined and "*" not in joined
+
+    def test_match_detail_carries_the_tournaments_shootout_flag(self):
+        # A level Fest match with a shootout is a PK win / loss on the cards (SB-2122).
+        dao = _make_dao()
+        select = dao.client.table.return_value.select.return_value
+        fest = {"id": 9, "name": "2026 MLS NEXT Fest", "location": "Mesa, Arizona", "shootout_points": True}
+        select.eq.return_value.execute.return_value = MagicMock(data=[_raw_row(tournament=fest)])
+        assert dao.get_match_by_id(900, include_test=True)["tournament_shootout_points"] is True
+
+        select.eq.return_value.execute.return_value = MagicMock(data=[_raw_row()])
+        assert dao.get_match_by_id(901, include_test=True)["tournament_shootout_points"] is False
 
     def test_match_detail_outside_a_tournament_has_no_tournament_location(self):
         dao = _make_dao()

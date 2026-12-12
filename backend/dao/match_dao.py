@@ -1513,7 +1513,7 @@ class MatchDAO(BaseDAO):
                     age_group:age_groups(id, name),
                     match_type:match_types(id, name),
                     division:divisions(id, name, leagues(id, name, sport_type)),
-                    tournament:tournaments(id, name, logo_url, location)
+                    tournament:tournaments(id, name, logo_url, location, shootout_points)
                 """)
                 .eq("id", match_id)
             )
@@ -1580,6 +1580,9 @@ class MatchDAO(BaseDAO):
                     "tournament_logo_url": tournament.get("logo_url") if tournament else None,
                     # The venue ("Mesa, Arizona"): the Fest card shows kickoff in venue time (SB-1883)
                     "tournament_location": tournament.get("location") if tournament else None,
+                    # A level match with a shootout is a PK win / loss here (MLS NEXT
+                    # Fest, SB-2122). Needs migration 20261212120000 in place first.
+                    "tournament_shootout_points": bool(tournament.get("shootout_points")) if tournament else False,
                     "tournament_group": match.get("tournament_group"),
                     "tournament_round": match.get("tournament_round"),
                     "location": match.get("location"),  # venue and pitch, from the feed (SB-1874)
@@ -2068,12 +2071,14 @@ class MatchDAO(BaseDAO):
             *,
             home_team:teams!matches_home_team_id_fkey(id, name, division_id, club:clubs(id, name, logo_url)),
             away_team:teams!matches_away_team_id_fkey(id, name, division_id, club:clubs(id, name, logo_url)),
-            match_type:match_types(*)
+            match_type:match_types(*),
+            tournament:tournaments(shootout_points)
         """)
         # match_types(*) rather than a column list on purpose: the standings
         # code reads shootout_points (SB-1027) and treats a missing key as
         # off, so a backend deployed before the migration lands still serves
-        # tables instead of a 400 on the column name.
+        # tables instead of a 400 on the column name. The tournament's flag
+        # (SB-2122) is named: its migration ships ahead of this code.
 
         # Apply database-level filters
         if not include_test:
