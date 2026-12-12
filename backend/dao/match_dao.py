@@ -1460,6 +1460,25 @@ class MatchDAO(BaseDAO):
             logger.exception("Error updating match")
             return None
 
+    def get_team_matches_through(self, team_id: int, age_group_id: int, through_date: str) -> list[dict]:
+        """The team's matches at one age group on or before a day, newest first (SB-2116).
+
+        Played or not; the caller picks. Test matches never: they are not a
+        real team's record.
+        """
+        response = (
+            self.client.table(MATCHES_READ_RELATION)
+            .select("id, match_date, scheduled_kickoff, match_status, home_team_id, away_team_id, age_group_id")
+            .or_(f"home_team_id.eq.{team_id},away_team_id.eq.{team_id}")
+            .eq("age_group_id", age_group_id)
+            .eq("is_test", False)
+            .lte("match_date", through_date)
+            .order("match_date", desc=True)
+            .limit(20)
+            .execute()
+        )
+        return response.data or []
+
     @dao_cache("matches:by_id:{match_id}:{include_test}", ttl=MATCH_BY_ID_CACHE_TTL)
     def get_match_by_id(
         self, match_id: int, include_test: bool = False, *, raise_on_error: bool = False

@@ -90,6 +90,28 @@ whose timestamp column is already set (e.g. `start_first_half` when
 Creates a `substitution` match event (`player_id` = on, `player_out_id` = off).
 Auth: `require_match_management_permission` + `can_edit_match`, same as goals.
 
+## Sendings-off and suspensions (SB-2116)
+
+Rules live in `backend/sending_off.py` (pure, unit-tested in `tests/unit/test_sending_off.py`).
+
+- **Second yellow = red.** `POST /live/card` with a player's second yellow in the match also records a
+  `red_card` ("RED CARD: <name> (2nd yellow)"), returned as `sending_off` on the yellow's response, and
+  notified after the yellow. Its `client_event_id` is derived from the yellow's (uuid5), so a replayed yellow
+  finds the same red. A player is matched by `player_id`, or by team plus the typed name when unrostered.
+- **A sent-off player's match is over.** A red posted for him returns the red already recorded (an app that
+  still posts its own red after the second yellow gets the same event, not a second). Another yellow is
+  `409`.
+- **He stays off.** `POST /live/substitution` is `409` when the player coming on, or the one going off,
+  was sent off: he can't come back (rolling subs included) and can't be replaced, so his team plays one
+  short. The Android sync engine treats a 409 as a final answer and drops that one action.
+- **Minutes played** already end a player's minutes at a red (`match_minutes.py`).
+- **Suspensions are the scorer's call.** `GET /api/matches/{match_id}/suspension-risk/{team_id}` returns
+  `{previous_match: {id, match_date, opponent, opponent_id} | null, players: [{player_id, player_name,
+  jersey_number}]}`: who was sent off in the team's last completed match at this age group. How many
+  matches a red costs differs by competition (a league: the next one; Fest and other tournaments: their own
+  rules), so clients ask "eligible to play?" when the lineup is set rather than MT deciding. Nobody to flag
+  is `players: []`, never 404.
+
 ## Live position changes (SB-1351)
 
 `POST /api/matches/{match_id}/live/position`

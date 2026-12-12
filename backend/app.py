@@ -172,6 +172,7 @@ def load_environment():
 load_environment()
 
 # Configure structured logging with JSON output for Loki
+import sending_off
 from clock_correction import retime_events
 from filter_memory import FilterMemoryUpdate, View, read_filter_memory
 from logging_config import get_logger, setup_logging
@@ -4398,6 +4399,67 @@ async def post_goal(
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 
+def _record_second_yellow_red(
+    match_id: int,
+    card: LiveCardEvent,
+    player_name: str,
+    match_minute: int | None,
+    extra_time: int | None,
+    current_user: dict[str, Any],
+    background_tasks: BackgroundTasks,
+) -> dict | None:
+    """Record the red a second yellow brings (SB-2116); the red event, or None.
+
+    Keyed by a client id derived from the yellow's, so a replayed yellow finds
+    this red instead of recording another. Never raises: the yellow is already
+    recorded, and the red can be added by hand.
+    """
+    client_id = sending_off.second_yellow_client_id(card.client_event_id)
+    try:
+        if client_id:
+            existing = match_event_dao.get_event_by_client_id(client_id)
+            if existing:
+                return existing
+        user_id = current_user.get("user_id") or current_user.get("id")
+        red = match_event_dao.create_event(
+            match_id=match_id,
+            event_type="red_card",
+            message=sending_off.second_yellow_message(player_name),
+            created_by=user_id,
+            created_by_username=current_user.get("username"),
+            team_id=card.team_id,
+            player_name=player_name,
+            player_id=card.player_id,
+            match_minute=match_minute,
+            extra_time=extra_time,
+            client_event_id=client_id,
+        )
+        if not red:
+            return match_event_dao.get_event_by_client_id(client_id) if client_id else None
+        if card.player_id is not None:
+            player_stats_dao.get_or_create_match_stats(card.player_id, match_id)
+            player_stats_dao.client.table("player_match_stats").update({"red_cards": 1, "played": True}).eq(
+                "player_id", card.player_id
+            ).eq("match_id", match_id).execute()
+        logger.info("live_second_yellow_red", match_id=match_id, player_id=card.player_id, minute=match_minute)
+        background_tasks.add_task(
+            notify_event_task,
+            "red_card",
+            match_id,
+            {
+                "team_id": card.team_id,
+                "player_name": player_name,
+                "match_minute": match_minute,
+                "extra_time": extra_time,
+            },
+            recorded_event_key(match_id, red["id"]),
+        )
+        return red
+    except Exception:
+        logger.exception("Failed to record second-yellow red", match_id=match_id)
+        return None
+
+
 @app.post("/api/matches/{match_id}/live/card")
 async def post_live_card(
     match_id: int,
@@ -4445,6 +4507,18 @@ async def post_live_card(
             existing = match_event_dao.get_event_by_client_id(card.client_event_id)
             if existing:
                 return existing
+
+        # A sent-off player's match is over (SB-2116). A red for him is the
+        # red already recorded (a second yellow brought it, and a client may
+        # still post its own), never a second; another yellow is refused.
+        card_key = sending_off.player_key(card.team_id, card.player_id, player_name)
+        match_events = match_event_dao.get_events(match_id, limit=1000)
+        if sending_off.is_sent_off(match_events, card_key):
+            if card.card_type == "yellow_card":
+                raise HTTPException(status_code=409, detail=f"{player_name} was already sent off.")
+            red = sending_off.existing_red(match_events, card_key)
+            if red:
+                return red
 
         # Match minute: client override (offline sync) or clock-derived
         if card.match_minute is not None:
@@ -4506,6 +4580,17 @@ async def post_live_card(
             },
             recorded_event_key(match_id, event["id"]),
         )
+
+        # A second yellow is a sending-off: record the red with it, after the
+        # yellow so fans hear them in order (SB-2116).
+        if card.card_type == "yellow_card":
+            yellows, reds = sending_off.card_counts([*match_events, event], card_key)
+            if yellows >= 2 and reds == 0:
+                red_event = _record_second_yellow_red(
+                    match_id, card, player_name, match_minute, extra_time, current_user, background_tasks
+                )
+                if red_event:
+                    event = {**event, "sending_off": red_event}
 
         return event
 
@@ -4629,6 +4714,13 @@ async def post_live_substitution(
             existing = match_event_dao.get_event_by_client_id(sub.client_event_id)
             if existing:
                 return existing
+
+        # A sent-off player can't come back on or be replaced (SB-2116).
+        refusal = sending_off.substitution_refusal(
+            match_event_dao.get_events(match_id, limit=1000), sub.player_in_id, sub.player_out_id
+        )
+        if refusal:
+            raise HTTPException(status_code=409, detail=refusal)
 
         # Match minute: client override (offline sync) or clock-derived
         if sub.match_minute is not None:
@@ -4872,6 +4964,63 @@ async def get_match_events(
 
 
 # === Match Lineup Endpoints ===
+
+
+@app.get("/api/matches/{match_id}/suspension-risk/{team_id}")
+async def get_suspension_risk(
+    match_id: int,
+    team_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Players of a team who were sent off in its previous match (SB-2116).
+
+    A red can mean missing the next match, but how many depends on the
+    competition, so MT asks rather than decides: clients show these players
+    when the lineup is set and the scorer says whether each may play.
+
+    Returns ``{previous_match: {id, match_date, opponent} | null, players:
+    [{player_id, player_name, jersey_number}]}``. The previous match is the
+    team's last completed or forfeited one at this match's age group. Nobody
+    to flag is ``players: []`` (or ``previous_match: null`` when there was no
+    earlier match), never 404.
+    """
+    try:
+        match = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
+        if not match:
+            raise HTTPException(status_code=404, detail="Match not found")
+        if team_id not in (match.get("home_team_id"), match.get("away_team_id")):
+            raise HTTPException(status_code=400, detail="Team must be one of the match participants")
+
+        empty = {"previous_match": None, "players": []}
+        age_group_id = match.get("age_group_id")
+        day = str(match.get("match_date") or "")[:10]
+        if not age_group_id or not day:
+            return empty
+        candidates = match_dao.get_team_matches_through(team_id, age_group_id, day)
+        prev = sending_off.previous_match(candidates, match)
+        if not prev:
+            return empty
+
+        opponent_id = prev["away_team_id"] if prev["home_team_id"] == team_id else prev["home_team_id"]
+        full = match_dao.get_match_by_id(prev["id"], include_test=viewer_sees_test_content(current_user)) or {}
+        opponent = full.get("away_team_name") if full.get("home_team_id") == team_id else full.get("home_team_name")
+        previous = {
+            "id": prev["id"],
+            "match_date": prev.get("match_date"),
+            "opponent": opponent,
+            "opponent_id": opponent_id,
+        }
+
+        players = []
+        for p in sending_off.red_carded_players(match_event_dao.get_events(prev["id"], limit=1000), team_id):
+            player = roster_dao.get_player_by_id(p["player_id"]) or {}
+            players.append({**p, "jersey_number": player.get("jersey_number")})
+        return {"previous_match": previous, "players": players}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting suspension risk: {e!s}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Could not check suspensions") from e
 
 
 @app.get("/api/matches/{match_id}/lineup/{team_id}")
