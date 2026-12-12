@@ -70,6 +70,8 @@
         :fetch-rosters="fetchTeamRosters"
         :fetch-lineups="fetchLineups"
         :save-lineup="saveLineup"
+        :fetch-suspension-risk="fetchSuspensionRisk"
+        :events="events"
         :home-lineup="homeLineup"
         :away-lineup="awayLineup"
         :sport-type="sportType"
@@ -166,6 +168,7 @@ const {
   awayLineup,
   fetchLineups,
   saveLineup,
+  fetchSuspensionRisk,
 } = useLiveMatch(props.matchId);
 
 const sportType = computed(() => matchState.value?.sport_type || 'soccer');

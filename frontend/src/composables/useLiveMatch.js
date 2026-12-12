@@ -618,6 +618,7 @@ export function useLiveMatch(matchId) {
     fetchLineup,
     fetchLineups,
     saveLineup,
+    fetchSuspensionRisk,
   } = useMatchLineup(matchId, matchState);
 
   // Auto-initialize
@@ -665,5 +666,6 @@ export function useLiveMatch(matchId) {
     fetchLineup,
     fetchLineups,
     saveLineup,
+    fetchSuspensionRisk,
   };
 }

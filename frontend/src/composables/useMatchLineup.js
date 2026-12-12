@@ -84,6 +84,22 @@ export function useMatchLineup(matchId, matchData) {
   }
 
   /**
+   * Who on this team was sent off in its previous match (SB-2116), for the
+   * eligibility question. Null when the check fails: absent is not an error
+   * the scorer has to deal with, it just asks nothing.
+   */
+  async function fetchSuspensionRisk(teamId) {
+    try {
+      return await authStore.apiRequest(
+        `${getApiBaseUrl()}/api/matches/${matchId}/suspension-risk/${teamId}`
+      );
+    } catch (err) {
+      console.error('Error checking suspensions:', err);
+      return null;
+    }
+  }
+
+  /**
    * Fetch lineups for both teams, updating homeLineup/awayLineup refs.
    */
   async function fetchLineups() {
@@ -219,6 +235,7 @@ export function useMatchLineup(matchId, matchData) {
     // Methods
     fetchTeamRosters,
     fetchLineup,
+    fetchSuspensionRisk,
     fetchLineups,
     saveLineup,
   };
