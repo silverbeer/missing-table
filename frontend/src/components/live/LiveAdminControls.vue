@@ -38,28 +38,68 @@
             Retry
           </button>
         </div>
-        <LineupManager
-          v-else-if="activeLineupTab === 'home'"
-          :team-id="matchState.home_team_id"
-          :team-name="matchState.home_team_name"
-          :age-group-name="matchState.age_group_name"
-          :roster="homeRoster"
-          :initial-lineup="homeLineup"
-          :saving="savingLineup"
-          :sport-type="sportType"
-          @save="handleSaveLineup(matchState.home_team_id, $event)"
-        />
-        <LineupManager
-          v-else
-          :team-id="matchState.away_team_id"
-          :team-name="matchState.away_team_name"
-          :age-group-name="matchState.age_group_name"
-          :roster="awayRoster"
-          :initial-lineup="awayLineup"
-          :saving="savingLineup"
-          :sport-type="sportType"
-          @save="handleSaveLineup(matchState.away_team_id, $event)"
-        />
+        <!-- After kickoff the saved lineup is the kickoff XI: subs and
+             position changes are events (SB-2119). It can still be corrected,
+             with the same warning as Android's Starting XI tab. A team with
+             no lineup saved can still set one. -->
+        <div
+          v-else-if="lineupLocked"
+          class="kickoff-xi"
+          data-testid="kickoff-xi"
+        >
+          <p class="kickoff-note">
+            Kickoff XI — use Subs for changes during the match
+          </p>
+          <button
+            type="button"
+            class="edit-kickoff-button"
+            data-testid="edit-kickoff-xi"
+            @click="editKickoffXi = true"
+          >
+            Edit kickoff XI
+          </button>
+          <FormationField
+            :formation="activeLineup.formation_name"
+            :assignments="kickoffAssignments"
+            :roster="activeRoster"
+            :sport-type="sportType"
+            readonly
+          />
+        </div>
+        <template v-else>
+          <p
+            v-if="
+              matchState.kickoff_time &&
+              (activeLineup?.positions || []).length > 0
+            "
+            class="kickoff-warning"
+            data-testid="kickoff-warning"
+          >
+            Changes here rewrite the kickoff lineup. For a sub, use Subs.
+          </p>
+          <LineupManager
+            v-if="activeLineupTab === 'home'"
+            :team-id="matchState.home_team_id"
+            :team-name="matchState.home_team_name"
+            :age-group-name="matchState.age_group_name"
+            :roster="homeRoster"
+            :initial-lineup="homeLineup"
+            :saving="savingLineup"
+            :sport-type="sportType"
+            @save="handleSaveLineup(matchState.home_team_id, $event)"
+          />
+          <LineupManager
+            v-else
+            :team-id="matchState.away_team_id"
+            :team-name="matchState.away_team_name"
+            :age-group-name="matchState.age_group_name"
+            :roster="awayRoster"
+            :initial-lineup="awayLineup"
+            :saving="savingLineup"
+            :sport-type="sportType"
+            @save="handleSaveLineup(matchState.away_team_id, $event)"
+          />
+        </template>
       </div>
     </div>
 
@@ -128,18 +168,43 @@
       </button>
     </div>
 
-    <!-- Goal & Card Buttons - only when clock is running (1st or 2nd half) -->
+    <!-- Goal & Card Buttons - only when clock is running (1st or 2nd half);
+         Subs at halftime too (SB-2119) -->
     <div
-      v-if="matchPeriod === '1st Half' || matchPeriod === '2nd Half'"
+      v-if="
+        matchPeriod === '1st Half' ||
+        matchPeriod === '2nd Half' ||
+        matchPeriod === 'Halftime'
+      "
       class="goal-controls"
     >
-      <button @click="showGoalModal = true" class="control-button goal">
-        + Goal
-      </button>
-      <button @click="showCardModal = true" class="control-button card">
-        + Card
+      <template v-if="matchPeriod !== 'Halftime'">
+        <button @click="showGoalModal = true" class="control-button goal">
+          + Goal
+        </button>
+        <button @click="showCardModal = true" class="control-button card">
+          + Card
+        </button>
+      </template>
+      <button
+        @click="openSubs"
+        class="control-button subs"
+        data-testid="open-subs"
+      >
+        Subs
       </button>
     </div>
+
+    <SubsPanel
+      v-if="showSubsPanel"
+      :teams="subTeams"
+      :loading="lineupsLoading"
+      :load-error="lineupLoadError"
+      :post-substitution="postSubstitution"
+      :post-position-change="postPositionChange"
+      @close="showSubsPanel = false"
+      @done="showSubsPanel = false"
+    />
 
     <!-- Sent off this match (SB-2118): off for good, his team plays short. -->
     <p
@@ -597,6 +662,18 @@
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue';
 import LineupManager from './LineupManager.vue';
+import FormationField from './FormationField.vue';
+import SubsPanel from './SubsPanel.vue';
+import { getFormations } from '../../config/formations';
+import {
+  assistCandidates,
+  changesOf,
+  pitchTimeline,
+  replay,
+  sentOff,
+  startingPitch,
+  toPitchEvent,
+} from '@/utils/onPitch';
 import {
   eligibilityQuestion,
   flaggedInLineup,
@@ -653,6 +730,22 @@ const props = defineProps({
   },
   // (teamId) => {previous_match, players} | null (SB-2116).
   fetchSuspensionRisk: {
+    type: Function,
+    default: null,
+  },
+  // Every sub, position change and card, oldest first; null when the
+  // backend sent none and `events` stands in (SB-2119).
+  pitchEvents: {
+    type: Array,
+    default: null,
+  },
+  // (teamId, playerOutId, playerInId) => {success, error} (SB-2119).
+  postSubstitution: {
+    type: Function,
+    default: null,
+  },
+  // (teamId, playerId, position) => {success, error} (SB-2119).
+  postPositionChange: {
     type: Function,
     default: null,
   },
@@ -868,6 +961,92 @@ async function loadLineupsAndRosters() {
   }
 }
 
+// After kickoff the saved lineup is the kickoff XI and is shown read-only:
+// saving it would rewrite who started (SB-2119). Subs are events. A team
+// with no lineup yet can still set one — without it there is nothing to
+// sub against.
+const activeLineup = computed(() =>
+  activeLineupTab.value === 'home' ? props.homeLineup : props.awayLineup
+);
+const activeRoster = computed(() =>
+  activeLineupTab.value === 'home' ? homeRoster.value : awayRoster.value
+);
+// Android's Starting XI tab stays editable after kickoff with a warning;
+// here the kickoff XI shows first and "Edit kickoff XI" opens the editor.
+const editKickoffXi = ref(false);
+const lineupLocked = computed(
+  () =>
+    !editKickoffXi.value &&
+    !!props.matchState.kickoff_time &&
+    (activeLineup.value?.positions || []).length > 0
+);
+const kickoffAssignments = computed(() =>
+  (activeLineup.value?.positions || []).map(p => {
+    const player = activeRoster.value.find(r => r.id === p.player_id);
+    return {
+      player_id: p.player_id,
+      position: p.position,
+      jersey_number: p.jersey_number || player?.jersey_number,
+      display_name: p.display_name || player?.display_name || '',
+    };
+  })
+);
+
+// ── Live subs and position changes (SB-2119) ──
+// Who is on the pitch now: the kickoff XI with the match's subs, moves and
+// sendings-off replayed oldest-first, exactly as the Android scorer does.
+const showSubsPanel = ref(false);
+
+function lineupFor(teamId) {
+  return teamId === props.matchState.home_team_id
+    ? props.homeLineup
+    : props.awayLineup;
+}
+
+function formationOrder(lineup) {
+  const formation = getFormations(props.sportType)[lineup?.formation_name];
+  return formation ? formation.positions : [];
+}
+
+function changesFor(teamId) {
+  return changesOf(
+    pitchTimeline(props.pitchEvents, props.events, teamId).map(toPitchEvent)
+  );
+}
+
+// { slots, vacated } now, or null with no lineup saved.
+function pitchNow(teamId) {
+  const lineup = lineupFor(teamId);
+  const start = startingPitch(lineup, formationOrder(lineup));
+  return start ? replay(start, changesFor(teamId)) : null;
+}
+
+const subTeams = computed(() =>
+  [
+    [props.matchState.home_team_id, props.matchState.home_team_name],
+    [props.matchState.away_team_id, props.matchState.away_team_name],
+  ].map(([id, name]) => {
+    const now = pitchNow(id);
+    return {
+      id,
+      name,
+      order: formationOrder(lineupFor(id)).map(p => p.position),
+      pitch: now ? now.slots : null,
+      vacated: now ? now.vacated : {},
+      roster:
+        id === props.matchState.home_team_id
+          ? homeRoster.value
+          : awayRoster.value,
+      sentOff: sentOff(changesFor(id)),
+    };
+  })
+);
+
+function openSubs() {
+  showSubsPanel.value = true;
+  if (!lineupsLoaded.value || !rostersLoaded.value) loadLineupsAndRosters();
+}
+
 // Handle lineup save
 // Before kickoff, ask about anyone sent off in the team's last match: what a
 // red costs differs by competition, so MT asks rather than decides (SB-2118).
@@ -903,6 +1082,8 @@ async function handleSaveLineup(teamId, lineupData) {
         result.error ||
           'Failed to save lineup. Check your connection and try again.'
       );
+    } else {
+      editKickoffXi.value = false;
     }
   } catch (err) {
     console.error('Error saving lineup:', err);
@@ -928,9 +1109,15 @@ const currentTeamRoster = computed(() => {
 
 // The scorer can't assist their own goal — the API rejects that combination
 // (app.py:3308-3318), so leave it out of the options rather than let it be
-// picked and then error.
+// picked and then error. With a lineup saved, only who is on the pitch now
+// can have assisted, as on Android (SB-2119).
 const assistRosterOptions = computed(() =>
-  currentTeamRoster.value.filter(p => p.id !== selectedPlayerId.value)
+  assistCandidates(
+    currentTeamRoster.value,
+    p => p.id,
+    goalTeamId.value ? pitchNow(goalTeamId.value)?.slots || null : null,
+    selectedPlayerId.value
+  )
 );
 
 // A free-text scorer ("Other") has no roster id, and the API only accepts a
@@ -991,8 +1178,17 @@ watch(showCardModal, async newVal => {
   }
 });
 
-// Load rosters when goal modal opens
+// Load rosters when goal modal opens, and the lineups behind the assist
+// picker's current XI (SB-2119) — quietly: without them it offers everyone.
+let lineupsAsked = false;
 watch(showGoalModal, async newVal => {
+  if (newVal && props.fetchLineups && !lineupsLoaded.value && !lineupsAsked) {
+    lineupsAsked = true;
+    props.fetchLineups().catch(err => {
+      lineupsAsked = false;
+      console.error('Failed to load lineups:', err);
+    });
+  }
   if (newVal && props.fetchRosters && !rostersLoaded.value) {
     rostersLoading.value = true;
     try {
@@ -1302,6 +1498,46 @@ function submitGoal() {
 
 .control-button.card:hover {
   background: #f57c00;
+}
+
+.control-button.subs {
+  background: #00897b;
+  color: white;
+}
+
+.control-button.subs:hover {
+  background: #00796b;
+}
+
+.kickoff-xi {
+  padding: 8px 0;
+}
+
+.kickoff-warning {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.edit-kickoff-button {
+  margin-top: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  background: #fff;
+  font-weight: 600;
+}
+
+.kickoff-note {
+  color: #aaa;
+  font-size: 14px;
+  text-align: center;
+  margin-bottom: 12px;
 }
 
 /* Modal */

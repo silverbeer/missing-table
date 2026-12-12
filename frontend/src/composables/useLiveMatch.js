@@ -21,6 +21,10 @@ export function useLiveMatch(matchId) {
   // Reactive state
   const matchState = ref(null);
   const events = ref([]);
+  // Every sub, position change and card, oldest first (GET /live
+  // `pitch_events`, SB-1369). Null when the backend sent none: callers fall
+  // back to `events` (SB-2119).
+  const pitchEvents = ref(null);
   const isLoading = ref(true);
   const error = ref(null);
   const isConnected = ref(false);
@@ -214,6 +218,9 @@ export function useLiveMatch(matchId) {
       if (response) {
         matchState.value = response;
         events.value = response.recent_events || [];
+        pitchEvents.value = Array.isArray(response.pitch_events)
+          ? response.pitch_events
+          : null;
         if (response.instagram_stories) {
           instagramStories.value = response.instagram_stories;
         }
@@ -273,6 +280,7 @@ export function useLiveMatch(matchId) {
           if (!exists) {
             events.value = [payload.new, ...events.value].slice(0, 100);
           }
+          addPitchEvent(payload.new);
         }
       )
       .on(
@@ -295,6 +303,7 @@ export function useLiveMatch(matchId) {
               events.value[index] = payload.new;
             }
           }
+          if (payload.new.is_deleted) dropPitchEvent(payload.new.id);
         }
       )
       .subscribe(status => {
@@ -534,6 +543,83 @@ export function useLiveMatch(matchId) {
     }
   }
 
+  // Keep the pitch list current between reads (SB-2119): an event recorded
+  // here or arriving over Realtime joins it; a deleted one leaves it.
+  const PITCH_EVENT_TYPES = [
+    'substitution',
+    'position_change',
+    'yellow_card',
+    'red_card',
+  ];
+
+  function addPitchEvent(event) {
+    if (!pitchEvents.value || !event?.id) return;
+    if (!PITCH_EVENT_TYPES.includes(event.event_type)) return;
+    if (pitchEvents.value.some(e => e.id === event.id)) return;
+    pitchEvents.value = [...pitchEvents.value, event];
+  }
+
+  function dropPitchEvent(eventId) {
+    if (!pitchEvents.value) return;
+    pitchEvents.value = pitchEvents.value.filter(e => e.id !== eventId);
+  }
+
+  // A live substitution (SB-2119). The minute comes from the match clock,
+  // as for goals and cards. A sent-off player is refused with a 409 whose
+  // detail says why; the caller shows it.
+  async function postSubstitution(teamId, playerOutId, playerInId) {
+    try {
+      const response = await authStore.apiRequest(
+        `${getApiBaseUrl()}/api/matches/${matchId}/live/substitution`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            team_id: teamId,
+            player_out_id: playerOutId,
+            player_in_id: playerInId,
+          }),
+        }
+      );
+      recordPitchEvent(response);
+      return { success: true, event: response };
+    } catch (err) {
+      console.error('Error posting substitution:', err);
+      return { success: false, error: err.message, status: err.status };
+    }
+  }
+
+  // A player changing position mid-match (SB-1351), swapping with whoever
+  // is there.
+  async function postPositionChange(teamId, playerId, position) {
+    try {
+      const response = await authStore.apiRequest(
+        `${getApiBaseUrl()}/api/matches/${matchId}/live/position`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            team_id: teamId,
+            player_id: playerId,
+            position,
+          }),
+        }
+      );
+      recordPitchEvent(response);
+      return { success: true, event: response };
+    } catch (err) {
+      console.error('Error posting position change:', err);
+      return { success: false, error: err.message, status: err.status };
+    }
+  }
+
+  // Show a recorded sub or move at once, without waiting for Realtime.
+  function recordPitchEvent(event) {
+    if (!event?.id) return;
+    if (!events.value.some(e => e.id === event.id)) {
+      events.value = [event, ...events.value].slice(0, 100);
+    }
+    addPitchEvent(event);
+  }
+
   async function postMessage(message) {
     try {
       const response = await authStore.apiRequest(
@@ -562,6 +648,7 @@ export function useLiveMatch(matchId) {
       );
       // Remove from local state immediately
       events.value = events.value.filter(e => e.id !== eventId);
+      dropPitchEvent(eventId);
       return { success: true };
     } catch (err) {
       console.error('Error deleting event:', err);
@@ -628,6 +715,7 @@ export function useLiveMatch(matchId) {
     // State
     matchState,
     events,
+    pitchEvents,
     isLoading,
     error,
     isConnected,
@@ -655,6 +743,8 @@ export function useLiveMatch(matchId) {
     setInstagramStories,
     postGoal,
     postCard,
+    postSubstitution,
+    postPositionChange,
     postMessage,
     deleteEvent,
     loadMoreEvents,

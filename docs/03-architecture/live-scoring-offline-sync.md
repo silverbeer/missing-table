@@ -142,6 +142,38 @@ Migration: `supabase/migrations/20261018120000_match_events_position_change.sql`
 adds `position_change` to `match_events_event_type_check` and the nullable
 `position text` column.
 
+## Web live scorer: subs and positions (SB-2119)
+
+The web scorer makes subs and position changes the way the Android scorer
+does, with the same rules:
+
+- **One model, two ports.** `frontend/src/utils/onPitch.js` mirrors
+  `OnPitch.kt` in missing-table-android (`replay`, `current`, `changesOf`,
+  `stageSub`, `unstageSub`, `stageSwap`, `net`, `assistCandidates`), and
+  `onPitch.spec.js` ports `OnPitchTest.kt` case for case. Change one and
+  change the other.
+- **Current XI.** The saved lineup, in formation slot order, with the
+  team's events replayed oldest-first: `pitch_events` from
+  `GET /api/matches/{id}/live`, plus any cards in `recent_events` it lacks;
+  `recent_events` alone when `pitch_events` is absent. A red or second
+  yellow empties the slot for the rest of the match.
+- **Subs panel** (`components/live/SubsPanel.vue`, the **Subs** button beside
+  + Goal / + Card, also at halftime): tap a slot, then a bench player (not on
+  the pitch, not sent off) or a teammate to swap with. Sent-off slots are
+  drawn red and can't be tapped. Confirm posts `net(...)` per team — subs
+  first, then the moves — to `/live/substitution` and `/live/position`, one
+  at a time, the minute derived from the clock. The first refusal stops it
+  and its `detail` (a 409 for a sent-off player) is shown; if anything was
+  already recorded, the staged changes are dropped.
+- **The kickoff XI shows first.** Once `kickoff_time` is set the Lineup panel
+  shows the saved lineup read-only ("Kickoff XI — use Subs for changes during
+  the match"). **Edit kickoff XI** opens the editor with Android's Starting XI
+  warning, "Changes here rewrite the kickoff lineup. For a sub, use Subs.",
+  for correcting a wrong kickoff XI. A team with no lineup saved can still set
+  one, because subs need it.
+- **Assists** come from the current XI when a lineup exists; the whole roster
+  minus the scorer otherwise.
+
 ## Migration
 
 `supabase/migrations/20260719000000_android_live_scoring.sql` — adds

@@ -1,0 +1,178 @@
+/**
+ * SubsPanel.vue — live subs and position changes (SB-2119), as the Android
+ * scorer's sub mode does them.
+ *
+ *  (a) tap a slot, pick a bench player: the sub is staged and listed
+ *  (b) Confirm posts OnPitch.net in order — subs, then moves
+ *  (c) a refused post (409, sent-off player) shows its message
+ *  (d) a sent-off slot is drawn "Sent off", is not tappable, and the team
+ *      says how many are on the pitch; a sent-off player is not on the bench
+ *  (e) Cancel posts nothing; swapping back nets to nothing
+ */
+import { describe, it, expect, vi } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
+import SubsPanel from '@/components/live/SubsPanel.vue';
+
+const IFA = 19;
+// 3-5-2 slot order, trimmed: GK, RCB, RWB.
+const order = ['GK', 'LCB', 'CB', 'RCB', 'LWB', 'RWB'];
+const roster = [
+  { id: 1, jersey_number: 1, display_name: 'Keeper' },
+  { id: 32, jersey_number: 32, display_name: 'Declan M' },
+  { id: 34, jersey_number: 34, display_name: 'Leo B' },
+  { id: 35, jersey_number: 35, display_name: 'Sam T' },
+  { id: 17, jersey_number: 17, display_name: 'Benjamin S' },
+];
+const team = (over = {}) => ({
+  id: IFA,
+  name: 'IFA',
+  order,
+  pitch: { GK: 1, RCB: 34, RWB: 32 },
+  vacated: {},
+  roster,
+  sentOff: new Set(),
+  ...over,
+});
+
+const mountPanel = (props = {}) =>
+  mount(SubsPanel, {
+    props: {
+      teams: [team()],
+      postSubstitution: vi.fn().mockResolvedValue({ success: true }),
+      postPositionChange: vi.fn().mockResolvedValue({ success: true }),
+      ...props,
+    },
+  });
+
+async function stageSubAndSwap(w) {
+  await w.find('[data-testid="slot-RWB"]').trigger('click');
+  await w.find('[data-testid="bench-35"]').trigger('click');
+  await w.find('[data-testid="slot-RWB"]').trigger('click');
+  await w.find('[data-testid="swap-RCB"]').trigger('click');
+}
+
+describe('SubsPanel (SB-2119)', () => {
+  it('stages a sub from the bench and lists it', async () => {
+    const w = mountPanel();
+    await w.find('[data-testid="slot-RWB"]').trigger('click');
+    const picker = w.find('[data-testid="slot-picker"]');
+    expect(picker.text()).toContain('ON for #32 Declan M (RWB)');
+    // On the pitch already: not on the bench.
+    expect(picker.find('[data-testid="bench-34"]').exists()).toBe(false);
+    await picker.find('[data-testid="bench-35"]').trigger('click');
+    expect(w.find('[data-testid="staged"]').text()).toBe(
+      '#35 Sam T ON for #32 Declan M'
+    );
+    expect(w.find('[data-testid="slot-RWB"]').text()).toContain('off #32');
+  });
+
+  it('confirms the sub, then the moves, in order', async () => {
+    const calls = [];
+    const postSubstitution = vi.fn(async (...a) => {
+      calls.push(['sub', ...a]);
+      return { success: true };
+    });
+    const postPositionChange = vi.fn(async (...a) => {
+      calls.push(['move', ...a]);
+      return { success: true };
+    });
+    const w = mountPanel({ postSubstitution, postPositionChange });
+    await stageSubAndSwap(w);
+    expect(w.findAll('[data-testid="staged"] li').map(li => li.text())).toEqual(
+      ['#35 Sam T ON for #32 Declan M', '#35 Sam T → RCB', '#34 Leo B → RWB']
+    );
+    await w.find('[data-testid="confirm-subs"]').trigger('click');
+    await flushPromises();
+    expect(calls).toEqual([
+      ['sub', IFA, 32, 35],
+      ['move', IFA, 35, 'RCB'],
+      ['move', IFA, 34, 'RWB'],
+    ]);
+    expect(w.emitted('done')[0]).toEqual([3]);
+  });
+
+  it('shows the refusal message and stops', async () => {
+    const postSubstitution = vi.fn().mockResolvedValue({
+      success: false,
+      status: 409,
+      error: '#32 Declan M was sent off and cannot be substituted',
+    });
+    const postPositionChange = vi.fn();
+    const w = mountPanel({ postSubstitution, postPositionChange });
+    await stageSubAndSwap(w);
+    await w.find('[data-testid="confirm-subs"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-testid="subs-error"]').text()).toBe(
+      '#32 Declan M was sent off and cannot be substituted'
+    );
+    expect(postPositionChange).not.toHaveBeenCalled();
+    expect(w.emitted('done')).toBeUndefined();
+    // Nothing was recorded, so the staged changes are kept to fix and retry.
+    expect(w.findAll('[data-testid="staged"] li')).toHaveLength(3);
+  });
+
+  it('draws a sent-off slot red and untappable, and plays short', async () => {
+    const w = mountPanel({
+      teams: [
+        team({
+          pitch: { GK: 1, RCB: 34 },
+          vacated: { RWB: 32 },
+          sentOff: new Set([32]),
+        }),
+      ],
+    });
+    const slot = w.find('[data-testid="slot-RWB"]');
+    expect(slot.element.tagName).not.toBe('BUTTON');
+    expect(slot.classes()).toContain('sent-off');
+    expect(slot.text()).toContain('Sent off');
+    await slot.trigger('click');
+    expect(w.find('[data-testid="slot-picker"]').exists()).toBe(false);
+    expect(w.find('[data-testid="short-handed"]').text()).toContain(
+      '2 on the pitch — sent off: #32 Declan M'
+    );
+
+    await w.find('[data-testid="slot-RCB"]').trigger('click');
+    const picker = w.find('[data-testid="slot-picker"]');
+    expect(picker.find('[data-testid="bench-32"]').exists()).toBe(false);
+    expect(picker.find('[data-testid="bench-35"]').exists()).toBe(true);
+    // Nobody to swap into an empty slot.
+    expect(picker.find('[data-testid="swap-RWB"]').exists()).toBe(false);
+  });
+
+  it('a swap and a swap back leave nothing to confirm', async () => {
+    const w = mountPanel();
+    for (let i = 0; i < 2; i++) {
+      await w.find('[data-testid="slot-RWB"]').trigger('click');
+      await w.find('[data-testid="swap-RCB"]').trigger('click');
+    }
+    expect(w.find('[data-testid="staged"]').exists()).toBe(false);
+    expect(
+      w.find('[data-testid="confirm-subs"]').attributes('disabled')
+    ).toBeDefined();
+  });
+
+  it('undo takes back the last change', async () => {
+    const w = mountPanel();
+    await stageSubAndSwap(w);
+    await w.find('[data-testid="undo-last"]').trigger('click');
+    expect(w.findAll('[data-testid="staged"] li').map(li => li.text())).toEqual(
+      ['#35 Sam T ON for #32 Declan M']
+    );
+  });
+
+  it('cancel posts nothing', async () => {
+    const w = mountPanel();
+    await stageSubAndSwap(w);
+    await w
+      .findAll('button')
+      .find(b => b.text() === 'Cancel')
+      .trigger('click');
+    expect(w.emitted('close')).toHaveLength(1);
+    expect(w.props('postSubstitution')).not.toHaveBeenCalled();
+  });
+
+  it('asks for a lineup when the team has none', () => {
+    const w = mountPanel({ teams: [team({ pitch: null })] });
+    expect(w.text()).toContain('No lineup saved for IFA');
+  });
+});

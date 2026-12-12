@@ -72,6 +72,9 @@
         :save-lineup="saveLineup"
         :fetch-suspension-risk="fetchSuspensionRisk"
         :events="events"
+        :pitch-events="pitchEvents"
+        :post-substitution="postSubstitution"
+        :post-position-change="postPositionChange"
         :home-lineup="homeLineup"
         :away-lineup="awayLineup"
         :sport-type="sportType"
@@ -144,6 +147,7 @@ defineEmits(['back']);
 const {
   matchState,
   events,
+  pitchEvents,
   isLoading,
   error,
   isConnected,
@@ -158,6 +162,8 @@ const {
   reopenMatch,
   postGoal,
   postCard,
+  postSubstitution,
+  postPositionChange,
   postMessage,
   deleteEvent,
   loadMoreEvents,
