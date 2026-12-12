@@ -95,6 +95,9 @@
             <span class="score-dash">–</span>
             <span>{{ awayScore }}</span>
           </div>
+          <div v-if="shootoutLabel" class="pk-line" data-testid="ig-pk">
+            {{ shootoutLabel }}
+          </div>
           <div class="status" data-testid="ig-status">Full time</div>
           <!--
             The winner on its own line, in sentence case. Folded into the
@@ -722,5 +725,14 @@ export default {
 
 .foot-main .cta {
   margin-top: 4px;
+}
+
+.pk-line {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-top: 4px;
+  text-align: center;
 }
 </style>

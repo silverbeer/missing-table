@@ -91,8 +91,13 @@
 
         <div class="connector">
           <template v-if="isResult">
-            <div class="score" data-testid="ig-score">
-              {{ homeScore }} – {{ awayScore }}
+            <div class="score-pk">
+              <div class="score" data-testid="ig-score">
+                {{ homeScore }} – {{ awayScore }}
+              </div>
+              <div v-if="shootoutLabel" class="pk-line" data-testid="ig-pk">
+                {{ shootoutLabel }}
+              </div>
             </div>
           </template>
           <template v-else>
@@ -438,5 +443,20 @@ export default {
   font-weight: 600;
   letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.95);
+}
+
+.score-pk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pk-line {
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-top: 4px;
+  text-align: center;
 }
 </style>
