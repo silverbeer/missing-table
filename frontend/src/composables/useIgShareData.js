@@ -221,6 +221,17 @@ export function useIgShareData(
 
   const homeScore = computed(() => matchRef.value?.home_score ?? 0);
   const awayScore = computed(() => matchRef.value?.away_score ?? 0);
+  // A level match decided on penalties (SB-2126): "3–1 PK", home first, as
+  // the score is. Null without both shootout scores — no shootout is shown
+  // as none, never as 0–0.
+  const shootoutLabel = computed(() => {
+    const m = matchRef.value;
+    const hp = m?.home_penalty_score;
+    const ap = m?.away_penalty_score;
+    if (hp == null || ap == null) return null;
+    if (m?.home_score == null || m.home_score !== m.away_score) return null;
+    return `${hp}–${ap} PK`;
+  });
   const homeInitials = computed(() => initialsFor(homeTeamName.value));
   const awayInitials = computed(() => initialsFor(awayTeamName.value));
 
@@ -486,6 +497,7 @@ export function useIgShareData(
     accentTextColor,
     homeScore,
     awayScore,
+    shootoutLabel,
     homeInitials,
     awayInitials,
     ageGroupLabel,

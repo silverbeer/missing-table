@@ -146,6 +146,15 @@ class TestCache:
         assert get(env).headers["x-cache"] == "miss"
         assert len(env["calls"]) == 2
 
+    def test_a_shootout_arriving_draws_a_fresh_card(self, env):
+        # SB-2126: result cards print the PK score, so it is part of the stamp.
+        level = {**MATCH, "match_status": "completed", "home_score": 2, "away_score": 2}
+        env["match"] = level
+        get(env)
+        env["match"] = {**level, "home_penalty_score": 3, "away_penalty_score": 1}
+        get(env)
+        assert len(env["calls"]) == 2
+
     def test_each_day_a_table_stands_after_is_its_own_entry(self, env):
         get(env, template="fest-conference-story")
         get(env, template="fest-conference-story", through="2026-12-05")
@@ -162,7 +171,7 @@ class TestCache:
         a = share_cards.cache_key("u-1", 1, "fest", None, "home", "s")
         b = share_cards.cache_key("u-2", 1, "fest", None, "home", "s")
         assert a != b
-        assert a.startswith("mt:share-card:v1:u-1:1:fest:-:home:")
+        assert a.startswith("mt:share-card:v2:u-1:1:fest:-:home:")
 
     def test_a_broken_cache_still_renders(self, env):
         env["cache"] = FakeCache(broken=True)

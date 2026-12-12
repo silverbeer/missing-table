@@ -101,10 +101,15 @@
           {{ homeTeamName }}
         </div>
       </div>
-      <div v-if="isResult" class="anton score" data-testid="ig-fest-score">
-        <span>{{ homeScore }}</span>
-        <span class="score-dash">–</span>
-        <span>{{ awayScore }}</span>
+      <div v-if="isResult" class="score-pk">
+        <div class="anton score" data-testid="ig-fest-score">
+          <span>{{ homeScore }}</span>
+          <span class="score-dash">–</span>
+          <span>{{ awayScore }}</span>
+        </div>
+        <div v-if="shootoutLabel" class="anton pk-line" data-testid="ig-pk">
+          {{ shootoutLabel }}
+        </div>
       </div>
       <div v-else class="anton vs">VS</div>
       <div class="side">
@@ -395,6 +400,19 @@ export default {
   overflow-wrap: anywhere;
   text-align: center;
   color: #fff6e6;
+}
+
+.score-pk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pk-line {
+  font-size: 56px;
+  line-height: 1;
+  letter-spacing: 2px;
+  margin-top: 4px;
 }
 
 .score {

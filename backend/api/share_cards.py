@@ -100,12 +100,17 @@ def cache_key(
 ) -> str:
     """Per user (the card is drawn with their visibility), per match state, per day a table stands after."""
     stamp_hash = hashlib.sha256(stamp.encode()).hexdigest()[:12]
-    return f"mt:share-card:v1:{user_id}:{match_id}:{template}:{mode or '-'}:{side}:{through or '-'}:{stamp_hash}"
+    return f"mt:share-card:v2:{user_id}:{match_id}:{template}:{mode or '-'}:{side}:{through or '-'}:{stamp_hash}"
 
 
 def match_stamp(match: dict[str, Any]) -> str:
-    """What makes a card stale: any update to the match, its score or status."""
-    return "|".join(str(match.get(k)) for k in ("updated_at", "match_status", "home_score", "away_score"))
+    """What makes a card stale: any update to the match, its score, shootout or status.
+
+    The shootout is named (SB-2126): result cards print it, so a PK score
+    arriving must draw a fresh card even if updated_at somehow did not move.
+    """
+    keys = ("updated_at", "match_status", "home_score", "away_score", "home_penalty_score", "away_penalty_score")
+    return "|".join(str(match.get(k)) for k in keys)
 
 
 def get_match(match_id: int) -> dict[str, Any] | None:

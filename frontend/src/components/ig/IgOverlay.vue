@@ -162,6 +162,9 @@
               <span class="ig-score-dash">–</span>
               <span>{{ awayScore }}</span>
             </div>
+            <div v-if="shootoutLabel" class="pk-line" data-testid="ig-pk">
+              {{ shootoutLabel }}
+            </div>
           </template>
           <template v-else>
             <div class="ig-vs" data-testid="ig-vs">VS</div>
@@ -578,5 +581,14 @@ export default {
   color: rgba(255, 255, 255, 0.92);
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
   padding-top: 4px;
+}
+
+.pk-line {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-top: 4px;
+  text-align: center;
 }
 </style>

@@ -205,6 +205,12 @@ The card follows the Fest:
 A live match shows a LIVE chip and does not count toward the record.
 Knockout rows carry their stage label; a shootout shows the penalties.
 
+**Result cards show the shootout (SB-2126).** Every result card — Fest Story,
+Photo and Post, Split, Stadium, Overlay, MOTW, Tournament Round — prints the
+shootout under a level score: "2–2" then "3–1 PK", home first like the score.
+`useIgShareData` builds it (`shootoutLabel`) only when the score is level and
+both shootout scores exist; otherwise there is no line, never a "0–0 PK".
+
 **Shootouts worth points (SB-2122).** At MLS NEXT Fest a level Showcase game
 goes straight to PKs: winner 2 points, loser 1. Every tournament match row
 from the API carries `tournament_shootout_points` (the tournament's flag;

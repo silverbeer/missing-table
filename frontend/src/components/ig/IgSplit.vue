@@ -102,8 +102,13 @@
 
         <div class="vs-row">
           <template v-if="isResult">
-            <div class="score" data-testid="ig-score">
-              {{ homeScore }} – {{ awayScore }}
+            <div class="score-pk">
+              <div class="score" data-testid="ig-score">
+                {{ homeScore }} – {{ awayScore }}
+              </div>
+              <div v-if="shootoutLabel" class="pk-line" data-testid="ig-pk">
+                {{ shootoutLabel }}
+              </div>
             </div>
           </template>
           <template v-else>
@@ -597,5 +602,20 @@ export default {
       transparent 55%
     ),
     linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+}
+
+.score-pk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pk-line {
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-top: 4px;
+  text-align: center;
 }
 </style>

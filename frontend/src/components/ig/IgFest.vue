@@ -306,13 +306,14 @@
         <div v-else class="crest crest--300 crest-initials">
           {{ homeInitials }}
         </div>
-        <div
-          v-if="isResult"
-          class="anton sun-score"
-          data-testid="ig-fest-score"
-        >
-          <span>{{ homeScore }}</span
-          ><span class="sun-score-dash">–</span><span>{{ awayScore }}</span>
+        <div v-if="isResult" class="score-pk">
+          <div class="anton sun-score" data-testid="ig-fest-score">
+            <span>{{ homeScore }}</span
+            ><span class="sun-score-dash">–</span><span>{{ awayScore }}</span>
+          </div>
+          <div v-if="shootoutLabel" class="anton pk-line" data-testid="ig-pk">
+            {{ shootoutLabel }}
+          </div>
         </div>
         <div v-else class="anton sun-vs">VS</div>
         <div
@@ -871,6 +872,19 @@ export default {
   justify-content: center;
   align-items: center;
   gap: 56px;
+}
+
+.score-pk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pk-line {
+  font-size: 48px;
+  line-height: 1;
+  letter-spacing: 2px;
+  margin-top: 4px;
 }
 
 .sun-score {
