@@ -165,10 +165,12 @@ class MatchEventDAO(BaseDAO):
 
     # Events that move players on or around the pitch. Clients replay these
     # over the starting XI to derive who is on the field right now.
-    PITCH_EVENT_TYPES = ("substitution", "position_change")
+    # Cards too (SB-2120): a red or a second yellow takes a player off for good,
+    # so an early one must not fall out of the window with the chat.
+    PITCH_EVENT_TYPES = ("substitution", "position_change", "yellow_card", "red_card")
 
     def get_pitch_events(self, match_id: int) -> list[dict] | None:
-        """Get every substitution and position change for a match (SB-1369).
+        """Get every substitution, position change and card for a match (SB-1369, SB-2120).
 
         Unlike get_events this is unpaginated and excludes chat, so a chatty
         match cannot push early substitutions out of the window clients use
@@ -178,7 +180,7 @@ class MatchEventDAO(BaseDAO):
             match_id: Match to get events for
 
         Returns:
-            Non-deleted substitution/position_change events, oldest first
+            Non-deleted substitution/position_change/card events, oldest first
             (created_at, then id as tie-breaker). None if the read failed —
             unlike get_events, an empty list here is authoritative ("no
             changes since kickoff"), so a failure must not masquerade as one.
@@ -260,11 +262,7 @@ class MatchEventDAO(BaseDAO):
         """
         try:
             response = (
-                self.client.table("match_events")
-                .select("*")
-                .eq("client_event_id", client_event_id)
-                .limit(1)
-                .execute()
+                self.client.table("match_events").select("*").eq("client_event_id", client_event_id).limit(1).execute()
             )
             if response.data:
                 return response.data[0]
@@ -432,12 +430,7 @@ class MatchEventDAO(BaseDAO):
             if not data:
                 return self.get_event_by_id(event_id)
 
-            response = (
-                self.client.table("match_events")
-                .update(data)
-                .eq("id", event_id)
-                .execute()
-            )
+            response = self.client.table("match_events").update(data).eq("id", event_id).execute()
 
             if response.data:
                 logger.info(
