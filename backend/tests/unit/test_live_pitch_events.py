@@ -92,6 +92,18 @@ class TestGetPitchEvents:
         events = _dao(rows).get_pitch_events(123)
         assert [e["id"] for e in events] == [2, 4]
 
+    def test_cards_are_pitch_events(self):
+        # SB-2120: a red or a second yellow takes a player off for good.
+        rows = [_ev(1, "yellow_card", 1), _ev(2, "red_card", 2), _ev(3, "message", 3)]
+        events = _dao(rows).get_pitch_events(123)
+        assert [e["id"] for e in events] == [1, 2]
+
+    def test_chat_heavy_match_keeps_an_early_red(self):
+        rows = [_ev(1, "red_card", 1)] + [_ev(100 + i, "message", 5 + i // 60) for i in range(200)]
+        dao = _dao(rows)
+        assert not any(e["event_type"] == "red_card" for e in dao.get_events(123, limit=50))
+        assert [e["id"] for e in dao.get_pitch_events(123)] == [1]
+
     def test_oldest_first_with_id_tiebreak(self):
         rows = [
             _ev(9, "substitution", 30),

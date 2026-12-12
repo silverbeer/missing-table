@@ -104,6 +104,8 @@ Rules live in `backend/sending_off.py` (pure, unit-tested in `tests/unit/test_se
 - **He stays off.** `POST /live/substitution` is `409` when the player coming on, or the one going off,
   was sent off: he can't come back (rolling subs included) and can't be replaced, so his team plays one
   short. The Android sync engine treats a 409 as a final answer and drops that one action.
+- **`pitch_events` carries cards** (SB-2120): `GET /live` returns every sub, position change and card,
+  unpaginated, so an early red in a chatty match still takes the player off in the app.
 - **Minutes played** already end a player's minutes at a red (`match_minutes.py`).
 - **Suspensions are the scorer's call.** `GET /api/matches/{match_id}/suspension-risk/{team_id}` returns
   `{previous_match: {id, match_date, opponent, opponent_id} | null, players: [{player_id, player_name,
