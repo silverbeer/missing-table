@@ -141,6 +141,15 @@
       </button>
     </div>
 
+    <!-- Sent off this match (SB-2118): off for good, his team plays short. -->
+    <p
+      v-if="sentOffPlayers.length"
+      class="sent-off-line"
+      data-testid="sent-off"
+    >
+      🟥 Sent off: {{ sentOffPlayers.map(formatPlayerOption).join(', ') }}
+    </p>
+
     <!-- Goal Modal -->
     <div
       v-if="showGoalModal"
@@ -396,6 +405,13 @@
             placeholder="Enter player name or number"
             class="text-input mt-2"
           />
+          <p
+            v-if="secondYellowWarning"
+            class="second-yellow-warning"
+            data-testid="second-yellow-warning"
+          >
+            {{ secondYellowWarning }}
+          </p>
         </div>
 
         <div class="form-group">
@@ -582,6 +598,13 @@
 import { ref, computed, watch, onUnmounted } from 'vue';
 import LineupManager from './LineupManager.vue';
 import {
+  eligibilityQuestion,
+  flaggedInLineup,
+  isSecondYellow,
+  sentOffIds,
+  withoutSentOff,
+} from '@/utils/sendingOff';
+import {
   BREAK_MINUTES,
   remainingSeconds,
   countdownText,
@@ -622,6 +645,16 @@ const props = defineProps({
   sportType: {
     type: String,
     default: 'soccer',
+  },
+  // The match timeline: who has been sent off (SB-2118).
+  events: {
+    type: Array,
+    default: () => [],
+  },
+  // (teamId) => {previous_match, players} | null (SB-2116).
+  fetchSuspensionRisk: {
+    type: Function,
+    default: null,
   },
 });
 
@@ -836,15 +869,32 @@ async function loadLineupsAndRosters() {
 }
 
 // Handle lineup save
+// Before kickoff, ask about anyone sent off in the team's last match: what a
+// red costs differs by competition, so MT asks rather than decides (SB-2118).
+async function confirmEligibility(teamId, positions) {
+  if (props.matchState.kickoff_time || !props.fetchSuspensionRisk)
+    return positions;
+  const risk = await props.fetchSuspensionRisk(teamId);
+  const flagged = flaggedInLineup(risk, positions);
+  if (!flagged.length) return positions;
+  const out = new Set(
+    flagged
+      .filter(p => !confirm(eligibilityQuestion(p, risk.previous_match)))
+      .map(p => p.player_id)
+  );
+  return positions.filter(p => !out.has(p.player_id));
+}
+
 async function handleSaveLineup(teamId, lineupData) {
   if (!props.saveLineup) return;
 
   savingLineup.value = true;
   try {
+    const positions = await confirmEligibility(teamId, lineupData.positions);
     const result = await props.saveLineup(
       teamId,
       lineupData.formation_name,
-      lineupData.positions
+      positions
     );
 
     if (!result.success) {
@@ -866,12 +916,14 @@ async function handleSaveLineup(teamId, lineupData) {
 }
 
 // Compute current team roster based on selected team
+// A sent-off player can't score or assist (SB-2118).
 const currentTeamRoster = computed(() => {
   if (!goalTeamId.value) return [];
-  if (goalTeamId.value === props.matchState.home_team_id) {
-    return homeRoster.value;
-  }
-  return awayRoster.value;
+  const roster =
+    goalTeamId.value === props.matchState.home_team_id
+      ? homeRoster.value
+      : awayRoster.value;
+  return withoutSentOff(roster, props.events);
 });
 
 // The scorer can't assist their own goal — the API rejects that combination
@@ -1016,10 +1068,28 @@ function formatPlayerOption(player) {
 // Card modal computed and functions
 const cardTeamRoster = computed(() => {
   if (!cardTeamId.value) return [];
-  if (cardTeamId.value === props.matchState.home_team_id) {
-    return homeRoster.value;
-  }
-  return awayRoster.value;
+  const roster =
+    cardTeamId.value === props.matchState.home_team_id
+      ? homeRoster.value
+      : awayRoster.value;
+  return withoutSentOff(roster, props.events);
+});
+
+// Players sent off this match, both teams, for the line under the buttons.
+const sentOffPlayers = computed(() => {
+  const gone = sentOffIds(props.events);
+  return [...homeRoster.value, ...awayRoster.value].filter(p => gone.has(p.id));
+});
+
+// A second yellow is a sending-off; the backend records the red (SB-2116).
+const secondYellowWarning = computed(() => {
+  if (selectedCardType.value !== 'yellow_card') return '';
+  const id = cardPlayerId.value;
+  if (id == null || id === 'other' || !isSecondYellow(props.events, id))
+    return '';
+  const player = cardTeamRoster.value.find(p => p.id === id);
+  const name = player ? formatPlayerOption(player) : 'This player';
+  return `Second yellow: ${name} will be sent off (the red is recorded automatically).`;
 });
 
 const canSubmitCard = computed(() => {
@@ -1206,6 +1276,23 @@ function submitGoal() {
 
 .control-button.goal:hover {
   background: #1e88e5;
+}
+
+.sent-off-line {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+.second-yellow-warning {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .control-button.card {
