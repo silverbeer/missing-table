@@ -26,6 +26,12 @@ class LiveMatchClock(BaseModel):
         None,
         description="When the action actually happened (offline clients syncing late); defaults to now",
     )
+    best_of: int | None = Field(
+        None,
+        ge=1,
+        le=10,
+        description="Kicks per side before sudden death (start_shootout only); defaults to 5",
+    )
 
     @property
     def valid_actions(self) -> list[str]:
@@ -35,6 +41,8 @@ class LiveMatchClock(BaseModel):
             "cancel_halftime",
             "start_second_half",
             "cancel_second_half",
+            "start_shootout",
+            "cancel_shootout",
             "end_match",
         ]
 
@@ -107,6 +115,24 @@ class LivePositionChangeEvent(BaseModel):
     )
 
 
+class LivePenaltyKick(BaseModel):
+    """One kick of a live penalty shootout (SB-2127).
+
+    A shootout kick is not a goal: it never changes the score or player stats.
+    The kicker is optional — absent means nobody recorded who took it.
+    """
+
+    team_id: int = Field(..., description="ID of the team taking the kick")
+    scored: bool = Field(..., description="True if the kick went in, False if missed or saved")
+    player_id: int | None = Field(None, description="ID of the kicker from roster (preferred)")
+    player_name: str | None = Field(
+        None, max_length=200, description="Free-text kicker name/number when no roster is available"
+    )
+    client_event_id: str | None = Field(
+        None, max_length=36, description="Client-generated UUID for idempotent retries"
+    )
+
+
 class MessageEvent(BaseModel):
     """Model for posting a chat message."""
 
@@ -137,6 +163,7 @@ class MatchEventResponse(BaseModel):
     player_id: int | None = None
     player_out_id: int | None = None
     position: str | None = None
+    penalty_scored: bool | None = None
     assist_player_id: int | None = None
     assist_player_name: str | None = None
     match_minute: int | None = None
@@ -163,6 +190,16 @@ class LiveMatchState(BaseModel):
     second_half_start: datetime | None = None
     match_end_time: datetime | None = None
     half_duration: int = 45  # Minutes per half (default 45 for 90-min games)
+
+    # Penalty shootout (SB-2127). The running/final score is the pair below;
+    # shootout_kicks is every kick, oldest first (GET /live and the penalty
+    # endpoint only).
+    shootout_start: datetime | None = None
+    shootout_eligible: bool = False
+    shootout_best_of: int | None = None
+    home_penalty_score: int | None = None
+    away_penalty_score: int | None = None
+    shootout_kicks: list[MatchEventResponse] = []
 
     # Team info
     home_team_id: int

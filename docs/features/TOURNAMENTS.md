@@ -1002,6 +1002,8 @@ of any other kind, it is ambiguous and treated as unplaced, never guessed.
   the Flex standings do (SB-1027). A level match with no shootout recorded is
   a draw, 1 each. The Conferences view adds PKW / PKL columns and a note only
   when the flag is on. Without it `sw` / `sl` are 0 and points are 3 / 1.
+  The flag (or a knockout round) is also what lets a live scorer take a level
+  match to penalties, kick by kick: [LIVE_PENALTY_SHOOTOUT](LIVE_PENALTY_SHOOTOUT.md) (SB-2127).
 - Sorted by **`ppg`**, not points: conferences send different numbers of teams.
   A conference with teams here but no counted match has `mp: 0` and
   `ppg: null` — no rate, not a rate of zero.

@@ -6,6 +6,7 @@ Deliver live-match events (kickoff, goal, card, halftime, full-time) to each clu
 - **Per-club, opt-in:** a club receives notifications only if it has a row in `club_notification_channels`. Matches between two clubs with no config produce no external calls.
 - **Supported platforms:** Telegram, Discord and Slack. A club can enable any combination.
 - **Trigger points:** the live-scoring UI and `/api/matches/{match_id}/live/*` endpoints — `kickoff`, `goal`, `yellow_card`, `red_card`, `halftime`, `fulltime`.
+- **Penalty shootouts** send no push per kick; the `fulltime` text carries the result, e.g. `FT · IFA 1-1 NEFC (5-4 PK)` ([LIVE_PENALTY_SHOOTOUT](../features/LIVE_PENALTY_SHOOTOUT.md)).
 
 ---
 

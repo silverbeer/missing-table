@@ -76,6 +76,7 @@ from models import (
     LineupSave,
     LiveCardEvent,
     LiveMatchClock,
+    LivePenaltyKick,
     LivePositionChangeEvent,
     LiveSubstitutionEvent,
     MatchPatch,
@@ -127,6 +128,7 @@ from dao.exceptions import DuplicateRecordError
 from dao.ingest_failures_dao import CONFLICT_KINDS, IngestFailuresDAO
 from dao.league_dao import LeagueDAO
 from dao.lineup_dao import LineupDAO
+from dao.live_shootout import shootout_tally, shootout_winner, start_shootout_refusal
 from dao.match_dao import AGENT_SEASON_PAGE, AGENT_SEASON_PAGE_MAX, UNSET, MatchDAO
 from dao.match_dao import SupabaseConnection as DbConnectionHolder
 from dao.match_event_dao import MatchEventDAO
@@ -3850,6 +3852,11 @@ async def get_live_match_state(
         if pitch_events is not None:
             match_state["pitch_events"] = pitch_events
 
+        # Every penalty shootout kick, oldest first (SB-2127).
+        match_state["shootout_kicks"] = (
+            (match_event_dao.get_shootout_kicks(match_id) or []) if match_state.get("shootout_start") else []
+        )
+
         # The "Post Instagram Stories" switch (SB-2021): available only to a
         # listed scorer, so nobody else sees it.
         match_state["instagram_stories"] = instagram_posts.stories_state(
@@ -3997,6 +4004,8 @@ async def update_match_clock(
             "cancel_halftime",
             "start_second_half",
             "cancel_second_half",
+            "start_shootout",
+            "cancel_shootout",
             "end_match",
         ]
         if clock.action not in valid_actions:
@@ -4017,20 +4026,68 @@ async def update_match_clock(
             "start_first_half": "kickoff_time",
             "start_halftime": "halftime_start",
             "start_second_half": "second_half_start",
+            "start_shootout": "shootout_start",
             "end_match": "match_end_time",
         }
         already_applied_field = action_timestamp_field.get(clock.action)
         if already_applied_field and current_match.get(already_applied_field):
-            return match_dao.get_live_match_state(match_id, include_test=True)
+            return _live_state_with_kicks(match_id)
         # The undos (SB-1449): nothing to undo is a replay, so a no-op too.
         undone_field = {
             "cancel_halftime": "halftime_start",
             "cancel_second_half": "second_half_start",
+            "cancel_shootout": "shootout_start",
         }.get(clock.action)
         if undone_field and not current_match.get(undone_field):
-            return match_dao.get_live_match_state(match_id, include_test=True)
+            return _live_state_with_kicks(match_id)
         if undone_field and current_match.get("match_end_time"):
             raise HTTPException(status_code=409, detail="Match has ended. Reopen it before correcting the clock.")
+
+        # Penalty shootout (SB-2127). Going to pens needs a level score in a
+        # competition that settles draws that way; backing out of it is only
+        # for a mistaken tap, before any kick; and a shootout ends only once
+        # it has a winner.
+        shootout_kicks: list[dict] = []
+        if clock.action == "start_shootout":
+            live = match_dao.get_live_match_state(match_id, include_test=True)
+            if not live:
+                raise HTTPException(status_code=500, detail="Could not read the match")
+            refusal = start_shootout_refusal(live)
+            if refusal:
+                raise HTTPException(status_code=409, detail=refusal)
+        if clock.action in ("cancel_shootout", "end_match") and current_match.get("shootout_start"):
+            kicks = match_event_dao.get_shootout_kicks(match_id)
+            if kicks is None:
+                raise HTTPException(status_code=500, detail="Could not read the shootout kicks")
+            shootout_kicks = kicks
+        if clock.action == "cancel_shootout" and shootout_kicks:
+            raise HTTPException(
+                status_code=409,
+                detail="Kicks have been recorded. Undo them before leaving the shootout.",
+            )
+        if clock.action == "end_match" and current_match.get("shootout_start"):
+            home_pens, away_pens = shootout_tally(
+                shootout_kicks, current_match["home_team_id"], current_match["away_team_id"]
+            )
+            winner = shootout_winner(
+                shootout_kicks,
+                current_match["home_team_id"],
+                current_match["away_team_id"],
+                current_match.get("shootout_best_of"),
+            )
+            if winner is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"The shootout is not decided yet ({home_pens}-{away_pens}). "
+                        "Record more kicks before ending the match."
+                    ),
+                )
+            # Re-derive the result from the kicks, so the final pair is what
+            # the timeline says even if a running-score write was lost.
+            user_id_for_pens = current_user.get("user_id") or current_user.get("id")
+            if not match_dao.update_penalty_scores(match_id, home_pens, away_pens, updated_by=user_id_for_pens):
+                raise HTTPException(status_code=500, detail="Failed to record the shootout result")
 
         # Offline clients may report when the action actually happened;
         # accept it only within a sane window (not future, not ancient).
@@ -4055,6 +4112,7 @@ async def update_match_clock(
             updated_by=user_id,
             half_duration=clock.half_duration,
             occurred_at=occurred_at_iso,
+            best_of=clock.best_of if clock.action == "start_shootout" else None,
         )
         if not result:
             raise HTTPException(status_code=500, detail="Failed to update match clock")
@@ -4066,6 +4124,8 @@ async def update_match_clock(
             "cancel_halftime": "Returned to first half",
             "start_second_half": "Second half started",
             "cancel_second_half": "Returned to half time",
+            "start_shootout": "Penalty shootout",
+            "cancel_shootout": "Shootout cancelled",
             "end_match": "Full time",
         }
         match_event_dao.create_event(
@@ -4168,12 +4228,26 @@ async def update_match_clock(
         if story_moment and instagram_posts.should_post(user_id) and credentials:
             background_tasks.add_task(instagram_posts.post_story_task, match_id, credentials.credentials, story_moment)
 
+        result["shootout_kicks"] = shootout_kicks if clock.action == "end_match" else []
         return result
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Error updating match clock: {e!s}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+def _live_state_with_kicks(match_id: int) -> dict | None:
+    """Live state plus every shootout kick, oldest first (SB-2127).
+
+    For write paths only: the read-back skips the test partition filter, the
+    caller having been authorised already.
+    """
+    state = match_dao.get_live_match_state(match_id, include_test=True)
+    if state is not None:
+        kicks = match_event_dao.get_shootout_kicks(match_id) if state.get("shootout_start") else []
+        state["shootout_kicks"] = kicks or []
+    return state
 
 
 @app.post("/api/matches/{match_id}/live/reopen")
@@ -4867,6 +4941,106 @@ async def post_live_position_change(
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 
+@app.post("/api/matches/{match_id}/live/penalty")
+async def post_live_penalty_kick(
+    match_id: int,
+    kick: LivePenaltyKick,
+    current_user: dict[str, Any] = Depends(require_match_management_permission),
+):
+    """Record one kick of a live penalty shootout (SB-2127).
+
+    Only during a shootout (``start_shootout`` clock action, match not ended).
+    The kick is a ``penalty_kick`` event; the running shootout score is
+    re-derived from every kick and written to home/away_penalty_score, so
+    viewers see the tally move. A shootout kick is never a goal: the score and
+    player stats are untouched. Undo a kick by deleting its event.
+
+    Returns the live state with every kick (``shootout_kicks``), oldest first.
+
+    Only accessible by admins, club managers, and team managers who can edit this match.
+    """
+    try:
+        current_match = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
+        if not current_match:
+            raise HTTPException(status_code=404, detail="Match not found")
+
+        if not auth_manager.can_edit_match(current_user, current_match["home_team_id"], current_match["away_team_id"]):
+            raise HTTPException(status_code=403, detail="You don't have permission to manage this match")
+
+        if kick.team_id not in [current_match["home_team_id"], current_match["away_team_id"]]:
+            raise HTTPException(status_code=400, detail="Team must be one of the match participants")
+
+        # Idempotency first: a replayed kick from a client that lost the
+        # response returns the state it already produced.
+        if kick.client_event_id and match_event_dao.get_event_by_client_id(kick.client_event_id):
+            return _live_state_with_kicks(match_id)
+
+        if not current_match.get("shootout_start"):
+            raise HTTPException(status_code=409, detail="No penalty shootout is under way.")
+        if current_match.get("match_end_time") or current_match.get("match_status") == "completed":
+            raise HTTPException(status_code=409, detail="Match has ended. Reopen it before recording a kick.")
+
+        player_name = kick.player_name
+        if kick.player_id is not None:
+            player = roster_dao.get_player_by_id(kick.player_id)
+            if not player:
+                raise HTTPException(status_code=400, detail="Player not found")
+            if player["team_id"] != kick.team_id:
+                raise HTTPException(status_code=400, detail="Player must be on the specified team")
+            player_name = player.get("display_name") or f"#{player['jersey_number']}"
+
+        team_name = (
+            current_match.get("home_team_name")
+            if kick.team_id == current_match["home_team_id"]
+            else current_match.get("away_team_name")
+        ) or "Team"
+        # Absent kicker stays absent: the message names the team, not a guess.
+        taker = player_name or team_name
+        message = f"PK: {taker} {'scored ✅' if kick.scored else 'missed ❌'}"
+
+        user_id = current_user.get("user_id") or current_user.get("id")
+        event = match_event_dao.create_event(
+            match_id=match_id,
+            event_type="penalty_kick",
+            message=message,
+            created_by=user_id,
+            created_by_username=current_user.get("username"),
+            team_id=kick.team_id,
+            player_id=kick.player_id,
+            player_name=player_name,
+            client_event_id=kick.client_event_id,
+            penalty_scored=kick.scored,
+        )
+        if not event:
+            if kick.client_event_id and match_event_dao.get_event_by_client_id(kick.client_event_id):
+                return _live_state_with_kicks(match_id)
+            raise HTTPException(status_code=500, detail="Failed to record the kick")
+
+        _resync_shootout_score(match_id, current_match, user_id)
+        logger.info("live_penalty_kick_recorded", match_id=match_id, team_id=kick.team_id, scored=kick.scored)
+        return _live_state_with_kicks(match_id)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error recording penalty kick: {e!s}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+def _resync_shootout_score(match_id: int, match: dict, user_id: str | None) -> None:
+    """Re-derive the shootout score from the kicks and store it (SB-2127).
+
+    Counted from the timeline rather than incremented, so a retry or an undo
+    can never drift the pair away from the kicks it summarises.
+    """
+    kicks = match_event_dao.get_shootout_kicks(match_id)
+    if kicks is None:
+        logger.warning("shootout_resync_skipped_read_failed", match_id=match_id)
+        return
+    home_pens, away_pens = shootout_tally(kicks, match["home_team_id"], match["away_team_id"])
+    match_dao.update_penalty_scores(match_id, home_pens, away_pens, updated_by=user_id)
+
+
 @app.delete("/api/matches/{match_id}/live/events/{event_id}")
 async def delete_event(
     match_id: int,
@@ -4933,6 +5107,10 @@ async def delete_event(
             assist_player_id = event.get("assist_player_id")
             if assist_player_id:
                 player_stats_dao.decrement_assists(assist_player_id, match_id)
+
+        # An undone shootout kick moves the shootout score back (SB-2127).
+        if event.get("event_type") == "penalty_kick" and current_match.get("shootout_start"):
+            _resync_shootout_score(match_id, current_match, user_id)
 
         return {"message": "Event deleted successfully"}
     except HTTPException:

@@ -37,6 +37,13 @@
         :events="events"
       />
 
+      <!-- Penalty shootout, kick by kick (SB-2127) -->
+      <ShootoutTally
+        v-if="matchState.shootout_start || kicks.length"
+        :match-state="matchState"
+        :kicks="kicks"
+      />
+
       <!-- Live Instagram Stories switch (SB-2021): the owner only -->
       <InstagramStoriesSwitch
         v-if="canManage && instagramStories.available"
@@ -75,6 +82,9 @@
         :pitch-events="pitchEvents"
         :post-substitution="postSubstitution"
         :post-position-change="postPositionChange"
+        :shootout-kicks="kicks"
+        :post-penalty-kick="postPenaltyKick"
+        :undo-last-penalty-kick="undoLastPenaltyKick"
         :home-lineup="homeLineup"
         :away-lineup="awayLineup"
         :sport-type="sportType"
@@ -122,6 +132,7 @@ import { ref, computed } from 'vue';
 import { useLiveMatch } from '../../composables/useLiveMatch';
 import LiveScoreboard from './LiveScoreboard.vue';
 import LiveAdminControls from './LiveAdminControls.vue';
+import ShootoutTally from './ShootoutTally.vue';
 import InstagramStoriesSwitch from './InstagramStoriesSwitch.vue';
 import InstagramFinalSheet from './InstagramFinalSheet.vue';
 import ActivityStream from './ActivityStream.vue';
@@ -148,6 +159,7 @@ const {
   matchState,
   events,
   pitchEvents,
+  shootoutKicks,
   isLoading,
   error,
   isConnected,
@@ -164,6 +176,8 @@ const {
   postCard,
   postSubstitution,
   postPositionChange,
+  postPenaltyKick,
+  undoLastPenaltyKick,
   postMessage,
   deleteEvent,
   loadMoreEvents,
@@ -176,6 +190,9 @@ const {
   saveLineup,
   fetchSuspensionRisk,
 } = useLiveMatch(props.matchId);
+
+// Every shootout kick (SB-2127); [] when there has been no shootout.
+const kicks = computed(() => shootoutKicks?.value || []);
 
 const sportType = computed(() => matchState.value?.sport_type || 'soccer');
 

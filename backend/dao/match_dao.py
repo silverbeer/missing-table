@@ -20,6 +20,7 @@ from dao.base_dao import (
     invalidates_cache,
 )
 from dao.exceptions import DuplicateRecordError
+from dao.live_shootout import DEFAULT_SHOOTOUT_BEST_OF, shootout_eligible
 from dao.side_age_groups import side_age_group, team_age_group_filter
 from dao.standings import (
     calculate_standings_with_extras,
@@ -1600,6 +1601,8 @@ class MatchDAO(BaseDAO):
                     "halftime_start": match.get("halftime_start"),
                     "second_half_start": match.get("second_half_start"),
                     "match_end_time": match.get("match_end_time"),
+                    "shootout_start": match.get("shootout_start"),  # live penalty shootout (SB-2127)
+                    "shootout_best_of": match.get("shootout_best_of"),
                     "half_duration": match.get("half_duration", 45),
                     # The dispatcher loads with include_test=True and narrows the
                     # audience on this flag; dropping it made every rehearsal
@@ -2255,7 +2258,8 @@ class MatchDAO(BaseDAO):
                     ),
                     away_team:teams!matches_away_team_id_fkey(id, name, club:clubs(id, logo_url)),
                     age_group:age_groups(id, name),
-                    match_type:match_types(id, name),
+                    match_type:match_types(*),
+                    tournament:tournaments(shootout_points),
                     division:divisions(id, name, leagues(id, name, sport_type))
                 """)
                 .eq("id", match_id)
@@ -2302,6 +2306,13 @@ class MatchDAO(BaseDAO):
                 "halftime_start": match.get("halftime_start"),
                 "second_half_start": match.get("second_half_start"),
                 "match_end_time": match.get("match_end_time"),
+                # SB-2127: a live penalty shootout, and whether this match may
+                # have one (Flex, a shootout-scoring tournament, a knockout).
+                "shootout_start": match.get("shootout_start"),
+                "shootout_best_of": match.get("shootout_best_of"),
+                "shootout_eligible": shootout_eligible(match),
+                "tournament_id": match.get("tournament_id"),
+                "tournament_round": match.get("tournament_round"),
                 "half_duration": match.get("half_duration", 45),
                 "season_id": match.get("season_id"),
                 "home_team_id": match["home_team_id"],
@@ -2328,6 +2339,7 @@ class MatchDAO(BaseDAO):
         updated_by: str | None = None,
         half_duration: int | None = None,
         occurred_at: str | None = None,
+        best_of: int | None = None,
     ) -> dict | None:
         """Update match clock based on action.
 
@@ -2335,7 +2347,7 @@ class MatchDAO(BaseDAO):
             match_id: The match to update
             action: Clock action - 'start_first_half', 'start_halftime',
                     'cancel_halftime', 'start_second_half', 'cancel_second_half',
-                    'end_match'
+                    'start_shootout', 'cancel_shootout', 'end_match'
             updated_by: UUID of user performing the action
             half_duration: Duration of each half in minutes (only for start_first_half)
             occurred_at: ISO timestamp to record instead of now (offline clients
@@ -2391,6 +2403,20 @@ class MatchDAO(BaseDAO):
             elif action == "start_second_half":
                 # Start second half
                 data["second_half_start"] = now
+            elif action == "start_shootout":
+                # Regulation ended level and goes to penalties (SB-2127). The
+                # running score starts at 0-0 so viewers see the tally at once.
+                data["shootout_start"] = now
+                data["shootout_best_of"] = best_of or DEFAULT_SHOOTOUT_BEST_OF
+                data["home_penalty_score"] = 0
+                data["away_penalty_score"] = 0
+            elif action == "cancel_shootout":
+                # Pens were tapped by mistake (no kick recorded yet): back to
+                # the end of the second half.
+                data["shootout_start"] = None
+                data["shootout_best_of"] = None
+                data["home_penalty_score"] = None
+                data["away_penalty_score"] = None
             elif action == "end_match":
                 # End the match
                 data["match_end_time"] = now
@@ -2479,6 +2505,28 @@ class MatchDAO(BaseDAO):
             return None
 
     @invalidates_cache(MATCHES_CACHE_PATTERN, TOURNAMENTS_CACHE_PATTERN)
+    @invalidates_cache(MATCHES_CACHE_PATTERN, TOURNAMENTS_CACHE_PATTERN)
+    def update_penalty_scores(
+        self,
+        match_id: int,
+        home_penalty_score: int | None,
+        away_penalty_score: int | None,
+        updated_by: str | None = None,
+    ) -> bool:
+        """Write a live shootout's running score (SB-2127). True on success."""
+        try:
+            data: dict = {
+                "home_penalty_score": home_penalty_score,
+                "away_penalty_score": away_penalty_score,
+            }
+            if updated_by:
+                data["updated_by"] = updated_by
+            response = self.client.table("matches").update(data).eq("id", match_id).execute()
+            return bool(response.data)
+        except Exception:
+            logger.exception("Error updating penalty scores", match_id=match_id)
+            return False
+
     def update_match_score(
         self,
         match_id: int,

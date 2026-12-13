@@ -174,9 +174,19 @@ def format_halftime(match: dict, tz: ZoneInfo) -> str:
     return "\n".join(lines)
 
 
+def _shootout_suffix(match: dict) -> str:
+    """' (5-4 PK)' for a level match settled on penalties, else ''."""
+    home_pens, away_pens = match.get("home_penalty_score"), match.get("away_penalty_score")
+    if home_pens is None or away_pens is None:
+        return ""
+    if (match.get("home_score") or 0) != (match.get("away_score") or 0):
+        return ""
+    return f" ({home_pens}-{away_pens} PK)"
+
+
 def format_fulltime(match: dict, tz: ZoneInfo) -> str:
-    """Final whistle. Score-first headline."""
-    lines = [f"{_EMOJI['fulltime']} FT · {_score_inline(match)}"]
+    """Final whistle. Score-first headline; a shootout result rides along (SB-2127)."""
+    lines = [f"{_EMOJI['fulltime']} FT · {_score_inline(match)}{_shootout_suffix(match)}"]
     tag = _tag(match)
     if tag:
         lines.append(tag)
