@@ -155,6 +155,7 @@
         v-if="matchPeriod === '2nd Half'"
         @click="showEndMatchModal = true"
         class="control-button end"
+        data-testid="end-match"
       >
         End Match
       </button>
@@ -194,6 +195,19 @@
         Subs
       </button>
     </div>
+
+    <!-- Penalty shootout (SB-2127) -->
+    <ShootoutPanel
+      v-if="matchPeriod === 'Penalties' && postPenaltyKick"
+      :match-state="matchState"
+      :kicks="shootoutKicks"
+      :home-roster="homeRoster"
+      :away-roster="awayRoster"
+      :post-penalty-kick="postPenaltyKick"
+      :undo-last-penalty-kick="undoLastPenaltyKick"
+      @end-match="showEndMatchModal = true"
+      @cancel-shootout="emit('update-clock', 'cancel_shootout')"
+    />
 
     <SubsPanel
       v-if="showSubsPanel"
@@ -512,25 +526,79 @@
       class="modal-overlay"
       @click.self="showEndMatchModal = false"
     >
-      <div class="modal-content">
-        <h3 class="modal-title">End Match?</h3>
+      <div class="modal-content" data-testid="end-match-modal">
+        <h3 class="modal-title">
+          {{ offerPens ? 'Level at full time' : 'End Match?' }}
+        </h3>
         <p class="confirm-text">
           Final score:
           <strong>
             {{ matchState.home_team_name }} {{ matchState.home_score ?? 0 }} -
             {{ matchState.away_score ?? 0 }} {{ matchState.away_team_name }}
           </strong>
+          <template v-if="matchPeriod === 'Penalties'">
+            <br />
+            Penalties:
+            <strong data-testid="end-match-pens">
+              {{ matchState.home_penalty_score ?? 0 }} -
+              {{ matchState.away_penalty_score ?? 0 }}
+            </strong>
+          </template>
         </p>
-        <p class="confirm-subtext">
+        <p v-if="offerPens" class="confirm-subtext">
+          Going to penalties? Record each kick, then end the match. Or end it
+          now as a draw.
+        </p>
+        <p v-else class="confirm-subtext">
           The match will be marked complete. If you ended it by mistake you can
           reopen it afterwards.
         </p>
-        <div class="modal-actions">
+        <div v-if="offerPens" class="best-of" data-testid="best-of">
+          <span class="best-of-label">Kicks each before sudden death</span>
+          <div class="best-of-stepper">
+            <button
+              type="button"
+              class="stepper-button"
+              aria-label="Fewer kicks"
+              :disabled="shootoutBestOf <= 1"
+              data-testid="best-of-down"
+              @click="shootoutBestOf--"
+            >
+              &minus;
+            </button>
+            <span class="best-of-value" data-testid="best-of-value">
+              Best of {{ shootoutBestOf }}
+            </span>
+            <button
+              type="button"
+              class="stepper-button"
+              aria-label="More kicks"
+              :disabled="shootoutBestOf >= 10"
+              data-testid="best-of-up"
+              @click="shootoutBestOf++"
+            >
+              +
+            </button>
+          </div>
+        </div>
+        <div :class="['modal-actions', { stacked: offerPens }]">
+          <button
+            v-if="offerPens"
+            @click="confirmGoToPens"
+            class="submit-button submit-yellow"
+            data-testid="go-to-pens"
+          >
+            Go to Pens
+          </button>
+          <button
+            @click="confirmEndMatch"
+            class="submit-button submit-red"
+            data-testid="confirm-end-match"
+          >
+            {{ offerPens ? 'End as a draw' : 'End Match' }}
+          </button>
           <button @click="showEndMatchModal = false" class="cancel-button">
             Cancel
-          </button>
-          <button @click="confirmEndMatch" class="submit-button submit-red">
-            End Match
           </button>
         </div>
       </div>
@@ -664,6 +732,7 @@ import { ref, computed, watch, onUnmounted } from 'vue';
 import LineupManager from './LineupManager.vue';
 import FormationField from './FormationField.vue';
 import SubsPanel from './SubsPanel.vue';
+import ShootoutPanel from './ShootoutPanel.vue';
 import { getFormations } from '../../config/formations';
 import {
   assistCandidates,
@@ -746,6 +815,21 @@ const props = defineProps({
   },
   // (teamId, playerId, position) => {success, error} (SB-2119).
   postPositionChange: {
+    type: Function,
+    default: null,
+  },
+  // Every penalty shootout kick, oldest first (SB-2127).
+  shootoutKicks: {
+    type: Array,
+    default: () => [],
+  },
+  // (teamId, scored, playerId) => {success, error} (SB-2127).
+  postPenaltyKick: {
+    type: Function,
+    default: null,
+  },
+  // () => {success, error} (SB-2127).
+  undoLastPenaltyKick: {
     type: Function,
     default: null,
   },
@@ -907,6 +991,48 @@ function confirmEndMatch() {
   showEndMatchModal.value = false;
   emit('update-clock', 'end_match');
 }
+
+// A level match whose competition settles draws on penalties (Flex, Fest, a
+// knockout) is offered pens at full time (SB-2127). League play never is.
+const offerPens = computed(
+  () =>
+    props.matchPeriod === '2nd Half' &&
+    !!props.matchState?.shootout_eligible &&
+    (props.matchState?.home_score ?? 0) === (props.matchState?.away_score ?? 0)
+);
+
+// Kicks per side before sudden death: varies by age group (Fest ran best
+// of 3 at U15, best of 5 at U16), so the scorer sets it at the pitch.
+const shootoutBestOf = ref(5);
+
+function confirmGoToPens() {
+  showEndMatchModal.value = false;
+  emit('update-clock', {
+    action: 'start_shootout',
+    best_of: shootoutBestOf.value,
+  });
+}
+
+// The kicker picker needs the rosters; load them once pens begin.
+watch(
+  () => props.matchPeriod,
+  async period => {
+    if (period !== 'Penalties' || !props.fetchRosters || rostersLoaded.value)
+      return;
+    rostersLoading.value = true;
+    try {
+      const rosters = await props.fetchRosters();
+      homeRoster.value = rosters.home || [];
+      awayRoster.value = rosters.away || [];
+      rostersLoaded.value = true;
+    } catch (err) {
+      console.error('Failed to load rosters:', err);
+    } finally {
+      rostersLoading.value = false;
+    }
+  },
+  { immediate: true }
+);
 
 function confirmReopen() {
   showReopenModal.value = false;
@@ -1703,6 +1829,47 @@ function submitGoal() {
   display: flex;
   gap: 12px;
   margin-top: 24px;
+}
+
+.best-of {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.best-of-label {
+  font-size: 14px;
+  color: #bbb;
+}
+
+.best-of-stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stepper-button {
+  width: 48px;
+  height: 48px;
+  border: 1px solid #555;
+  border-radius: 8px;
+  background: #1e1e3f;
+  color: #fff;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.stepper-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.best-of-value {
+  flex: 1;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .modal-actions.stacked {

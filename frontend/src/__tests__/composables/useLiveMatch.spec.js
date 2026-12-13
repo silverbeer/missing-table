@@ -167,3 +167,36 @@ describe('useLiveMatch — 2nd-half stoppage', () => {
     expect(live.clockDisplayFormatted.value).toBe('90+3:20');
   });
 });
+
+describe('useLiveMatch — penalty shootout (SB-2127)', () => {
+  const inShootout = () => ({
+    kickoff_time: isoSecondsAgo(110 * 60),
+    halftime_start: isoSecondsAgo(60 * 60),
+    second_half_start: isoSecondsAgo(50 * 60),
+    shootout_start: isoSecondsAgo(3 * 60),
+    half_duration: 45,
+  });
+
+  it('reads Penalties once the shootout starts', () => {
+    const live = useLiveMatch(1);
+    live.matchState.value = inShootout();
+    expect(live.matchPeriod.value).toBe('Penalties');
+  });
+
+  it('freezes the clock at full regulation, not stoppage', () => {
+    const live = useLiveMatch(1);
+    live.matchState.value = inShootout();
+    expect(live.isInStoppage.value).toBe(false);
+    expect(live.clockDisplayFormatted.value).toBe('90:00');
+  });
+
+  it('reads Full Time once the match ends after pens', () => {
+    const live = useLiveMatch(1);
+    live.matchState.value = {
+      ...inShootout(),
+      match_end_time: isoSecondsAgo(5),
+      match_status: 'completed',
+    };
+    expect(live.matchPeriod.value).toBe('Full Time');
+  });
+});

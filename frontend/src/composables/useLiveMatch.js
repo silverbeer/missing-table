@@ -25,6 +25,8 @@ export function useLiveMatch(matchId) {
   // `pitch_events`, SB-1369). Null when the backend sent none: callers fall
   // back to `events` (SB-2119).
   const pitchEvents = ref(null);
+  // Every penalty shootout kick, oldest first (SB-2127).
+  const shootoutKicks = ref([]);
   const isLoading = ref(true);
   const error = ref(null);
   const isConnected = ref(false);
@@ -66,8 +68,13 @@ export function useLiveMatch(matchId) {
     // Match not started
     if (!kickoff_time) return 0;
 
-    // Match ended - show full match time
-    if (match_end_time || match_status === 'completed') {
+    // Match ended, or regulation over and gone to pens (SB-2127) - show
+    // full match time
+    if (
+      match_end_time ||
+      match_status === 'completed' ||
+      matchState.value.shootout_start
+    ) {
       return fullMatchSeconds;
     }
 
@@ -124,6 +131,7 @@ export function useLiveMatch(matchId) {
 
     if (!kickoff_time) return false;
     if (match_end_time || match_status === 'completed') return false;
+    if (matchState.value.shootout_start) return false;
     // At halftime (clock paused between halves) — not stoppage.
     if (halftime_start && !second_half_start) return false;
 
@@ -173,6 +181,7 @@ export function useLiveMatch(matchId) {
     } = matchState.value;
 
     if (match_end_time || match_status === 'completed') return 'Full Time';
+    if (matchState.value.shootout_start) return 'Penalties';
     if (second_half_start) return '2nd Half';
     if (halftime_start) return 'Halftime';
     if (kickoff_time) return '1st Half';
@@ -221,6 +230,9 @@ export function useLiveMatch(matchId) {
         pitchEvents.value = Array.isArray(response.pitch_events)
           ? response.pitch_events
           : null;
+        shootoutKicks.value = Array.isArray(response.shootout_kicks)
+          ? response.shootout_kicks
+          : [];
         if (response.instagram_stories) {
           instagramStories.value = response.instagram_stories;
         }
@@ -281,6 +293,7 @@ export function useLiveMatch(matchId) {
             events.value = [payload.new, ...events.value].slice(0, 100);
           }
           addPitchEvent(payload.new);
+          addShootoutKick(payload.new);
         }
       )
       .on(
@@ -303,7 +316,10 @@ export function useLiveMatch(matchId) {
               events.value[index] = payload.new;
             }
           }
-          if (payload.new.is_deleted) dropPitchEvent(payload.new.id);
+          if (payload.new.is_deleted) {
+            dropPitchEvent(payload.new.id);
+            dropShootoutKick(payload.new.id);
+          }
         }
       )
       .subscribe(status => {
@@ -419,12 +435,46 @@ export function useLiveMatch(matchId) {
       );
       if (response) {
         matchState.value = response;
+        if (Array.isArray(response.shootout_kicks)) {
+          shootoutKicks.value = response.shootout_kicks;
+        }
       }
       return { success: true };
     } catch (err) {
       console.error('Error updating clock:', err);
-      return { success: false, error: err.message };
+      return { success: false, error: err.message, status: err.status };
     }
+  }
+
+  // One kick of a penalty shootout (SB-2127). The response is the live state
+  // with the shootout score re-derived from every kick.
+  async function postPenaltyKick(teamId, scored, playerId = null) {
+    try {
+      const body = { team_id: teamId, scored };
+      if (playerId != null) body.player_id = playerId;
+      const response = await authStore.apiRequest(
+        `${getApiBaseUrl()}/api/matches/${matchId}/live/penalty`,
+        { method: 'POST', body: JSON.stringify(body) }
+      );
+      if (response) {
+        const { shootout_kicks: kicks, ...state } = response;
+        matchState.value = { ...matchState.value, ...state };
+        if (Array.isArray(kicks)) shootoutKicks.value = kicks;
+      }
+      return { success: true };
+    } catch (err) {
+      console.error('Error posting penalty kick:', err);
+      return { success: false, error: err.message, status: err.status };
+    }
+  }
+
+  // Undo the last kick: delete its event; the backend re-derives the score.
+  async function undoLastPenaltyKick() {
+    const last = shootoutKicks.value[shootoutKicks.value.length - 1];
+    if (!last) return { success: true };
+    const result = await deleteEvent(last.id);
+    if (result.success) await fetchMatchState();
+    return result;
   }
 
   async function setInstagramStories(enabled) {
@@ -557,6 +607,17 @@ export function useLiveMatch(matchId) {
     if (!PITCH_EVENT_TYPES.includes(event.event_type)) return;
     if (pitchEvents.value.some(e => e.id === event.id)) return;
     pitchEvents.value = [...pitchEvents.value, event];
+  }
+
+  // Shootout kicks arriving over Realtime (SB-2127): viewers see each kick.
+  function addShootoutKick(event) {
+    if (event?.event_type !== 'penalty_kick' || !event.id) return;
+    if (shootoutKicks.value.some(e => e.id === event.id)) return;
+    shootoutKicks.value = [...shootoutKicks.value, event];
+  }
+
+  function dropShootoutKick(eventId) {
+    shootoutKicks.value = shootoutKicks.value.filter(e => e.id !== eventId);
   }
 
   function dropPitchEvent(eventId) {
@@ -716,6 +777,7 @@ export function useLiveMatch(matchId) {
     matchState,
     events,
     pitchEvents,
+    shootoutKicks,
     isLoading,
     error,
     isConnected,
@@ -745,6 +807,8 @@ export function useLiveMatch(matchId) {
     postCard,
     postSubstitution,
     postPositionChange,
+    postPenaltyKick,
+    undoLastPenaltyKick,
     postMessage,
     deleteEvent,
     loadMoreEvents,

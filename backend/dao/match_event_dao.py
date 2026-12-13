@@ -37,13 +37,14 @@ class MatchEventDAO(BaseDAO):
         assist_player_name: str | None = None,
         client_event_id: str | None = None,
         position: str | None = None,
+        penalty_scored: bool | None = None,
     ) -> dict | None:
         """Create a new match event.
 
         Args:
             match_id: The match this event belongs to
             event_type: Type of event ('goal', 'message', 'status_change', 'substitution',
-                'red_card', 'yellow_card', 'position_change')
+                'red_card', 'yellow_card', 'position_change', 'penalty_kick')
             message: Event message/description
             created_by: UUID of user who created the event
             created_by_username: Username of creator (denormalized for display)
@@ -59,6 +60,8 @@ class MatchEventDAO(BaseDAO):
                 makes replayed inserts fail so offline sync is exactly-once
             position: Formation position code the player moved to
                 (position_change events)
+            penalty_scored: Whether a shootout kick went in (penalty_kick
+                events only, SB-2127)
 
         Returns:
             Created event record or None on error
@@ -93,6 +96,8 @@ class MatchEventDAO(BaseDAO):
                 data["client_event_id"] = client_event_id
             if position is not None:
                 data["position"] = position
+            if penalty_scored is not None:
+                data["penalty_scored"] = penalty_scored
 
             response = self.client.table("match_events").insert(data).execute()
 
@@ -200,6 +205,30 @@ class MatchEventDAO(BaseDAO):
 
         except Exception:
             logger.exception("Error getting match pitch events", match_id=match_id)
+            return None
+
+    def get_shootout_kicks(self, match_id: int) -> list[dict] | None:
+        """Every penalty shootout kick for a match, oldest first (SB-2127).
+
+        Returns:
+            Non-deleted penalty_kick events (created_at, then id). None if the
+            read failed: an empty list means no kick has been taken.
+        """
+        try:
+            response = (
+                self.client.table("match_events")
+                .select("*")
+                .eq("match_id", match_id)
+                .eq("is_deleted", False)
+                .eq("event_type", "penalty_kick")
+                .order("created_at")
+                .order("id")
+                .execute()
+            )
+            return response.data or []
+
+        except Exception:
+            logger.exception("Error getting shootout kicks", match_id=match_id)
             return None
 
     # Events that change the scoreline or the discipline record: what "what's the
