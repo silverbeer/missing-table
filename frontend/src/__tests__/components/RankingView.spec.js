@@ -45,10 +45,11 @@ describe('RankingView (SB-1785)', () => {
     mockAuthStore = signedIn();
   });
 
-  it('opens on Leaderboards with no sub-nav while it is the only view', async () => {
+  it('in preview, opens on Leaderboards with no sub-nav while it is the only view', async () => {
     const { default: RankingView } =
       await import('@/components/ranking/RankingView.vue');
     const w = mount(RankingView, {
+      props: { powerRatingPublic: false },
       global: {
         stubs: {
           LeaderboardsPanel: {
@@ -146,6 +147,7 @@ describe('Ranking tab — Power Rating coming soon (SB-1803)', () => {
     const { default: RankingView } =
       await import('@/components/ranking/RankingView.vue');
     const w = mount(RankingView, {
+      props: { powerRatingPublic: false },
       global: { stubs: { LeaderboardsPanel: true } },
     });
     const note = w.get('[data-testid="power-rating-coming-soon"]');
@@ -167,7 +169,10 @@ describe('Ranking tab — Power Rating preview gate (SB-1809)', () => {
   const mountView = async () => {
     const { default: RankingView } =
       await import('@/components/ranking/RankingView.vue');
-    return mount(RankingView, { global: { stubs: STUBS } });
+    return mount(RankingView, {
+      props: { powerRatingPublic: false },
+      global: { stubs: STUBS },
+    });
   };
 
   it('shows a non-admin today’s tab: no sub-nav, no Power Rating, the note', async () => {
@@ -251,10 +256,38 @@ describe('Ranking tab — Power Rating launch banner (SB-2149)', () => {
     mockAuthStore = signedIn();
     const { default: RankingView } =
       await import('@/components/ranking/RankingView.vue');
-    const w = mount(RankingView, { global: { stubs: STUBS } });
+    const w = mount(RankingView, {
+      props: { powerRatingPublic: false },
+      global: { stubs: STUBS },
+    });
     expect(w.find('[data-testid="power-rating-launch"]').exists()).toBe(false);
     expect(w.get('[data-testid="power-rating-coming-soon"]').text()).toContain(
       'Coming soon'
     );
+  });
+});
+
+describe('Ranking tab — launched (SB-2150)', () => {
+  const STUBS = {
+    LeaderboardsPanel: { template: '<div data-testid="leaderboards-stub" />' },
+    PowerRatingPanel: { template: '<div data-testid="power-rating-stub" />' },
+  };
+
+  it('ships public: a signed-in non-admin gets the Power Rating sub-tab, no Preview chip, the launch banner', async () => {
+    mockAuthStore = signedIn();
+    const { default: RankingView } =
+      await import('@/components/ranking/RankingView.vue');
+    const w = mount(RankingView, { global: { stubs: STUBS } });
+    const tabs = w.get('[data-testid="ranking-subnav"]').findAll('button');
+    expect(tabs.map(b => b.text())).toEqual(['Leaderboards', 'Power Rating']);
+    expect(w.find('[data-testid="power-rating-preview-chip"]').exists()).toBe(
+      false
+    );
+    expect(w.find('[data-testid="power-rating-launch"]').exists()).toBe(true);
+    expect(w.find('[data-testid="power-rating-coming-soon"]').exists()).toBe(
+      false
+    );
+    // Leaderboards stay the landing view; the banner points the way.
+    expect(w.find('[data-testid="leaderboards-stub"]').exists()).toBe(true);
   });
 });
