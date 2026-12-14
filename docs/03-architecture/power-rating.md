@@ -579,6 +579,14 @@ badges, not yet ranked, arrows, strength of schedule) → *When it is updated*: 
 (shown with the reader's local time), every result in MT at that moment, the whole season replayed
 in date order, no new list when nothing changed, and *Updated* on the list is the run's date.
 
+**SB-2142** adds *Which season*: 2026-27 starts with the 2026 fall segment, nothing from 2025-26;
+spring is added as played; 2027-28 starts from 2026-27, following the squad (U15→U16, U16→U17,
+U17→U19), a third back to 1,500. U15 starts at 1,500 (U14 is not rated; owner 2026-12-14) and the
+U15 list is held until that season's Fest is played. Carry-over and the U15 hold are built in
+SB-2143. *Which matches count* names the rated tournaments: Fest, then GA Cup, spring Flex and
+MLS NEXT Cup once played (each flagged `counts_for_power_rating` when loaded). Unrated events are
+not named.
+
 ## Validation: the Fest backtest (gate before launch)
 
 1. **Freeze Elo beside the 26b freeze:** `python -I elo_backtest.py freeze-elo

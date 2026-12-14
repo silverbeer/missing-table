@@ -200,10 +200,9 @@ describe('PowerRatingHowItWorks (SB-1811)', () => {
     const text = mountScreen().text();
     expect(text).toContain('counts as a draw');
     expect(text).toContain('Forfeits are not rated');
-    expect(text).toContain("Last season's results are not used");
-    expect(text).toContain(
-      'Pre-season showcases played as friendlies are not rated'
-    );
+    expect(text).toContain('start with the 2026 fall segment');
+    expect(text).toContain('No result from last season (2025-26) is used');
+    expect(text).not.toMatch(/Copa|showcase/i);
     expect(text).toContain('Provisional');
     expect(text).toContain('Low cross-conference data');
     expect(
@@ -295,5 +294,32 @@ describe('PowerRatingPanel → How it works (SB-1811)', () => {
     await flushPromises();
     expect(w.find('[data-testid="pr-how-overlay"]').exists()).toBe(false);
     w.unmount();
+  });
+});
+
+describe('PowerRatingHowItWorks: season and tournaments (SB-2142)', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+  const screen = () =>
+    mount(PowerRatingHowItWorks, { global: { stubs: { Teleport: true } } });
+
+  it('names the rated tournaments', () => {
+    const text = screen().get('[data-testid="pr-how-tournaments"]').text();
+    expect(text).toMatch(/MLS NEXT Fest\s+\(December 2026\)/);
+    expect(text).toContain('Generation adidas Cup');
+    expect(text).toMatch(/spring\s+MLS NEXT Flex\s+event/);
+    expect(text).toContain('MLS NEXT Cup');
+    expect(text).toContain('Other tournaments are not rated');
+  });
+
+  it('says next season starts from this one, following the squad', () => {
+    const text = screen().get('[data-testid="pr-how-next-season"]').text();
+    expect(text).toContain('2027-28, starts from where 2026-27 ends');
+    expect(text).toContain("this season's U15 rating starts next season's U16");
+    expect(text).toContain('a third of the way back');
+    expect(text).toMatch(/1,800 team starts next season at\s+1,700/);
+    expect(text).toMatch(/U15 teams start at\s+1,500/);
+    expect(text).toContain("U15 list appears once that season's MLS NEXT Fest");
   });
 });
