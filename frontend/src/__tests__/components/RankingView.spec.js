@@ -207,3 +207,54 @@ describe('Ranking tab — Power Rating preview gate (SB-1809)', () => {
     );
   });
 });
+
+describe('Ranking tab — Power Rating launch banner (SB-2149)', () => {
+  const STUBS = {
+    LeaderboardsPanel: { template: '<div data-testid="leaderboards-stub" />' },
+    PowerRatingPanel: { template: '<div data-testid="power-rating-stub" />' },
+  };
+
+  const mountPublic = async () => {
+    const { default: RankingView } =
+      await import('@/components/ranking/RankingView.vue');
+    return mount(RankingView, {
+      props: { powerRatingPublic: true },
+      global: { stubs: STUBS },
+    });
+  };
+
+  it('once public, invites everyone instead of "Coming soon"', async () => {
+    mockAuthStore = signedIn();
+    const w = await mountPublic();
+    expect(w.find('[data-testid="power-rating-coming-soon"]').exists()).toBe(
+      false
+    );
+    const banner = w.get('[data-testid="power-rating-launch"]');
+    expect(banner.text()).toContain('New');
+    expect(banner.text()).toContain('See where your team stands');
+    expect(banner.text()).not.toContain('Coming soon');
+    expect(banner.text()).not.toMatch(/\bgames?\b/i);
+    const tabs = w.get('[data-testid="ranking-subnav"]').findAll('button');
+    expect(tabs.map(b => b.text())).toEqual(['Leaderboards', 'Power Rating']);
+  });
+
+  it('its button opens the Power Rating, and the banner steps aside', async () => {
+    mockAuthStore = signedIn();
+    const w = await mountPublic();
+    await w.get('[data-testid="power-rating-launch-open"]').trigger('click');
+    expect(w.find('[data-testid="power-rating-stub"]').exists()).toBe(true);
+    expect(w.find('[data-testid="leaderboards-stub"]').exists()).toBe(false);
+    expect(w.find('[data-testid="power-rating-launch"]').exists()).toBe(false);
+  });
+
+  it('in preview, the banner stays "Coming soon"', async () => {
+    mockAuthStore = signedIn();
+    const { default: RankingView } =
+      await import('@/components/ranking/RankingView.vue');
+    const w = mount(RankingView, { global: { stubs: STUBS } });
+    expect(w.find('[data-testid="power-rating-launch"]').exists()).toBe(false);
+    expect(w.get('[data-testid="power-rating-coming-soon"]').text()).toContain(
+      'Coming soon'
+    );
+  });
+});

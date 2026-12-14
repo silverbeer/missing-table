@@ -70,6 +70,8 @@ NOT_A_RANKING = (
     "Conferences only meet at tournaments, so this compares stats across conferences: a stat board, not a ranking."
 )
 SHOOTOUTS = "Level scores count as draws; Flex shootout points are not counted."
+# SB-2149: say what is counted, so a parent who watched Fest does not look for it here.
+COUNTED = "League and Flex matches only: MLS NEXT Fest and other tournament matches are not counted."
 
 Variant = Literal["total", "per_game"]
 Better = Literal["higher", "lower"]
@@ -424,7 +426,7 @@ def coverage_note(
     text = f"{teams} {'team' if teams == 1 else 'teams'} from {conferences} conference{'' if conferences == 1 else 's'}"
     if without_conference:
         text += f", plus {without_conference} with no Homegrown conference"
-    text += f". {NOT_A_RANKING} Teams with fewer than {min_gp} matches are listed, not ranked. {SHOOTOUTS}"
+    text += f". {COUNTED} {NOT_A_RANKING} Teams with fewer than {min_gp} matches are listed, not ranked. {SHOOTOUTS}"
     for competition in absent:
         text += f" No {competition} results at {age_group}."
     return text
