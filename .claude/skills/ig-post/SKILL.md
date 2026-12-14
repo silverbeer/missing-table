@@ -1,6 +1,6 @@
 ---
 name: ig-post
-description: Draft, preview and publish a carousel feed post to MT's Instagram (@getmissingtable) from a Claude session — a feature launch, a recap, an announcement. Designs 1080x1350 slides as HTML, renders them to JPEG, shows a preview with the caption and editable hashtags, and publishes through `mt ig post-carousel` only after the user says "Go" for that exact preview. Use when the user wants to post, announce or market something on MT's Instagram that is not a single match's card.
+description: Draft, preview and publish a carousel feed post to MT's Instagram (@getmissingtable) from a Claude session — a feature launch, a recap, an announcement. Designs 1080x1350 slides as HTML, renders them to JPEG, opens an Instagram-style preview (swipeable slides, folded caption, hashtags), and publishes through `mt ig post-carousel` only after the user says "Go" for that exact preview. Use when the user wants to post, announce or market something on MT's Instagram that is not a single match's card.
 allowed-tools: Bash, Read, Write, Edit
 ---
 
@@ -68,17 +68,22 @@ Read each JPEG (the Read tool shows images) and check it yourself before the
 user sees it.
 
 ### 4. Preview
-Show the user, in chat:
-- each rendered JPEG (paths, and read them so they appear), in order;
+Build the Instagram-style preview and open it in the user's browser:
+```bash
+python3 <repo>/.claude/skills/ig-post/scripts/preview.py ~/.local/share/mt-ig-posts/<post>
+```
+It writes `<post>/preview.html`: a phone-width feed post with swipeable
+slides, dots and the slide badge, the caption folded after two lines with
+"more", the hashtags, and a table of the exact files (name + sha256 prefix)
+that will post. Nothing is uploaded. Use `--no-open` when there is no browser.
+
+In chat, alongside it:
 - the caption exactly as it will post, and the hashtags on their own line,
   inviting edits;
 - what is still untrue or unlaunched, if anything (rule 3).
 
-Optionally publish a review canvas (Design artifact) with the JPEGs uploaded
-as assets and the caption beside them, when the user wants to review in the
-browser.
-
-Iterate: edit HTML / caption → re-render → re-preview.
+Iterate: edit HTML / caption → re-render → re-run preview.py (the browser tab
+just needs a reload).
 
 ### 5. Dry run
 ```bash

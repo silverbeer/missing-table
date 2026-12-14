@@ -490,5 +490,6 @@ mt --env prod ig post-carousel s1.jpg s2.jpg s3.jpg s4.jpg --caption-file captio
   token).
 
 The `ig-post` Claude skill (`.claude/skills/ig-post/`, SB-2036) drives this from a
-session: draft the slides as HTML, render them to JPEG, preview them with the
-caption, and publish only on an explicit "Go".
+session: draft the slides as HTML, render them to JPEG, open an Instagram-style
+preview (`scripts/preview.py`: swipeable slides, folded caption, hashtags, the
+exact files), and publish only on an explicit "Go".
