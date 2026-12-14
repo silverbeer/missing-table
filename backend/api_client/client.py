@@ -1224,6 +1224,16 @@ class MissingTableClient:
         response = self._request("DELETE", f"/api/matches/{match_id}/live/events/{event_id}")
         return response.json()
 
+    def record_shootout(self, match_id: int, shootout: dict[str, Any], dry_run: bool = True) -> dict[str, Any]:
+        """Record a whole penalty shootout on a finished match (SB-2129)."""
+        response = self._request(
+            "PUT",
+            f"/api/matches/{match_id}/shootout",
+            json_data=shootout,
+            params={"dry_run": str(dry_run).lower()},
+        )
+        return response.json()
+
     def get_match_events(self, match_id: int) -> list[dict[str, Any]]:
         """Get all events for a match."""
         response = self._request("GET", f"/api/matches/{match_id}/live/events")

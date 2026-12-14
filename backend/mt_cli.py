@@ -2911,6 +2911,86 @@ def competitions():
     console.print(f"[dim]Also accepted by -c: '{QUALIFYING}' (every qualifying competition) and 'all'.[/dim]")
 
 
+_KICK_RESULTS = {"scored": True, "goal": True, "y": True, "missed": False, "saved": False, "miss": False, "n": False}
+
+
+def _parse_kick(spec: str) -> tuple[str, str | None, bool]:
+    """'IFA:48:scored' -> ('IFA', '48', True). The kicker may be '-' (not known).
+
+    Team is 'home', 'away' or part of a team name; kicker a jersey number or a
+    name; result scored/missed/saved (SB-2129).
+    """
+    parts = [p.strip() for p in spec.split(":")]
+    if len(parts) != 3 or not parts[0] or parts[2].lower() not in _KICK_RESULTS:
+        raise typer.BadParameter(f"'{spec}': expected TEAM:KICKER:scored|missed, kicker '-' when not known")
+    team, kicker, result = parts
+    return team, (None if kicker in ("", "-") else kicker), _KICK_RESULTS[result.lower()]
+
+
+@match_app.command("shootout")
+def match_shootout(
+    match_id: int = typer.Argument(..., help="Match ID"),
+    best_of: int = typer.Option(..., "--best-of", "-b", min=1, max=10, help="Kicks each before sudden death"),
+    kick: list[str] = typer.Option(
+        ..., "--kick", "-k", help="One per kick, in order: TEAM:KICKER:scored|missed (KICKER '-' if not known)"
+    ),
+    apply: bool = typer.Option(False, "--apply", help="Write it. Without this, a dry run"),
+):
+    """Record a penalty shootout on a finished match, kick by kick (SB-2129).
+
+    For a match that went to pens before kicks could be scored live. Replaces
+    any kicks already recorded; sends no notification; never changes the score.
+
+        mt match shootout 12853 -b 3 -k IFA:48:scored -k Achilles:-:scored ...
+    """
+    client, _ = get_client()
+    announce_target()
+    live = _api(client.get_live_match_state, match_id)
+
+    kicks = []
+    for spec in kick:
+        team_arg, kicker, scored = _parse_kick(spec)
+        team_id, _ = _resolve_team(live, team_arg)
+        entry: dict = {"team_id": team_id, "scored": scored}
+        if kicker:
+            player_id, player_name = _resolve_player(client, team_id, live.get("season_id"), kicker)
+            if player_id:
+                entry["player_id"] = player_id
+            elif player_name:
+                entry["player_name"] = player_name
+        kicks.append(entry)
+
+    result = _api(client.record_shootout, match_id, {"best_of": best_of, "kicks": kicks}, dry_run=not apply)
+
+    names = {
+        live["home_team_id"]: live.get("home_team_name", "Home"),
+        live["away_team_id"]: live.get("away_team_name", "Away"),
+    }
+    table = Table(title=f"Match {match_id} shootout · best of {best_of}")
+    table.add_column("#", justify="right")
+    table.add_column("Team")
+    table.add_column("Kicker")
+    table.add_column("Result")
+    for i, k in enumerate(result.get("kicks", []), start=1):
+        table.add_row(
+            str(i),
+            names.get(k["team_id"], "?"),
+            k.get("player_name") or "[dim]not recorded[/dim]",
+            "[green]scored[/green]" if k["scored"] else "[red]missed[/red]",
+        )
+    console.print(table)
+    pens = f"{result['home_penalty_score']}-{result['away_penalty_score']}"
+    console.print(
+        f"{live.get('home_team_name')} {live.get('home_score')}-{live.get('away_score')} "
+        f"{live.get('away_team_name')}, {pens} on penalties"
+        + (f" · replaces {result['replaces']} kick(s)" if result.get("replaces") else "")
+    )
+    if result.get("dry_run"):
+        console.print("[yellow]Dry run: nothing written. Add --apply to record it.[/yellow]")
+    else:
+        console.print("[green]Shootout recorded.[/green]")
+
+
 @match_app.command("show")
 def match_show(match_id: int = typer.Argument(..., help="Match ID")):
     """One match: status, lineups and events."""

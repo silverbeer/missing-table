@@ -56,6 +56,7 @@ from .live_match import (
     LiveSubstitutionEvent,
     MatchEventResponse,
     MessageEvent,
+    RecordedShootout,
 )
 
 # Match models
@@ -152,6 +153,7 @@ __all__ = [
     "PostMatchGoal",
     "PostMatchSubstitution",
     "ProfilePhotoSlot",
+    "RecordedShootout",
     "RefreshTokenRequest",
     "RenumberEntry",
     "ResetPasswordRequest",

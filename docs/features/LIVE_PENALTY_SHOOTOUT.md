@@ -96,3 +96,29 @@ Migration `20261213120000_live_penalty_shootout.sql`: `matches.shootout_start`,
   tally, refusals, clock guards, kick endpoint, undo, FT push text.
 - `frontend/src/__tests__/components/live/Shootout.spec.js`,
   `frontend/src/__tests__/composables/useLiveMatch.spec.js` (Penalties period).
+
+## Recording a shootout after the match (SB-2129)
+
+A match that went to pens before kicks could be scored live has a pens result
+but no record of who kicked. Record it afterwards, kick by kick:
+
+```bash
+mt --env prod match shootout 12853 -b 3 \
+  -k IFA:48:scored -k Achilles:-:scored -k IFA:46:scored \
+  -k Achilles:-:missed -k IFA:40:scored          # dry run
+# ...same with --apply to write it
+```
+
+Each `-k` is `TEAM:KICKER:scored|missed`, in the order taken. TEAM is `home`, `away`
+or part of a team name; KICKER a jersey number or name, `-` when not known.
+
+`PUT /api/matches/{id}/shootout {best_of, kicks: [{team_id, scored, player_id?, player_name?}]}`
+(`?dry_run=true` writes nothing). Same permission as live scoring. Rules:
+
+- Completed (or clock-ended), level, shootout-eligible matches only.
+- The kicks must replay to a decided shootout, with no kick after the decision.
+- A pens result already on the match must agree with the kicks, or it is a `409`:
+  attribution never rewrites a result.
+- Replaces any kicks already recorded. Sets `shootout_best_of` and `shootout_start`
+  (the match end time when known), so the live view shows the tally.
+- No notification, no Instagram post, no change to the score, goals or player stats.

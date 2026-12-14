@@ -2505,7 +2505,6 @@ class MatchDAO(BaseDAO):
             return None
 
     @invalidates_cache(MATCHES_CACHE_PATTERN, TOURNAMENTS_CACHE_PATTERN)
-    @invalidates_cache(MATCHES_CACHE_PATTERN, TOURNAMENTS_CACHE_PATTERN)
     def update_penalty_scores(
         self,
         match_id: int,
@@ -2525,6 +2524,36 @@ class MatchDAO(BaseDAO):
             return bool(response.data)
         except Exception:
             logger.exception("Error updating penalty scores", match_id=match_id)
+            return False
+
+    @invalidates_cache(MATCHES_CACHE_PATTERN, TOURNAMENTS_CACHE_PATTERN)
+    def record_shootout(
+        self,
+        match_id: int,
+        best_of: int,
+        shootout_start: str,
+        home_penalty_score: int,
+        away_penalty_score: int,
+        updated_by: str | None = None,
+    ) -> bool:
+        """Mark a finished match as settled by a shootout recorded afterwards (SB-2129).
+
+        Sets the shootout's format and start alongside the score the kicks
+        add up to, so the live view shows the kicks. True on success.
+        """
+        try:
+            data: dict = {
+                "shootout_start": shootout_start,
+                "shootout_best_of": best_of,
+                "home_penalty_score": home_penalty_score,
+                "away_penalty_score": away_penalty_score,
+            }
+            if updated_by:
+                data["updated_by"] = updated_by
+            response = self.client.table("matches").update(data).eq("id", match_id).execute()
+            return bool(response.data)
+        except Exception:
+            logger.exception("Error recording shootout", match_id=match_id)
             return False
 
     def update_match_score(
