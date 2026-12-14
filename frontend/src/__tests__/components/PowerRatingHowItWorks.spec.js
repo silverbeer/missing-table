@@ -130,15 +130,53 @@ describe('PowerRatingHowItWorks (SB-1811)', () => {
   it('shows the worked example computed from the formula', () => {
     const w = mountScreen();
     const text = w.get('[data-testid="pr-how-example"]').text();
-    expect(text).toContain('1,600 home team');
-    expect(text).toContain('1,500 visitor');
+    expect(text).toContain('A 1,600 team plays a 1,500 team at home');
     expect(text).toContain('70% of the points');
     expect(w.get('[data-testid="pr-how-example-win"]').text()).toMatch(
-      /30 × 1\.5 × 0\.30 =\s*\+13/
+      /wins 2–0:\s*\+13/
     );
     expect(w.get('[data-testid="pr-how-example-loss"]').text()).toMatch(
-      /30 × 0\.70 =\s*−21/
+      /loses 0–1:\s*−21/
     );
+  });
+
+  it('shows an upset at a neutral venue, computed from the formula', () => {
+    // 1,500 beats 1,700 at a tournament: E = 0.24, 30 × 1 × 0.76 = +23.
+    const text = mountScreen()
+      .get('[data-testid="pr-how-example-upset"]')
+      .text();
+    expect(text).toContain('a 1,500 team beats a 1,700 team 1–0');
+    expect(text).toContain('only 24% of the points');
+    expect(text).toMatch(/worth\s*\+23/);
+  });
+
+  it('shows what a rating gap means, from the formula', () => {
+    const rows = mountScreen()
+      .get('[data-testid="pr-how-expect"]')
+      .findAll('tbody tr')
+      .map(r => r.text());
+    expect(rows).toEqual([
+      expect.stringMatching(/None\s*50% of the points/),
+      expect.stringMatching(/50 points\s*57% of the points/),
+      expect.stringMatching(/100 points\s*64% of the points/),
+      expect.stringMatching(/200 points\s*76% of the points/),
+      expect.stringMatching(/300 points\s*85% of the points/),
+    ]);
+  });
+
+  it('keeps the maths behind a disclosure', () => {
+    const maths = mountScreen().get('[data-testid="pr-how-maths"]');
+    expect(maths.element.tagName).toBe('DETAILS');
+    expect(maths.get('summary').text()).toBe('The maths');
+  });
+
+  it('explains when it is updated', () => {
+    const text = mountScreen().get('[data-testid="pr-how-cadence"]').text();
+    expect(text).toMatch(/Every night, at 10:00 UTC \(.+\)/);
+    expect(text).toContain('replays the whole season from its first match');
+    expect(text).toContain('A corrected score or a late result');
+    expect(text).toContain('nothing changes and no new list is made');
+    expect(text).toContain('Updated, at the top of the list');
   });
 
   it('states the formula, K and G', () => {
@@ -148,8 +186,7 @@ describe('PowerRatingHowItWorks (SB-1811)', () => {
     expect(formula).toContain('new R = R + K × G × (S − E)');
     const table = w.get('[data-testid="pr-how-table"]').text();
     expect(table).toContain('30 in every competition');
-    expect(table).toContain('60 during');
-    expect(table).toContain('first 8 rated matches');
+    expect(table).toContain("60 for a team's first 8 rated matches");
     expect(table).toMatch(/1\.5 for 2 goals.*1\.75 for\s+3 goals or more/s);
   });
 
@@ -176,7 +213,9 @@ describe('PowerRatingHowItWorks (SB-1811)', () => {
     expect(text).toContain('at least 90% of the teams');
     expect(text).toContain('at least 5 matches against other');
     expect(text).toContain('MLS NEXT Fest');
-    expect(text).toContain('updated nightly');
+    expect(text).toContain('Arrows');
+    expect(text).toContain('a week earlier');
+    expect(text).toContain('Strength of schedule');
   });
 
   it('names its source as MT, with the pool size when known', () => {

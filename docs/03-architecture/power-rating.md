@@ -567,6 +567,17 @@ line sits at the top, the unranked list at the bottom, dimmed, with "4 of 6 matc
   (`coverage.teams_in_pool`). The screen never says "official" or "games", and makes no date
   promise: it names MLS NEXT Fest as what connects conferences, not when.
 
+### Rewritten (SB-2140)
+
+Owner asked for a clear explanation for parents, and for when the rating updates. The screen now
+reads: *In short* → *What one match does* (a gap → expected share table, computed) → *Two
+examples* (the 1,600-vs-1,500 home example and a 1,500-beats-1,700 tournament upset, +23, both
+computed) → *How much it moves* (K, provisional K, margin, the cap; the formula behind a *The
+maths* disclosure) → *Which matches count* → *Comparing conferences* → *Reading the list* (tiers,
+badges, not yet ranked, arrows, strength of schedule) → *When it is updated*: nightly at 10:00 UTC
+(shown with the reader's local time), every result in MT at that moment, the whole season replayed
+in date order, no new list when nothing changed, and *Updated* on the list is the run's date.
+
 ## Validation: the Fest backtest (gate before launch)
 
 1. **Freeze Elo beside the 26b freeze:** `python -I elo_backtest.py freeze-elo
