@@ -200,6 +200,10 @@ describe('PowerRatingHowItWorks (SB-1811)', () => {
     const text = mountScreen().text();
     expect(text).toContain('counts as a draw');
     expect(text).toContain('Forfeits are not rated');
+    expect(text).toContain("Last season's results are not used");
+    expect(text).toContain(
+      'Pre-season showcases played as friendlies are not rated'
+    );
     expect(text).toContain('Provisional');
     expect(text).toContain('Low cross-conference data');
     expect(

@@ -184,7 +184,8 @@ Points exchange is equal and opposite, except while one side is still on its pro
 
 | Rule | Decision |
 |------|----------|
-| Competitions | Homegrown League, Flex, and tournament matches (Fest, GA Cup, MLS NEXT Cup) between two in-pool teams |
+| Competitions | This season's Homegrown League and Flex matches, and matches of the tournaments flagged `counts_for_power_rating` (SB-2141), between two in-pool teams. Last season is never read |
+| Tournaments | **Opt-in.** Flagged: 2026 MLS NEXT Fest. To flag when loaded: Generation adidas Cup, the spring MLS NEXT Flex event, MLS NEXT Cup. Not rated: pre-season showcases played as friendlies (Copa Rayados East Coast, Aug 2026; owner 2026-12-14) |
 | Status | `completed` only. **A forfeit is not counted**: no football was played (the leaderboards do count forfeits as results) |
 | Score | Regulation `home_score`/`away_score`. A non-null `home_penalty_score` means the match was decided on penalties, and it is rated as a draw. Today 268 of 502 drawn matches went to a shoot-out |
 | Venue | League/Flex: the home team gets +50. Any match with `tournament_id` set is neutral (tournament matches have `match_type` Tournament and no division) |
@@ -284,7 +285,7 @@ Caveats:
 
 **What a run reads.** For each age group: the season's League and Flex fixtures of Homegrown
 and its child leagues (the leaderboards' read, `MatchDAO.get_season_results`), and every
-tournament match at the age group (`tournament_id` set, no division). League fixtures **in any
+match at the age group of a tournament flagged `counts_for_power_rating` (`tournament_id` set, no division; SB-2141). League fixtures **in any
 status** decide the pool: a team is in pool when it has a Homegrown League fixture at that age
 this season, scheduled or played. This matters early in a season: on a 2026-09-20 snapshot,
 "has played a League match" left half the U15 Flex teams out of pool. Only `completed` and

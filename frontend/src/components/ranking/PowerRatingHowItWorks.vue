@@ -199,8 +199,12 @@ new R = R + K × G × (S − E)</pre
               <h3>Which matches count</h3>
               <ul>
                 <li>
-                  Homegrown League, Flex and tournament matches, MLS NEXT Fest
-                  included, between two rated teams.
+                  This season's Homegrown League and Flex matches, and matches
+                  at national events such as MLS NEXT Fest, between two rated
+                  teams. Last season's results are not used.
+                </li>
+                <li data-testid="pr-how-showcases">
+                  Pre-season showcases played as friendlies are not rated.
                 </li>
                 <li>
                   A match decided on penalties counts as a draw, at its

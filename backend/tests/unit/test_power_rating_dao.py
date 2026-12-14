@@ -633,3 +633,21 @@ class TestProSquadsPlayUp:
             True,
             True,
         )
+
+
+class TestRatedTournaments:
+    """SB-2141: only tournaments flagged counts_for_power_rating are rated."""
+
+    def test_only_flagged_tournaments(self):
+        client = FakeClient()
+        client.tables["tournaments"] = [
+            {"id": 9, "counts_for_power_rating": True},
+            {"id": 8, "counts_for_power_rating": False},
+            {"id": 12, "counts_for_power_rating": True},
+        ]
+        assert make_dao(client).rated_tournament_ids() == [9, 12]
+
+    def test_no_flagged_tournament_reads_no_tournament_match(self):
+        client = FakeClient()
+        client.tables["tournaments"] = [{"id": 8, "counts_for_power_rating": False}]
+        assert make_dao(client).get_tournament_results(1, 3) == []
