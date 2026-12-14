@@ -538,6 +538,63 @@
                 </div>
               </div>
             </div>
+
+            <!-- Penalty shootout, kick by kick (SB-2133): only with a PK
+                 score and recorded kicks; an unrecorded kicker is "—". -->
+            <div
+              v-if="shootoutKicks"
+              class="mt-3 pt-3 border-t border-line"
+              data-testid="match-shootout"
+            >
+              <div
+                class="text-center text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-2"
+              >
+                Penalties
+              </div>
+              <div class="flex justify-center gap-4">
+                <div class="flex-1 text-right max-w-[220px]">
+                  <div
+                    v-for="kick in shootoutKicks.home"
+                    :key="kick.id"
+                    class="text-sm text-fg mb-1"
+                    data-testid="match-shootout-home"
+                  >
+                    {{ kick.playerName || '—' }}
+                    <span
+                      class="inline-flex items-center justify-center w-4 h-4 ml-1 rounded-full text-[10px] font-bold align-middle"
+                      :class="
+                        kick.scored
+                          ? 'bg-green-500 text-green-950'
+                          : 'bg-red-500 text-white'
+                      "
+                      :aria-label="kick.scored ? 'scored' : 'missed'"
+                      >{{ kick.scored ? '✓' : '✕' }}</span
+                    >
+                  </div>
+                </div>
+                <div class="w-px bg-line flex-shrink-0"></div>
+                <div class="flex-1 text-left max-w-[220px]">
+                  <div
+                    v-for="kick in shootoutKicks.away"
+                    :key="kick.id"
+                    class="text-sm text-fg mb-1"
+                    data-testid="match-shootout-away"
+                  >
+                    <span
+                      class="inline-flex items-center justify-center w-4 h-4 mr-1 rounded-full text-[10px] font-bold align-middle"
+                      :class="
+                        kick.scored
+                          ? 'bg-green-500 text-green-950'
+                          : 'bg-red-500 text-white'
+                      "
+                      :aria-label="kick.scored ? 'scored' : 'missed'"
+                      >{{ kick.scored ? '✓' : '✕' }}</span
+                    >
+                    {{ kick.playerName || '—' }}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Match details: one wrapping line under the hero, not a box with
@@ -738,6 +795,7 @@ import { heroKickoff } from '../utils/matchHero';
 import LiveScoringHint from './match/LiveScoringHint.vue';
 import LineupPitch from './match/LineupPitch.vue';
 import FollowButton from './notifications/FollowButton.vue';
+import { shootoutRows } from '../utils/shootout';
 
 export default {
   name: 'MatchDetailView',
@@ -986,6 +1044,27 @@ export default {
             e.team_id === match.value?.away_team_id
         )
         .sort((a, b) => (a.match_minute || 0) - (b.match_minute || 0));
+    });
+
+    // Shootout kicks per side, in the order taken (SB-2133). Null unless the
+    // match has a PK score and at least one recorded kick.
+    const shootoutKicks = computed(() => {
+      if (!hasShootout.value) return null;
+      const kicks = events.value
+        .filter(e => e?.event_type === 'penalty_kick')
+        .slice()
+        .sort(
+          (a, b) =>
+            String(a.created_at || '').localeCompare(
+              String(b.created_at || '')
+            ) || (a.id ?? 0) - (b.id ?? 0)
+        );
+      const rows = shootoutRows(
+        kicks,
+        match.value?.home_team_id,
+        match.value?.away_team_id
+      );
+      return rows.home.length || rows.away.length ? rows : null;
     });
 
     // Format minute display (e.g., "22'" or "90+5'")
@@ -1450,6 +1529,7 @@ export default {
       homeGoals,
       awayGoals,
       homeCards,
+      shootoutKicks,
       awayCards,
       homeTeamColor,
       awayTeamColor,

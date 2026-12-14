@@ -941,6 +941,75 @@ describe('MatchDetailView — penalty shootout', () => {
     );
   });
 
+  describe('kick by kick (SB-2133)', () => {
+    // #12853: IFA (away) won 3-1 on pens, kicking first.
+    const kick = (id, team_id, penalty_scored, player_name = null) => ({
+      id,
+      event_type: 'penalty_kick',
+      team_id,
+      penalty_scored,
+      player_name,
+      created_at: `2026-12-12T16:0${id}:00Z`,
+    });
+    const kicksFor = m => [
+      // Newest first, as /live/events returns them: the page reorders.
+      kick(5, m.away_team_id, true, 'Saverio Z'),
+      kick(4, m.home_team_id, false),
+      kick(3, m.away_team_id, true, 'Tomoya M'),
+      kick(2, m.home_team_id, true),
+      kick(1, m.away_team_id, true, 'Eddie L'),
+    ];
+    const mountWithKicks = async (match, events) => {
+      mockAuthStore.apiRequest = createMockApiRequestForMatch(match, events);
+      const wrapper = mountMatchDetailView();
+      await flushPromises();
+      return wrapper;
+    };
+    const pensMatch = () =>
+      shootout({ home_penalty_score: 1, away_penalty_score: 3 });
+
+    it('lists each side in kick order, an unrecorded kicker as a dash', async () => {
+      const m = pensMatch();
+      const wrapper = await mountWithKicks(m, kicksFor(m));
+
+      const away = wrapper
+        .findAll('[data-testid="match-shootout-away"]')
+        .map(r => r.text());
+      expect(away).toEqual(['✓ Eddie L', '✓ Tomoya M', '✓ Saverio Z']);
+      const home = wrapper
+        .findAll('[data-testid="match-shootout-home"]')
+        .map(r => r.text());
+      expect(home).toEqual(['— ✓', '— ✕']);
+    });
+
+    it('kicks are not goals', async () => {
+      const m = pensMatch();
+      const wrapper = await mountWithKicks(m, kicksFor(m));
+      expect(wrapper.text()).not.toMatch(/Eddie L \d/);
+      expect(
+        wrapper.findAll('[data-testid="match-shootout-away"]')
+      ).toHaveLength(3);
+    });
+
+    it('no section for a PK score with no kicks recorded', async () => {
+      const wrapper = await mountWithKicks(pensMatch(), []);
+      expect(wrapper.find('[data-testid="match-shootout"]').exists()).toBe(
+        false
+      );
+      expect(wrapper.find('[data-testid="penalty-display"]').exists()).toBe(
+        true
+      );
+    });
+
+    it('no section for kicks without a PK score', async () => {
+      const m = createCompletedMatch();
+      const wrapper = await mountWithKicks(m, kicksFor(m));
+      expect(wrapper.find('[data-testid="match-shootout"]').exists()).toBe(
+        false
+      );
+    });
+  });
+
   it('shows no shootout on a match with no result yet', async () => {
     const wrapper = await mountWith(
       createMockMatch({ home_penalty_score: 4, away_penalty_score: 2 })
