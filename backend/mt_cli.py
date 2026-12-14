@@ -76,7 +76,9 @@ app.add_typer(ai_app, name="ai")
 mcp_app = typer.Typer(help="mt-mcp: credentials for MCP clients such as Claude Code (SB-1304)")
 app.add_typer(mcp_app, name="mcp")
 motw_app = typer.Typer(help="Match of the Week: candidates and the current pick (admin)")
+ig_app = typer.Typer(help="Instagram: carousel posts to @getmissingtable (admin)")
 app.add_typer(motw_app, name="motw")
+app.add_typer(ig_app, name="ig")
 console = Console()
 
 
@@ -3735,6 +3737,52 @@ def club_set_logo(
 
     result = _api(client.upload_club_logo, current["id"], str(file))
     console.print(f"[green]{name}[/green] (club #{current['id']}) crest set: {result.get('logo_url')}")
+
+
+# ── Instagram carousel posts (SB-2035) ─────────────────────────────────────
+
+
+@ig_app.command("post-carousel")
+def ig_post_carousel(
+    slides: list[Path] = typer.Argument(..., help="2-10 JPEG or PNG slides, in order, all one shape"),
+    caption_file: Path | None = typer.Option(None, "--caption-file", help="The caption, hashtags included"),
+    go: str | None = typer.Option(
+        None, "--go", help="Publish. The fingerprint the dry run printed: only that exact preview posts"
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print the API's answer as JSON"),
+):
+    """Check a carousel (default), or publish it with --go <fingerprint> (admin).
+
+    A dry run publishes nothing: it checks every slide and the caption and
+    prints a fingerprint of exactly those bytes. Publishing needs that
+    fingerprint, so changing a slide or a word of the caption needs a new
+    dry run.
+    """
+    for p in slides:
+        if not p.is_file():
+            _fail(f"No such file: {p}")
+    caption = ""
+    if caption_file is not None:
+        if not caption_file.is_file():
+            _fail(f"No such file: {caption_file}")
+        caption = caption_file.read_text().strip()
+    client, _ = get_client()
+    paths = [str(p) for p in slides]
+    result = _api(client.post_instagram_carousel, paths, caption, dry_run=go is None, fingerprint=go)
+    if as_json:
+        console.print_json(data=result)
+        return
+    if result.get("dry_run"):
+        console.print(
+            f"[green]OK[/green] {result['slides']} slides, {result['size']}, caption {result['caption_chars']} chars"
+        )
+        if not result.get("configured"):
+            console.print("[yellow]Instagram posting is not configured on this environment.[/yellow]")
+        console.print(f"fingerprint: [bold]{result['fingerprint']}[/bold]")
+        console.print(f"[dim]Publish exactly this: mt ig post-carousel ... --go {result['fingerprint']}[/dim]")
+        return
+    console.print(f"[green]Posted[/green] media {result['media_id']}")
+    console.print(result.get("permalink") or "[dim]permalink not available yet[/dim]")
 
 
 # ── Instagram handles and hashtags (SB-2037) ──────────────────────────────

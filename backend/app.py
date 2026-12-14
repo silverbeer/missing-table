@@ -108,7 +108,7 @@ from models import (
 )
 from models.instagram import normalize_hashtags
 from mt_ai.api import router as mt_ai_router
-from notifications import instagram_posts
+from notifications import instagram_carousel, instagram_posts
 from notifications.event_keys import clock_event_key, fulltime_event_key, recorded_event_key
 from notifications.score_change import final_alert_blocker, is_new_final_score
 from notifications.tasks import notify_event_task
@@ -10710,6 +10710,50 @@ async def post_instagram_image_story(
         raise HTTPException(status_code=e.status, detail=e.message) from None
     logger.info("instagram.image_story_posted", match_id=match_id, template=template)
     return {"media_id": media_id, "posted_at": now_iso}
+
+
+@app.post("/api/admin/instagram/carousel")
+async def post_instagram_carousel(
+    files: list[UploadFile] = File(...),
+    caption: str = Form(""),
+    dry_run: bool = Form(True),
+    fingerprint: str | None = Form(None),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """A carousel feed post from supplied slides (SB-2035). Admin only.
+
+    Dry run (the default) checks the 2-10 slides (JPEG or PNG, one shape,
+    4:5 to 1.91:1) and the caption, publishes nothing, and returns
+    ``{dry_run, slides, size, caption_chars, fingerprint, configured}``. A
+    real post sends ``dry_run=false`` and the ``fingerprint`` that dry run
+    returned, so only a previewed carousel can go out; it returns
+    ``{media_id, permalink, fingerprint}``. 400 a bad slide or caption (every
+    problem listed), 403 not an admin, 409 not what was previewed or already
+    posted, 429 near the daily limit, 502/503 when it could not post.
+    """
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admins only")
+    if len(files) > instagram_carousel.MAX_CAROUSEL_ITEMS:
+        raise HTTPException(status_code=400, detail="A carousel takes at most 10 images.")
+    images = [await f.read(instagram_carousel.MAX_IMAGE_BYTES + 1) for f in files]
+    try:
+        if dry_run:
+            checked = instagram_carousel.check_carousel(images, caption)
+            return {
+                "dry_run": True,
+                "slides": checked["slides"],
+                "size": checked["size"],
+                "caption_chars": len(caption),
+                "fingerprint": checked["fingerprint"],
+                "configured": instagram_carousel.configured(),
+            }
+        if not fingerprint:
+            raise HTTPException(status_code=400, detail="A real post needs the fingerprint from its dry run.")
+        result = await instagram_carousel.post_carousel(images, caption, fingerprint)
+    except instagram_carousel.CarouselError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    logger.info("instagram.carousel_posted", media_id=result["media_id"], user_id=current_user.get("id"))
+    return {"dry_run": False, **result}
 
 
 @app.get("/api/tournaments/{tournament_id}/instagram-bracket")
