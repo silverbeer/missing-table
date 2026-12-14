@@ -554,3 +554,16 @@ def test_reproduces_elo_backtest_recommended_config():
         "U19": True,
     }
     assert min(results["U17"].publication.cross_conference.values()) == 8  # the thinnest, Southwest
+
+
+class TestProStartingRatings:
+    """SB-2144: the fitted offsets, and none where pro squads are not in the pool."""
+
+    def test_offsets_by_age(self):
+        from mt_tools.power_rating import pro_starting_ratings
+
+        assert pro_starting_ratings("U16", [5]) == {5: 1550.0}
+        assert pro_starting_ratings("U17", [5, 6]) == {5: 1625.0, 6: 1625.0}
+        assert pro_starting_ratings("U19", [5]) == {5: 1700.0}
+        assert pro_starting_ratings("U15", [5]) == {}
+        assert pro_starting_ratings("U19", []) == {}

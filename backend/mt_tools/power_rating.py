@@ -15,6 +15,14 @@ matches, storing a run and serving it are later slices (SB-1784 design,
 The exchange is equal and opposite unless one side is still on provisional K.
 Ratings start at 1500, or at a carried-over rating (`carry_over`).
 
+Pro academy squads start higher (`PRO_START_OFFSET`, SB-2144). They play Homegrown
+league one age group up, but mostly against each other, and Elo points are
+zero-sum inside a group: started at 1500, the pro group stays near 1500 while it
+beats Homegrown teams (HG took 45% / 31% / 16% of the points against them at
+U16 / U17 / U19 in 2026-27). The offsets are fitted on those results, so the two
+lists share one scale and a Homegrown team that loses to a pro squad is not
+charged as for an upset.
+
 ## What is rated
 
 Regulation scores only: a shoot-out is a draw. A match is **not rated**, and is
@@ -47,7 +55,7 @@ import numpy as np
 
 from mt_tools.leaderboards import TeamTally, conference_of
 
-PARAMS_VERSION = "elo-v1"
+PARAMS_VERSION = "elo-v2"  # v2: pro academy start offsets (SB-2144)
 
 START_RATING = 1500.0
 SCALE = 400.0
@@ -56,6 +64,11 @@ PROVISIONAL_MATCHES = 8  # K x PROVISIONAL_K_MULT for a team's first 8 rated mat
 PROVISIONAL_K_MULT = 2.0
 HOME_ADVANTAGE = 50.0  # in the expected score only; 0 at a neutral venue
 MARGIN_CAP = 3
+# Pro academy squads' start, above START_RATING, by the age group of the run (SB-2144).
+# Fitted 2026-12-14 on 2026-27 Homegrown v pro results by sequential Brier score;
+# none at U15, where pro squads are not in the pool.
+PRO_START_OFFSET: Mapping[str, float] = {"U16": 50.0, "U17": 125.0, "U19": 200.0}
+
 ROLLOVER_CARRY = 0.3  # new season start = 1500 + 0.3 * (last final - 1500)
 
 MIN_MATCHES = 6  # ranked from this many rated matches
@@ -191,6 +204,14 @@ def margin_multiplier(goal_difference: int) -> float:
 
 def tier_for(rating: float) -> str | None:
     return next((key for key, _, minimum in TIERS if rating >= minimum), None)
+
+
+def pro_starting_ratings(age_group: str, pro_team_ids: Iterable[int]) -> dict[int, float]:
+    """Starting ratings for the pro academy squads in an age group's run (SB-2144)."""
+    offset = PRO_START_OFFSET.get(age_group, 0.0)
+    if not offset:
+        return {}
+    return dict.fromkeys(pro_team_ids, START_RATING + offset)
 
 
 def carry_over(final_ratings: Mapping[int, float], carry: float = ROLLOVER_CARRY) -> dict[int, float]:

@@ -268,3 +268,27 @@ class TestBeat:
         assert "power_rating" in queues and "matches.prod" in queues
         assert "--beat" in args
         assert spec["replicas"] == 1 and spec["strategy"]["type"] == "Recreate"
+
+
+class TestProStart:
+    """SB-2144: pro academy squads start above 1,500, by age group."""
+
+    def pro_season(self) -> Gathered:
+        # 10 (Homegrown) v 50 (pro academy): one 0-0 draw at a neutral venue.
+        match = RatedMatch(1, date(2026, 9, 1), 10, 50, 0, 0, competition="tournament")
+        return Gathered((match,), unlisted=frozenset({50}))
+
+    def ratings(self, age: str) -> dict[int, float]:
+        store = FakeStore(gathered={AGES[age]: self.pro_season()})
+        recompute(store, age_groups=[age], now=NOW)
+        [(_, ratings, _)] = store.writes
+        return {r["team_id"]: r["rating"] for r in ratings}
+
+    @pytest.mark.parametrize(("age", "offset"), [("U16", 50), ("U17", 125), ("U19", 200)])
+    def test_a_draw_with_a_higher_started_pro_squad_gains_the_homegrown_side_points(self, age, offset):
+        r = self.ratings(age)
+        assert r[10] > 1500 > r[50] - offset
+
+    def test_no_offset_at_u15(self):
+        r = self.ratings("U15")
+        assert r[10] == r[50] == 1500  # equal starts: a draw moves nothing

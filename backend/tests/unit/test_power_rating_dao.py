@@ -207,7 +207,7 @@ class TestFingerprint:
     def test_the_params_version_is_part_of_it(self):
         gathered = to_rated_matches(self.ROWS, U17, HOMEGROWN)
         assert fingerprint(gathered) == fingerprint(gathered, PARAMS_VERSION)
-        assert fingerprint(gathered) != fingerprint(gathered, "elo-v2")
+        assert fingerprint(gathered) != fingerprint(gathered, "elo-v0")
 
 
 # --- engine output -> rows -----------------------------------------------------------

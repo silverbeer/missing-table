@@ -208,7 +208,7 @@ describe('PowerRatingHowItWorks (SB-1811)', () => {
     expect(
       mountScreen().get('[data-testid="pr-how-pro-academy"]').text()
     ).toMatch(
-      /Pro academies .* are rated, .* not in the Homegrown list\. At U16, U17 and U19 they have a list of their own/
+      /They are not in the Homegrown list\. At U16, U17 and U19 they\s+have a list of their own, on the same rating scale/
     );
     expect(text).toMatch(/Elite\s+1,700\+/);
     expect(text).toMatch(/Contender\s+1,600\+/);
@@ -321,5 +321,31 @@ describe('PowerRatingHowItWorks: season and tournaments (SB-2142)', () => {
     expect(text).toMatch(/1,800 team starts next season at\s+1,700/);
     expect(text).toMatch(/U15 teams start at\s+1,500/);
     expect(text).toContain("U15 list appears once that season's MLS NEXT Fest");
+  });
+});
+
+describe('PowerRatingHowItWorks: pro academies and the first 8 (SB-2144)', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+  const screen = () =>
+    mount(PowerRatingHowItWorks, { global: { stubs: { Teleport: true } } });
+
+  it('says pro academy squads start higher, by age group', () => {
+    const text = screen().get('[data-testid="pr-how-pro-start"]').text();
+    expect(text).toContain('pro academy squads start higher');
+    expect(text).toMatch(/1,550\s+at U16/);
+    expect(text).toMatch(/1,625\s+at U17/);
+    expect(text).toMatch(/1,700\s+at U19/);
+  });
+
+  it('explains playing up and the Fest U15 squad', () => {
+    const text = screen().get('[data-testid="pr-how-pro-academy"]').text();
+    expect(text).toContain('one age group up');
+    expect(text).toContain('count in its U16 rating');
+  });
+
+  it('explains why the first 8 matches count double', () => {
+    expect(screen().text()).toContain('it gets there by mid-season');
   });
 });

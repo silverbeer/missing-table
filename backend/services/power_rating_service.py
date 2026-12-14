@@ -27,7 +27,7 @@ from dao.power_rating_dao import (
     rating_rows,
     run_row,
 )
-from mt_tools.power_rating import massey, rate
+from mt_tools.power_rating import massey, pro_starting_ratings, rate
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -149,7 +149,7 @@ def _one(
     if latest and latest.get("input_fingerprint") == digest:
         return AgeGroupSummary(age_group=name, status="unchanged", run_id=latest["id"])
 
-    result = rate(gathered.matches)
+    result = rate(gathered.matches, pro_starting_ratings(name, gathered.unlisted))
     audit = massey(gathered.matches)
     run: dict[str, Any] = run_row(
         season_id=season_id,

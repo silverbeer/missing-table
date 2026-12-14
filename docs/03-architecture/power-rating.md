@@ -158,8 +158,41 @@ result    S = 1 win · 0.5 draw (incl. shoot-outs) · 0 loss
 new R     R + K × G × (S − E)
 K         30 for every competition; 60 during a team's first 8 counted matches
 G         1 for a draw or 1-goal win · 1.5 for 2 goals · 1.75 for 3+ goals (cap)
-start     1500 (new season: 1500 + 0.3 × (last final − 1500))
+start     1500 · pro academy squads 1500 + offset: U16 +50, U17 +125, U19 +200 (SB-2144)
+          new season: see SB-2143 (owner: follow the squad, a third back to 1500)
 ```
+
+**Why the first 8 matches count double.** Every team starts the season at 1,500, knowing nothing.
+At K = 30 a strong team needs about 20 matches to climb to its level, and a season is 16–19. At
+K = 60 for its first 8 rated matches, a rating finds its level by mid-season. That was the largest
+measured gain in the parameter grid. The cost: early matches are between two unknowns, so their
+expectations are guesses, and both sides swing by up to 60 (×1.75 for a 3-goal margin, so up to
+105). IFA U16's 7–0 over the New England Revolution on 2026-09-05, both at 1,500, moved each side
+60.
+
+**Why pro academy squads start higher (SB-2144).** Pro squads play Homegrown league one age group
+up (U16 = true-age U15 squad, U17 = U16, U19 = U18). The owner's first idea was an edge for the
+Homegrown side, as for home advantage. The data says the opposite: even playing up, pro squads beat
+Homegrown teams. They mostly play each other (the Pro Player Pathway conferences), and Elo points
+are zero-sum inside a group, so a pro group started at 1,500 stays near 1,500 while it takes most of
+the points against Homegrown teams. Pro ratings are understated against Homegrown, and a Homegrown
+team that loses to a pro squad, as expected, is charged as for an upset.
+
+2026-27 Homegrown v pro academy results, to 2026-12-13 (`~/.local/share/mt-ranking-backtest/2026-12-14-age-edge/`):
+
+| Run | Matches | Homegrown W-D-L | Homegrown share of points | Homegrown avg goal diff | Best fit (sequential Brier) |
+|---|---:|---|---:|---:|---|
+| U16 | 159 | 59-26-74 | 45% | −0.53 | pros +50 early in the season, ≈ 0 over the season |
+| U17 | 167 | 37-28-102 | 31% | −1.50 | pros +100 to +150 |
+| U19 | 158 | 19-13-126 | 16% | −2.38 | pros +200 |
+
+An edge for the Homegrown side of 50 or more made predictions worse at every age. The owner chose
+to start pro squads higher by the fitted amounts (2026-12-14): **U16 1,550, U17 1,625, U19 1,700**,
+`PRO_START_OFFSET` in `power_rating.py`, `PARAMS_VERSION` elo-v2. Effect on the Homegrown lists is
+small: U16 no top-20 change; U17 two; U19 one; the Homegrown average falls 5 / 11 / 17. Teams
+that played many pro squads early gain most (U19 Capital City SC 31st → 21st). The pro academies
+list and the Homegrown list are then on one scale. Re-fit each season: the offsets are measured,
+not principled, and the Revs (U16, 1,264, 3-1-14) show how widely pro squads vary.
 
 Points exchange is equal and opposite, except while one side is still on its provisional K.
 
@@ -172,7 +205,8 @@ Points exchange is equal and opposite, except while one side is still on its pro
 | K MLS NEXT Cup | 35 | **30** until tested on the June 2027 Cup | No data yet; brief §11 calls 35 a proposal |
 | Margin G | 1 / 1.5 / 1.75, cap 3 (§7) | **Adopt** | Cap 3 vs 4 measured equal |
 | Home advantage | +75 (§7) | **+50** | Fitted (above) |
-| Provisional | K×2, first 8 (§7) | **Adopt** | Largest measured gain |
+| Provisional | K×2, first 8 (§7) | **Adopt** | Largest measured gain (why: above) |
+| Pro academy start | — | **+50 / +125 / +200** at U16 / U17 / U19 | Fitted, SB-2144 (above) |
 | Shoot-outs | Draw (§7) | **Adopt** | Owner decision |
 | Knock-out protection | None (§8) | **Adopt** | Stays zero-sum |
 | In-season decay | None (§7) | **Adopt** | |

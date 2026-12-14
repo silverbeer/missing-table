@@ -129,8 +129,12 @@
                 </li>
                 <li>
                   For a team's first {{ PROVISIONAL_MATCHES }} rated matches a
-                  match is worth {{ K_PROVISIONAL }}, so a new team finds its
-                  level quickly.
+                  match is worth {{ K_PROVISIONAL }}. Every team starts the
+                  season at {{ fmt(START) }}, and at {{ K }} a match a strong
+                  team would need most of the season to climb to its level; at
+                  {{ K_PROVISIONAL }} it gets there by mid-season. The price is
+                  that early matches are between teams the rating does not know
+                  yet, so they can move a lot.
                 </li>
                 <li>
                   Winning by more counts for more: a 2-goal win moves 1.5 times
@@ -244,11 +248,37 @@ new R = R + K × G × (S − E)</pre
                   as Academy-division sides or visiting clubs at tournaments,
                   are not rated.
                 </li>
-                <li data-testid="pr-how-pro-academy">
+                <li>
                   Pro academies (MLS club academies) are rated, so results
-                  against them count, but they are not in the Homegrown list. At
-                  U16, U17 and U19 they have a list of their own, on the same
-                  rating scale.
+                  against them count. They are explained below.
+                </li>
+              </ul>
+            </section>
+
+            <section data-testid="pr-how-pro-academy">
+              <h3>Pro academies</h3>
+              <ul>
+                <li>
+                  Pro academy squads play Homegrown league one age group up:
+                  their U15 squad plays in the U16 league, U16 in U17 and U18 in
+                  U19. At MLS NEXT Fest their U15 squad plays U15, and those
+                  matches against other pro academies count in its U16 rating,
+                  since it is the same squad.
+                </li>
+                <li data-testid="pr-how-pro-start">
+                  Even playing up, pro academy squads win most of their matches
+                  against Homegrown teams this season. Because they mostly play
+                  each other, starting them level would leave their ratings too
+                  low, and a Homegrown team that lost to one would be marked
+                  down as for an upset. So pro academy squads start higher:
+                  <strong>{{ fmt(START + PRO_START.U16) }}</strong> at U16,
+                  <strong>{{ fmt(START + PRO_START.U17) }}</strong> at U17 and
+                  <strong>{{ fmt(START + PRO_START.U19) }}</strong> at U19,
+                  measured from this season's results.
+                </li>
+                <li>
+                  They are not in the Homegrown list. At U16, U17 and U19 they
+                  have a list of their own, on the same rating scale.
                 </li>
               </ul>
             </section>
@@ -339,6 +369,7 @@ import {
   K,
   K_PROVISIONAL,
   PROVISIONAL_MATCHES,
+  PRO_START,
   START,
   expectedScore,
   ratingChange,
