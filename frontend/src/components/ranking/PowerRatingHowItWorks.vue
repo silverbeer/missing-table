@@ -195,17 +195,45 @@ new R = R + K × G × (S − E)</pre
               </details>
             </section>
 
+            <section data-testid="pr-how-season">
+              <h3>Which season</h3>
+              <ul>
+                <li>
+                  The 2026-27 ratings start with the 2026 fall segment. No
+                  result from last season (2025-26) is used: every team began
+                  this season at {{ fmt(START) }}.
+                </li>
+                <li>
+                  Spring 2027 results are added as they are played, so the
+                  ratings carry on through the whole season.
+                </li>
+                <li data-testid="pr-how-next-season">
+                  Next season, 2027-28, starts from where 2026-27 ends. Players
+                  move up an age group, so a team's rating moves up with them:
+                  this season's U15 rating starts next season's U16, U16 starts
+                  U17, and U17 starts U19. Each is pulled a third of the way
+                  back towards {{ fmt(START) }}, because squads change over the
+                  summer: a {{ fmt(1800) }} team starts next season at
+                  {{ fmt(1700) }}. U15 is a new age group for every squad, so
+                  U15 teams start at {{ fmt(START) }} and the U15 list appears
+                  once that season's MLS NEXT Fest is played.
+                </li>
+              </ul>
+            </section>
+
             <section data-testid="pr-how-counts">
               <h3>Which matches count</h3>
               <ul>
-                <li>
-                  This season's Homegrown League and Flex matches, and matches
-                  at national events such as MLS NEXT Fest, between two rated
-                  teams. Last season's results are not used.
+                <li>Homegrown League and Flex matches.</li>
+                <li data-testid="pr-how-tournaments">
+                  These national events: <strong>MLS NEXT Fest</strong>
+                  (December 2026), and, once they are played, the
+                  <strong>Generation adidas Cup</strong>, the spring
+                  <strong>MLS NEXT Flex</strong> event and
+                  <strong>MLS NEXT Cup</strong>. Other tournaments are not
+                  rated.
                 </li>
-                <li data-testid="pr-how-showcases">
-                  Pre-season showcases played as friendlies are not rated.
-                </li>
+                <li>Only matches between two rated teams count.</li>
                 <li>
                   A match decided on penalties counts as a draw, at its
                   regulation score.
