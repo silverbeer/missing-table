@@ -33,10 +33,35 @@
       </button>
     </nav>
     <!-- SB-1803: announce the Power Rating (SB-1784) before it ships. Wording
-         promises only what the approved design commits to. It stays until
-         the Power Rating is public; the preview sub-tab does not need it. -->
+         promises only what the approved design commits to. Once it is public
+         the same spot invites people to it (SB-2149). Neither shows on the
+         Power Rating sub-tab itself. -->
     <aside
-      v-if="activeSubTab !== 'power-rating'"
+      v-if="activeSubTab !== 'power-rating' && isPublic"
+      class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-fg dark:border-brand-500/30 dark:bg-brand-500/15"
+      data-testid="power-rating-launch"
+    >
+      <p class="flex-1 min-w-[14rem]">
+        <span
+          class="mr-1.5 inline-block rounded px-1.5 py-0.5 align-[1px] text-[10px] font-semibold uppercase tracking-wide bg-accent-100 text-accent-800 dark:bg-accent-900/40 dark:text-accent-200"
+          >New</span
+        >
+        <strong class="font-semibold">Power Rating.</strong>
+        One rating for every Homegrown team from U15 to U19, built from League,
+        Flex and MLS NEXT Fest results and the strength of every opponent. See
+        where your team stands.
+      </p>
+      <button
+        type="button"
+        class="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-brand-600"
+        data-testid="power-rating-launch-open"
+        @click="activeSubTab = 'power-rating'"
+      >
+        See the Power Rating →
+      </button>
+    </aside>
+    <aside
+      v-else-if="activeSubTab !== 'power-rating'"
       class="mb-4 rounded-lg border border-line bg-card px-3 py-2 text-sm text-fg"
       data-testid="power-rating-coming-soon"
     >
@@ -70,10 +95,12 @@ import { useAuthStore } from '@/stores/auth';
 import LeaderboardsPanel from './LeaderboardsPanel.vue';
 import PowerRatingPanel from './PowerRatingPanel.vue';
 
-defineProps({
+const props = defineProps({
   // From a `/ranking?age=&league=` link (SB-1933), for the Leaderboards.
   initialAgeGroup: { type: String, default: null },
   initialLeague: { type: String, default: null },
+  // The launch gate below; a prop only so tests can render both states.
+  powerRatingPublic: { type: Boolean, default: undefined },
 });
 defineEmits(['navigate-to-team']);
 
@@ -82,10 +109,11 @@ defineEmits(['navigate-to-team']);
 // this one line: set it to true and every viewer of the Ranking tab gets the
 // sub-tab, without the chip.
 const POWER_RATING_PUBLIC = false;
+const isPublic = computed(() => props.powerRatingPublic ?? POWER_RATING_PUBLIC);
 
 const authStore = useAuthStore();
 const canSeePowerRating = computed(
-  () => POWER_RATING_PUBLIC || Boolean(authStore.isAdmin?.value)
+  () => isPublic.value || Boolean(authStore.isAdmin?.value)
 );
 
 const subTabs = computed(() => [
@@ -95,7 +123,7 @@ const subTabs = computed(() => [
         {
           id: 'power-rating',
           name: 'Power Rating',
-          preview: !POWER_RATING_PUBLIC,
+          preview: !isPublic.value,
         },
       ]
     : []),

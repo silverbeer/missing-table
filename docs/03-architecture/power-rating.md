@@ -725,6 +725,16 @@ are the 26b freeze; Elo was frozen with the recommended parameters.
 (It promises only what this design commits to: the ages, results-based, and a launch after Fest.
 No date, no "national ranking" claim.)
 
+**At launch (SB-2149)** the same spot becomes an invitation, driven by the one launch flag
+(`POWER_RATING_PUBLIC` in `RankingView.vue`), so launching is still a one-line change:
+
+> **New · Power Rating.** One rating for every Homegrown team from U15 to U19, built from League,
+> Flex and MLS NEXT Fest results and the strength of every opponent. See where your team stands.
+> [See the Power Rating →]
+
+The button opens the Power Rating sub-tab, and the banner is hidden there. Still no "national"
+claim: the list is national only when the run is.
+
 ## Delivery slices
 
 | # | Slice | Ships | Est |

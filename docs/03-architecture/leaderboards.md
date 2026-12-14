@@ -45,6 +45,11 @@ at the cut is kept.
 
 ## Counted
 
+- **League and Flex only.** Fest and every other tournament are match type
+  "Tournament", which no league declares, so they are never read. The web says so
+  under the boards and `coverage.note` opens with it (SB-2149), because a parent
+  who watched Fest looks for those results here. Fest counts in the
+  [Power Rating](power-rating.md), not on these boards.
 - Status `completed` or `forfeit`; a match with no score is skipped and counted
   in `coverage.matches_without_score`.
 - `league` must be a top-level league (Homegrown, Academy); a child league such

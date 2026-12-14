@@ -225,6 +225,14 @@ describe('LeaderboardsPanel (SB-1785)', () => {
     );
   });
 
+  it('says Fest and other tournaments are not counted (SB-2149)', async () => {
+    routeApi();
+    const w = await mountPanel();
+    const counted = w.get('[data-testid="board-counted"]').text();
+    expect(counted).toContain('League and Flex matches only');
+    expect(counted).toContain('Fest and other tournaments are not counted');
+  });
+
   it('marks shared ranks with T: T1, T1, 3', async () => {
     routeApi();
     const w = await mountPanel();

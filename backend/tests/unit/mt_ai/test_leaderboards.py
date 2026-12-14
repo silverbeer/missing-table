@@ -307,6 +307,7 @@ class TestGetLeaderboards:
         assert cov.competitions_absent == []
         assert cov.teams_without_conference == 2  # 7 (Flex only) and 8 (pro academy, Flex only)
         assert NOT_A_RANKING in cov.note
+        assert "MLS NEXT Fest and other tournament matches are not counted" in cov.note  # SB-2149
         assert "8 teams" in cov.note
         assert "shootout points are not counted" in cov.note
 
