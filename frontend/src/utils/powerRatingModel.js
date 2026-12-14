@@ -10,6 +10,9 @@ export const HOME_EDGE = 50;
 export const K = 30;
 export const K_PROVISIONAL = 60;
 export const PROVISIONAL_MATCHES = 8;
+// Pro academy squads' start above START, by age group (SB-2144). Mirrors
+// PRO_START_OFFSET in backend mt_tools/power_rating.py.
+export const PRO_START = { U16: 50, U17: 125, U19: 200 };
 
 /** Share of the points a team is expected to take; a draw counts half. */
 export const expectedScore = (rTeam, rOpp, home = 0) =>
