@@ -321,3 +321,34 @@ def test_pro_asks_for_the_pro_academy_list(client):
         "U17", league="Homegrown", season=None, view=None, conference=None, listing="pro_academy"
     )
     assert "MT Power Rating · Pro academies U17" in out.output
+
+
+def test_team_every_match(client, monkeypatch):
+    """--all: every rated match, the sum behind the rating, and what did not count (SB-2145)."""
+    monkeypatch.setattr(mt_cli, "resolve_team", lambda c, term: {"id": 7, "name": "IFA"})
+    move = {
+        "match_id": 1, "match_date": "2026-09-05", "opponent": "Revs", "result": "W", "goals_for": 7,
+        "goals_against": 0, "expected": 0.43, "delta": 60.0, "competition": "Flex", "rating_after": 1560,
+        "opponent_rating": 1500, "doubled": True,
+    }  # fmt: skip
+    unrated = {
+        "match_id": 2, "match_date": "2026-08-29", "opponent": "Bethesda SC", "goals_for": 1, "goals_against": 1,
+        "competition": "Copa Rayados", "reason": "tournament_not_rated", "reason_text": "Not a rated tournament",
+    }  # fmt: skip
+    client.get_power_rating_team.return_value = {
+        **TEAM, "rating": 1560, "deltas": [move], "start_rating": 1500, "unrated": [unrated],
+    }  # fmt: skip
+    out = runner.invoke(mt_cli.app, ["rankings", "team", "IFA", "--age", "U15", "--all"])
+    assert out.exit_code == 0, out.output
+    text = out.output
+    assert "Every match" in text and "Flex x2" in text and "+60.0" in text and "1,560" in text
+    assert "Start 1,500 +60 from 1 rated matches = 1,560" in text
+    assert "Didn't count" in text and "Not a rated tournament" in text
+
+
+def test_team_every_match_unknown_unrated_says_so(client, monkeypatch):
+    monkeypatch.setattr(mt_cli, "resolve_team", lambda c, term: {"id": 7, "name": "IFA"})
+    client.get_power_rating_team.return_value = {**TEAM, "deltas": [], "start_rating": None, "unrated": None}
+    out = runner.invoke(mt_cli.app, ["rankings", "team", "IFA", "--age", "U15", "--all"])
+    assert out.exit_code == 0, out.output
+    assert "unknown (could not be read)" in out.output

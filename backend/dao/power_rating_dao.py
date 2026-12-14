@@ -116,8 +116,11 @@ _DELTA_COLUMNS = (
     "match_id, team_id, opponent_id, rating_before, opponent_before, expected, result, k, margin_mult, delta"
 )
 _SCORE_COLUMNS = (
-    "id, match_date, home_team_id, away_team_id, home_score, away_score, home_penalty_score, away_penalty_score"
+    "id, match_date, home_team_id, away_team_id, home_score, away_score, home_penalty_score, away_penalty_score, "
+    "tournament_id, match_type:match_types(name), tournament:tournaments(name)"
 )
+# A team's own played matches, for "didn't count" (SB-2145).
+_TEAM_MATCH_COLUMNS = _SCORE_COLUMNS + ", match_status, age_group_id, home_age_group_id, away_age_group_id"
 # A run's payload never changes once complete; a week is long enough to matter, short enough to expire.
 RUN_PAYLOAD_TTL = 7 * 86400
 
@@ -717,6 +720,21 @@ class PowerRatingDAO(BaseDAO):
         """One team's per-match rating changes in a run (only the latest run keeps any)."""
         return (
             self.client.table(DELTAS).select(_DELTA_COLUMNS).eq("run_id", run_id).eq("team_id", team_id).execute()
+        ).data or []
+
+    def team_season_matches(self, season_id: int, team_id: int) -> list[dict]:
+        """One team's completed and forfeit non-test matches in a season, any age group or competition."""
+        t = int(team_id)
+        return (
+            self.client.table(MATCHES_READ_RELATION)
+            .select(_TEAM_MATCH_COLUMNS)
+            .eq("season_id", season_id)
+            .or_(f"home_team_id.eq.{t},away_team_id.eq.{t}")
+            .in_("match_status", list(READ_STATUSES))
+            .eq("is_test", False)
+            .order("match_date")
+            .limit(500)
+            .execute()
         ).data or []
 
     def massey_ranks(self, run_id: int) -> dict[int, int]:

@@ -2297,7 +2297,7 @@ def _move_score(move: dict[str, Any]) -> str:
     return score
 
 
-def _print_ranking_team(result: dict[str, Any]) -> None:
+def _print_ranking_team(result: dict[str, Any], every_match: bool = False) -> None:
     console.print(
         f"[bold]{result.get('team') or result.get('team_id')} · MT Power Rating · {result.get('league')} "
         f"{result.get('age_group') or '?'} · {result.get('season') or '?'}[/bold]"
@@ -2350,6 +2350,9 @@ def _print_ranking_team(result: dict[str, Any]) -> None:
             )
         console.print(table)
 
+    if every_match:
+        _print_every_match(result)
+
     history = result.get("history") or []
     if history:
         table = Table(title="Weekly history", style="dim")
@@ -2369,6 +2372,57 @@ def _print_ranking_team(result: dict[str, Any]) -> None:
         console.print(table)
 
 
+def _print_every_match(result: dict[str, Any]) -> None:
+    """Every rated match, the sum behind the rating, and what did not count (SB-2145)."""
+    deltas = result.get("deltas") or []
+    if deltas:
+        table = Table(title="Every match (x2: counts double)")
+        table.add_column("Date", style="magenta", no_wrap=True)
+        table.add_column("Competition", style="dim")
+        table.add_column("Opponent", style="white")
+        table.add_column("Opp.", justify="right", style="dim")
+        table.add_column("Result", justify="center")
+        table.add_column("Score", justify="right")
+        table.add_column("Expected", justify="right", style="dim")
+        table.add_column("Change", justify="right", style="bold")
+        table.add_column("After", justify="right")
+        for m in deltas:
+            table.add_row(
+                str(m.get("match_date") or "—"),
+                (m.get("competition") or "—") + (" x2" if m.get("doubled") else ""),
+                str(m.get("opponent") or "?"),
+                _dash(m.get("opponent_rating")),
+                str(m.get("result") or "?"),
+                _move_score(m),
+                f"{m.get('expected', 0):.0%}",
+                f"{m.get('delta', 0):+.1f}",
+                _dash(m.get("rating_after")),
+            )
+        console.print(table)
+    start, rating = result.get("start_rating"), result.get("rating")
+    if start is not None and rating is not None:
+        console.print(f"Start {start:,} {rating - start:+,} from {len(deltas)} rated matches = [bold]{rating:,}[/bold]")
+    unrated = result.get("unrated")
+    if unrated is None:
+        console.print("[dim]Matches that did not count: unknown (could not be read).[/dim]")
+    elif unrated:
+        table = Table(title="Didn't count", style="dim")
+        table.add_column("Date", no_wrap=True)
+        table.add_column("Competition")
+        table.add_column("Opponent")
+        table.add_column("Score", justify="right")
+        table.add_column("Why")
+        for u in unrated:
+            table.add_row(
+                str(u.get("match_date") or "—"),
+                str(u.get("competition") or "—"),
+                str(u.get("opponent") or "?"),
+                _move_score(u),
+                str(u.get("reason_text") or u.get("reason") or "?"),
+            )
+        console.print(table)
+
+
 @app.command("rankings")
 def rankings(
     target: str = typer.Argument(..., help='Age group, e.g. U17; or "team" followed by a team'),
@@ -2379,6 +2433,9 @@ def rankings(
     view: str = typer.Option(None, "--view", help="national or conference (national only when published)"),
     conference: str = typer.Option(None, "--conference", "-c", help="One conference, e.g. Northeast"),
     pro: bool = typer.Option(False, "--pro", help="The pro academy list (U16, U17, U19) instead of Homegrown"),
+    every_match: bool = typer.Option(
+        False, "--all", help='With "team": every rated match, the sum, and what did not count (SB-2145)'
+    ),
     as_json: bool = typer.Option(False, "--json", help="Print the raw result"),
 ):
     """The MT Power Rating (SB-1808): `mt rankings U17`, or `mt rankings team "IFA" --age U15`.
@@ -2397,7 +2454,7 @@ def rankings(
         if as_json:
             console.print_json(data=result)
             return
-        _print_ranking_team(result)
+        _print_ranking_team(result, every_match)
         return
 
     if team is not None:

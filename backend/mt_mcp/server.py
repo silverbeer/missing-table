@@ -396,10 +396,13 @@ def register_tools(server: MCPServer, deps: DepsProvider, ingest: IngestProvider
         national list) and "conference_rank", tier, badges, "sos" (mean opponent rating
         before each match, ranked toughest first within "scope"), "biggest_movers" (the
         3 matches that moved it most: opponent, score from the team's side, "expected"
-        share of the points, "delta"), every rated match in "deltas", and "history" (one
-        point per week). "in_run" false with "reason" means the team has no rated
-        match (or there is no run yet): say so, it is not a rating of 0. An unranked
-        team needs "needed" more matches."""
+        share of the points, "delta"), every rated match in "deltas" (with "competition",
+        "opponent_rating", "rating_after", "doubled" for the first matches),
+        "start_rating" (start + every delta = rating), "unrated" (the team's own matches
+        that moved nothing, each with "reason_text"; null means unknown, never "none";
+        never report one as a 0 change), and "history" (one point per week). "in_run"
+        false with "reason" means the team has no rated match (or there is no run yet):
+        say so, it is not a rating of 0. An unranked team needs "needed" more matches."""
         _caller()
         return await _run(
             lambda: get_power_rating_team(deps(), team_id, age_group, league, season),

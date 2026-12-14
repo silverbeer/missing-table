@@ -2,7 +2,9 @@
   <!--
     The team's "why" panel (SB-1810), opened inline under its Power Rating
     row, over GET /api/rankings/teams/{id} (SB-1808): the 3 matches that
-    moved the rating most, strength of schedule with its denominator, the
+    moved the rating most, every rated match with its change and the sum
+    behind the number, the matches that did not count and why (SB-2145),
+    strength of schedule with its denominator, the
     rating over time, and the badges in words. Answers are cached by the
     list for the session, so reopening a team is not a request.
   -->
@@ -91,6 +93,121 @@
           </li>
         </ul>
         <p v-else class="text-xs text-fg-muted">No rated match yet.</p>
+      </section>
+
+      <section v-if="ledger.length > 0" data-testid="pr-why-ledger">
+        <button
+          type="button"
+          class="w-full flex items-center justify-between gap-2 rounded-lg bg-brand-50 dark:bg-brand-500/15 px-3 py-2 text-left"
+          :aria-expanded="ledgerOpen ? 'true' : 'false'"
+          :aria-controls="`${id}-ledger`"
+          data-testid="pr-why-ledger-toggle"
+          @click="ledgerOpen = !ledgerOpen"
+        >
+          <span
+            class="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-300"
+            >Every match · {{ ledger.length }}</span
+          >
+          <span class="text-xs text-brand-700 dark:text-brand-300">{{
+            ledgerOpen ? 'Hide' : 'Show'
+          }}</span>
+        </button>
+        <div
+          v-if="ledgerOpen"
+          :id="`${id}-ledger`"
+          data-testid="pr-why-ledger-list"
+        >
+          <p class="mt-2 mb-1 text-xs text-fg-muted">
+            Oldest first. Each match moves the rating by how far the result beat
+            or missed what was expected.
+            <span v-if="hasDoubled"
+              ><span class="font-semibold text-fg">×2</span> marks a team's
+              first matches, which count double.</span
+            >
+          </p>
+          <ul>
+            <li
+              v-for="r in ledger"
+              :key="r.key"
+              class="flex items-start gap-2 py-2 border-b border-line/60 last:border-b-0"
+              data-testid="pr-why-ledger-row"
+            >
+              <span class="flex-1 min-w-0">
+                <span class="block break-words leading-snug text-fg"
+                  ><span class="font-semibold">{{ r.result }}</span>
+                  {{ r.line }}</span
+                >
+                <span
+                  class="block text-xs text-fg-muted"
+                  data-testid="pr-why-ledger-meta"
+                  >{{ r.meta }}</span
+                >
+              </span>
+              <span class="shrink-0 text-right tabular-nums">
+                <span
+                  :class="['block font-semibold', DELTA_CLASS[r.direction]]"
+                  data-testid="pr-why-ledger-delta"
+                  >{{ r.delta }}</span
+                >
+                <span
+                  v-if="r.after"
+                  class="block text-xs text-fg-muted"
+                  data-testid="pr-why-ledger-after"
+                  >→ {{ r.after }}</span
+                >
+              </span>
+            </li>
+          </ul>
+          <dl
+            v-if="totals"
+            class="mt-2 rounded-lg border border-line bg-surface p-2 text-sm tabular-nums"
+            data-testid="pr-why-ledger-totals"
+          >
+            <div class="flex justify-between gap-2">
+              <dt class="text-fg-muted">Start of season</dt>
+              <dd>{{ totals.start }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-fg-muted">
+                {{ totals.count }} rated
+                {{ totals.count === 1 ? 'match' : 'matches' }}
+              </dt>
+              <dd :class="DELTA_CLASS[totals.direction]">
+                {{ totals.change }}
+              </dd>
+            </div>
+            <div
+              class="flex justify-between gap-2 mt-1 pt-1 border-t border-line font-semibold"
+            >
+              <dt>Power Rating now</dt>
+              <dd>{{ totals.rating }}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section v-if="unrated.length > 0" data-testid="pr-why-unrated">
+        <h4 class="text-xs font-semibold uppercase tracking-wide text-fg mb-1">
+          Didn't count · {{ unrated.length }}
+        </h4>
+        <ul>
+          <li
+            v-for="u in unrated"
+            :key="u.key"
+            class="py-1.5 border-b border-line/60 last:border-b-0"
+            data-testid="pr-why-unrated-row"
+          >
+            <span class="block break-words leading-snug text-fg"
+              ><span v-if="u.result" class="font-semibold">{{ u.result }}</span>
+              {{ u.line }}</span
+            >
+            <span
+              class="block text-xs text-fg-muted"
+              data-testid="pr-why-unrated-meta"
+              >{{ u.meta }}</span
+            >
+          </li>
+        </ul>
       </section>
 
       <section v-if="sosText" data-testid="pr-why-sos">
@@ -193,8 +310,11 @@ import { getApiBaseUrl } from '@/config/api';
 import {
   BADGE_EXPLANATIONS,
   formatMatchDate,
+  formatLedgerRow,
   formatMover,
   formatRating,
+  formatUnrated,
+  ledgerTotals,
   formatSos,
   sparkline,
 } from '@/utils/powerRating';
@@ -262,6 +382,26 @@ const movers = computed(() =>
   (team.value?.biggest_movers || []).map(m => ({
     key: m.match_id,
     ...formatMover(m),
+  }))
+);
+
+// SB-2145: every rated match, folded by default, and what did not count.
+const ledgerOpen = ref(false);
+const ledger = computed(() =>
+  (team.value?.deltas || []).map(m => ({
+    key: m.match_id,
+    ...formatLedgerRow(m),
+  }))
+);
+const hasDoubled = computed(() =>
+  (team.value?.deltas || []).some(m => m.doubled)
+);
+const totals = computed(() => ledgerTotals(team.value));
+// null (could not be read) and [] (everything counted) both show nothing.
+const unrated = computed(() =>
+  (team.value?.unrated || []).map(u => ({
+    key: u.match_id,
+    ...formatUnrated(u),
   }))
 );
 
