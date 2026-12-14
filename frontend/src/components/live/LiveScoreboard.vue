@@ -50,20 +50,7 @@
       <div class="scorers home-scorers">
         <div v-for="card in homeCards" :key="card.id" class="scorer">
           {{ card.player_name }}
-          <svg
-            width="10"
-            height="14"
-            viewBox="0 0 24 24"
-            class="inline-block align-middle mx-0.5"
-          >
-            <rect
-              x="4"
-              width="16"
-              height="24"
-              rx="2"
-              :fill="card.event_type === 'red_card' ? '#EA3323' : '#FBBF24'"
-            />
-          </svg>
+          <CardIcon :kind="card.kind" />
           {{ formatMinute(card) }}
         </div>
       </div>
@@ -71,20 +58,7 @@
       <div class="scorers away-scorers">
         <div v-for="card in awayCards" :key="card.id" class="scorer">
           {{ card.player_name }}
-          <svg
-            width="10"
-            height="14"
-            viewBox="0 0 24 24"
-            class="inline-block align-middle mx-0.5"
-          >
-            <rect
-              x="4"
-              width="16"
-              height="24"
-              rx="2"
-              :fill="card.event_type === 'red_card' ? '#EA3323' : '#FBBF24'"
-            />
-          </svg>
+          <CardIcon :kind="card.kind" />
           {{ formatMinute(card) }}
         </div>
       </div>
@@ -122,6 +96,8 @@
 
 <script setup>
 import { computed } from 'vue';
+import { cardRows } from '@/utils/cardRows';
+import CardIcon from '@/components/match/CardIcon.vue';
 
 const props = defineProps({
   matchState: {
@@ -182,25 +158,14 @@ const awayGoals = computed(() => {
 });
 
 // Filter cards by team
-const homeCards = computed(() => {
-  return props.events
-    .filter(
-      e =>
-        ['red_card', 'yellow_card'].includes(e.event_type) &&
-        e.team_id === props.matchState.home_team_id
-    )
-    .sort((a, b) => (a.match_minute || 0) - (b.match_minute || 0));
-});
+// A second yellow and its red are one sending-off (SB-2135).
+const homeCards = computed(() =>
+  cardRows(props.events, props.matchState.home_team_id)
+);
 
-const awayCards = computed(() => {
-  return props.events
-    .filter(
-      e =>
-        ['red_card', 'yellow_card'].includes(e.event_type) &&
-        e.team_id === props.matchState.away_team_id
-    )
-    .sort((a, b) => (a.match_minute || 0) - (b.match_minute || 0));
-});
+const awayCards = computed(() =>
+  cardRows(props.events, props.matchState.away_team_id)
+);
 
 // Format minute display (e.g., "22'" or "90+5'")
 function formatMinute(goal) {

@@ -98,6 +98,10 @@ Rules live in `backend/sending_off.py` (pure, unit-tested in `tests/unit/test_se
   `red_card` ("RED CARD: <name> (2nd yellow)"), returned as `sending_off` on the yellow's response, and
   notified after the yellow. Its `client_event_id` is derived from the yellow's (uuid5), so a replayed yellow
   finds the same red. A player is matched by `player_id`, or by team plus the typed name when unrostered.
+- **Shown as one sending-off (SB-2135).** The match page and live scoreboard list a second yellow as a
+  single yellow-plus-red card and fold the red that follows it (auto-recorded, or added by hand before
+  SB-2116) into it; a straight red stays red. Cards sort by minute, stoppage time, then order recorded.
+  `frontend/src/utils/cardRows.js`; display only, the events are untouched.
 - **A sent-off player's match is over.** A red posted for him returns the red already recorded (an app that
   still posts its own red after the second yellow gets the same event, not a second). Another yellow is
   `409`.

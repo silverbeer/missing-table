@@ -489,23 +489,7 @@
                   class="text-sm text-fg mb-1"
                 >
                   {{ card.player_name }}
-                  <svg
-                    width="10"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    class="inline-block align-middle mx-0.5"
-                    aria-hidden="true"
-                  >
-                    <rect
-                      x="4"
-                      width="16"
-                      height="24"
-                      rx="2"
-                      :fill="
-                        card.event_type === 'red_card' ? '#EA3323' : '#FBBF24'
-                      "
-                    />
-                  </svg>
+                  <CardIcon :kind="card.kind" />
                   {{ formatMinute(card) }}
                 </div>
               </div>
@@ -517,23 +501,7 @@
                   class="text-sm text-fg mb-1"
                 >
                   {{ card.player_name }}
-                  <svg
-                    width="10"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    class="inline-block align-middle mx-0.5"
-                    aria-hidden="true"
-                  >
-                    <rect
-                      x="4"
-                      width="16"
-                      height="24"
-                      rx="2"
-                      :fill="
-                        card.event_type === 'red_card' ? '#EA3323' : '#FBBF24'
-                      "
-                    />
-                  </svg>
+                  <CardIcon :kind="card.kind" />
                   {{ formatMinute(card) }}
                 </div>
               </div>
@@ -808,11 +776,14 @@ import LiveScoringHint from './match/LiveScoringHint.vue';
 import LineupPitch from './match/LineupPitch.vue';
 import FollowButton from './notifications/FollowButton.vue';
 import { shootoutRows } from '../utils/shootout';
+import { cardRows } from '../utils/cardRows';
+import CardIcon from './match/CardIcon.vue';
 
 export default {
   name: 'MatchDetailView',
   components: {
     LineupManager,
+    CardIcon,
     PostMatchEditor,
     MatchPreview,
     IgShareModal,
@@ -1038,25 +1009,14 @@ export default {
     });
 
     // Filter cards by team
-    const homeCards = computed(() => {
-      return events.value
-        .filter(
-          e =>
-            ['red_card', 'yellow_card'].includes(e.event_type) &&
-            e.team_id === match.value?.home_team_id
-        )
-        .sort((a, b) => (a.match_minute || 0) - (b.match_minute || 0));
-    });
+    // A second yellow and its red are one sending-off (SB-2135).
+    const homeCards = computed(() =>
+      cardRows(events.value, match.value?.home_team_id)
+    );
 
-    const awayCards = computed(() => {
-      return events.value
-        .filter(
-          e =>
-            ['red_card', 'yellow_card'].includes(e.event_type) &&
-            e.team_id === match.value?.away_team_id
-        )
-        .sort((a, b) => (a.match_minute || 0) - (b.match_minute || 0));
-    });
+    const awayCards = computed(() =>
+      cardRows(events.value, match.value?.away_team_id)
+    );
 
     // Shootout kicks per side, in the order taken (SB-2133). Null unless the
     // match has a PK score and at least one recorded kick.
