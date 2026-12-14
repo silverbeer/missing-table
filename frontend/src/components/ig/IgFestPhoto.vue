@@ -99,6 +99,8 @@
         :home="homeScorers"
         :away="awayScorers"
         :hat-tricks="hatTricks"
+        :home-kicks="homeKicks"
+        :away-kicks="awayKicks"
         size="sm"
       />
 
@@ -174,7 +176,8 @@ export default {
     const venueLine = computed(() => festVenueLine(props.match));
 
     const showScorers = computed(
-      () => data.isResult.value && data.hasScorers.value
+      () =>
+        data.isResult.value && (data.hasScorers.value || data.hasKicks.value)
     );
 
     return {

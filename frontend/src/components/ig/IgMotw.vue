@@ -147,10 +147,12 @@
     </div>
 
     <IgScorers
-      v-if="isResult && hasScorers"
+      v-if="isResult && (hasScorers || hasKicks)"
       :home="homeScorers"
       :away="awayScorers"
       :hat-tricks="hatTricks"
+      :home-kicks="homeKicks"
+      :away-kicks="awayKicks"
       size="md"
       class="scorers"
     />

@@ -468,6 +468,38 @@ export function useIgShareData(
     () => homeScorers.value.length > 0 || awayScorers.value.length > 0
   );
 
+  // --- Penalty shootout takers (SB-2130) --------------------------------
+  // A level match settled on penalties lists each side's kicks in the order
+  // taken: kicker (null when nobody recorded who) and whether it went in.
+  // Only alongside the PK score: kicks without a shootout result show nothing.
+  // A kick is never a goal, so none of this feeds the scorer lists above.
+  const kickEvents = computed(() =>
+    shootoutLabel.value
+      ? (eventsRef?.value || [])
+          .filter(e => e?.event_type === 'penalty_kick')
+          .slice()
+          .sort(
+            (a, b) =>
+              String(a.created_at || '').localeCompare(
+                String(b.created_at || '')
+              ) || (a.id ?? 0) - (b.id ?? 0)
+          )
+      : []
+  );
+  const buildKicks = teamId =>
+    kickEvents.value
+      .filter(e => e.team_id === teamId)
+      .map(e => ({
+        id: e.id,
+        name: e.player_name || null,
+        scored: !!e.penalty_scored,
+      }));
+  const homeKicks = computed(() => buildKicks(matchRef.value?.home_team_id));
+  const awayKicks = computed(() => buildKicks(matchRef.value?.away_team_id));
+  const hasKicks = computed(
+    () => homeKicks.value.length > 0 || awayKicks.value.length > 0
+  );
+
   // Players with 3+ goals, de-duped and ordered by their first goal so the
   // celebration banner reads in match order. 4+ still qualifies — the
   // banner shows the tally.
@@ -519,5 +551,8 @@ export function useIgShareData(
     awayScorers,
     hasScorers,
     hatTricks,
+    homeKicks,
+    awayKicks,
+    hasKicks,
   };
 }

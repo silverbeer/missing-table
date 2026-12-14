@@ -48,7 +48,7 @@
       </span>
     </div>
 
-    <div class="ig-scorers-grid">
+    <div v-if="home.length || away.length" class="ig-scorers-grid">
       <div class="ig-scorers-col ig-scorers-home">
         <div
           v-for="g in home"
@@ -109,6 +109,48 @@
         </div>
       </div>
     </div>
+
+    <!-- SB-2130: the shootout, kick by kick, under the goals. -->
+    <div
+      v-if="homeKicks.length || awayKicks.length"
+      class="ig-kicks"
+      data-testid="ig-kicks"
+    >
+      <div class="ig-kicks-label">Penalties</div>
+      <div class="ig-scorers-grid">
+        <div class="ig-scorers-col ig-scorers-home">
+          <div
+            v-for="k in homeKicks"
+            :key="k.id"
+            class="ig-kick"
+            data-testid="ig-kick-home"
+          >
+            <span class="ig-scorer-name">{{ k.name || '—' }}</span>
+            <span
+              class="ig-kick-mark"
+              :class="k.scored ? 'ig-kick-in' : 'ig-kick-out'"
+              >{{ k.scored ? '✓' : '✕' }}</span
+            >
+          </div>
+        </div>
+        <div class="ig-scorers-divider"></div>
+        <div class="ig-scorers-col ig-scorers-away">
+          <div
+            v-for="k in awayKicks"
+            :key="k.id"
+            class="ig-kick"
+            data-testid="ig-kick-away"
+          >
+            <span
+              class="ig-kick-mark"
+              :class="k.scored ? 'ig-kick-in' : 'ig-kick-out'"
+              >{{ k.scored ? '✓' : '✕' }}</span
+            >
+            <span class="ig-scorer-name">{{ k.name || '—' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -121,6 +163,9 @@ export default {
     away: { type: Array, default: () => [] },
     // Each entry: { name, count } for players with 3+ goals.
     hatTricks: { type: Array, default: () => [] },
+    // SB-2130: shootout kicks, each { id, name|null, scored }, in order.
+    homeKicks: { type: Array, default: () => [] },
+    awayKicks: { type: Array, default: () => [] },
     size: {
       type: String,
       default: 'lg',
@@ -137,6 +182,50 @@ export default {
   align-items: center;
   gap: 20px;
   width: 100%;
+}
+
+/* --- Shootout kicks (SB-2130) --- */
+.ig-kicks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.ig-kicks-label {
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  font-size: 0.8em;
+}
+
+.ig-kick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ig-kick-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 999px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.ig-kick-in {
+  background: #22c55e;
+  color: #052e16;
+}
+
+.ig-kick-out {
+  background: #ef4444;
+  color: #ffffff;
 }
 
 /* --- Hat-trick celebration banner --- */

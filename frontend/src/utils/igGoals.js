@@ -53,6 +53,15 @@ export function scorerLine(scorers) {
 }
 
 /**
+ * One side's shootout kicks on a line (SB-2130): "PK 48 ✓ · 46 ✓", the
+ * kicker or "—" when nobody recorded who. Empty with no kicks.
+ */
+export function kickLine(kicks) {
+  if (!kicks?.length) return '';
+  return `PK ${kicks.map(k => `${k.name || '—'} ${k.scored ? '✓' : '✕'}`).join(' · ')}`;
+}
+
+/**
  * The card's eyebrow for a result: a goal, half-time, full time, or live.
  * Reads the match's clock stamps, as the scoreboard does.
  */

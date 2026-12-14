@@ -120,10 +120,12 @@
 
       <!-- Goal scorers (live-scored result only) -->
       <IgScorers
-        v-if="isResult && hasScorers"
+        v-if="isResult && (hasScorers || hasKicks)"
         :home="homeScorers"
         :away="awayScorers"
         :hat-tricks="hatTricks"
+        :home-kicks="homeKicks"
+        :away-kicks="awayKicks"
         size="lg"
       />
 
