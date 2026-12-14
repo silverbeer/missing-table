@@ -89,6 +89,7 @@ from models import (
     PostMatchGoal,
     PostMatchSubstitution,
     ProfilePhotoSlot,
+    RecordedShootout,
     RefreshTokenRequest,
     ResetPasswordRequest,
     RoleUpdate,
@@ -128,7 +129,12 @@ from dao.exceptions import DuplicateRecordError
 from dao.ingest_failures_dao import CONFLICT_KINDS, IngestFailuresDAO
 from dao.league_dao import LeagueDAO
 from dao.lineup_dao import LineupDAO
-from dao.live_shootout import shootout_tally, shootout_winner, start_shootout_refusal
+from dao.live_shootout import (
+    recorded_shootout_refusal,
+    shootout_tally,
+    shootout_winner,
+    start_shootout_refusal,
+)
 from dao.match_dao import AGENT_SEASON_PAGE, AGENT_SEASON_PAGE_MAX, UNSET, MatchDAO
 from dao.match_dao import SupabaseConnection as DbConnectionHolder
 from dao.match_event_dao import MatchEventDAO
@@ -5039,6 +5045,113 @@ def _resync_shootout_score(match_id: int, match: dict, user_id: str | None) -> N
         return
     home_pens, away_pens = shootout_tally(kicks, match["home_team_id"], match["away_team_id"])
     match_dao.update_penalty_scores(match_id, home_pens, away_pens, updated_by=user_id)
+
+
+@app.put("/api/matches/{match_id}/shootout")
+async def put_recorded_shootout(
+    match_id: int,
+    shootout: RecordedShootout,
+    dry_run: bool = False,
+    current_user: dict[str, Any] = Depends(require_match_management_permission),
+):
+    """Record a whole penalty shootout on a finished match (SB-2129).
+
+    For a match that went to pens before kicks could be scored live (SB-2127).
+    The kicks, in the order taken, replace any already recorded. They must
+    replay to a decided shootout and agree with any shootout result the match
+    already has: attribution never rewrites a result. Sends no notification
+    and never touches the score or goals.
+
+    With ``dry_run`` nothing is written; the response says what would be.
+
+    Only accessible by admins, club managers, and team managers who can edit this match.
+    """
+    try:
+        include_test = viewer_sees_test_content(current_user)
+        state = match_dao.get_live_match_state(match_id, include_test=include_test)
+        if not state:
+            raise HTTPException(status_code=404, detail="Match not found")
+        home_id, away_id = state["home_team_id"], state["away_team_id"]
+
+        if not auth_manager.can_edit_match(current_user, home_id, away_id):
+            raise HTTPException(status_code=403, detail="You don't have permission to manage this match")
+
+        kicks = [{"team_id": k.team_id, "penalty_scored": k.scored} for k in shootout.kicks]
+        refusal = recorded_shootout_refusal(state, kicks, shootout.best_of)
+        if refusal:
+            raise HTTPException(status_code=409, detail=refusal)
+
+        # Resolve every kicker before writing anything, so a bad player id
+        # cannot leave half a shootout behind.
+        team_names = {home_id: state.get("home_team_name") or "Home", away_id: state.get("away_team_name") or "Away"}
+        planned: list[dict] = []
+        for number, kick in enumerate(shootout.kicks, start=1):
+            player_name = kick.player_name
+            if kick.player_id is not None:
+                player = roster_dao.get_player_by_id(kick.player_id)
+                if not player:
+                    raise HTTPException(status_code=400, detail=f"Kick {number}: player not found")
+                if player["team_id"] != kick.team_id:
+                    raise HTTPException(status_code=400, detail=f"Kick {number}: player is not on that team")
+                player_name = player.get("display_name") or f"#{player['jersey_number']}"
+            taker = player_name or team_names[kick.team_id]
+            planned.append(
+                {
+                    "team_id": kick.team_id,
+                    "player_id": kick.player_id,
+                    "player_name": player_name,
+                    "scored": kick.scored,
+                    "message": f"PK: {taker} {'scored ✅' if kick.scored else 'missed ❌'}",
+                }
+            )
+
+        home_pens, away_pens = shootout_tally(
+            [{**k, "event_type": "penalty_kick"} for k in kicks], home_id, away_id
+        )
+        existing = match_event_dao.get_shootout_kicks(match_id)
+        if existing is None:
+            raise HTTPException(status_code=500, detail="Could not read the kicks already recorded")
+        summary = {
+            "match_id": match_id,
+            "best_of": shootout.best_of,
+            "home_penalty_score": home_pens,
+            "away_penalty_score": away_pens,
+            "replaces": len(existing),
+            "kicks": [{k: p[k] for k in ("team_id", "player_id", "player_name", "scored")} for p in planned],
+        }
+        if dry_run:
+            return {"dry_run": True, **summary}
+
+        user_id = current_user.get("user_id") or current_user.get("id")
+        for old in existing:
+            if not match_event_dao.soft_delete_event(old["id"], user_id):
+                raise HTTPException(status_code=500, detail="Could not replace the kicks already recorded")
+        for p in planned:
+            event = match_event_dao.create_event(
+                match_id=match_id,
+                event_type="penalty_kick",
+                message=p["message"],
+                created_by=user_id,
+                created_by_username=current_user.get("username"),
+                team_id=p["team_id"],
+                player_id=p["player_id"],
+                player_name=p["player_name"],
+                penalty_scored=p["scored"],
+            )
+            if not event:
+                raise HTTPException(status_code=500, detail="Failed to record a kick")
+
+        started = state.get("shootout_start") or state.get("match_end_time") or datetime.now(UTC).isoformat()
+        if not match_dao.record_shootout(match_id, shootout.best_of, started, home_pens, away_pens, updated_by=user_id):
+            raise HTTPException(status_code=500, detail="Kicks recorded, but the shootout score was not saved")
+        logger.info("recorded_shootout_saved", match_id=match_id, kicks=len(planned), replaced=len(existing))
+        return {"dry_run": False, **summary}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error recording shootout: {e!s}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @app.delete("/api/matches/{match_id}/live/events/{event_id}")

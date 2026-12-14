@@ -269,6 +269,7 @@ mt match show 1190                     # status, lineups, events
 mt player stats 42
 mt search --age U15 --days 30
 mt match start 1053                    # live scoring: goal, message, halftime, end
+mt match shootout 12853 -b 3 -k IFA:48:scored -k Achilles:-:missed  # pens after the fact, dry run; --apply (SB-2129)
 mt team mapping list "NEFC"            # which age groups a team is registered in
 mt team mapping add "NEFC" -a U16 -d Northeast
 mt team guest add "CF Montreal" -a U15 -d "New England" -r "why"  # no table row, results still count (SB-1598), admin

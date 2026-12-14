@@ -133,6 +133,18 @@ class LivePenaltyKick(BaseModel):
     )
 
 
+
+class RecordedShootout(BaseModel):
+    """A whole shootout, recorded after the match (SB-2129).
+
+    For a match that went to pens before kicks could be scored live. The kicks
+    are in the order taken; client_event_id on a kick is ignored.
+    """
+
+    best_of: int = Field(..., ge=1, le=10, description="Kicks each before sudden death")
+    kicks: list[LivePenaltyKick] = Field(..., min_length=1, max_length=60, description="Every kick, in order")
+
+
 class MessageEvent(BaseModel):
     """Model for posting a chat message."""
 

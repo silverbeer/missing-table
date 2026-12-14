@@ -98,3 +98,48 @@ def start_shootout_refusal(match: dict) -> str | None:
     if not match.get("shootout_eligible"):
         return "This competition does not settle draws on penalties."
     return None
+
+
+def recorded_shootout_refusal(
+    match: dict, kicks: list[dict], best_of: int
+) -> str | None:
+    """Why these kicks cannot be recorded on a finished match, or None (SB-2129).
+
+    For a shootout taken before it could be scored live: the match is over,
+    so the kicks arrive all at once. ``match`` is the live state from
+    ``get_live_match_state``; ``kicks`` are ``{team_id, penalty_scored}`` in
+    the order taken.
+
+    The kicks must replay to a decided shootout with nothing after the
+    decision, and they must agree with any shootout result already recorded:
+    attribution never rewrites a result (CLAUDE.md rule 5).
+    """
+    if not (match.get("match_end_time") or match.get("match_status") == "completed"):
+        return "The match has not finished. Score a shootout in progress from the live scorer."
+    home_score, away_score = match.get("home_score"), match.get("away_score")
+    if home_score is None or away_score is None or home_score != away_score:
+        return "A shootout needs a level score."
+    if not match.get("shootout_eligible"):
+        return "This competition does not settle draws on penalties."
+    if not kicks:
+        return "No kicks given."
+
+    home_id, away_id = match.get("home_team_id"), match.get("away_team_id")
+    replayed: list[dict] = []
+    for number, kick in enumerate(kicks, start=1):
+        if kick.get("team_id") not in (home_id, away_id):
+            return f"Kick {number}: the team is not in this match."
+        if shootout_winner(replayed, home_id, away_id, best_of):
+            return f"Kick {number} comes after the shootout was already decided."
+        replayed.append({**kick, "event_type": "penalty_kick"})
+    if not shootout_winner(replayed, home_id, away_id, best_of):
+        return "These kicks do not decide the shootout."
+
+    home_pens, away_pens = shootout_tally(replayed, home_id, away_id)
+    recorded = (match.get("home_penalty_score"), match.get("away_penalty_score"))
+    if recorded != (None, None) and recorded != (home_pens, away_pens):
+        return (
+            f"The kicks make it {home_pens}-{away_pens} on penalties, but the match "
+            f"records {recorded[0]}-{recorded[1]}. Correct the result first."
+        )
+    return None
