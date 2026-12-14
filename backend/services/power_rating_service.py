@@ -141,7 +141,9 @@ def _one(
         input_fingerprint=digest,
         computed_at=computed_at,
     )
-    run_id = store.write_run(run, rating_rows(result, audit, gathered.conference_ids), delta_rows(result))
+    run_id = store.write_run(
+        run, rating_rows(result, audit, gathered.conference_ids, gathered.unlisted), delta_rows(result)
+    )
     return AgeGroupSummary(
         age_group=name,
         status="written",

@@ -165,7 +165,9 @@ describe('PowerRatingHowItWorks (SB-1811)', () => {
     expect(text).toContain('Forfeits are not rated');
     expect(text).toContain('Provisional');
     expect(text).toContain('Low cross-conference data');
-    expect(text).toContain('Pro academy');
+    expect(
+      mountScreen().get('[data-testid="pr-how-pro-academy"]').text()
+    ).toMatch(/Pro academies .* are rated, .* but they are not listed\./);
     expect(text).toMatch(/Elite\s+1,700\+/);
     expect(text).toMatch(/Contender\s+1,600\+/);
     expect(text).toMatch(/Above average\s+1,500\+/);

@@ -75,7 +75,7 @@ NATIONAL = {
     "tiers": TIERS,
     "teams": [
         team(1, 21, "FC Westchester", 1754, tier="elite", rank_change_7d=2, rating_change_7d=12),
-        team(2, 22, "Pro Academy FC", 1642, tier="contender", pro_academy=True, badges=["low_cross_conference"]),
+        team(2, 22, "NEFC", 1642, tier="contender", badges=["low_cross_conference"]),
         team(3, 23, "Middling SC", 1420, conference="Southeast", rank_change_7d=0, rating_change_7d=-3),
         team(None, 24, "Island FC", 1480, conference="Southeast", conference_rank=2),
     ],
@@ -179,7 +179,7 @@ def test_national_list_coverage_first_then_tiers(client):
     assert "▲2 · +12" in text
     assert "= · -3" in text
     assert "Northeast · 1st" in text
-    assert "pro academy" in text
+    assert "low cross conference" in text
     assert "movement since run 405" in text
     assert "4 of 6" in text
 
@@ -270,6 +270,23 @@ def test_team_not_in_run(client, monkeypatch):
     assert out.exit_code == 0, out.output
     assert "IFA has no rated match" in out.output
     assert "Rating 1,642" not in out.output
+
+
+def test_a_pro_academy_says_it_is_rated_not_listed(client, monkeypatch):
+    # SB-2137: rated, so results against it count; no place, and the reason in words.
+    monkeypatch.setattr(mt_cli, "resolve_team", lambda c, term: {"id": 7, "name": "Pro Academy FC"})
+    reason = "Pro academies are rated, so results against them count, but are not listed."
+    client.get_power_rating_team.return_value = {
+        **TEAM,
+        "pro_academy": True,
+        "listed": False,
+        "conference_rank": None,
+        "reason": reason,
+    }
+    out = runner.invoke(mt_cli.app, ["rankings", "team", "Pro Academy FC", "--age", "U15"])
+    assert out.exit_code == 0, out.output
+    assert "Rating 1,642 · Northeast\n" in out.output
+    assert reason in " ".join(out.output.split())
 
 
 def test_unranked_team_shows_matches_needed(client, monkeypatch):

@@ -171,14 +171,15 @@ def deps(store: FakePowerRating | None = None, **kwargs):
 def national_world() -> FakePowerRating:
     """A national run on Nov 27 and the one users saw a week earlier (Nov 20), plus one on Nov 25.
 
-    Team 6 is ranked but outside the main island; team 7 has 4 matches; team 9
-    is a test team, never shown.
+    Team 6 is ranked but outside the main island; team 7 has 4 matches; team 8
+    is a pro academy, rated but not listed; team 9 is a test team, never shown.
     """
     latest = [
         rating(1, 1754.4, 12, rank=1, conference_rank=1, tier="elite"),
         rating(2, 1650.6, 11, rank=2, conference_rank=2, tier="contender", badges=["provisional"]),
-        rating(8, 1540.0, 10, conf=SOUTHEAST, rank=3, conference_rank=1, tier="above_average"),
-        rating(5, 1420.0, 9, conf=SOUTHEAST, rank=4, conference_rank=2),
+        # A pro academy (SB-2137): rated, stored with no place, never listed.
+        rating(8, 1540.0, 10, conf=SOUTHEAST),
+        rating(5, 1420.0, 9, conf=SOUTHEAST, rank=3, conference_rank=1),
         rating(6, 1480.0, 7, conf=SOUTHEAST, island=2),
         rating(7, 1500.0, 4, conf=None, badges=["low_cross_conference"]),
         rating(9, 1600.0, 9, rank=5, conference_rank=3),

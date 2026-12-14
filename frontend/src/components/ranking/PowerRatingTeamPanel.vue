@@ -206,7 +206,6 @@ const props = defineProps({
   ageGroup: { type: String, required: true },
   league: { type: String, required: true },
   season: { type: String, default: null },
-  proAcademy: { type: Boolean, default: false },
   /** Answers by request key, owned by the list so they outlive this panel. */
   cache: { type: Map, required: true },
 });
@@ -285,18 +284,11 @@ const historyLabel = computed(() => {
   return `Rating over ${h.length} weeks, from ${pointLabel(h[0])} to ${pointLabel(h[h.length - 1])}`;
 });
 
-const badgeLines = computed(() => {
-  const out = (team.value?.badges || [])
+const badgeLines = computed(() =>
+  (team.value?.badges || [])
     .filter(b => BADGE_EXPLANATIONS[b])
-    .map(b => ({ key: b, text: BADGE_EXPLANATIONS[b] }));
-  if (team.value?.pro_academy ?? props.proAcademy) {
-    out.push({
-      key: 'pro_academy',
-      text: 'Pro academy: shown for information only, it does not change the rating.',
-    });
-  }
-  return out;
-});
+    .map(b => ({ key: b, text: BADGE_EXPLANATIONS[b] }))
+);
 
 onMounted(() => load());
 onBeforeUnmount(() => {

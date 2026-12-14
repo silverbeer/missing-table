@@ -26,7 +26,7 @@ class TestOverMcp:
         assert data["view"] == "national"
         assert data["teams"][0]["team_id"] == 1
         assert data["teams"][0]["rank_change_7d"] == 2
-        assert data["coverage"]["note"].startswith("MT Power Rating from 6 Homegrown U15 teams")
+        assert data["coverage"]["note"].startswith("MT Power Rating from 5 Homegrown U15 teams")
         assert data["unranked"][0]["needed"] == 6
 
     async def test_national_asked_on_a_conference_run(self):
@@ -113,9 +113,9 @@ class TestApi:
         body = r.json()
         assert body["view"] == "national"
         assert body["run"]["id"] == 12
-        assert [t["team_id"] for t in body["teams"]] == [1, 2, 8, 5, 6]
+        assert [t["team_id"] for t in body["teams"]] == [1, 2, 5, 6]
         assert body["teams"][0]["rating"] == 1754
-        assert body["coverage"]["teams_in_pool"] == 6
+        assert body["coverage"]["teams_in_pool"] == 5
 
     def test_view_and_conference_params(self, api):
         body = api.get(

@@ -134,17 +134,10 @@ const movement = computed(() =>
   )
 );
 
-const chips = computed(() => {
-  const out = (props.row.badges || [])
+// Pro academies are never listed (SB-2137), so no row carries that tag.
+const chips = computed(() =>
+  (props.row.badges || [])
     .filter(b => BADGES[b])
-    .map(b => ({ key: b, ...BADGES[b] }));
-  if (props.row.pro_academy) {
-    out.push({
-      key: 'pro_academy',
-      label: 'Pro academy',
-      title: 'Pro academy: information only, it does not change the rating',
-    });
-  }
-  return out;
-});
+    .map(b => ({ key: b, ...BADGES[b] }))
+);
 </script>
