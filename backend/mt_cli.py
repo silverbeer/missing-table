@@ -2224,8 +2224,10 @@ def _ranking_table(title: str, rows: list[dict[str, Any]]) -> Table:
 
 def _print_rankings(result: dict[str, Any], age_group: str) -> None:
     run = result.get("run") or {}
+    who = "Pro academies" if result.get("listing") == "pro_academy" else result.get("league")
     console.print(
-        f"[bold]MT Power Rating · {result.get('league')} {result.get('age_group') or age_group.upper()} · "
+        f"[bold]MT Power Rating · {who} "
+        f"{result.get('age_group') or age_group.upper()} · "
         f"{result.get('season') or '?'}[/bold]"
     )
     # The denominator comes first (CLAUDE.md rule 3).
@@ -2374,9 +2376,12 @@ def rankings(
     season: str = typer.Option(None, "--season", "-s", help="Season name (default: current)"),
     view: str = typer.Option(None, "--view", help="national or conference (national only when published)"),
     conference: str = typer.Option(None, "--conference", "-c", help="One conference, e.g. Northeast"),
+    pro: bool = typer.Option(False, "--pro", help="The pro academy list (U16, U17, U19) instead of Homegrown"),
     as_json: bool = typer.Option(False, "--json", help="Print the raw result"),
 ):
     """The MT Power Rating (SB-1808): `mt rankings U17`, or `mt rankings team "IFA" --age U15`.
+
+    `--pro` lists the pro academies on their own (SB-2139), on the same rating scale.
 
     National lists only once the conferences are connected by matches; until
     then each conference is ranked on its own.
@@ -2398,7 +2403,15 @@ def rankings(
     if view is not None and view not in RANKING_VIEWS:
         _fail(f"--view must be one of {', '.join(RANKING_VIEWS)}")
     client, _ = get_client()
-    result = _api(client.get_power_rating, target, league=league, season=season, view=view, conference=conference)
+    result = _api(
+        client.get_power_rating,
+        target,
+        league=league,
+        season=season,
+        view=view,
+        conference=conference,
+        listing="pro_academy" if pro else None,
+    )
     if as_json:
         console.print_json(data=result)
         return

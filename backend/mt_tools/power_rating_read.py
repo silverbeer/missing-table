@@ -32,15 +32,21 @@ Two layers, so the reading is testable without a database:
 - Teams under `MIN_MATCHES` are `unranked`, with the `needed` count, never placed.
 - No run yet is an answer (`teams: []` and a `reason`), not an error.
 
-## Pro academies: rated, not listed (SB-2137)
+## Pro academies: their own list (SB-2137, SB-2139)
 
-MLS club academies (club `pro_academy`) are rated, so results against them
-count, but they are left out of both lists and take no place (the run stores no
-rank for them). `coverage.not_listed` counts them, and the note says so. One
-team's own read still answers for a pro academy, with `listed: false` and a
-`reason`.
+MLS club academies (club `pro_academy`) are rated with everyone, so results
+against them count, but the run stores no place for them and they are left out
+of the Homegrown list (`coverage.not_listed` counts them). At U16, U17 and U19
+they have their own list, `listing="pro_academy"`: the same ratings, ranked
+among themselves when served (`pro_academy_rows`): national when the run is
+national and they are in its main island, otherwise per conference. Same scale
+on both lists. At U15 (only a handful of pro academies in a Homegrown
+conference) there is no such list, and a pro academy's own read says so with
+`listed: false` and a `reason`. Weekly history carries no places for them: the
+run stored none.
 """
 
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, NamedTuple
@@ -52,7 +58,7 @@ from mt_ai.tools.deps import ToolDeps
 from mt_ai.tools.schemas import ToolError, Viewer
 from mt_ai.tools.visibility import DataUnavailableError, TeamIndex, load_team_index
 from mt_tools.leaderboards import _age_group, _InvalidArgsError, _leagues, _season
-from mt_tools.power_rating import MIN_MATCHES, TIERS
+from mt_tools.power_rating import MIN_MATCHES, TIERS, tier_for
 
 logger = structlog.get_logger()
 
@@ -60,7 +66,12 @@ MOVEMENT_DAYS = 7
 MOVERS = 3
 UNAVAILABLE = "The Power Rating is unavailable right now."
 CONFERENCES_MEET = "Conferences meet only at Flex and national events."
-NOT_LISTED = "Pro academies are rated, so results against them count, but are not listed."
+NOT_LISTED = "Pro academies are rated, so results against them count; their own list is at U16, U17 and U19."
+
+Listing = Literal["homegrown", "pro_academy"]
+LISTINGS: tuple[Listing, ...] = ("homegrown", "pro_academy")
+# Age groups with a pro academy list (owner, 2026-12-14, SB-2139).
+PRO_LIST_AGE_GROUPS = ("U16", "U17", "U19")
 
 View = Literal["national", "conference"]
 VIEWS: tuple[View, ...] = ("national", "conference")
@@ -150,6 +161,7 @@ class PowerRatingResult(BaseModel):
     league: str
     age_group: str | None = None
     season: str | None = None
+    listing: Listing = "homegrown"  # which list: Homegrown teams, or pro academies (SB-2139)
     view: View | None = None  # the view served, which may not be the one asked for
     conference: str | None = None  # the conference filter applied
     conferences: list[str] = []  # every conference in the run: the tabs, and what `conference` accepts
@@ -211,7 +223,8 @@ class PowerRatingTeamResult(BaseModel):
     club_id: int | None = None
     club_logo_url: str | None = None
     pro_academy: bool = False
-    listed: bool = True  # false for a pro academy: rated, not on the list, no place
+    listed: bool = True  # false for a pro academy where it has no list (U15): rated, no place
+    listing: Listing = "homegrown"  # the list its places are in
     run: RunRef | None = None
     in_run: bool = False
     rating: int | None = None
@@ -277,10 +290,12 @@ def coverage_note(
     *,
     national_view: bool,
     not_listed: int = 0,
+    listing: Listing = "homegrown",
 ) -> str:
     """The denominator, in words (root CLAUDE.md rule 3). Counts are of listed teams."""
+    who = f"{age_group} pro academy team" if listing == "pro_academy" else f"{league} {age_group} team"
     text = (
-        f"MT Power Rating from {_plural(teams_in_pool, f'{league} {age_group} team')} in MT, "
+        f"MT Power Rating from {_plural(teams_in_pool, who)} in MT, "
         f"rated on {_plural(matches_counted, 'match')}; {ranked} with {MIN_MATCHES} or more matches "
         f"{'is' if ranked == 1 else 'are'} ranked. {CONFERENCES_MEET}"
     )
@@ -310,6 +325,44 @@ def _pick_conference(wanted: str | None, available: Iterable[str]) -> str | None
     return found
 
 
+def pro_academy_rows(
+    ratings: Iterable[Mapping[str, Any]], pro: set[int] | frozenset[int], *, national: bool
+) -> list[dict[str, Any]]:
+    """Pro academy rows of a run, with places among pro academies only (SB-2139).
+
+    The run stores no place for them (SB-2137); these are the places they would
+    hold in a list of their own, by the engine's rules: a national rank and tier
+    when the run is national and the team is in the main island (the island of
+    the Homegrown teams the run ranked nationally), a conference rank among ranked
+    pro academies of its conference, nothing for one under MIN_MATCHES.
+    """
+    rows = list(ratings)
+    islands = Counter(r.get("island") for r in rows if r.get("rank") is not None and r["team_id"] not in pro)
+    main = islands.most_common(1)[0][0] if national and islands else None
+    mine = sorted((r for r in rows if r["team_id"] in pro), key=lambda r: (-r["rating"], r["team_id"]))
+    ranked = [r for r in mine if r["mp"] >= MIN_MATCHES]
+    national_rank = {
+        r["team_id"]: i
+        for i, r in enumerate((r for r in ranked if main is not None and r.get("island") == main), start=1)
+    }
+    per_conference: Counter = Counter()
+    conference_rank: dict[int, int] = {}
+    for r in ranked:
+        division = r.get("conference_division_id")
+        if division is not None:
+            per_conference[division] += 1
+            conference_rank[r["team_id"]] = per_conference[division]
+    return [
+        {
+            **r,
+            "rank": national_rank.get(r["team_id"]),
+            "conference_rank": conference_rank.get(r["team_id"]),
+            "tier": tier_for(r["rating"]) if r["team_id"] in national_rank else None,
+        }
+        for r in mine
+    ]
+
+
 def build_rankings(
     payload: Mapping[str, Any],
     previous: Mapping[str, Any] | None,
@@ -320,20 +373,34 @@ def build_rankings(
     season: str,
     view: View | None = None,
     conference: str | None = None,
+    listing: Listing = "homegrown",
 ) -> PowerRatingResult:
     """The served lists from a run payload (`PowerRatingDAO.run_payload`) and the run a week before it.
 
     Teams missing from `teams` (test content, or since deleted) are left out.
+    `listing` "pro_academy" serves the pro academies ranked among themselves.
     Raises `_InvalidArgsError` for a conference the run does not have.
     """
     run = payload["run"]
     national_run = bool(run.get("national"))
-    served: View = "national" if national_run and view in (None, "national") else "conference"
+    pro = {team_id for team_id, info in teams.items() if info.pro_academy}
+    if listing == "pro_academy":
+        known = [r for r in payload.get("ratings") or [] if r["team_id"] in teams]
+        payload = {**payload, "ratings": pro_academy_rows(known, pro, national=national_run)}
+        if previous:
+            before = previous.get("ratings") or []
+            national_before = bool((previous.get("run") or {}).get("national"))
+            previous = {**previous, "ratings": pro_academy_rows(before, pro, national=national_before)}
     conferences = _conference_names(payload)
     in_run = [r for r in payload.get("ratings") or [] if r["team_id"] in teams]
-    ratings = [r for r in in_run if not teams[r["team_id"]].pro_academy]
+    ratings = in_run if listing == "pro_academy" else [r for r in in_run if r["team_id"] not in pro]
     not_listed = len(in_run) - len(ratings)
-    chosen = _pick_conference(conference, conferences.values())
+    # A list is national when its run is, and (pro academies) when any of them is in the main island.
+    national_list = national_run and (listing == "homegrown" or any(r.get("rank") is not None for r in ratings))
+    served: View = "national" if national_list and view in (None, "national") else "conference"
+    # Only conferences with a listed team: a Pathway conference has no Homegrown list of its own.
+    listed_conferences = {conferences[r["team_id"]] for r in ratings if r["team_id"] in conferences}
+    chosen = _pick_conference(conference, listed_conferences)
 
     prev_rows = {r["team_id"]: r for r in (previous or {}).get("ratings") or []}
     prev_conferences = _conference_names(previous) if previous else {}
@@ -391,7 +458,7 @@ def build_rankings(
                 badges=list(r.get("badges") or []),
                 xconf_mp=r.get("xconf_mp") or 0,
                 pro_academy=info.pro_academy,
-                comparable_nationally=national_run and r.get("rank") is not None,
+                comparable_nationally=national_list and r.get("rank") is not None,
             )
         )
 
@@ -418,14 +485,19 @@ def build_rankings(
         league=league,
         age_group=age_group,
         season=season,
+        listing=listing,
         view=served,
         conference=chosen,
-        conferences=sorted(set(conferences.values()), key=str.casefold),
+        conferences=sorted(listed_conferences, key=str.casefold),
         run=run_ref(run),
         movement_since=MovementRef(run_id=previous_run["id"], computed_at=previous_run["computed_at"])
         if previous_run
         else None,
-        publication=PublicationState(national=national_run, reason=run.get("publication_reason")),
+        publication=PublicationState(
+            national=national_list,
+            reason=run.get("publication_reason")
+            or (None if national_list else "No pro academy is in the connected group of a national list."),
+        ),
         coverage=RankingsCoverage(
             teams_in_pool=in_pool,
             ranked=ranked_count,
@@ -441,13 +513,21 @@ def build_rankings(
                 age_group,
                 national_view=served == "national",
                 not_listed=not_listed,
+                listing=listing,
             ),
         ),
         tiers=tier_refs() if served == "national" else [],
         teams=ranked_rows,
         unranked=unranked_rows,
-        reason=None if in_run else f"No rated matches at {age_group} {league} in {season} yet.",
+        reason=None
+        if ratings or (in_run and listing == "homegrown")
+        else _no_rated(league, age_group, season, listing),
     )
+
+
+def _no_rated(league: str, age_group: str, season: str, listing: Listing) -> str:
+    who = f"{age_group} pro academy" if listing == "pro_academy" else f"{age_group} {league}"
+    return f"No rated matches at {who} in {season} yet."
 
 
 def no_run(league: str, age_group: str, season: str) -> PowerRatingResult:
@@ -570,7 +650,8 @@ def build_team(
         "club_id": info.club_id,
         "club_logo_url": info.logo_url,
         "pro_academy": info.pro_academy,
-        "listed": not info.pro_academy,
+        "listed": not info.pro_academy or age_group in PRO_LIST_AGE_GROUPS,
+        "listing": "pro_academy" if info.pro_academy else "homegrown",
         "run": run_ref(payload["run"]),
     }
     row = next((r for r in payload.get("ratings") or [] if r["team_id"] == team_id), None)
@@ -582,12 +663,22 @@ def build_team(
         )
     moves = match_moves(deltas, {m["id"]: m for m in matches}, teams)
     ranked = row["mp"] >= MIN_MATCHES
-    listed = not info.pro_academy
+    listed = base["listed"]
+    if info.pro_academy and listed:
+        # Its places among pro academies (SB-2139), and its schedule ranked among them too.
+        pro = {t for t, i in teams.items() if i.pro_academy}
+        payload = {
+            **payload,
+            "ratings": pro_academy_rows(
+                payload.get("ratings") or [], pro, national=bool(payload["run"].get("national"))
+            ),
+        }
+        row = next(r for r in payload["ratings"] if r["team_id"] == team_id)
     return PowerRatingTeamResult(
         **base,
         in_run=True,
         rating=round(row["rating"]),
-        # A run stored before SB-2137 may still hold a place for a pro academy: never serve it.
+        # A run stored before SB-2137 may hold a Homegrown place for a pro academy: never serve it.
         rank=row.get("rank") if listed else None,
         conference=_conference_names(payload).get(team_id),
         conference_rank=row.get("conference_rank") if listed else None,
@@ -658,12 +749,14 @@ def get_power_rating(
     *,
     view: str | None = None,
     conference: str | None = None,
+    listing: str = "homegrown",
     today: date | None = None,
 ) -> PowerRatingResult:
     """The latest Power Rating run for `league` at `age_group`, as national or conference lists.
 
     `season` is a season name ("2026-2027"); default the current season. `view`
-    "national" is served only when the run is national.
+    "national" is served only when the run is national. `listing` "pro_academy"
+    is the pro academies' own list, at U16, U17 and U19 only.
     """
 
     def fail(kind: Literal["unavailable", "invalid_args"], message: str) -> PowerRatingResult:
@@ -671,14 +764,22 @@ def get_power_rating(
 
     if view is not None and view not in VIEWS:
         return fail("invalid_args", f"view must be one of {', '.join(VIEWS)}.")
+    if listing not in LISTINGS:
+        return fail("invalid_args", f"listing must be one of {', '.join(LISTINGS)}.")
     store = deps.power_rating
     try:
         if store is None:
             raise DataUnavailableError("no power rating source")
         s = _scope(deps, league, age_group, season, today or date.today())
+        if listing == "pro_academy" and s.age_group not in PRO_LIST_AGE_GROUPS:
+            reason = f"The pro academy list is at {', '.join(PRO_LIST_AGE_GROUPS)}; {s.age_group} has none."
+            return PowerRatingResult(
+                league=s.league, age_group=s.age_group, season=s.season, listing="pro_academy",
+                teams=[], unranked=[], reason=reason,
+            )  # fmt: skip
         latest = store.latest_run(s.season_id, s.age_group_id, s.league_id)
         if latest is None:
-            return no_run(s.league, s.age_group, s.season)
+            return no_run(s.league, s.age_group, s.season).model_copy(update={"listing": listing})
         payload = _payload(store, latest["id"])
         since = _moment(latest["computed_at"]) - timedelta(days=MOVEMENT_DAYS)
         previous_run = store.run_as_of(s.season_id, s.age_group_id, s.league_id, since)
@@ -692,6 +793,7 @@ def get_power_rating(
             season=s.season,
             view=view,  # type: ignore[arg-type]
             conference=conference,
+            listing=listing,  # type: ignore[arg-type]
         )
     except _InvalidArgsError as exc:
         return fail("invalid_args", str(exc))
@@ -706,6 +808,7 @@ def get_power_rating(
         league=result.league,
         age_group=result.age_group,
         run_id=result.run.id if result.run else None,
+        listing=result.listing,
         view=result.view,
         teams=len(result.teams or []),
     )

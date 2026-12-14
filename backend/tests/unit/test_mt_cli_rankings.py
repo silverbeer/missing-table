@@ -168,7 +168,9 @@ def test_national_list_coverage_first_then_tiers(client):
     client.get_power_rating.return_value = NATIONAL
     out = runner.invoke(mt_cli.app, ["rankings", "U17", "-l", "Homegrown"])
     assert out.exit_code == 0, out.output
-    client.get_power_rating.assert_called_once_with("U17", league="Homegrown", season=None, view=None, conference=None)
+    client.get_power_rating.assert_called_once_with(
+        "U17", league="Homegrown", season=None, view=None, conference=None, listing=None
+    )
     text = out.output
     assert text.index("MT Power Rating from 147") < text.index("FC Westchester")
     assert "Elite · 1,700+" in text
@@ -198,7 +200,7 @@ def test_conference_lists_with_the_reason(client):
     out = runner.invoke(mt_cli.app, ["rankings", "U16", "--view", "conference", "-c", "Northeast"])
     assert out.exit_code == 0, out.output
     client.get_power_rating.assert_called_once_with(
-        "U16", league="Homegrown", season=None, view="conference", conference="Northeast"
+        "U16", league="Homegrown", season=None, view="conference", conference="Northeast", listing=None
     )
     assert "No national list: The largest connected group holds 73%" in out.output
     assert out.output.index("Northeast") < out.output.index("Southeast")
@@ -232,7 +234,7 @@ def test_json(client):
     out = runner.invoke(mt_cli.app, ["rankings", "U17", "--json", "--season", "2025-2026"])
     assert out.exit_code == 0, out.output
     client.get_power_rating.assert_called_once_with(
-        "U17", league="Homegrown", season="2025-2026", view=None, conference=None
+        "U17", league="Homegrown", season="2025-2026", view=None, conference=None, listing=None
     )
     assert '"rank_change_7d": 2' in out.output
 
@@ -308,3 +310,14 @@ def test_a_stray_argument_is_refused(client):
     out = runner.invoke(mt_cli.app, ["rankings", "U17", "IFA"])
     assert out.exit_code == 1
     client.get_power_rating.assert_not_called()
+
+
+def test_pro_asks_for_the_pro_academy_list(client):
+    # SB-2139: the pro academies' own list, on the same rating scale.
+    client.get_power_rating.return_value = {**NATIONAL, "listing": "pro_academy"}
+    out = runner.invoke(mt_cli.app, ["rankings", "U17", "--pro"])
+    assert out.exit_code == 0, out.output
+    client.get_power_rating.assert_called_once_with(
+        "U17", league="Homegrown", season=None, view=None, conference=None, listing="pro_academy"
+    )
+    assert "MT Power Rating · Pro academies U17" in out.output

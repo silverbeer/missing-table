@@ -5137,9 +5137,7 @@ async def put_recorded_shootout(
                 }
             )
 
-        home_pens, away_pens = shootout_tally(
-            [{**k, "event_type": "penalty_kick"} for k in kicks], home_id, away_id
-        )
+        home_pens, away_pens = shootout_tally([{**k, "event_type": "penalty_kick"} for k in kicks], home_id, away_id)
         existing = match_event_dao.get_shootout_kicks(match_id)
         if existing is None:
             raise HTTPException(status_code=500, detail="Could not read the kicks already recorded")
@@ -11352,9 +11350,12 @@ async def get_rankings(
     season: str | None = None,
     view: Literal["national", "conference"] | None = None,
     conference: str | None = None,
+    listing: Literal["homegrown", "pro_academy"] = "homegrown",
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """The MT Power Rating for a league and age group, from its latest run (SB-1808).
+
+    `listing=pro_academy` is the pro academies' own list (U16, U17, U19; SB-2139).
 
     The same result as mt-mcp's get_power_rating and `mt rankings`. Logged-in
     users only: MT is invite-only, and this names minors' teams. `view=national`
@@ -11365,7 +11366,14 @@ async def get_rankings(
     from mt_tools.power_rating_read import get_power_rating
 
     result = await asyncio.to_thread(
-        get_power_rating, _my_team_deps(), age_group, league, season, view=view, conference=conference
+        get_power_rating,
+        _my_team_deps(),
+        age_group,
+        league,
+        season,
+        view=view,
+        conference=conference,
+        listing=listing,
     )
     if result.error and result.error.kind == "invalid_args":
         raise HTTPException(status_code=400, detail=result.error.message)

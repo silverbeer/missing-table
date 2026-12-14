@@ -1681,10 +1681,13 @@ class MissingTableClient:
         season: str | None = None,
         view: str | None = None,
         conference: str | None = None,
+        listing: str | None = None,
     ) -> dict[str, Any]:
-        """The MT Power Rating for a league and age group, from its latest run (SB-1808)."""
+        """The MT Power Rating for a league and age group, from its latest run (SB-1808).
+
+        `listing` "pro_academy": the pro academies' own list (SB-2139)."""
         params: dict[str, Any] = {"age_group": age_group, "league": league}
-        for key, value in (("season", season), ("view", view), ("conference", conference)):
+        for key, value in (("season", season), ("view", view), ("conference", conference), ("listing", listing)):
             if value:
                 params[key] = value
         return self._request("GET", "/api/rankings", params=params).json()
