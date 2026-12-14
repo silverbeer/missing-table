@@ -41,99 +41,176 @@
               {{ sourceLine }}
             </p>
 
-            <section data-testid="pr-how-what">
-              <h3>What it is</h3>
+            <section data-testid="pr-how-summary">
+              <h3>In short</h3>
               <p>
-                One rating for each Homegrown team in each age group, from U15
-                to U19. It is built from League, Flex and tournament results and
-                from how strong each opponent was. Every team starts at
-                {{ fmt(START) }}, which is average.
+                Every Homegrown team from U15 to U19 has one number, its rating.
+                Every team starts at {{ fmt(START) }}. After each match, points
+                pass from one team to the other. How many depends on how
+                surprising the result was: beating a stronger team earns a lot,
+                beating a weaker one earns a little, and a draw against a
+                stronger team earns something too. Over a season, the rating
+                settles where a team's results say it belongs.
               </p>
             </section>
 
             <section data-testid="pr-how-match">
-              <h3>How a match changes it</h3>
+              <h3>What one match does</h3>
               <p>
-                Before each match the rating gap says what result to expect. The
-                home team gets +{{ HOME_EDGE }} for playing at home; tournament
-                matches have no home side. Do better than expected and the
-                rating goes up; fall short and it goes down. The other team
-                moves the opposite way.
+                Before a match, the gap between the two ratings says what to
+                expect. Equal teams are expected to share the points. The bigger
+                the gap, the more the stronger team is expected to win:
               </p>
-              <pre
-                class="formula bg-surface-alt text-fg"
-                data-testid="pr-how-formula"
-              >
-E = 1 / (1 + 10^(−(R_team − R_opp + H)/400))
-new R = R + K × G × (S − E)</pre
-              >
-              <p class="text-fg-muted">
-                R is a rating, H the home edge (+{{ HOME_EDGE }} at home, −{{
-                  HOME_EDGE
-                }}
-                away, 0 at tournaments), S the result (1 for a win, ½ for a
-                draw, 0 for a loss) and E the share of the points the team was
-                expected to take.
-              </p>
-              <table class="how-table" data-testid="pr-how-table">
-                <tbody>
+              <table class="how-table" data-testid="pr-how-expect">
+                <thead>
                   <tr>
-                    <th scope="row">K</th>
-                    <td>
-                      {{ K }} in every competition; {{ K_PROVISIONAL }} during a
-                      team's first {{ PROVISIONAL_MATCHES }} rated matches, so a
-                      new team finds its level quickly
-                    </td>
+                    <th scope="col">Rating gap</th>
+                    <th scope="col">Stronger team expected to take</th>
                   </tr>
-                  <tr class="border-t border-line">
-                    <th scope="row">G</th>
-                    <td>
-                      1 for a draw or a 1-goal win · 1.5 for 2 goals · 1.75 for
-                      3 goals or more
-                    </td>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in expectRows"
+                    :key="row.gap"
+                    class="border-t border-line"
+                  >
+                    <td>{{ row.gap }}</td>
+                    <td>{{ row.share }} of the points</td>
                   </tr>
                 </tbody>
               </table>
+              <p>
+                After the match, a team gains if it did better than expected and
+                loses if it did worse. The other team moves by the same amount
+                the other way, so points are swapped between teams, never
+                invented. A win counts as a full point, a draw as half.
+              </p>
+              <p>
+                The home team gets a {{ HOME_EDGE }}-point head start in the
+                expectation, because teams do better at home. Tournament
+                matches, such as MLS NEXT Fest, have no home side.
+              </p>
+            </section>
+
+            <section data-testid="pr-how-example">
+              <h3>Two examples</h3>
+              <p>
+                A {{ fmt(EXAMPLE.home) }} team plays a
+                {{ fmt(EXAMPLE.away) }} team at home. It is expected to take
+                {{ pct(expected) }} of the points.
+              </p>
+              <ul>
+                <li data-testid="pr-how-example-win">
+                  It wins 2–0: <strong>{{ winDelta }}</strong
+                  >. It was expected to win, so the gain is modest.
+                </li>
+                <li data-testid="pr-how-example-loss">
+                  It loses 0–1: <strong>{{ lossDelta }}</strong
+                  >. Losing when you were expected to win costs more.
+                </li>
+              </ul>
+              <p data-testid="pr-how-example-upset">
+                At a tournament, a {{ fmt(UPSET.team) }} team beats a
+                {{ fmt(UPSET.opponent) }} team 1–0. It was expected to take only
+                {{ pct(upsetExpected) }} of the points, so the win is worth
+                <strong>{{ upsetDelta }}</strong
+                >. Upsets move ratings the most.
+              </p>
+            </section>
+
+            <section data-testid="pr-how-margin">
+              <h3>How much it moves</h3>
+              <ul>
+                <li>
+                  Every match is worth {{ K }} points, and the move is that
+                  share of them the result was a surprise by. A result exactly
+                  as expected moves nothing; a complete surprise moves nearly
+                  all {{ K }}.
+                </li>
+                <li>
+                  For a team's first {{ PROVISIONAL_MATCHES }} rated matches a
+                  match is worth {{ K_PROVISIONAL }}, so a new team finds its
+                  level quickly.
+                </li>
+                <li>
+                  Winning by more counts for more: a 2-goal win moves 1.5 times
+                  as much as a 1-goal win, and a win by 3 or more 1.75 times.
+                </li>
+              </ul>
               <p class="safeguard" data-testid="pr-how-safeguard">
                 Winning by more than 3 goals earns nothing extra. That is a
                 deliberate choice: there is no reward for running up the score
                 on youth players.
               </p>
-            </section>
-
-            <section data-testid="pr-how-example">
-              <h3>A worked example</h3>
-              <p>
-                A {{ fmt(EXAMPLE.home) }} home team meets a
-                {{ fmt(EXAMPLE.away) }} visitor and is expected to take
-                {{ pct(expected) }} of the points.
-              </p>
-              <ul>
-                <li data-testid="pr-how-example-win">
-                  A 2–0 win gains {{ K }} × 1.5 × {{ two(1 - expected) }} =
-                  <strong>{{ winDelta }}</strong
-                  >.
-                </li>
-                <li data-testid="pr-how-example-loss">
-                  A 0–1 loss costs {{ K }} × {{ two(expected) }} =
-                  <strong>{{ lossDelta }}</strong
-                  >.
-                </li>
-              </ul>
+              <details class="maths" data-testid="pr-how-maths">
+                <summary>The maths</summary>
+                <pre
+                  class="formula bg-surface-alt text-fg"
+                  data-testid="pr-how-formula"
+                >
+E = 1 / (1 + 10^(−(R_team − R_opp + H)/400))
+new R = R + K × G × (S − E)</pre
+                >
+                <table class="how-table" data-testid="pr-how-table">
+                  <tbody>
+                    <tr>
+                      <th scope="row">R</th>
+                      <td>a team's rating before the match</td>
+                    </tr>
+                    <tr class="border-t border-line">
+                      <th scope="row">H</th>
+                      <td>
+                        +{{ HOME_EDGE }} at home, −{{ HOME_EDGE }} away, 0 at
+                        tournaments
+                      </td>
+                    </tr>
+                    <tr class="border-t border-line">
+                      <th scope="row">E</th>
+                      <td>
+                        the share of the points the team was expected to take
+                      </td>
+                    </tr>
+                    <tr class="border-t border-line">
+                      <th scope="row">S</th>
+                      <td>
+                        the result: 1 for a win, ½ for a draw, 0 for a loss
+                      </td>
+                    </tr>
+                    <tr class="border-t border-line">
+                      <th scope="row">K</th>
+                      <td>
+                        {{ K }} in every competition; {{ K_PROVISIONAL }} for a
+                        team's first {{ PROVISIONAL_MATCHES }} rated matches
+                      </td>
+                    </tr>
+                    <tr class="border-t border-line">
+                      <th scope="row">G</th>
+                      <td>
+                        1 for a draw or a 1-goal win · 1.5 for 2 goals · 1.75
+                        for 3 goals or more
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </details>
             </section>
 
             <section data-testid="pr-how-counts">
-              <h3>What counts</h3>
+              <h3>Which matches count</h3>
               <ul>
+                <li>
+                  Homegrown League, Flex and tournament matches, MLS NEXT Fest
+                  included, between two rated teams.
+                </li>
                 <li>
                   A match decided on penalties counts as a draw, at its
                   regulation score.
                 </li>
                 <li>Forfeits are not rated: no football was played.</li>
                 <li>
-                  Matches against teams outside the ranked Homegrown teams, such
-                  as academy sides with no Homegrown conference at that age or
-                  visiting clubs at tournaments, are not rated.
+                  Matches against teams outside the rated Homegrown teams, such
+                  as Academy-division sides or visiting clubs at tournaments,
+                  are not rated.
                 </li>
                 <li data-testid="pr-how-pro-academy">
                   Pro academies (MLS club academies) are rated, so results
@@ -144,48 +221,76 @@ new R = R + K × G × (S − E)</pre
               </ul>
             </section>
 
+            <section data-testid="pr-how-national">
+              <h3>Comparing conferences</h3>
+              <p>
+                Most matches are played inside a conference, so two conferences
+                can only be compared once their teams have played each other.
+                MLS NEXT Fest is where that happens. A national list is shown
+                only when at least 90% of the teams are connected by matches and
+                every conference has at least 5 matches against other
+                conferences. Until then, each conference is ranked on its own,
+                because there is no evidence to compare them.
+              </p>
+            </section>
+
             <section data-testid="pr-how-badges">
-              <h3>Badges and tiers</h3>
+              <h3>Reading the list</h3>
               <ul>
+                <li>
+                  <strong>Tiers</strong>, national list only:
+                  <strong>Elite</strong> 1,700+,
+                  <strong>Contender</strong> 1,600+ and
+                  <strong>Above average</strong> 1,500+.
+                </li>
                 <li>
                   <strong>Provisional</strong>: fewer than
                   {{ PROVISIONAL_MATCHES }} rated matches, so the rating still
-                  moves quickly. Teams with fewer than 6 matches are listed
-                  apart and not ranked yet.
+                  moves quickly.
                 </li>
                 <li>
                   <strong>Low cross-conference data</strong>: fewer than 3
-                  matches against other conferences, so its place against them
-                  is less certain.
+                  matches against other conferences, so its place against teams
+                  from other conferences is less certain.
+                </li>
+                <li>
+                  <strong>Not yet ranked</strong>: a team needs 6 rated matches
+                  to get a place. Until then it is listed apart, with how many
+                  it has played.
+                </li>
+                <li>
+                  <strong>Arrows</strong> show places and points moved since the
+                  list a week earlier.
+                </li>
+                <li>
+                  <strong>Strength of schedule</strong>, in a team's details, is
+                  the average rating of the opponents it has played.
                 </li>
               </ul>
-              <p>
-                In the national list, teams are grouped by rating:
-                <strong>Elite</strong> 1,700+, <strong>Contender</strong> 1,600+
-                and <strong>Above average</strong> 1,500+.
-              </p>
-            </section>
-
-            <section data-testid="pr-how-national">
-              <h3>When there is a national list</h3>
-              <p>
-                Most matches are played inside a conference, so ratings in two
-                conferences can only be compared when those conferences have
-                played each other enough. A national list is shown only when one
-                connected group holds at least 90% of the teams and every
-                conference in it has at least 5 matches against other
-                conferences. Otherwise each conference is shown on its own,
-                because there is no evidence comparing them. MLS NEXT Fest is
-                what connects the conferences.
-              </p>
             </section>
 
             <section data-testid="pr-how-cadence">
-              <h3>When it changes</h3>
-              <p>
-                Ratings are updated nightly, after results are checked. A
-                corrected result re-computes the whole season in date order.
-              </p>
+              <h3>When it is updated</h3>
+              <ul>
+                <li>
+                  Every night, at {{ updateTime }}. Each update uses every
+                  result in MT at that moment, so a weekend's matches appear the
+                  next morning.
+                </li>
+                <li>
+                  Each update replays the whole season from its first match, in
+                  date order. A corrected score or a late result is placed where
+                  it belongs, and every rating after it is worked out again.
+                </li>
+                <li>
+                  If no result has changed since the last update, nothing
+                  changes and no new list is made.
+                </li>
+                <li>
+                  <strong>Updated</strong>, at the top of the list, is the date
+                  of the update you are looking at.
+                </li>
+              </ul>
             </section>
           </div>
         </article>
@@ -216,10 +321,13 @@ const emit = defineEmits(['close']);
 
 // power-rating.md UI → "How it works screen".
 const EXAMPLE = { home: 1600, away: 1500 };
+// An upset at a neutral tournament venue.
+const UPSET = { team: 1500, opponent: 1700 };
+// The nightly run (celery_app.py beat_schedule, 10:00 UTC), in the reader's time.
+const UPDATE_UTC_HOUR = 10;
 
 const fmt = formatRating;
 const pct = v => `${Math.round(v * 100)}%`;
-const two = v => v.toFixed(2);
 
 const expected = expectedScore(EXAMPLE.home, EXAMPLE.away, HOME_EDGE);
 const example = (goalsFor, goalsAgainst) =>
@@ -234,6 +342,33 @@ const example = (goalsFor, goalsAgainst) =>
   );
 const winDelta = example(2, 0);
 const lossDelta = example(0, 1);
+
+const upsetExpected = expectedScore(UPSET.team, UPSET.opponent, 0);
+const upsetDelta = formatDelta(
+  ratingChange({
+    rating: UPSET.team,
+    opponent: UPSET.opponent,
+    home: 0,
+    goalsFor: 1,
+    goalsAgainst: 0,
+  })
+);
+
+const expectRows = [0, 50, 100, 200, 300].map(gap => ({
+  gap: gap === 0 ? 'None' : `${gap} points`,
+  share: pct(expectedScore(1500 + gap, 1500, 0)),
+}));
+
+// "10:00 UTC (5 AM EST)": the reader's own clock, with UTC for reference.
+const updateTime = (() => {
+  const at = new Date(Date.UTC(2026, 0, 15, UPDATE_UTC_HOUR));
+  const local = at.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  });
+  return `${String(UPDATE_UTC_HOUR).padStart(2, '0')}:00 UTC (${local})`;
+})();
 
 const sourceLine = computed(() => {
   if (props.teamsInPool == null) {
@@ -306,6 +441,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 .how-body .how-table td {
   padding: 0.375rem 0;
   vertical-align: top;
+}
+.how-body .how-table thead th {
+  width: auto;
+  font-family: inherit;
+  font-weight: 600;
+}
+.how-body .maths {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+.how-body .maths summary {
+  cursor: pointer;
+  font-weight: 500;
 }
 .how-body .safeguard {
   margin-top: 0.75rem;
