@@ -22,7 +22,7 @@ they disagree, MT's measurement wins and the table says so.
 
 - **Homegrown U15, U16, U17, U19.** One rating per age group. QoP (U13/U14 only) stays out.
 - Teams with fewer than **6 matches** are not ranked. Everything shown is per match.
-- Shoot-outs count as **draws**. In anything user-facing it is **matches, never games**.
+- Shoot-outs count as **draws**, in Flex and Fest too, where the table gives the winner 2 points: shoot-outs are a coin flip between rated teams (45% to the stronger side at Fest 2026). See [A shootout across MT](standings.md#a-shootout-across-mt). In anything user-facing it is **matches, never games**.
 - Signed-in users only (MT is invite-only). It goes under the **Ranking** tab, next to
   Leaderboards.
 

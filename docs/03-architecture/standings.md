@@ -173,6 +173,51 @@ Three consequences worth knowing:
   shootout, and `LeagueTable.vue` captions the table with it whenever the list
   is non-empty. `mt competitions` shows the same flag.
 
+## A shootout across MT
+
+The same shootout is scored differently on different screens, on purpose. The
+table follows the competition's rules for points. Everything that measures
+strength treats the shootout as what it is on the pitch: a draw.
+
+| Where | Flex | Fest (`shootout_points`) | Other tournaments (GA Cup, MLS NEXT Cup) | League |
+|---|---|---|---|---|
+| Standings, points | winner 2, loser 1 | winner 2, loser 1 | 1 each | no shootouts |
+| Standings, W / D / L | D | D | D | — |
+| GF / GA, goal difference | regulation only | regulation only | regulation only | — |
+| Stat boards (`/api/leaderboards`) | draw, 1 point | draw | draw | — |
+| Power Rating | draw, S = 0.5 | draw | draw (rated tournaments only) | — |
+| Live scoring offers *Go to Pens* | yes | yes, every stage | knockout rounds only | no |
+| Shown on a match | "1–1 (4–3 pens)" | same | same | — |
+
+Docs per row: this page; [leaderboards.md](leaderboards.md#counted);
+[power-rating.md](power-rating.md) and [power-rating-engine.md](power-rating-engine.md);
+[LIVE_PENALTY_SHOOTOUT](../features/LIVE_PENALTY_SHOOTOUT.md).
+
+**Why the rating does not reward a shootout win.** At Fest 2026 the higher-rated
+team won 56 of 125 rated HG shootouts (45%), with a median rating gap of about
+70 points: a coin flip. Crediting it would move points between conferences on
+a coin flip, in exactly the cross-conference matches that put conferences on
+one scale. Revisit only if a later season shows the stronger side winning
+clearly more than half (around 60% over 200+ shootouts).
+
+**Which Fest stages go to penalties** (checked against the source feed, SB-2146):
+
+| Age | Stage | Level after regulation |
+|---|---|---|
+| U15, U16 | Group play, GA Cup Qualifier | penalties (HG and AD) |
+| U17, U19 | Showcase Group Play | **stands as a draw**: 0 of 134 had a shootout in 2026 |
+| all | Pro Player Pathway | stands as a draw |
+| all | Knockouts (AD Cup, GA Cup) | penalties |
+
+So a U17 or U19 HG Fest draw with no penalty score is complete, not missing
+data. The feed writes `0`/`0` for "no shootout"; the scraper reads that as
+absent. A handful of level knockout rows carry no shootout in the feed itself
+(8 in 2026, none a rated HG match at U17/U19); MT shows them as draws.
+
+`tournaments.shootout_points` is per tournament, not per stage, so live
+scoring offers *Go to Pens* at a U17/U19 Showcase draw too. The scorer picks
+*End as a draw* there; the flag does not know the stage's rules.
+
 ## Ranked by points per match (SB-1623, SB-1028)
 
 MLS NEXT ranks a table by **points per match**, not total points. Teams play

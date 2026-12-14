@@ -14,7 +14,7 @@ serving them come in later slices.
 
 ```
 E     = 1 / (1 + 10^(-(R_team - R_opp + H) / 400))    H = +50 home, -50 away, 0 neutral
-S     = 1 win · 0.5 draw (shoot-outs are draws) · 0 loss
+S     = 1 win · 0.5 draw (shoot-outs are draws; why: standings.md#a-shootout-across-mt) · 0 loss
 new R = R + K × G × (S − E)
 K     = 30 in every competition; 60 for a team's first 8 rated matches
 G     = 1 for a draw or 1-goal margin · 1.5 for 2 goals · 1.75 for 3+ (cap)
