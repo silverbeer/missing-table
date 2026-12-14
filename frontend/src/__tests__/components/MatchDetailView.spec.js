@@ -982,6 +982,21 @@ describe('MatchDetailView — penalty shootout', () => {
       expect(home).toEqual(['— ✓', '— ✕']);
     });
 
+    it('a saved kick names the keeper (SB-2134)', async () => {
+      const m = pensMatch();
+      const events = kicksFor(m).map(k =>
+        k.id === 4 ? { ...k, saved_by_player_name: 'Cole R' } : k
+      );
+      const wrapper = await mountWithKicks(m, events);
+      const home = wrapper
+        .findAll('[data-testid="match-shootout-home"]')
+        .map(r => r.text().replace(/\s+/g, ' '));
+      expect(home).toEqual(['— ✓', 'saved by Cole R · — ✕']);
+      expect(
+        wrapper.findAll('[data-testid="match-shootout-save"]')
+      ).toHaveLength(1);
+    });
+
     it('kicks are not goals', async () => {
       const m = pensMatch();
       const wrapper = await mountWithKicks(m, kicksFor(m));

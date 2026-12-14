@@ -131,6 +131,11 @@ class LivePenaltyKick(BaseModel):
     client_event_id: str | None = Field(
         None, max_length=36, description="Client-generated UUID for idempotent retries"
     )
+    # SB-2134: on a missed kick, the other side's keeper who saved it.
+    saved_by_player_id: int | None = Field(None, description="Keeper who saved a missed kick (other team)")
+    saved_by_player_name: str | None = Field(
+        None, max_length=200, description="Free-text keeper name when no roster is available"
+    )
 
 
 
@@ -176,6 +181,8 @@ class MatchEventResponse(BaseModel):
     player_out_id: int | None = None
     position: str | None = None
     penalty_scored: bool | None = None
+    saved_by_player_id: int | None = None
+    saved_by_player_name: str | None = None
     assist_player_id: int | None = None
     assist_player_name: str | None = None
     match_minute: int | None = None

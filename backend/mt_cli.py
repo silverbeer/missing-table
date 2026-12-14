@@ -2914,17 +2914,27 @@ def competitions():
 _KICK_RESULTS = {"scored": True, "goal": True, "y": True, "missed": False, "saved": False, "miss": False, "n": False}
 
 
-def _parse_kick(spec: str) -> tuple[str, str | None, bool]:
-    """'IFA:48:scored' -> ('IFA', '48', True). The kicker may be '-' (not known).
+def _parse_kick(spec: str) -> tuple[str, str | None, bool, str | None]:
+    """'IFA:48:scored' -> ('IFA', '48', True, None). The kicker may be '-' (not known).
 
     Team is 'home', 'away' or part of a team name; kicker a jersey number or a
-    name; result scored/missed/saved (SB-2129).
+    name; result scored/missed/saved (SB-2129). A save may name the keeper of
+    the other team: 'Achilles:-:saved:31' (SB-2134).
     """
     parts = [p.strip() for p in spec.split(":")]
-    if len(parts) != 3 or not parts[0] or parts[2].lower() not in _KICK_RESULTS:
-        raise typer.BadParameter(f"'{spec}': expected TEAM:KICKER:scored|missed, kicker '-' when not known")
-    team, kicker, result = parts
-    return team, (None if kicker in ("", "-") else kicker), _KICK_RESULTS[result.lower()]
+    usage = f"'{spec}': expected TEAM:KICKER:scored|missed or TEAM:KICKER:saved:KEEPER, '-' when not known"
+    if len(parts) not in (3, 4) or not parts[0] or parts[2].lower() not in _KICK_RESULTS:
+        raise typer.BadParameter(usage)
+    team, kicker, result = parts[:3]
+    keeper = parts[3] if len(parts) == 4 else None
+    if keeper is not None and result.lower() != "saved":
+        raise typer.BadParameter(usage)
+    keeper = None if keeper in (None, "", "-") else keeper
+    return team, (None if kicker in ("", "-") else kicker), _KICK_RESULTS[result.lower()], keeper
+
+
+def _saved_by(kick: dict) -> str:
+    return f" (saved by {kick['saved_by_player_name']})" if kick.get("saved_by_player_name") else ""
 
 
 @match_app.command("shootout")
@@ -2949,7 +2959,7 @@ def match_shootout(
 
     kicks = []
     for spec in kick:
-        team_arg, kicker, scored = _parse_kick(spec)
+        team_arg, kicker, scored, keeper = _parse_kick(spec)
         team_id, _ = _resolve_team(live, team_arg)
         entry: dict = {"team_id": team_id, "scored": scored}
         if kicker:
@@ -2958,6 +2968,14 @@ def match_shootout(
                 entry["player_id"] = player_id
             elif player_name:
                 entry["player_name"] = player_name
+        if keeper:
+            # The keeper plays for the side that did not take the kick.
+            keeper_team = live["away_team_id"] if team_id == live["home_team_id"] else live["home_team_id"]
+            keeper_id, keeper_name = _resolve_player(client, keeper_team, live.get("season_id"), keeper)
+            if keeper_id:
+                entry["saved_by_player_id"] = keeper_id
+            elif keeper_name:
+                entry["saved_by_player_name"] = keeper_name
         kicks.append(entry)
 
     result = _api(client.record_shootout, match_id, {"best_of": best_of, "kicks": kicks}, dry_run=not apply)
@@ -2976,7 +2994,7 @@ def match_shootout(
             str(i),
             names.get(k["team_id"], "?"),
             k.get("player_name") or "[dim]not recorded[/dim]",
-            "[green]scored[/green]" if k["scored"] else "[red]missed[/red]",
+            "[green]scored[/green]" if k["scored"] else "[red]missed[/red]" + _saved_by(k),
         )
     console.print(table)
     pens = f"{result['home_penalty_score']}-{result['away_penalty_score']}"

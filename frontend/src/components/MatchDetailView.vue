@@ -559,6 +559,12 @@
                     class="text-sm text-fg mb-1"
                     data-testid="match-shootout-home"
                   >
+                    <span
+                      v-if="kick.savedBy"
+                      class="text-xs text-fg-muted"
+                      data-testid="match-shootout-save"
+                      >saved by {{ kick.savedBy }} ·</span
+                    >
                     {{ kick.playerName || '—' }}
                     <span
                       class="inline-flex items-center justify-center w-4 h-4 ml-1 rounded-full text-[10px] font-bold align-middle"
@@ -591,6 +597,12 @@
                       >{{ kick.scored ? '✓' : '✕' }}</span
                     >
                     {{ kick.playerName || '—' }}
+                    <span
+                      v-if="kick.savedBy"
+                      class="text-xs text-fg-muted"
+                      data-testid="match-shootout-save"
+                      >· saved by {{ kick.savedBy }}</span
+                    >
                   </div>
                 </div>
               </div>

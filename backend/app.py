@@ -5000,9 +5000,9 @@ async def post_live_penalty_kick(
             if kick.team_id == current_match["home_team_id"]
             else current_match.get("away_team_name")
         ) or "Team"
+        saver_id, saver_name = _kick_saver(kick, current_match["home_team_id"], current_match["away_team_id"])
         # Absent kicker stays absent: the message names the team, not a guess.
-        taker = player_name or team_name
-        message = f"PK: {taker} {'scored ✅' if kick.scored else 'missed ❌'}"
+        message = _kick_message(player_name or team_name, kick.scored, saver_name)
 
         user_id = current_user.get("user_id") or current_user.get("id")
         event = match_event_dao.create_event(
@@ -5016,6 +5016,8 @@ async def post_live_penalty_kick(
             player_name=player_name,
             client_event_id=kick.client_event_id,
             penalty_scored=kick.scored,
+            saved_by_player_id=saver_id,
+            saved_by_player_name=saver_name,
         )
         if not event:
             if kick.client_event_id and match_event_dao.get_event_by_client_id(kick.client_event_id):
@@ -5031,6 +5033,34 @@ async def post_live_penalty_kick(
     except Exception as e:
         logger.error(f"Error recording penalty kick: {e!s}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+def _kick_saver(kick: LivePenaltyKick, home_id: int, away_id: int, label: str = "") -> tuple[int | None, str | None]:
+    """The keeper who saved a missed kick, as (player_id, display name) (SB-2134).
+
+    Only on a miss, and only someone from the other side. Raises 400 otherwise.
+    (None, None) when no save was recorded.
+    """
+    if kick.saved_by_player_id is None and not kick.saved_by_player_name:
+        return None, None
+    if kick.scored:
+        raise HTTPException(status_code=400, detail=f"{label}a scored kick has no save")
+    if kick.saved_by_player_id is None:
+        return None, kick.saved_by_player_name
+    keeper = roster_dao.get_player_by_id(kick.saved_by_player_id)
+    if not keeper:
+        raise HTTPException(status_code=400, detail=f"{label}keeper not found")
+    other_side = away_id if kick.team_id == home_id else home_id
+    if keeper["team_id"] != other_side:
+        raise HTTPException(status_code=400, detail=f"{label}the keeper must be on the other team")
+    return kick.saved_by_player_id, keeper.get("display_name") or f"#{keeper['jersey_number']}"
+
+
+def _kick_message(taker: str, scored: bool, saver: str | None) -> str:
+    """'PK: Eddie L scored ✅', or 'PK: Achilles FC missed ❌ (saved by Cole R)'."""
+    if scored:
+        return f"PK: {taker} scored ✅"
+    return f"PK: {taker} missed ❌" + (f" (saved by {saver})" if saver else "")
 
 
 def _resync_shootout_score(match_id: int, match: dict, user_id: str | None) -> None:
@@ -5094,14 +5124,16 @@ async def put_recorded_shootout(
                 if player["team_id"] != kick.team_id:
                     raise HTTPException(status_code=400, detail=f"Kick {number}: player is not on that team")
                 player_name = player.get("display_name") or f"#{player['jersey_number']}"
-            taker = player_name or team_names[kick.team_id]
+            saver_id, saver_name = _kick_saver(kick, home_id, away_id, label=f"Kick {number}: ")
             planned.append(
                 {
                     "team_id": kick.team_id,
                     "player_id": kick.player_id,
                     "player_name": player_name,
                     "scored": kick.scored,
-                    "message": f"PK: {taker} {'scored ✅' if kick.scored else 'missed ❌'}",
+                    "saved_by_player_id": saver_id,
+                    "saved_by_player_name": saver_name,
+                    "message": _kick_message(player_name or team_names[kick.team_id], kick.scored, saver_name),
                 }
             )
 
@@ -5117,7 +5149,10 @@ async def put_recorded_shootout(
             "home_penalty_score": home_pens,
             "away_penalty_score": away_pens,
             "replaces": len(existing),
-            "kicks": [{k: p[k] for k in ("team_id", "player_id", "player_name", "scored")} for p in planned],
+            "kicks": [
+                {k: p[k] for k in ("team_id", "player_id", "player_name", "scored", "saved_by_player_name")}
+                for p in planned
+            ],
         }
         if dry_run:
             return {"dry_run": True, **summary}
@@ -5137,6 +5172,8 @@ async def put_recorded_shootout(
                 player_id=p["player_id"],
                 player_name=p["player_name"],
                 penalty_scored=p["scored"],
+                saved_by_player_id=p["saved_by_player_id"],
+                saved_by_player_name=p["saved_by_player_name"],
             )
             if not event:
                 raise HTTPException(status_code=500, detail="Failed to record a kick")
