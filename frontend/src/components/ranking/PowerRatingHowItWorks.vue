@@ -240,7 +240,8 @@ new R = R + K × G × (S − E)</pre
                 <li>Only matches between two rated teams count.</li>
                 <li>
                   A match decided on penalties counts as a draw, at its
-                  regulation score.
+                  regulation score, even where the table gives the winner 2
+                  points.
                 </li>
                 <li>Forfeits are not rated: no football was played.</li>
                 <li>

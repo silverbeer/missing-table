@@ -60,7 +60,7 @@ at the cut is kept.
   only at the age group it fielded (`effective_side_age_groups`): a U15 side that
   played up into a U16 match counts at U15 for itself and not at all for its
   opponent. Sides at another age are counted in `coverage.sides_other_age_group`.
-- **A level score is a draw, whoever won a Flex shootout.** Flex standings award
+- **A level score is a draw, whoever won a Flex shootout** ([every screen side by side](standings.md#a-shootout-across-mt)). Flex standings award
   shootout points (`match_types.shootout_points`); these boards do not. The points
   board title and the coverage note say so, so the two totals can disagree.
 - Test teams never appear; guest teams (SB-1598) are not filtered and appear like
