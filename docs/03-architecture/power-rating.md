@@ -615,6 +615,18 @@ API additions on `GET /api/rankings/teams/{id}` and mt-mcp `get_power_rating_tea
 logic: `unrated_matches` and `competition_label` in `mt_tools/power_rating_read.py`; read:
 `PowerRatingDAO.team_season_matches`. CLI: `mt rankings team "IFA" --age U16 --all`.
 
+### No League match yet: the registered division (SB-2148)
+
+A team's conference is the Homegrown division it played the most League matches
+in (`conference_of`). A team with no League match yet has none: Real Salt Lake U16
+had 4 rated Fest matches and one postponed League fixture. Rows and the team panel
+then carry `registered_division`: the team's `team_mappings` division at the run's
+age group and league (first by name if several; a Flex-only registration does not
+count). It is display only. `conference` stays null, so the team gets no
+conference rank, joins no conference list or filter, and creates no conference
+tab. The web shows "West (Pro Player Pathway) · no League match yet"; `mt
+rankings` shows it in brackets.
+
 ### Built (SB-1811)
 
 | Piece | Where |

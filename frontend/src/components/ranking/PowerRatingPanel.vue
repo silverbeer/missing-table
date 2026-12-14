@@ -257,7 +257,7 @@
               row.team
             }}</span>
             <span class="block text-xs text-fg-muted tabular-nums">
-              {{ row.conference || 'No conference' }} · {{ row.mp }} of
+              {{ conferenceLabel(row) }} · {{ row.mp }} of
               {{ row.needed ?? minMatches }} matches
             </span>
           </li>
@@ -279,7 +279,11 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
 import { filterSummary } from '@/utils/filterSummary';
-import { formatUpdated, groupByTier } from '@/utils/powerRating';
+import {
+  conferenceLabel,
+  formatUpdated,
+  groupByTier,
+} from '@/utils/powerRating';
 import FilterPanel from '../ui/FilterPanel.vue';
 import PowerRatingHowItWorks from './PowerRatingHowItWorks.vue';
 import PowerRatingRow from './PowerRatingRow.vue';

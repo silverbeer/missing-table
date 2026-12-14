@@ -13,6 +13,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import {
+  conferenceLabel,
   formatDelta,
   formatMover,
   formatMovement,
@@ -487,6 +488,30 @@ describe('PowerRatingPanel (SB-1809)', () => {
     expect(rows[0].text()).toContain('4 of 6 matches');
     expect(w.get('[data-testid="pr-unranked"]').text()).toContain(
       'under 6 matches'
+    );
+  });
+
+  it('an unranked team with no League match yet shows its registered division (SB-2148)', async () => {
+    routeApi(() =>
+      Promise.resolve(
+        national({
+          unranked: [
+            {
+              team_id: 640,
+              team: 'Real Salt Lake',
+              conference: null,
+              registered_division: 'West (Pro Player Pathway)',
+              mp: 4,
+              needed: 6,
+            },
+          ],
+        })
+      )
+    );
+    const w = await mountPanel();
+    const row = w.get('[data-testid="pr-unranked-row"]');
+    expect(row.text()).toContain(
+      'West (Pro Player Pathway) · no League match yet · 4 of 6 matches'
     );
   });
 
@@ -1130,5 +1155,25 @@ describe('PowerRatingTeamPanel: every match behind the rating (SB-2145)', () => 
       false
     );
     expect(w.find('[data-testid="pr-why-ledger-totals"]').exists()).toBe(false);
+  });
+});
+
+describe('conferenceLabel: the registered division as a fallback (SB-2148)', () => {
+  it('a conference wins', () => {
+    expect(
+      conferenceLabel({ conference: 'Northeast', registered_division: 'X' })
+    ).toBe('Northeast');
+  });
+  it('no League match yet: the registered division, marked', () => {
+    expect(
+      conferenceLabel({
+        conference: null,
+        registered_division: 'West (Pro Player Pathway)',
+      })
+    ).toBe('West (Pro Player Pathway) · no League match yet');
+  });
+  it('neither: No conference', () => {
+    expect(conferenceLabel({ conference: null })).toBe('No conference');
+    expect(conferenceLabel({})).toBe('No conference');
   });
 });

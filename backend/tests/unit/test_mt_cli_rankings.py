@@ -352,3 +352,14 @@ def test_team_every_match_unknown_unrated_says_so(client, monkeypatch):
     out = runner.invoke(mt_cli.app, ["rankings", "team", "IFA", "--age", "U15", "--all"])
     assert out.exit_code == 0, out.output
     assert "unknown (could not be read)" in out.output
+
+
+def test_team_with_no_league_match_shows_its_registered_division(client, monkeypatch):
+    """SB-2148: no conference yet, so the registered division, marked."""
+    monkeypatch.setattr(mt_cli, "resolve_team", lambda c, term: {"id": 640, "name": "Real Salt Lake"})
+    client.get_power_rating_team.return_value = {
+        **TEAM, "conference": None, "conference_rank": None, "registered_division": "West (Pro Player Pathway)",
+    }  # fmt: skip
+    out = runner.invoke(mt_cli.app, ["rankings", "team", "RSL", "--age", "U16"])
+    assert out.exit_code == 0, out.output
+    assert "West (Pro Player Pathway) (no League match yet)" in out.output

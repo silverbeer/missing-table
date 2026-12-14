@@ -2192,8 +2192,17 @@ def _movement(row: dict[str, Any]) -> str:
     return f"{moved} · {_dash(points, '{:+d}')}"
 
 
+def _conference_label(row: dict[str, Any], none: str = "no conference") -> str:
+    """The conference, else the registered division marked as such (SB-2148)."""
+    if row.get("conference"):
+        return row["conference"]
+    if row.get("registered_division"):
+        return f"{row['registered_division']} (no League match yet)"
+    return none
+
+
 def _ranking_cells(row: dict[str, Any]) -> list[str]:
-    conference = row.get("conference") or "[yellow]no conference[/yellow]"
+    conference = _conference_label(row, "[yellow]no conference[/yellow]")
     if row.get("conference") and row.get("conference_rank"):
         conference += f" · {_ordinal(row['conference_rank'])}"
     badges = [b.replace("_", " ") for b in row.get("badges") or []]
@@ -2281,7 +2290,7 @@ def _print_rankings(result: dict[str, Any], age_group: str) -> None:
         for row in unranked:
             table.add_row(
                 str(row.get("team") or "?"),
-                row.get("conference") or "no conference",
+                _conference_label(row),
                 f"{row.get('mp', 0)} of {row.get('needed', '?')}",
                 style="dim",
             )
@@ -2311,6 +2320,8 @@ def _print_ranking_team(result: dict[str, Any], every_match: bool = False) -> No
     if result.get("conference"):
         place = f" · {_ordinal(result['conference_rank'])}" if result.get("conference_rank") else ""
         where.append(f"{result['conference']}{place}")
+    elif result.get("registered_division"):
+        where.append(_conference_label(result))
     if result.get("tier"):
         where.append(str(result["tier"]).replace("_", " "))
     console.print(f"Rating [bold]{result.get('rating', 0):,}[/bold]" + "".join(f" · {w}" for w in where))

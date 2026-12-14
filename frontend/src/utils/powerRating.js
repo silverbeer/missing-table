@@ -298,3 +298,15 @@ export const ledgerTotals = team => {
     count: (team.deltas || []).length,
   };
 };
+
+/**
+ * The conference a row shows. With no League match yet the team has no
+ * conference; it shows the division it is registered in, marked so it is never
+ * read as a place (SB-2148). Neither: "No conference".
+ */
+export const conferenceLabel = row => {
+  if (row?.conference) return row.conference;
+  if (row?.registered_division)
+    return `${row.registered_division} · no League match yet`;
+  return 'No conference';
+};
