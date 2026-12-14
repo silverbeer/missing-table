@@ -104,11 +104,11 @@ const props = defineProps({
 });
 defineEmits(['navigate-to-team']);
 
-// Launch gate (SB-1809): the Power Rating waits for the Fest backtest
-// (SB-1806). Until then only admins see it, marked Preview. Launching is
-// this one line: set it to true and every viewer of the Ranking tab gets the
-// sub-tab, without the chip.
-const POWER_RATING_PUBLIC = false;
+// Launch gate (SB-1809). Public since SB-2150, after the Fest backtest
+// (SB-1806): every signed-in viewer of the Ranking tab gets the sub-tab,
+// without the Preview chip, and the launch banner (SB-2149). Setting it back
+// to false returns the admin-only preview and the "Coming soon" note.
+const POWER_RATING_PUBLIC = true;
 const isPublic = computed(() => props.powerRatingPublic ?? POWER_RATING_PUBLIC);
 
 const authStore = useAuthStore();

@@ -725,6 +725,9 @@ are the 26b freeze; Elo was frozen with the recommended parameters.
 (It promises only what this design commits to: the ages, results-based, and a launch after Fest.
 No date, no "national ranking" claim.)
 
+**Launched (SB-2150):** `POWER_RATING_PUBLIC` is true, so every signed-in user gets the
+Power Rating sub-tab. Logged-out visitors see nothing (MT is invite-only).
+
 **At launch (SB-2149)** the same spot becomes an invitation, driven by the one launch flag
 (`POWER_RATING_PUBLIC` in `RankingView.vue`), so launching is still a one-line change:
 
