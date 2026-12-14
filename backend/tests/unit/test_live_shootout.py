@@ -310,6 +310,28 @@ class TestPenaltyKickEndpoint:
         assert response.status_code == 409
         events.create_event.assert_not_called()
 
+    def test_missed_kick_records_the_keeper_who_saved_it(self):
+        keeper = {"id": 31, "team_id": AWAY, "display_name": "Cole R", "jersey_number": 31}
+        body = {"team_id": HOME, "scored": False, "saved_by_player_id": 31}
+        response, _, events, _ = _post_kick(body, _live_match(**IN_SHOOTOUT), player=keeper)
+        assert response.status_code == 200, response.text
+        kw = events.create_event.call_args.kwargs
+        assert (kw["saved_by_player_id"], kw["saved_by_player_name"]) == (31, "Cole R")
+        assert kw["message"].endswith("missed ❌ (saved by Cole R)")
+
+    def test_keeper_must_be_on_the_other_team(self):
+        keeper = {"id": 31, "team_id": HOME, "display_name": "Own GK", "jersey_number": 31}
+        body = {"team_id": HOME, "scored": False, "saved_by_player_id": 31}
+        response, _, events, _ = _post_kick(body, _live_match(**IN_SHOOTOUT), player=keeper)
+        assert response.status_code == 400
+        events.create_event.assert_not_called()
+
+    def test_scored_kick_with_a_save_is_refused(self):
+        body = {"team_id": HOME, "scored": True, "saved_by_player_name": "GK"}
+        response, _, events, _ = _post_kick(body, _live_match(**IN_SHOOTOUT))
+        assert response.status_code == 400
+        events.create_event.assert_not_called()
+
     def test_kick_from_a_team_not_in_the_match_is_refused(self):
         response, _, events, _ = _post_kick({"team_id": 99, "scored": True}, _live_match(**IN_SHOOTOUT))
         assert response.status_code == 400

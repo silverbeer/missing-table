@@ -211,6 +211,46 @@ class TestPutRecordedShootout:
         assert response.status_code == 403
         edao.create_event.assert_not_called()
 
+    def test_records_the_keeper_who_saved_a_kick(self):
+        players = {**IFA_PLAYERS, 31: {"id": 31, "team_id": AWAY, "display_name": "Cole R", "jersey_number": 31}}
+        body = {**FEST_BODY, "kicks": [dict(k) for k in FEST_BODY["kicks"]]}
+        body["kicks"][3]["saved_by_player_id"] = 31
+        response, _, event_dao, _ = _put(body, state(), players=players)
+
+        assert response.status_code == 200, response.text
+        saved = event_dao.create_event.call_args_list[3].kwargs
+        assert saved["saved_by_player_id"] == 31
+        assert saved["saved_by_player_name"] == "Cole R"
+        assert saved["message"] == "PK: Achilles FC missed ❌ (saved by Cole R)"
+        assert response.json()["kicks"][3]["saved_by_player_name"] == "Cole R"
+        others = [c.kwargs["saved_by_player_id"] for i, c in enumerate(event_dao.create_event.call_args_list) if i != 3]
+        assert others == [None, None, None, None]
+
+    def test_keeper_from_the_kicking_side_is_refused(self):
+        players = {**IFA_PLAYERS, 31: {"id": 31, "team_id": HOME, "display_name": "Own GK", "jersey_number": 31}}
+        body = {**FEST_BODY, "kicks": [dict(k) for k in FEST_BODY["kicks"]]}
+        body["kicks"][3]["saved_by_player_id"] = 31
+        response, _, event_dao, _ = _put(body, state(), players=players)
+        assert response.status_code == 400
+        assert "Kick 4" in response.json()["detail"]
+        event_dao.create_event.assert_not_called()
+
+    def test_a_scored_kick_cannot_have_a_save(self):
+        body = {**FEST_BODY, "kicks": [dict(k) for k in FEST_BODY["kicks"]]}
+        body["kicks"][0]["saved_by_player_name"] = "Somebody"
+        response, _, event_dao, _ = _put(body, state(), players=IFA_PLAYERS)
+        assert response.status_code == 400
+        assert "Kick 1" in response.json()["detail"]
+        event_dao.create_event.assert_not_called()
+
+    def test_free_text_keeper_is_kept(self):
+        body = {**FEST_BODY, "kicks": [dict(k) for k in FEST_BODY["kicks"]]}
+        body["kicks"][3]["saved_by_player_name"] = "#1"
+        response, _, event_dao, _ = _put(body, state(), players=IFA_PLAYERS)
+        assert response.status_code == 200
+        saved = event_dao.create_event.call_args_list[3].kwargs
+        assert (saved["saved_by_player_id"], saved["saved_by_player_name"]) == (None, "#1")
+
     def test_best_of_is_bounded(self):
         response, *_ = _put({**FEST_BODY, "best_of": 11}, state())
         assert response.status_code == 422
@@ -221,11 +261,13 @@ class TestParseKick:
     def test_parses_team_kicker_result(self):
         from mt_cli import _parse_kick
 
-        assert _parse_kick("IFA:48:scored") == ("IFA", "48", True)
-        assert _parse_kick("Achilles:-:missed") == ("Achilles", None, False)
-        assert _parse_kick("away:Sebby:saved") == ("away", "Sebby", False)
+        assert _parse_kick("IFA:48:scored") == ("IFA", "48", True, None)
+        assert _parse_kick("Achilles:-:missed") == ("Achilles", None, False, None)
+        assert _parse_kick("away:Sebby:saved") == ("away", "Sebby", False, None)
+        assert _parse_kick("Achilles:-:saved:31") == ("Achilles", None, False, "31")
+        assert _parse_kick("Achilles:-:saved:-") == ("Achilles", None, False, None)
 
-    @pytest.mark.parametrize("spec", ["IFA:48", "IFA:48:maybe", ":48:scored"])
+    @pytest.mark.parametrize("spec", ["IFA:48", "IFA:48:maybe", ":48:scored", "IFA:48:scored:31", "a:b:saved:1:2"])
     def test_rejects_bad_specs(self, spec):
         from mt_cli import _parse_kick
 

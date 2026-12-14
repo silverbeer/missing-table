@@ -38,6 +38,8 @@ class MatchEventDAO(BaseDAO):
         client_event_id: str | None = None,
         position: str | None = None,
         penalty_scored: bool | None = None,
+        saved_by_player_id: int | None = None,
+        saved_by_player_name: str | None = None,
     ) -> dict | None:
         """Create a new match event.
 
@@ -62,6 +64,8 @@ class MatchEventDAO(BaseDAO):
                 (position_change events)
             penalty_scored: Whether a shootout kick went in (penalty_kick
                 events only, SB-2127)
+            saved_by_player_id: Keeper who saved a missed kick (SB-2134)
+            saved_by_player_name: Denormalized keeper name
 
         Returns:
             Created event record or None on error
@@ -98,6 +102,10 @@ class MatchEventDAO(BaseDAO):
                 data["position"] = position
             if penalty_scored is not None:
                 data["penalty_scored"] = penalty_scored
+            if saved_by_player_id is not None:
+                data["saved_by_player_id"] = saved_by_player_id
+            if saved_by_player_name is not None:
+                data["saved_by_player_name"] = saved_by_player_name
 
             response = self.client.table("match_events").insert(data).execute()
 

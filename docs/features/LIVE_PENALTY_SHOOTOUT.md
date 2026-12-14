@@ -130,3 +130,19 @@ score (SB-2126) and, once kicks are recorded, the takers: each side's kicks in o
 with ✓ / ✕, an unrecorded kicker as "—". Kicks never appear in the goal lists. A PK
 score with no kicks recorded keeps the score line only. On the fest card the panel
 shares its rows: with a shootout, at most 2 goals and 5 kicks per side, then "+N more".
+
+## Who saved it (SB-2134)
+
+A missed kick may carry the keeper who saved it: `saved_by_player_id` (a roster
+player on the **other** team) or free-text `saved_by_player_name`, on
+`POST /live/penalty` and on each kick of `PUT /shootout`. A save on a scored kick,
+or by the kicking side's own player, is a `400`. Stored on the `penalty_kick` event
+(`match_events.saved_by_player_id` / `saved_by_player_name`, migration
+`20261214120000_penalty_saved_by.sql`; a check constraint allows them only on a
+missed kick). The timeline reads `PK: Achilles FC missed ❌ (saved by Cole R)` and
+the match page shows "saved by". Never a goal, assist or player stat.
+
+`mt match shootout … -k Achilles:-:saved:31` — the keeper (`31`) is looked up on
+the team that did not take the kick.
+
+Not yet: choosing the keeper in the web and Android scorers, and on IG cards.

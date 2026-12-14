@@ -19,6 +19,8 @@ export function shootoutRows(kicks, homeTeamId, awayTeamId) {
       scored: !!kick.penalty_scored,
       // Absent kicker stays absent (null), never a made-up name.
       playerName: kick.player_name || null,
+      // SB-2134: the keeper who saved a missed kick, when recorded.
+      savedBy: kick.saved_by_player_name || null,
     };
     if (kick.team_id === homeTeamId) rows.home.push(entry);
     else if (kick.team_id === awayTeamId) rows.away.push(entry);
