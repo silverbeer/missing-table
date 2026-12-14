@@ -21,6 +21,7 @@ from dao.power_rating_dao import (
     delta_rows,
     fingerprint,
     matches_excluded,
+    place_pro_tournament_rows,
     rating_rows,
     run_row,
     to_rated_matches,
@@ -582,3 +583,53 @@ class TestProAcademyTeamIds:
         client = FakeClient(fail_on=())
         assert make_dao(client).pro_academy_team_ids([]) == frozenset()
         assert client.tables == {}
+
+
+class TestProSquadsPlayUp:
+    """SB-2138: pro academy squads play league one age up; the U16-league squad plays U15 at Fest."""
+
+    PRO = frozenset({50, 51})
+    U15, U16 = 3, 4
+
+    def fest(self, mid, home, away, age=3):
+        return {
+            **tournament(mid, home, away),
+            "age_group_id": age,
+            "home_age_group_id": None,
+            "away_age_group_id": None,
+        }
+
+    def test_u16_borrows_pro_vs_pro_at_u15_placed_at_u16(self):
+        borrowed = [self.fest(1, 50, 51), self.fest(2, 50, 10), self.fest(3, 10, 11)]
+        rows, lent = place_pro_tournament_rows([], self.PRO, age_group_id=self.U16, borrowed=borrowed)
+        assert lent == 0
+        assert [r["id"] for r in rows] == [1]  # pro v non-pro: the opponent is a true-age U15 team
+        assert (rows[0]["age_group_id"], rows[0]["home_age_group_id"], rows[0]["away_age_group_id"]) == (4, None, None)
+
+    def test_u15_lends_every_match_with_a_pro_side_and_counts_it(self):
+        rows, lent = place_pro_tournament_rows(
+            [self.fest(1, 50, 51), self.fest(2, 10, 50), self.fest(3, 10, 11)],
+            self.PRO,
+            age_group_id=self.U15,
+            lend=True,
+        )
+        assert [r["id"] for r in rows] == [3]
+        assert lent == 2
+
+    def test_other_age_groups_are_untouched(self):
+        own = [self.fest(1, 50, 51, age=5), self.fest(2, 10, 11, age=5)]
+        rows, lent = place_pro_tournament_rows(own, self.PRO, age_group_id=5)
+        assert (rows, lent) == (own, 0)
+
+    def test_borrowed_pro_match_is_rated_neutral_in_the_u16_run(self):
+        # Both pro academies have a U16 conference: in pool, so the Fest result is rated.
+        league = [row(10, 50, 51, age_group_id=self.U16), row(11, 51, 50, age_group_id=self.U16)]
+        rows, _ = place_pro_tournament_rows([], self.PRO, age_group_id=self.U16, borrowed=[self.fest(1, 50, 51)])
+        gathered = to_rated_matches([*league, *rows], self.U16, HOMEGROWN)
+        fest = by_id(gathered)[1]
+        assert (fest.competition, fest.neutral, fest.home_in_pool, fest.away_in_pool) == (
+            "tournament",
+            True,
+            True,
+            True,
+        )

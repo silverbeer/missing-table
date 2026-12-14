@@ -44,6 +44,7 @@ class FakeStore:
         self.fail_age = fail_age
         self.season_id = season_id
         self.writes: list[tuple[dict, list, list]] = []
+        self.gathers: dict[int, dict] = {}
 
     def current_season_id(self):
         return self.season_id
@@ -54,7 +55,8 @@ class FakeStore:
     def age_group_ids(self, names):
         return {n: AGES[n] for n in names if n in AGES}
 
-    def gather(self, season_id, age_group_id, scope):
+    def gather(self, season_id, age_group_id, scope, *, borrow_pro_from=None, lend_pro=False):
+        self.gathers[age_group_id] = {"borrow_pro_from": borrow_pro_from, "lend_pro": lend_pro}
         if age_group_id == self.fail_age:
             raise RuntimeError("read failed")
         return self.gathered.get(age_group_id, Gathered(()))
@@ -68,6 +70,20 @@ class FakeStore:
 
 
 class TestRecompute:
+    def test_u16_borrows_pro_academy_fest_u15_and_u15_lends_it(self):
+        # SB-2138: the U16-league pro squad plays U15 at Fest.
+        store = FakeStore()
+        recompute(store, now=NOW)
+        assert store.gathers[AGES["U16"]] == {"borrow_pro_from": AGES["U15"], "lend_pro": False}
+        assert store.gathers[AGES["U15"]] == {"borrow_pro_from": None, "lend_pro": True}
+        for age in ("U17", "U19"):
+            assert store.gathers[AGES[age]] == {"borrow_pro_from": None, "lend_pro": False}
+
+    def test_u16_alone_still_borrows_from_u15(self):
+        store = FakeStore()
+        recompute(store, age_groups=["U16"], now=NOW)
+        assert store.gathers == {AGES["U16"]: {"borrow_pro_from": AGES["U15"], "lend_pro": False}}
+
     def test_writes_each_age_group_and_summarises(self):
         store = FakeStore(gathered={5: season()})
         summary = recompute(store, now=NOW)
