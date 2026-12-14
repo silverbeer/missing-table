@@ -494,9 +494,21 @@ class PowerRatingDAO(BaseDAO):
 
     # --- input --------------------------------------------------------------------
 
+    def rated_tournament_ids(self) -> list[int]:
+        """Tournaments whose matches count, sorted. Raises on a read error.
+
+        Opt-in (SB-2141): a pre-season showcase loaded into MT is not rated
+        unless someone decides it should be.
+        """
+        data = self.client.table("tournaments").select("id").eq("counts_for_power_rating", True).execute().data or []
+        return sorted({int(r["id"]) for r in data})
+
     def get_tournament_results(self, season_id: int, age_group_id: int) -> list[dict]:
-        """Played tournament matches at one age group (or with a side at it), non-test, paged."""
+        """Played matches of the rated tournaments at one age group (or with a side at it), non-test, paged."""
         a = int(age_group_id)
+        rated = self.rated_tournament_ids()
+        if not rated:
+            return []
         rows: list[dict] = []
         while True:
             page = (
@@ -504,7 +516,7 @@ class PowerRatingDAO(BaseDAO):
                 .select(_TOURNAMENT_COLUMNS)
                 .eq("season_id", season_id)
                 .or_(f"age_group_id.eq.{a},home_age_group_id.eq.{a},away_age_group_id.eq.{a}")
-                .not_.is_("tournament_id", "null")
+                .in_("tournament_id", rated)
                 .in_("match_status", list(READ_STATUSES))
                 .eq("is_test", False)
                 .order("match_date")
