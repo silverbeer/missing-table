@@ -10,6 +10,7 @@ Provides a comprehensive client with:
 """
 
 import logging
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 from urllib.parse import urljoin
 
@@ -1323,6 +1324,17 @@ class MissingTableClient:
     def set_instagram_tags(self, kind: str, entity_id: int, **fields: Any) -> dict[str, Any]:
         """Set instagram_handle and/or instagram_hashtags; omitted = unchanged. Admin only."""
         response = self._request("PATCH", f"/api/admin/{kind}/{entity_id}/instagram", json_data=fields)
+        return response.json()
+
+    def post_instagram_carousel(
+        self, paths: list[str], caption: str, *, dry_run: bool = True, fingerprint: str | None = None
+    ) -> dict[str, Any]:
+        """Check (dry run) or publish a carousel from local images (SB-2035). Admin only."""
+        files = [("files", (Path(p).name, Path(p).read_bytes())) for p in paths]
+        data: dict[str, Any] = {"caption": caption, "dry_run": "true" if dry_run else "false"}
+        if fingerprint:
+            data["fingerprint"] = fingerprint
+        response = self._request_multipart("POST", "/api/admin/instagram/carousel", files=files, data=data)
         return response.json()
 
     # Club logo

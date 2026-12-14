@@ -1,4 +1,4 @@
-# Instagram posting (SB-2017, SB-2018, SB-2038, SB-2082, SB-2088)
+# Instagram posting (SB-2017, SB-2018, SB-2035, SB-2038, SB-2082, SB-2088)
 
 When the owner **live scores** a match, `@getmissingtable` follows along:
 
@@ -451,3 +451,45 @@ bracket, e.g. "U16 · GA Cup Qualifier Bracket C"), like Club Day.
     guard), `mt:instagram:bracket-last:…` (when it last posted, 30 days).
 - **Android:** SB-2089.
 
+
+## A carousel from supplied slides (SB-2035)
+
+Marketing posts — a feature launch, a recap — are not about a match, so they
+come in as files: 2-10 slides and a caption, sent by an admin.
+
+```bash
+mt --env prod ig post-carousel s1.jpg s2.jpg s3.jpg s4.jpg --caption-file caption.txt
+#   OK 4 slides, 1080x1350, caption 812 chars
+#   fingerprint: 3f9c1a0b7d2e4c55
+mt --env prod ig post-carousel s1.jpg s2.jpg s3.jpg s4.jpg --caption-file caption.txt --go 3f9c1a0b7d2e4c55
+#   Posted media 1790...
+#   https://www.instagram.com/p/...
+```
+
+`POST /api/admin/instagram/carousel` (multipart: `files` repeated, `caption`,
+`dry_run`, `fingerprint`), admin only.
+
+- **A dry run is the default.** It checks every slide and the caption and
+  publishes nothing. Problems come back together, by slide: `slide 3: 1080x1080
+  does not match slide 1's shape (1080x1350)`.
+- **Slides**: JPEG or PNG (PNG is flattened to JPEG), at most 8 MB, all one
+  shape, between 4:5 portrait and 1.91:1 landscape. Instagram crops every slide
+  to the first one's shape, so mixed shapes are refused rather than cropped.
+- **Caption**: at most 2,200 characters, 30 hashtags, 20 @mentions. Hashtags
+  go in the caption; carousel items carry none.
+- **The fingerprint is the preview.** It is a hash of every slide's bytes, in
+  order, and the caption. A real post must send the fingerprint its dry run
+  returned, so only what was previewed can go out; change a slide, the order or
+  a word of the caption and the post is refused (409) until a new dry run.
+- The same carousel twice within 24 hours is refused (409). A failed publish
+  releases that lock so it can be retried.
+- Each slide is parked behind the one-hour public link
+  (`/api/share-cards/public/{key}.jpg`) for Meta to fetch, as the match cards
+  are. A carousel counts as one post against the daily cap.
+- Meta's error message is passed back on a 502 (it names the problem, never the
+  token).
+
+The `ig-post` Claude skill (`.claude/skills/ig-post/`, SB-2036) drives this from a
+session: draft the slides as HTML, render them to JPEG, open an Instagram-style
+preview (`scripts/preview.py`: swipeable slides, folded caption, hashtags, the
+exact files), and publish only on an explicit "Go".

@@ -34,6 +34,8 @@ POLL_INTERVAL_SECONDS = 3.0
 POLL_ATTEMPTS = 20
 
 MediaKind = Literal["feed", "story"]
+# Meta's limit on carousel items.
+MAX_CAROUSEL_ITEMS = 10
 
 
 class InstagramError(Exception):
@@ -141,6 +143,52 @@ class InstagramClient:
             if not media:
                 raise InstagramError("Graph API returned no media id")
             return str(media)
+
+    async def publish_carousel(self, image_urls: list[str], caption: str | None = None, *, reserve: int = 0) -> str:
+        """Publish 2-10 JPEGs as one carousel feed post; returns the new media id (SB-2035).
+
+        One item container per image (`is_carousel_item`), then a CAROUSEL
+        container that carries the caption, then publish. Counts as one post
+        against the daily cap. Raises InstagramError.
+        """
+        if not 2 <= len(image_urls) <= MAX_CAROUSEL_ITEMS:
+            raise InstagramError(f"A carousel takes 2 to {MAX_CAROUSEL_ITEMS} images")
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
+            left = await self.quota_left(client)
+            if left is not None and left <= reserve:
+                raise QuotaExhausted("Instagram publishing cap reached for the last 24 hours")
+
+            children: list[str] = []
+            for url in image_urls:
+                item = (
+                    await self._call(client, "POST", f"{self._ig}/media", image_url=url, is_carousel_item="true")
+                ).get("id")
+                if not item:
+                    raise InstagramError("Graph API returned no item container id")
+                children.append(str(item))
+            for item in children:
+                await self._wait_until_finished(client, item)
+
+            params: dict[str, Any] = {"media_type": "CAROUSEL", "children": ",".join(children)}
+            if caption:
+                params["caption"] = caption
+            container = (await self._call(client, "POST", f"{self._ig}/media", **params)).get("id")
+            if not container:
+                raise InstagramError("Graph API returned no container id")
+            await self._wait_until_finished(client, container)
+            media = (await self._call(client, "POST", f"{self._ig}/media_publish", creation_id=container)).get("id")
+            if not media:
+                raise InstagramError("Graph API returned no media id")
+            return str(media)
+
+    async def permalink(self, media_id: str) -> str | None:
+        """The post's public URL, or None if Meta would not say (the post still went out)."""
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
+            try:
+                return (await self._call(client, "GET", media_id, fields="permalink")).get("permalink")
+            except InstagramError as e:
+                logger.warning("instagram.permalink_unknown", error=str(e))
+                return None
 
     async def _wait_until_finished(self, client: httpx.AsyncClient, container: str) -> None:
         for _ in range(POLL_ATTEMPTS):
