@@ -137,7 +137,9 @@ new R = R + K × G × (S − E)</pre
                 </li>
                 <li data-testid="pr-how-pro-academy">
                   Pro academies (MLS club academies) are rated, so results
-                  against them count, but they are not listed.
+                  against them count, but they are not in the Homegrown list. At
+                  U16, U17 and U19 they have a list of their own, on the same
+                  rating scale.
                 </li>
               </ul>
             </section>

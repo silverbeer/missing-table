@@ -23,6 +23,23 @@
           </button>
         </div>
       </div>
+      <!-- Pro academies are rated with everyone but listed on their own,
+           at U16, U17 and U19 only (SB-2139). Same rating scale. -->
+      <div v-if="hasProList" data-testid="pr-list-filter">
+        <h3 class="text-sm font-medium text-fg mb-3">List</h3>
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="l in LISTINGS"
+            :key="l.id"
+            type="button"
+            @click="selectedListing = l.id"
+            :class="pillClass(activeListing === l.id)"
+            :data-testid="`pr-list-${l.id}`"
+          >
+            {{ l.name }}
+          </button>
+        </div>
+      </div>
       <!-- A national run can also be read by conference; a run that is not
            comparable nationally has the conference lists only. -->
       <div v-if="result?.publication?.national" data-testid="pr-view-filter">
@@ -271,6 +288,13 @@ import PowerRatingTeamPanel from './PowerRatingTeamPanel.vue';
 // The Power Rating covers Homegrown U15 to U19 (power-rating.md "Scope").
 const AGE_GROUPS = ['U15', 'U16', 'U17', 'U19'];
 const LEAGUE = 'Homegrown';
+// The pro academies' own list (SB-2139): only where they have a squad in
+// Homegrown league play worth ranking.
+const PRO_LIST_AGE_GROUPS = ['U16', 'U17', 'U19'];
+const LISTINGS = [
+  { id: 'homegrown', name: 'Homegrown' },
+  { id: 'pro_academy', name: 'Pro academies' },
+];
 const VIEWS = [
   { id: 'national', name: 'National' },
   { id: 'conference', name: 'By conference' },
@@ -280,6 +304,14 @@ const emit = defineEmits(['navigate-to-team']);
 const authStore = useAuthStore();
 
 const selectedAgeGroup = ref('U15');
+const selectedListing = ref('homegrown');
+const hasProList = computed(() =>
+  PRO_LIST_AGE_GROUPS.includes(selectedAgeGroup.value)
+);
+// U15 has no pro academy list: the choice is kept, but Homegrown is shown.
+const activeListing = computed(() =>
+  hasProList.value ? selectedListing.value : 'homegrown'
+);
 // null lets the API pick: national when the run is, conference otherwise.
 const selectedView = ref(null);
 const selectedConference = ref(null);
@@ -324,7 +356,10 @@ const chipClass = active => [
 ];
 
 const summaryText = computed(() =>
-  filterSummary([selectedAgeGroup.value, LEAGUE])
+  filterSummary([
+    selectedAgeGroup.value,
+    activeListing.value === 'pro_academy' ? 'Pro academies' : LEAGUE,
+  ])
 );
 
 // The view the API served, which may not be the one asked for.
@@ -377,6 +412,9 @@ const fetchRankings = async () => {
     age_group: selectedAgeGroup.value,
   });
   if (selectedView.value) params.set('view', selectedView.value);
+  if (activeListing.value === 'pro_academy') {
+    params.set('listing', 'pro_academy');
+  }
   try {
     const data = await authStore.apiRequest(
       `${getApiBaseUrl()}/api/rankings?${params}`
@@ -439,7 +477,7 @@ const navigateToTeam = row => {
   });
 };
 
-watch([selectedAgeGroup, selectedView], () => {
+watch([selectedAgeGroup, selectedView, activeListing], () => {
   openTeamId.value = null;
   fetchRankings();
 });

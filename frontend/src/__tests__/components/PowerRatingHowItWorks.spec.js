@@ -167,7 +167,9 @@ describe('PowerRatingHowItWorks (SB-1811)', () => {
     expect(text).toContain('Low cross-conference data');
     expect(
       mountScreen().get('[data-testid="pr-how-pro-academy"]').text()
-    ).toMatch(/Pro academies .* are rated, .* but they are not listed\./);
+    ).toMatch(
+      /Pro academies .* are rated, .* not in the Homegrown list\. At U16, U17 and U19 they have a list of their own/
+    );
     expect(text).toMatch(/Elite\s+1,700\+/);
     expect(text).toMatch(/Contender\s+1,600\+/);
     expect(text).toMatch(/Above average\s+1,500\+/);

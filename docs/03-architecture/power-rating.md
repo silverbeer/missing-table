@@ -398,7 +398,17 @@ How the reads behave:
   club, as the leaderboards rows do. Test teams and pro academies are never shown; `teams_in_pool`
   and `ranked` count listed teams only, and `coverage.not_listed` counts the pro academies, which
   the note states ("N pro academy teams rated but not listed"). A pro academy's own team read
-  answers with its rating, `listed: false`, no places and a `reason` (SB-2137). `unranked` lists teams under 6 matches, most matches first, with `needed: 6`.
+  answers with its rating, `listed: false`, no places and a `reason` (SB-2137).
+- **Pro academy list (SB-2139).** `listing=pro_academy` (API), `listing` (mt-mcp), `mt rankings
+  U17 --pro`, and a *Homegrown | Pro academies* switch on the web, at **U16, U17 and U19** only
+  (U15 answers 200 with a `reason`). Same run and rating scale; places are computed when served
+  (`pro_academy_rows`): national rank and tier when the run is national and the pro academy is in
+  the island of the Homegrown teams ranked nationally, conference rank among ranked pro academies
+  of its conference. Movement compares those places with the run a week earlier, computed the same
+  way. The run stores no pro places, so weekly history shows ratings only. Both lists offer only
+  conferences with a listed team: a Pathway conference has no Homegrown tab. A pro academy's team
+  read at U16–U19 shows its pro academy places (`listing: "pro_academy"`), and its strength of
+  schedule ranked among pro academies. `unranked` lists teams under 6 matches, most matches first, with `needed: 6`.
 - **No run** (an age group before its first run) is 200: `teams: []`, `run: null`, `reason`.
   A team with no rated match in the latest run is 200 with `in_run: false` and a `reason`.
 - **Team panel.** `biggest_movers` is the 3 largest |delta| matches of the latest run, with the

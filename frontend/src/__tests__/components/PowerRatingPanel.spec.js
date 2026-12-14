@@ -578,6 +578,48 @@ describe('PowerRatingPanel (SB-1809)', () => {
     expect(rankingCalls().at(-1)).toContain('age_group=U17');
   });
 
+  describe('the pro academy list (SB-2139)', () => {
+    it('is offered at U16, U17 and U19, not at U15', async () => {
+      routeApi();
+      const w = await mountPanel();
+      expect(w.find('[data-testid="pr-list-filter"]').exists()).toBe(false);
+      for (const age of ['U16', 'U17', 'U19']) {
+        await w.get(`[data-testid="pr-age-group-${age}"]`).trigger('click');
+        await flushPromises();
+        expect(w.find('[data-testid="pr-list-filter"]').exists()).toBe(true);
+      }
+    });
+
+    it('asks for listing=pro_academy, and Homegrown asks for none', async () => {
+      routeApi();
+      const w = await mountPanel();
+      await w.get('[data-testid="pr-age-group-U17"]').trigger('click');
+      await flushPromises();
+      expect(rankingCalls().at(-1)).not.toContain('listing=');
+      await w.get('[data-testid="pr-list-pro_academy"]').trigger('click');
+      await flushPromises();
+      expect(rankingCalls().at(-1)).toContain('listing=pro_academy');
+      expect(rankingCalls().at(-1)).toContain('age_group=U17');
+      await w.get('[data-testid="pr-list-homegrown"]').trigger('click');
+      await flushPromises();
+      expect(rankingCalls().at(-1)).not.toContain('listing=');
+    });
+
+    it('falls back to Homegrown at U15', async () => {
+      routeApi();
+      const w = await mountPanel();
+      await w.get('[data-testid="pr-age-group-U17"]').trigger('click');
+      await flushPromises();
+      await w.get('[data-testid="pr-list-pro_academy"]').trigger('click');
+      await flushPromises();
+      await w.get('[data-testid="pr-age-group-U15"]').trigger('click');
+      await flushPromises();
+      expect(rankingCalls().at(-1)).toContain('age_group=U15');
+      expect(rankingCalls().at(-1)).not.toContain('listing=');
+      expect(w.find('[data-testid="pr-list-filter"]').exists()).toBe(false);
+    });
+  });
+
   it('drops a stale answer that lands after a newer one', async () => {
     let resolveFirst;
     let call = 0;

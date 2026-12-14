@@ -21,9 +21,13 @@ from power_rating_fakes import (
 )
 
 from mt_tools.power_rating_read import (
+    TeamInfo,
+    build_rankings,
+    build_team,
     coverage_note,
     get_power_rating,
     get_power_rating_team,
+    pro_academy_rows,
     weekly_history,
 )
 
@@ -433,9 +437,133 @@ class TestProAcademy:
         assert team.error is None
         assert (team.pro_academy, team.listed, team.in_run, team.rating) == (True, False, True, 1540)
         assert (team.rank, team.conference_rank, team.tier) == (None, None, None)
-        assert team.reason == "Pro academies are rated, so results against them count, but are not listed."
+        # U15 has no pro academy list (SB-2139).
+        assert (
+            team.reason
+            == "Pro academies are rated, so results against them count; their own list is at U16, U17 and U19."
+        )
         assert team.club_id == PRO_CLUB
 
     def test_any_other_team_is_listed(self):
         team = get_power_rating_team(deps(national_world()), 1, "U15", today=TODAY)
         assert (team.listed, team.reason) == (True, None)
+
+
+# --- the pro academy list (SB-2139) ----------------------------------------------------
+
+HG_A, HG_B = 101, 102  # conference ids: two Homegrown conferences
+PPP = 103  # a Pro Player Pathway conference: pro academies only
+PRO_IDS = {50, 51, 52, 53}
+CONFS = {str(HG_A): "Northeast", str(HG_B): "Southeast", str(PPP): "Northeast (Pro Player Pathway)"}
+
+
+def pro_teams() -> dict[int, TeamInfo]:
+    return {t: TeamInfo(name=f"Team {t}", club_id=t, pro_academy=t in PRO_IDS) for t in (1, 2, 3, 50, 51, 52, 53)}
+
+
+def pro_payload(*, national=True, ratings=None, run_id=12) -> dict:
+    return {
+        "run": run(run_id, "2026-11-27", national=national),
+        "conferences": CONFS,
+        "ratings": ratings
+        if ratings is not None
+        else [
+            rating(1, 1720.0, 12, conf=HG_A, rank=1, conference_rank=1, tier="elite"),
+            rating(2, 1560.0, 12, conf=HG_B, rank=2, conference_rank=1, tier="above_average"),
+            rating(3, 1400.0, 12, conf=HG_A, rank=3, conference_rank=2),
+            rating(50, 1650.0, 14, conf=PPP),
+            rating(51, 1690.0, 14, conf=HG_B),
+            rating(52, 1610.0, 9, conf=PPP, island=2),  # not connected to the national group
+            rating(53, 1800.0, 4, conf=PPP),  # under 6 matches
+        ],
+    }
+
+
+def pro_list(payload=None, previous=None, **kwargs):
+    return build_rankings(
+        payload or pro_payload(), previous, pro_teams(), league="Homegrown", age_group="U17", season="2026-2027",
+        listing="pro_academy", **kwargs,
+    )  # fmt: skip
+
+
+class TestProAcademyList:
+    def test_places_among_pro_academies_only(self):
+        rows = {r["team_id"]: r for r in pro_academy_rows(pro_payload()["ratings"], PRO_IDS, national=True)}
+        assert set(rows) == PRO_IDS
+        assert (rows[51]["rank"], rows[51]["tier"]) == (1, "contender")
+        assert (rows[50]["rank"], rows[50]["tier"]) == (2, "contender")
+        assert (rows[52]["rank"], rows[52]["tier"]) == (None, None)  # outside the main island
+        assert (rows[53]["rank"], rows[53]["conference_rank"], rows[53]["tier"]) == (None, None, None)
+        # Conference places among ranked pro academies of the conference.
+        assert (rows[50]["conference_rank"], rows[52]["conference_rank"], rows[51]["conference_rank"]) == (1, 2, 1)
+
+    def test_the_list_is_pro_academies_on_the_same_scale(self):
+        got = pro_list()
+        assert got.listing == "pro_academy"
+        assert got.view == "national"
+        assert [(t.team_id, t.rank, t.rating) for t in got.teams] == [(51, 1, 1690), (50, 2, 1650), (52, None, 1610)]
+        assert [u.team_id for u in got.unranked] == [53]
+        assert got.conferences == ["Northeast (Pro Player Pathway)", "Southeast"]
+        assert got.coverage.not_listed == 0
+        assert got.coverage.note.startswith("MT Power Rating from 4 U17 pro academy teams in MT")
+        assert "Homegrown U17" not in got.coverage.note
+
+    def test_the_homegrown_list_has_no_pathway_conference_tab(self):
+        got = build_rankings(pro_payload(), None, pro_teams(), league="Homegrown", age_group="U17", season="2026-2027")
+        assert got.listing == "homegrown"
+        assert [t.team_id for t in got.teams] == [1, 2, 3]
+        assert got.conferences == ["Northeast", "Southeast"]
+        with pytest.raises(Exception, match="conference must be one of"):
+            build_rankings(
+                pro_payload(), None, pro_teams(), league="Homegrown", age_group="U17", season="2026-2027",
+                conference="Northeast (Pro Player Pathway)",
+            )  # fmt: skip
+
+    def test_no_pro_academy_in_the_national_group_is_conference_lists(self):
+        ratings = [r for r in pro_payload()["ratings"] if r["team_id"] != 51 and r["team_id"] != 50]
+        got = pro_list(pro_payload(ratings=ratings))
+        assert got.view == "conference"
+        assert got.publication.national is False
+        assert got.publication.reason == "No pro academy is in the connected group of a national list."
+        assert got.tiers == []
+
+    def test_a_conference_run_gives_conference_places_only(self):
+        got = pro_list(pro_payload(national=False))
+        assert got.view == "conference"
+        assert all(t.rank is None and t.tier is None for t in got.teams)
+        assert {t.team_id: t.conference_rank for t in got.teams} == {50: 1, 52: 2, 51: 1}
+
+    def test_movement_is_in_pro_academy_places(self):
+        before = pro_payload(run_id=10, ratings=[
+            rating(1, 1700.0, 10, conf=HG_A, rank=1),
+            rating(50, 1700.0, 12, conf=PPP),
+            rating(51, 1640.0, 12, conf=HG_B),
+        ])  # fmt: skip
+        teams = {t.team_id: t for t in pro_list(previous=before).teams}
+        assert (teams[51].rank_change_7d, teams[51].rating_change_7d) == (1, 50)
+        assert (teams[50].rank_change_7d, teams[50].rating_change_7d) == (-1, -50)
+        assert (teams[52].rank_change_7d, teams[52].rating_change_7d) == (None, None)  # absent, not 0
+
+    def test_u15_has_no_pro_academy_list(self):
+        got = ranking(national_world(), listing="pro_academy")
+        assert got.error is None
+        assert (got.listing, got.teams, got.unranked) == ("pro_academy", [], [])
+        assert got.reason == "The pro academy list is at U16, U17, U19; U15 has none."
+
+    def test_an_unknown_listing_is_invalid_args(self):
+        assert ranking(national_world(), listing="academy").error.kind == "invalid_args"
+
+    def test_the_team_panel_shows_its_pro_academy_place(self):
+        team = build_team(
+            51, pro_payload(), [], [], [], [], pro_teams(), league="Homegrown", age_group="U17", season="2026-2027"
+        )
+        assert (team.listed, team.listing, team.reason) == (True, "pro_academy", None)
+        assert (team.rank, team.conference_rank, team.tier) == (1, 1, "contender")
+        assert team.sos.scope == "national"
+        assert team.sos.of == 2  # ranked among the pro academies in the national group
+
+    def test_a_homegrown_team_panel_is_unchanged(self):
+        team = build_team(
+            2, pro_payload(), [], [], [], [], pro_teams(), league="Homegrown", age_group="U17", season="2026-2027"
+        )
+        assert (team.listed, team.listing, team.rank, team.tier) == (True, "homegrown", 2, "above_average")

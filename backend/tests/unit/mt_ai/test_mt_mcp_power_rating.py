@@ -72,7 +72,7 @@ class TestOverMcp:
         async with served(deps()) as s, s.session("fan") as session:
             tools = {t.name: t for t in (await session.list_tools()).tools}
         listing = tools["get_power_rating"]
-        assert set(listing.input_schema["properties"]) == {"age_group", "league", "season", "view", "conference"}
+        assert set(listing.input_schema["properties"]) == {"age_group", "league", "season", "view", "conference", "listing"}
         assert listing.input_schema["required"] == ["age_group"]
         assert set(listing.output_schema["properties"]) >= {
             "run",

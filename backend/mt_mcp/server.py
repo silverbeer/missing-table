@@ -361,6 +361,7 @@ def register_tools(server: MCPServer, deps: DepsProvider, ingest: IngestProvider
         season: str | None = None,
         view: Literal["national", "conference"] | None = None,
         conference: str | None = None,
+        listing: Literal["homegrown", "pro_academy"] = "homegrown",
     ) -> PowerRatingResult:
         """The MT Power Rating for one league at one age group (like "U17"), from its
         latest nightly run: an Elo rating from League, Flex and tournament results
@@ -375,10 +376,14 @@ def register_tools(server: MCPServer, deps: DepsProvider, ingest: IngestProvider
         under coverage.min_matches matches: say "mp of needed matches", never a rank.
         Badges: "provisional", "low_cross_conference". Always state coverage.note.
         "teams" [] with "reason" means no run yet or nothing rated; null with "error"
-        means MT could not check."""
+        means MT could not check. Pro academies (MLS club academies) are not in the
+        Homegrown list: listing "pro_academy" is their own list, U16, U17 and U19 only,
+        on the same rating scale; never mix the two lists' ranks."""
         _caller()
         return await _run(
-            lambda: get_power_rating(deps(), age_group, league, season, view=view, conference=conference),
+            lambda: get_power_rating(
+                deps(), age_group, league, season, view=view, conference=conference, listing=listing
+            ),
             "get_power_rating",
         )
 
