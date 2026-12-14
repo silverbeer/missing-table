@@ -145,7 +145,7 @@ describe('result cards name the PK takers (SB-2130)', () => {
     expect(w.findAll('[data-testid="ig-fest-pk-away"]')).toHaveLength(1);
   });
 
-  it('fest: a long sudden death and many goals stay within the panel', () => {
+  it('fest: a shootout never cuts the goals, a long one is capped at 8 marks', () => {
     const goals = [1, 2, 3, 4].map(n => ({
       id: n,
       event_type: 'goal',
@@ -156,9 +156,9 @@ describe('result cards name the PK takers (SB-2130)', () => {
     const long = Array.from({ length: 11 }, () => kick(IFA, true, 'K'));
     const w = card('fest', { events: [...goals, ...long] });
     const panel = w.find('[data-testid="ig-fest-scorers-away"]');
-    // One goal + "+3 more", then the strip with 8 marks + "+3", then names.
-    expect(panel.findAll('.scorer-row')).toHaveLength(1);
-    expect(panel.text()).toContain('+3 more');
+    expect(panel.findAll('.scorer-row')).toHaveLength(4);
+    expect(panel.text()).not.toContain('more');
+    expect(panel.classes()).toContain('scorer-panel--pk');
     expect(panel.findAll('.pk-mark')).toHaveLength(8);
     expect(panel.find('.pk-strip-more').text()).toBe('+3');
   });

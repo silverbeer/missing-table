@@ -346,6 +346,7 @@
           <div
             v-if="isResult && (col.scorers.length || col.kicks.length)"
             class="stat-panel scorer-panel"
+            :class="{ 'scorer-panel--pk': col.kicks.length }"
             :data-testid="`ig-fest-scorers-${col.side}`"
           >
             <div v-for="g in col.scorers" :key="g.id" class="scorer-row">
@@ -454,9 +455,10 @@ import festLockup from '@/assets/ig/mls-next-fest-reversed.png';
 const MAX_SCORER_ROWS = 4;
 // SB-2130: with a shootout the panel also lists kicks, so goals give up rows
 // to them and a long sudden death is cut short with "+N more".
-// SB-2132: the kicks take two rows (marks, names), so goals keep two rows, or
-// one plus "+N more", and the strip holds at most 8 marks before "+N".
-const MAX_ROWS_WITH_KICKS = { goals: 2, kicks: 8 };
+// SB-2132: the kicks take two rows (marks, names) under the goals, which keep
+// their usual rows; the panel tightens instead (.scorer-panel--pk). The strip
+// holds at most 8 marks before "+N".
+const MAX_KICK_MARKS = 8;
 import mtLogo from '@/assets/ig/mt-logo-clear.png';
 
 export default {
@@ -559,13 +561,9 @@ export default {
           moreKicks: 0,
           kickNames: '',
         };
-      const shownKicks = kicks.slice(0, MAX_ROWS_WITH_KICKS.kicks);
-      const goalRows =
-        scorers.length > MAX_ROWS_WITH_KICKS.goals
-          ? MAX_ROWS_WITH_KICKS.goals - 1
-          : MAX_ROWS_WITH_KICKS.goals;
+      const shownKicks = kicks.slice(0, MAX_KICK_MARKS);
       return {
-        ...scorerRows(scorers, goalRows),
+        ...scorerRows(scorers),
         kicks: shownKicks,
         moreKicks: kicks.length - shownKicks.length,
         // Recorded takers only, in order; none recorded, no line.
@@ -1034,6 +1032,23 @@ export default {
 
 .scorer-panel {
   gap: 10px;
+}
+
+/* SB-2132: goals plus a shootout in the space goals alone had. */
+.stat-panel.scorer-panel--pk {
+  gap: 8px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.scorer-panel--pk .scorer-min,
+.scorer-panel--pk .scorer-name {
+  font-size: 25px;
+  line-height: 1.15;
+}
+
+.scorer-panel--pk .pk-strip {
+  margin-top: 4px;
 }
 
 .scorer-row {
