@@ -141,11 +141,13 @@
       </div>
 
       <!-- Goal scorers (live-scored result only) -->
-      <div v-if="isResult && hasScorers" class="panel-scorers">
+      <div v-if="isResult && (hasScorers || hasKicks)" class="panel-scorers">
         <IgScorers
           :home="homeScorers"
           :away="awayScorers"
           :hat-tricks="hatTricks"
+          :home-kicks="homeKicks"
+          :away-kicks="awayKicks"
           size="sm"
         />
       </div>

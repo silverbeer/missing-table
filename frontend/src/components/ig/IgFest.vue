@@ -344,7 +344,7 @@
             {{ col.stats.conference }}
           </div>
           <div
-            v-if="isResult && col.scorers.length"
+            v-if="isResult && (col.scorers.length || col.kicks.length)"
             class="stat-panel scorer-panel"
             :data-testid="`ig-fest-scorers-${col.side}`"
           >
@@ -355,6 +355,26 @@
             <div v-if="col.moreGoals" class="eyebrow scorer-more">
               +{{ col.moreGoals }} more
             </div>
+            <!-- SB-2130: the side's shootout kicks, in order. -->
+            <template v-if="col.kicks.length">
+              <div class="eyebrow scorer-more">Penalties</div>
+              <div
+                v-for="k in col.kicks"
+                :key="`pk-${k.id}`"
+                class="scorer-row"
+                :data-testid="`ig-fest-pk-${col.side}`"
+              >
+                <span
+                  class="anton scorer-min"
+                  :class="k.scored ? 'pk-in' : 'pk-out'"
+                  >{{ k.scored ? '✓' : '✕' }}</span
+                >
+                <span class="scorer-name">{{ k.name || '—' }}</span>
+              </div>
+              <div v-if="col.moreKicks" class="eyebrow scorer-more">
+                +{{ col.moreKicks }} more
+              </div>
+            </template>
           </div>
           <div
             v-else-if="!isResult && col.showPanel"
@@ -428,6 +448,9 @@ import festLockup from '@/assets/ig/mls-next-fest-reversed.png';
 
 // A side's goals on a result card (SB-2097); the rest are "+N more".
 const MAX_SCORER_ROWS = 4;
+// SB-2130: with a shootout the panel also lists kicks, so goals give up rows
+// to them and a long sudden death is cut short with "+N more".
+const MAX_ROWS_WITH_KICKS = { goals: 2, kicks: 5 };
 import mtLogo from '@/assets/ig/mt-logo-clear.png';
 
 export default {
@@ -512,24 +535,35 @@ export default {
     };
 
     // SB-2097: a result lists each side's goals, at most MAX_SCORER_ROWS.
-    const scorerRows = list => {
+    const scorerRows = (list, limit = MAX_SCORER_ROWS) => {
       const rows = list.map(g => ({
         id: g.id,
         minute: g.minute,
         label: g.named ? g.name : 'Goal',
       }));
-      const shown = rows.slice(0, MAX_SCORER_ROWS);
+      const shown = rows.slice(0, limit);
       return { scorers: shown, moreGoals: rows.length - shown.length };
+    };
+
+    const sideRows = (scorers, kicks) => {
+      if (!kicks.length)
+        return { ...scorerRows(scorers), kicks: [], moreKicks: 0 };
+      const shownKicks = kicks.slice(0, MAX_ROWS_WITH_KICKS.kicks);
+      return {
+        ...scorerRows(scorers, MAX_ROWS_WITH_KICKS.goals),
+        kicks: shownKicks,
+        moreKicks: kicks.length - shownKicks.length,
+      };
     };
 
     const columns = computed(() => [
       {
         ...column('home', data.homeTeamName.value, homeStats.value),
-        ...scorerRows(data.homeScorers.value),
+        ...sideRows(data.homeScorers.value, data.homeKicks.value),
       },
       {
         ...column('away', data.awayTeamName.value, awayStats.value),
-        ...scorerRows(data.awayScorers.value),
+        ...sideRows(data.awayScorers.value, data.awayKicks.value),
       },
     ]);
 
@@ -878,6 +912,14 @@ export default {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+.pk-in {
+  color: #22c55e;
+}
+
+.pk-out {
+  color: #ef4444;
 }
 
 .pk-line {

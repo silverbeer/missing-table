@@ -147,6 +147,15 @@
         >
           <span class="scorer-team">{{ line.team }}</span> {{ line.text }}
         </div>
+        <!-- SB-2130: who took the pens, in order. -->
+        <div
+          v-for="line in kickLines"
+          :key="`pk-${line.side}`"
+          class="scorer-line"
+          :data-testid="`ig-fest-pk-${line.side}`"
+        >
+          <span class="scorer-team">{{ line.team }}</span> {{ line.text }}
+        </div>
       </template>
       <div v-if="venueLine" class="venue-line" data-testid="ig-fest-venue">
         {{ venueLine }}
@@ -167,7 +176,7 @@
 
 <script>
 import { computed, ref, toRefs } from 'vue';
-import { scorerLine } from '@/utils/igGoals';
+import { kickLine, scorerLine } from '@/utils/igGoals';
 import { useIgShareData } from '@/composables/useIgShareData';
 import { festKickoff, festNameSize, festVenueLine } from '@/utils/festCard';
 import festLockup from '@/assets/ig/mls-next-fest-reversed.png';
@@ -209,6 +218,21 @@ export default {
     const venueLine = computed(() => festVenueLine(props.match));
 
     // SB-2097: one line per side that has a goal to name.
+    const kickLines = computed(() =>
+      [
+        {
+          side: 'home',
+          team: data.homeTeamName.value,
+          text: kickLine(data.homeKicks.value),
+        },
+        {
+          side: 'away',
+          team: data.awayTeamName.value,
+          text: kickLine(data.awayKicks.value),
+        },
+      ].filter(l => l.text)
+    );
+
     const scorerLines = computed(() =>
       [
         {
@@ -232,6 +256,7 @@ export default {
       dateLine,
       venueLine,
       scorerLines,
+      kickLines,
       nameSize: festNameSize,
       festLockup,
       mtLogo,

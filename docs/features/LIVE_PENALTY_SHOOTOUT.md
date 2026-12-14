@@ -122,3 +122,11 @@ or part of a team name; KICKER a jersey number or name, `-` when not known.
 - Replaces any kicks already recorded. Sets `shootout_best_of` and `shootout_start`
   (the match end time when known), so the live view shows the tally.
 - No notification, no Instagram post, no change to the score, goals or player stats.
+
+## Instagram result cards (SB-2130)
+
+A result card for a level match settled on penalties shows the PK score under the
+score (SB-2126) and, once kicks are recorded, the takers: each side's kicks in order
+with ✓ / ✕, an unrecorded kicker as "—". Kicks never appear in the goal lists. A PK
+score with no kicks recorded keeps the score line only. On the fest card the panel
+shares its rows: with a shootout, at most 2 goals and 5 kicks per side, then "+N more".
