@@ -83,7 +83,8 @@ describe('result cards name the PK takers (SB-2130)', () => {
     expect(text.indexOf('Kicker 48')).toBeLessThan(text.indexOf('#46'));
     expect(text.indexOf('#46')).toBeLessThan(text.indexOf('Kicker 40'));
     // Achilles' kickers were not recorded: shown as absent, never guessed.
-    expect(text).toContain('—');
+    // The fest card lists recorded names only; the others mark them "—".
+    if (template !== 'fest') expect(text).toContain('—');
     expect(text).toContain('✕');
   });
 
@@ -125,7 +126,26 @@ describe('result cards name the PK takers (SB-2130)', () => {
     expect(w.findAll('[data-testid="ig-kick-away"]')).toHaveLength(3);
   });
 
-  it('fest: a long sudden death is cut short, goals give up rows', () => {
+  it('fest: the shootout takes two rows, marks then names (SB-2132)', () => {
+    const w = card('fest');
+    const away = w.find('[data-testid="ig-fest-pk-away"]');
+    expect(away.findAll('.pk-mark')).toHaveLength(3);
+    expect(away.findAll('.pk-mark-in')).toHaveLength(3);
+    expect(w.find('[data-testid="ig-fest-pk-names-away"]').text()).toBe(
+      'Kicker 48 · #46 · Kicker 40'
+    );
+    const home = w.find('[data-testid="ig-fest-pk-home"]');
+    expect(home.findAll('.pk-mark-in')).toHaveLength(1);
+    expect(home.findAll('.pk-mark-out')).toHaveLength(1);
+    // Nobody recorded who took Achilles' kicks: no names line, no guess.
+    expect(w.find('[data-testid="ig-fest-pk-names-home"]').exists()).toBe(
+      false
+    );
+    // One strip per side, never a row per kick.
+    expect(w.findAll('[data-testid="ig-fest-pk-away"]')).toHaveLength(1);
+  });
+
+  it('fest: a long sudden death and many goals stay within the panel', () => {
     const goals = [1, 2, 3, 4].map(n => ({
       id: n,
       event_type: 'goal',
@@ -133,12 +153,28 @@ describe('result cards name the PK takers (SB-2130)', () => {
       player_name: `Scorer ${n}`,
       match_minute: n * 10,
     }));
-    const long = Array.from({ length: 8 }, () => kick(IFA, true, 'K'));
+    const long = Array.from({ length: 11 }, () => kick(IFA, true, 'K'));
     const w = card('fest', { events: [...goals, ...long] });
-    expect(w.findAll('[data-testid="ig-fest-pk-away"]')).toHaveLength(5);
-    const panel = w.find('[data-testid="ig-fest-scorers-away"]').text();
-    expect(panel).toContain('+3 more');
-    expect(panel).toContain('+2 more');
+    const panel = w.find('[data-testid="ig-fest-scorers-away"]');
+    // One goal + "+3 more", then the strip with 8 marks + "+3", then names.
+    expect(panel.findAll('.scorer-row')).toHaveLength(1);
+    expect(panel.text()).toContain('+3 more');
+    expect(panel.findAll('.pk-mark')).toHaveLength(8);
+    expect(panel.find('.pk-strip-more').text()).toBe('+3');
+  });
+
+  it('fest: two goals and a shootout keep both goals', () => {
+    const goals = [1, 2].map(n => ({
+      id: n,
+      event_type: 'goal',
+      team_id: IFA,
+      player_name: `Scorer ${n}`,
+      match_minute: n * 10,
+    }));
+    const w = card('fest', { events: [...goals, ...KICKS] });
+    const panel = w.find('[data-testid="ig-fest-scorers-away"]');
+    expect(panel.findAll('.scorer-row')).toHaveLength(2);
+    expect(panel.text()).not.toContain('more');
   });
 
   it('kickLine reads in order, absent kicker as a dash', () => {

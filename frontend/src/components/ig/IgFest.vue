@@ -355,24 +355,28 @@
             <div v-if="col.moreGoals" class="eyebrow scorer-more">
               +{{ col.moreGoals }} more
             </div>
-            <!-- SB-2130: the side's shootout kicks, in order. -->
+            <!-- SB-2130/2132: the shootout in two rows whatever its length:
+                 a strip of marks in kick order, then who took them. -->
             <template v-if="col.kicks.length">
-              <div class="eyebrow scorer-more">Penalties</div>
-              <div
-                v-for="k in col.kicks"
-                :key="`pk-${k.id}`"
-                class="scorer-row"
-                :data-testid="`ig-fest-pk-${col.side}`"
-              >
+              <div class="pk-strip" :data-testid="`ig-fest-pk-${col.side}`">
+                <span class="eyebrow pk-strip-label">PK</span>
                 <span
-                  class="anton scorer-min"
-                  :class="k.scored ? 'pk-in' : 'pk-out'"
+                  v-for="k in col.kicks"
+                  :key="`pk-${k.id}`"
+                  class="pk-mark"
+                  :class="k.scored ? 'pk-mark-in' : 'pk-mark-out'"
                   >{{ k.scored ? '✓' : '✕' }}</span
                 >
-                <span class="scorer-name">{{ k.name || '—' }}</span>
+                <span v-if="col.moreKicks" class="eyebrow pk-strip-more"
+                  >+{{ col.moreKicks }}</span
+                >
               </div>
-              <div v-if="col.moreKicks" class="eyebrow scorer-more">
-                +{{ col.moreKicks }} more
+              <div
+                v-if="col.kickNames"
+                class="pk-names"
+                :data-testid="`ig-fest-pk-names-${col.side}`"
+              >
+                {{ col.kickNames }}
               </div>
             </template>
           </div>
@@ -450,7 +454,9 @@ import festLockup from '@/assets/ig/mls-next-fest-reversed.png';
 const MAX_SCORER_ROWS = 4;
 // SB-2130: with a shootout the panel also lists kicks, so goals give up rows
 // to them and a long sudden death is cut short with "+N more".
-const MAX_ROWS_WITH_KICKS = { goals: 2, kicks: 5 };
+// SB-2132: the kicks take two rows (marks, names), so goals keep two rows, or
+// one plus "+N more", and the strip holds at most 8 marks before "+N".
+const MAX_ROWS_WITH_KICKS = { goals: 2, kicks: 8 };
 import mtLogo from '@/assets/ig/mt-logo-clear.png';
 
 export default {
@@ -547,12 +553,26 @@ export default {
 
     const sideRows = (scorers, kicks) => {
       if (!kicks.length)
-        return { ...scorerRows(scorers), kicks: [], moreKicks: 0 };
+        return {
+          ...scorerRows(scorers),
+          kicks: [],
+          moreKicks: 0,
+          kickNames: '',
+        };
       const shownKicks = kicks.slice(0, MAX_ROWS_WITH_KICKS.kicks);
+      const goalRows =
+        scorers.length > MAX_ROWS_WITH_KICKS.goals
+          ? MAX_ROWS_WITH_KICKS.goals - 1
+          : MAX_ROWS_WITH_KICKS.goals;
       return {
-        ...scorerRows(scorers, MAX_ROWS_WITH_KICKS.goals),
+        ...scorerRows(scorers, goalRows),
         kicks: shownKicks,
         moreKicks: kicks.length - shownKicks.length,
+        // Recorded takers only, in order; none recorded, no line.
+        kickNames: kicks
+          .map(k => k.name)
+          .filter(Boolean)
+          .join(' · '),
       };
     };
 
@@ -914,12 +934,51 @@ export default {
   align-items: center;
 }
 
-.pk-in {
-  color: #22c55e;
+.pk-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
-.pk-out {
-  color: #ef4444;
+.pk-strip-label,
+.pk-strip-more {
+  font-size: 20px;
+  color: #e9c9f0;
+  flex-shrink: 0;
+}
+
+.pk-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.pk-mark-in {
+  background: #22c55e;
+  color: #052e16;
+}
+
+.pk-mark-out {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.pk-names {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff6e6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .pk-line {
