@@ -36,6 +36,9 @@ logger = structlog.get_logger()
 
 DEFAULT_AGE_GROUPS = ("U15", "U16", "U17", "U19")
 DEFAULT_LEAGUE = "Homegrown"
+# Pro academy squads play league one age group up; at Fest the U16-league squad plays U15
+# (owner, 2026-12-14, SB-2138). Rating age group -> the tournament age group its pro squad plays.
+PRO_TOURNAMENT_AGE = {"U16": "U15"}
 
 
 class PowerRatingStore(Protocol):
@@ -44,7 +47,15 @@ class PowerRatingStore(Protocol):
     def current_season_id(self) -> int | None: ...
     def resolve_league(self, name: str) -> LeagueScope | None: ...
     def age_group_ids(self, names: Iterable[str]) -> dict[str, int]: ...
-    def gather(self, season_id: int, age_group_id: int, scope: LeagueScope) -> Gathered: ...
+    def gather(
+        self,
+        season_id: int,
+        age_group_id: int,
+        scope: LeagueScope,
+        *,
+        borrow_pro_from: int | None = None,
+        lend_pro: bool = False,
+    ) -> Gathered: ...
     def latest_run(self, season_id: int, age_group_id: int, league_id: int) -> dict | None: ...
     def write_run(self, run: dict, ratings: list[dict], deltas: list[dict]) -> int: ...
 
@@ -94,7 +105,7 @@ def recompute(
     scope = store.resolve_league(league)
     if scope is None:
         raise InvalidRecomputeError(f"No top-level league named {league!r}.")
-    ids = store.age_group_ids(names)
+    ids = store.age_group_ids([*names, *PRO_TOURNAMENT_AGE.values()])
     unknown = [n for n in names if n not in ids]
     if unknown:
         raise InvalidRecomputeError(f"Unknown age group(s): {', '.join(unknown)}.")
@@ -102,7 +113,7 @@ def recompute(
     summaries = []
     for name in names:
         try:
-            summaries.append(_one(store, season_id, ids[name], name, scope, computed_at))
+            summaries.append(_one(store, season_id, ids, name, scope, computed_at))
         except Exception:
             logger.exception("power_rating_recompute_failed", season_id=season_id, age_group=name)
             summaries.append(AgeGroupSummary(age_group=name, status="failed", reason="Could not recompute."))
@@ -119,12 +130,20 @@ def recompute(
 def _one(
     store: PowerRatingStore,
     season_id: int,
-    age_group_id: int,
+    ids: dict[str, int],
     name: str,
     scope: LeagueScope,
     computed_at: datetime,
 ) -> AgeGroupSummary:
-    gathered = store.gather(season_id, age_group_id, scope)
+    age_group_id = ids[name]
+    borrow = PRO_TOURNAMENT_AGE.get(name)
+    gathered = store.gather(
+        season_id,
+        age_group_id,
+        scope,
+        borrow_pro_from=ids.get(borrow) if borrow else None,
+        lend_pro=name in PRO_TOURNAMENT_AGE.values(),
+    )
     digest = fingerprint(gathered)
     latest = store.latest_run(season_id, age_group_id, scope.league_id)
     if latest and latest.get("input_fingerprint") == digest:

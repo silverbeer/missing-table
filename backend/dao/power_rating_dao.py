@@ -34,6 +34,20 @@ are **not listed** (SB-2137, owner 2026-12-14): `Gathered.unlisted` names them, 
 `rating_rows` gives them no national rank, conference rank or tier, so everyone
 else's places are contiguous without them.
 
+## Pro academy squads play up (SB-2138)
+
+Pro academy squads are true-age U15, U16 and U18, listed one age group older in
+Homegrown league play (owner, 2026-12-14). U17 and U19 tournaments line up with
+the league, but at Fest the U16-league squad plays **U15**. One team record spans
+every age group, so the match's age group is what places a result:
+
+- The **U16** run borrows U15 tournament matches between two pro academies
+  (`place_pro_tournament_rows`), placed at U16.
+- The **U15** run lends them, and every other U15 tournament match with a pro
+  side: those are counted as `other_age_group`, never rated at U15. A pro
+  academy against a non-pro team at U15 is rated nowhere: the opponent is a
+  true-age U15 team, and placing it at U16 would credit its U16 squad.
+
 A team is **in pool** when it has a League fixture of the league itself (a
 Homegrown conference) at this age group this season, in any status: a scheduled
 fixture is as good a statement of conference membership as a played one, and
@@ -117,6 +131,35 @@ _TOURNAMENT_COLUMNS = (
 
 
 # --- pure: rows -> engine input ---------------------------------------------------
+
+
+def place_pro_tournament_rows(
+    tournament_rows: Iterable[dict],
+    pro: frozenset[int] | set[int],
+    *,
+    age_group_id: int,
+    lend: bool = False,
+    borrowed: Iterable[dict] = (),
+) -> tuple[list[dict], int]:
+    """Tournament rows of one run, with pro academy squads placed where they play league (SB-2138).
+
+    `lend`: this run's tournament age group is played by an older league squad
+    (U15), so every row with a pro side leaves it; they are counted, not rated.
+    `borrowed`: the younger tournament age group's rows (U15, for the U16 run);
+    those between two pro academies join this run at `age_group_id`.
+    Returns the rows and how many were lent.
+    """
+    rows: list[dict] = []
+    lent = 0
+    for row in tournament_rows:
+        if lend and (row["home_team_id"] in pro or row["away_team_id"] in pro):
+            lent += 1
+            continue
+        rows.append(row)
+    for row in borrowed:
+        if row["home_team_id"] in pro and row["away_team_id"] in pro:
+            rows.append({**row, "age_group_id": age_group_id, "home_age_group_id": None, "away_age_group_id": None})
+    return rows, lent
 
 
 @dataclass(frozen=True)
@@ -477,8 +520,19 @@ class PowerRatingDAO(BaseDAO):
             for r in rows
         ]
 
-    def gather(self, season_id: int, age_group_id: int, scope: LeagueScope) -> Gathered:
-        """One age group's engine input. Raises on a read error: "could not read" is not "no matches"."""
+    def gather(
+        self,
+        season_id: int,
+        age_group_id: int,
+        scope: LeagueScope,
+        *,
+        borrow_pro_from: int | None = None,
+        lend_pro: bool = False,
+    ) -> Gathered:
+        """One age group's engine input. Raises on a read error: "could not read" is not "no matches".
+
+        `borrow_pro_from` / `lend_pro`: see "Pro academy squads play up" above.
+        """
         league_rows = self.match_dao.get_season_results(
             season_id=season_id,
             age_group_id=age_group_id,
@@ -488,11 +542,19 @@ class PowerRatingDAO(BaseDAO):
             include_test=False,
         )
         tournament_rows = self.get_tournament_results(season_id, age_group_id)
+        borrowed = self.get_tournament_results(season_id, borrow_pro_from) if borrow_pro_from is not None else []
+        everyone = {
+            r[side] for r in (*league_rows, *tournament_rows, *borrowed) for side in ("home_team_id", "away_team_id")
+        }
+        pro = self.pro_academy_team_ids(everyone)
+        tournament_rows, lent = place_pro_tournament_rows(
+            tournament_rows, pro, age_group_id=age_group_id, lend=lend_pro, borrowed=borrowed
+        )
         gathered = to_rated_matches([*league_rows, *tournament_rows], age_group_id, scope.league_id)
         in_pool = {m.home_team_id for m in gathered.matches if m.home_in_pool} | {
             m.away_team_id for m in gathered.matches if m.away_in_pool
         }
-        return replace(gathered, unlisted=self.pro_academy_team_ids(in_pool))
+        return replace(gathered, other_age_group=gathered.other_age_group + lent, unlisted=pro & in_pool)
 
     def pro_academy_team_ids(self, team_ids: Iterable[int]) -> frozenset[int]:
         """Those of `team_ids` whose club is an MLS club academy. Raises on a read error."""
@@ -503,9 +565,7 @@ class PowerRatingDAO(BaseDAO):
         club_ids = sorted({t["club_id"] for t in teams if t.get("club_id") is not None})
         if not club_ids:
             return frozenset()
-        clubs = (
-            self.client.table("clubs").select("id").in_("id", club_ids).eq("pro_academy", True).execute().data or []
-        )
+        clubs = self.client.table("clubs").select("id").in_("id", club_ids).eq("pro_academy", True).execute().data or []
         pro = {c["id"] for c in clubs}
         return frozenset(t["id"] for t in teams if t.get("club_id") in pro)
 
