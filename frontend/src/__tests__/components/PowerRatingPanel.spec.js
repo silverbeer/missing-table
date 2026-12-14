@@ -107,7 +107,6 @@ const national = (over = {}) => ({
       conference_rank: 2,
       tier: 'contender',
       badges: ['provisional', 'low_cross_conference'],
-      pro_academy: true,
       mp: 7,
       w: 4,
       d: 2,
@@ -473,9 +472,8 @@ describe('PowerRatingPanel (SB-1809)', () => {
     );
     const low = row.get('[data-testid="pr-badge-low_cross_conference"]');
     expect(low.attributes('title')).toContain('Low cross-conference data');
-    expect(row.get('[data-testid="pr-badge-pro_academy"]').text()).toBe(
-      'Pro academy'
-    );
+    // Pro academies are never listed (SB-2137): no row carries that chip.
+    expect(w.find('[data-testid="pr-badge-pro_academy"]').exists()).toBe(false);
     const first = w.findAll('[data-testid="pr-row"]')[0];
     expect(first.find('[data-testid="pr-badges"]').exists()).toBe(false);
   });
@@ -880,14 +878,13 @@ describe('PowerRatingPanel why panel (SB-1810)', () => {
       Promise.resolve(
         teamWhy({
           badges: ['provisional', 'low_cross_conference'],
-          pro_academy: true,
         })
       )
     );
     const text = w.find('[data-testid="pr-why-badges"]').text();
     expect(text).toContain('fewer than 8 matches');
     expect(text).toContain('fewer than 3 matches against teams outside');
-    expect(text).toContain('does not change the rating');
+    expect(text).not.toContain('Pro academy');
   });
 
   it('shows the reason for a team with no rated match, not an error', async () => {

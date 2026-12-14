@@ -188,7 +188,7 @@ Points exchange is equal and opposite, except while one side is still on its pro
 | Status | `completed` only. **A forfeit is not counted**: no football was played (the leaderboards do count forfeits as results) |
 | Score | Regulation `home_score`/`away_score`. A non-null `home_penalty_score` means the match was decided on penalties, and it is rated as a draw. Today 268 of 502 drawn matches went to a shoot-out |
 | Venue | League/Flex: the home team gets +50. Any match with `tournament_id` set is neutral (tournament matches have `match_type` Tournament and no division) |
-| Pool | A team is **in pool** at an age group if it has a Homegrown conference there this season. That includes the 4 Pro Player Pathway conferences: they are Homegrown members, ranked like anyone else, with a "Pro academy" tag (`clubs.pro_academy`) |
+| Pool | A team is **in pool** at an age group if it has a Homegrown conference there this season. That includes the 4 Pro Player Pathway conferences. **MLS club academies (`clubs.pro_academy`) are rated but not listed** (owner, 2026-12-14, SB-2137): their matches count, so a win over one is a win over a strong side, but they take no national rank, conference rank or tier and appear on neither list |
 | Out-of-pool opponents | MLS academy sides with no Homegrown conference at that age (10 at U15, 2 at U16+), and international or other clubs at tournaments. **Their matches are excluded** (brief §8). They exchange no points, and are counted in `coverage.matches_excluded`. Cost today: 96 of 3,232 matches. Removing them leaves the islands unchanged, so they connect nothing |
 | Play-ups | A match counts only if both sides fielded this age group (`home/away_age_group_id`) |
 | Order | By `match_date`, then `kickoff_time`, then `id`. Every run replays the season from its first match, so a late or corrected result is placed in date order, never patched in (brief §7) |
@@ -212,7 +212,6 @@ launch waits for Fest regardless.
 | *Unranked — 4 of 6 matches* | MP < 6: listed separately, never placed, never shown as 0 | 0 |
 | **Provisional** | 6–7 MP (still on K×2) | few; most teams have 11+ |
 | **Low cross-conference data** | fewer than 3 matches against other conferences (brief §7) | 104 |
-| **Pro academy** | `clubs.pro_academy`, information only | 29 PPP teams |
 
 **Tiers** use fixed cut-offs on the 1500 scale, set from the measured distribution. Every connected
 pool has a mean of about 1500 and an SD of about 128, so the cut-offs hold their meaning:
@@ -302,8 +301,10 @@ group and league are then deleted. The ranks:
 - `massey_rank`: ranked teams within their island, by the Massey audit.
 
 An unranked team (under 6 matches) carries none of them. `badges` holds `provisional` (ranked,
-under 8 matches) and `low_cross_conference`. `pro_academy` is not a badge here. It is read from
-`clubs.pro_academy` when the rankings are served (slice 4).
+under 8 matches) and `low_cross_conference`. Teams of a `clubs.pro_academy` club (`Gathered.unlisted`,
+read at gather time) keep their rating and `massey_rank` but get no `rank`, `conference_rank` or
+`tier`, so everyone else's places are contiguous (SB-2137). The unlisted set is part of the
+fingerprint, so flipping a club's flag forces a new run.
 
 **Skip when unchanged.** `input_fingerprint` is a sha256 of the whole engine input (match ids,
 dates, teams, scores, status, competition, pool flags, conference) plus `PARAMS_VERSION`. When it
@@ -392,9 +393,11 @@ How the reads behave:
   numbers shown. Both are null when there is no such run or the team was not in it.
 - **Coverage.** `teams_in_pool` counts the teams the run rated (at least one rated match). The
   note states it, the matches counted, and how many teams have the 6 matches needed to be ranked.
-- **Rows.** `rating` is rounded to an integer. `club_id`, `club_logo_url` and `pro_academy` come
-  from the team's club (`clubs.pro_academy`), as the leaderboards rows do. Test teams are never
-  shown. `unranked` lists teams under 6 matches, most matches first, with `needed: 6`.
+- **Rows.** `rating` is rounded to an integer. `club_id` and `club_logo_url` come from the team's
+  club, as the leaderboards rows do. Test teams and pro academies are never shown; `teams_in_pool`
+  and `ranked` count listed teams only, and `coverage.not_listed` counts the pro academies, which
+  the note states ("N pro academy teams rated but not listed"). A pro academy's own team read
+  answers with its rating, `listed: false`, no places and a `reason` (SB-2137). `unranked` lists teams under 6 matches, most matches first, with `needed: 6`.
 - **No run** (an age group before its first run) is 200: `teams: []`, `run: null`, `reason`.
   A team with no rated match in the latest run is 200 with `in_run: false` and a `reason`.
 - **Team panel.** `biggest_movers` is the 3 largest |delta| matches of the latest run, with the
@@ -532,7 +535,7 @@ line sits at the top, the unranked list at the bottom, dimmed, with "4 of 6 matc
 - **Rating over time.** An inline SVG line over `history`, first and last values labelled, with an
   `aria-label` stating both. One weekly point shows the value alone.
 - **Badges** are written out: provisional is fewer than 8 rated matches, low cross-conference is
-  fewer than 3 matches outside its conference; pro academy does not change the rating.
+  fewer than 3 matches outside its conference.
 - **States.** Skeleton while loading; a failure is an error with Retry; `in_run: false` shows the
   API's `reason`. Answers are cached by the list per team, age group, league and season for the
   life of the tab, so reopening a team is not a request. Failures are not cached.
@@ -578,6 +581,36 @@ line sits at the top, the unranked list at the bottom, dimmed, with "4 of 6 matc
    - each age group's publication state
    - rank stability
 
+### Results (SB-1806, scored 2026-12-14)
+
+Files: `~/.local/share/mt-ranking-backtest/2026-12-14-fest/` (`fest_2026.csv`, `score_out.txt`,
+`xconf_out.txt`, `connect_out.txt`, and the two scripts that made the last two). Pre-Fest ratings
+are the 26b freeze; Elo was frozen with the recommended parameters.
+
+- **Export.** 2,297 completed Fest matches at U15–U19. 862 are between two in-pool Homegrown teams
+  (205 draws). The other 1,435 have an Academy-division side: those teams have no season data in
+  MT, so they are out of pool by design. They are not duplicate Homegrown rows.
+- **Accuracy,** pre-Fest ratings on 654 decided cross-conference Fest matches (neutral):
+
+  | Model | Correct | 95% CI |
+  |---|---:|---|
+  | Massey | 63.3% | 59.5–66.9 |
+  | PPG | 61.5% | 57.7–65.2 |
+  | Elo | 61.3% | 57.5–65.0 |
+
+  By age, Elo / PPG / Massey: U15 61.4 / 64.0 / 62.1, U16 68.6 / 67.3 / 66.7, U17 64.0 / 63.2 /
+  68.0, U19 51.8 / 52.1 / 56.5. U19 is close to a coin flip for every model.
+- **Against the rule.** Elo trails PPG by 0.2 points, so the rule's literal reading ("beats PPG")
+  fails, but the three CIs overlap almost entirely. Massey leads by 2 points with a CI that does not
+  exclude 0, which is under the 3-point bar. **Owner, 2026-12-14: ship Elo as built**; Massey stays
+  the nightly audit.
+- **Connectivity, with Fest added** (in-pool Homegrown matches only): U15 goes from 8 islands to 1
+  (100% of ranked teams, thinnest conference 31 cross-conference matches); U16 from 73% to 100%
+  (thinnest 24); U17 and U19 stay national (thinnest 46 and 43). Every age group passes the
+  publication rule.
+- **Not done.** The Fest multiplier, HFA and tier re-tune (step 5) need post-Fest matches to score
+  against. Revisit in January.
+
 ## Coming-soon copy (SB-1803)
 
 > **Power Rating — coming soon.** One rating for every Homegrown team from U15 to U19, built from
@@ -606,14 +639,15 @@ Order: 0 now; 1 before Dec 13; 2 right after Fest; 3–5 make the first usable r
 
 ## Open decisions for the owner
 
-1. **Model.** *Recommend:* Elo published, Massey nightly audit, gated on the Fest backtest
-   (decision rule above).
+1. **Model.** **Decided 2026-12-14:** Elo published, Massey nightly audit. Fest backtest scored
+   (results above): the models tie within their CIs.
 2. **Parameters.** *Recommend:* one K = 30 for League, Flex and tournaments, K×2 for the first 8
    matches, cap 3, home +50. This replaces the brief's 20/25/30/35 and +75.
 3. **When a national list shows.** *Recommend:* only when one island holds ≥90% of teams and every
    conference has ≥5 cross-conference matches. Otherwise conference lists only. Launch after Fest.
 4. **Pro academies.**
-   - *Recommend:* rank PPP-conference teams with a "Pro academy" tag.
+   - **Decided 2026-12-14 (SB-2137):** MLS club academies are rated but not listed. (The original
+     recommendation was to rank them with a "Pro academy" tag.)
    - *Recommend:* exclude matches against out-of-pool sides (brief §8 rule). Today that drops 96
      matches and changes no island.
 5. **Tiers.** *Recommend:* three labelled tiers (Elite 1700+, Contender 1600+, Above average 1500+)

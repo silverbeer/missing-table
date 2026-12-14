@@ -135,6 +135,10 @@ new R = R + K × G × (S − E)</pre
                   as academy sides with no Homegrown conference at that age or
                   visiting clubs at tournaments, are not rated.
                 </li>
+                <li data-testid="pr-how-pro-academy">
+                  Pro academies (MLS club academies) are rated, so results
+                  against them count, but they are not listed.
+                </li>
               </ul>
             </section>
 
@@ -151,10 +155,6 @@ new R = R + K × G × (S − E)</pre
                   <strong>Low cross-conference data</strong>: fewer than 3
                   matches against other conferences, so its place against them
                   is less certain.
-                </li>
-                <li>
-                  <strong>Pro academy</strong>: information only; it does not
-                  change the rating.
                 </li>
               </ul>
               <p>

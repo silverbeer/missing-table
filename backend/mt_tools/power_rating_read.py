@@ -31,6 +31,14 @@ Two layers, so the reading is testable without a database:
   fixed for a run, and the payload can be cached by run id.
 - Teams under `MIN_MATCHES` are `unranked`, with the `needed` count, never placed.
 - No run yet is an answer (`teams: []` and a `reason`), not an error.
+
+## Pro academies: rated, not listed (SB-2137)
+
+MLS club academies (club `pro_academy`) are rated, so results against them
+count, but they are left out of both lists and take no place (the run stores no
+rank for them). `coverage.not_listed` counts them, and the note says so. One
+team's own read still answers for a pro academy, with `listed: false` and a
+`reason`.
 """
 
 from collections.abc import Iterable, Mapping
@@ -52,6 +60,7 @@ MOVEMENT_DAYS = 7
 MOVERS = 3
 UNAVAILABLE = "The Power Rating is unavailable right now."
 CONFERENCES_MEET = "Conferences meet only at Flex and national events."
+NOT_LISTED = "Pro academies are rated, so results against them count, but are not listed."
 
 View = Literal["national", "conference"]
 VIEWS: tuple[View, ...] = ("national", "conference")
@@ -93,6 +102,7 @@ class RankingsCoverage(BaseModel):
     matches_counted: int
     matches_excluded: dict[str, int]
     min_matches: int = MIN_MATCHES
+    not_listed: int = 0  # pro academy teams in the run: rated, left out of both lists
     note: str
 
 
@@ -201,6 +211,7 @@ class PowerRatingTeamResult(BaseModel):
     club_id: int | None = None
     club_logo_url: str | None = None
     pro_academy: bool = False
+    listed: bool = True  # false for a pro academy: rated, not on the list, no place
     run: RunRef | None = None
     in_run: bool = False
     rating: int | None = None
@@ -258,14 +269,23 @@ def run_ref(run: Mapping[str, Any]) -> RunRef:
 
 
 def coverage_note(
-    teams_in_pool: int, ranked: int, matches_counted: int, league: str, age_group: str, *, national_view: bool
+    teams_in_pool: int,
+    ranked: int,
+    matches_counted: int,
+    league: str,
+    age_group: str,
+    *,
+    national_view: bool,
+    not_listed: int = 0,
 ) -> str:
-    """The denominator, in words (root CLAUDE.md rule 3)."""
+    """The denominator, in words (root CLAUDE.md rule 3). Counts are of listed teams."""
     text = (
         f"MT Power Rating from {_plural(teams_in_pool, f'{league} {age_group} team')} in MT, "
         f"rated on {_plural(matches_counted, 'match')}; {ranked} with {MIN_MATCHES} or more matches "
         f"{'is' if ranked == 1 else 'are'} ranked. {CONFERENCES_MEET}"
     )
+    if not_listed:
+        text += f" {_plural(not_listed, 'pro academy team')} rated but not listed."
     if not national_view:
         text += " Shown as conference lists: not yet comparable nationally."
     return text
@@ -310,7 +330,9 @@ def build_rankings(
     national_run = bool(run.get("national"))
     served: View = "national" if national_run and view in (None, "national") else "conference"
     conferences = _conference_names(payload)
-    ratings = [r for r in payload.get("ratings") or [] if r["team_id"] in teams]
+    in_run = [r for r in payload.get("ratings") or [] if r["team_id"] in teams]
+    ratings = [r for r in in_run if not teams[r["team_id"]].pro_academy]
+    not_listed = len(in_run) - len(ratings)
     chosen = _pick_conference(conference, conferences.values())
 
     prev_rows = {r["team_id"]: r for r in (previous or {}).get("ratings") or []}
@@ -410,14 +432,21 @@ def build_rankings(
             unranked_count=in_pool - ranked_count,
             matches_counted=matches_counted,
             matches_excluded=dict(run.get("matches_excluded") or {}),
+            not_listed=not_listed,
             note=coverage_note(
-                in_pool, ranked_count, matches_counted, league, age_group, national_view=served == "national"
+                in_pool,
+                ranked_count,
+                matches_counted,
+                league,
+                age_group,
+                national_view=served == "national",
+                not_listed=not_listed,
             ),
         ),
         tiers=tier_refs() if served == "national" else [],
         teams=ranked_rows,
         unranked=unranked_rows,
-        reason=None if ratings else f"No rated matches at {age_group} {league} in {season} yet.",
+        reason=None if in_run else f"No rated matches at {age_group} {league} in {season} yet.",
     )
 
 
@@ -541,6 +570,7 @@ def build_team(
         "club_id": info.club_id,
         "club_logo_url": info.logo_url,
         "pro_academy": info.pro_academy,
+        "listed": not info.pro_academy,
         "run": run_ref(payload["run"]),
     }
     row = next((r for r in payload.get("ratings") or [] if r["team_id"] == team_id), None)
@@ -552,14 +582,17 @@ def build_team(
         )
     moves = match_moves(deltas, {m["id"]: m for m in matches}, teams)
     ranked = row["mp"] >= MIN_MATCHES
+    listed = not info.pro_academy
     return PowerRatingTeamResult(
         **base,
         in_run=True,
         rating=round(row["rating"]),
-        rank=row.get("rank"),
+        # A run stored before SB-2137 may still hold a place for a pro academy: never serve it.
+        rank=row.get("rank") if listed else None,
         conference=_conference_names(payload).get(team_id),
-        conference_rank=row.get("conference_rank"),
-        tier=row.get("tier"),
+        conference_rank=row.get("conference_rank") if listed else None,
+        tier=row.get("tier") if listed else None,
+        reason=None if listed else NOT_LISTED,
         badges=list(row.get("badges") or []),
         ranked=ranked,
         needed=None if ranked else MIN_MATCHES - row["mp"],

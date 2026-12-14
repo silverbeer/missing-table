@@ -28,6 +28,12 @@ The engine (`mt_tools.power_rating`) is pure. This module is the two ends of it:
 | A side that did not field this age group (a play-up) | not passed to the engine; counted as `other_age_group` |
 | Completed with no score | not passed; counted as `no_score` |
 
+MLS club academies (clubs flagged `pro_academy`) are in pool like anyone else:
+their matches are rated, so a win over one counts as a win over a strong side. They
+are **not listed** (SB-2137, owner 2026-12-14): `Gathered.unlisted` names them, and
+`rating_rows` gives them no national rank, conference rank or tier, so everyone
+else's places are contiguous without them.
+
 A team is **in pool** when it has a League fixture of the league itself (a
 Homegrown conference) at this age group this season, in any status: a scheduled
 fixture is as good a statement of conference membership as a played one, and
@@ -40,8 +46,9 @@ Only played matches (`completed`, `forfeit`) are passed to the engine.
 ## Fingerprint
 
 `fingerprint` hashes the whole engine input with `PARAMS_VERSION`: match ids,
-dates, teams, scores, status, competition and pool flags. A score correction, a
-forfeit, a new conference registration or a parameter change all change it. A
+dates, teams, scores, status, competition and pool flags, and the unlisted teams.
+A score correction, a forfeit, a new conference registration, a club's pro academy
+flag or a parameter change all change it. A
 run whose fingerprint equals the latest run's is not written.
 """
 
@@ -50,7 +57,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import defaultdict
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time
 from typing import TYPE_CHECKING, Any
 
@@ -131,6 +138,8 @@ class Gathered:
     no_score: int = 0
     # Conference (division) name -> division id, for power_ratings.conference_division_id.
     conference_ids: dict[str, int] = field(default_factory=dict)
+    # In-pool teams of MLS club academies: rated, never placed (SB-2137).
+    unlisted: frozenset[int] = frozenset()
 
 
 def _kickoff(value: Any) -> time | None:
@@ -231,6 +240,7 @@ def fingerprint(gathered: Gathered, params_version: str = engine.PARAMS_VERSION)
         "other_age_group": gathered.other_age_group,
         "no_score": gathered.no_score,
         "conference_ids": sorted(gathered.conference_ids.items()),
+        "unlisted": sorted(gathered.unlisted),
     }
     blob = json.dumps(payload, sort_keys=True, default=str, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()
@@ -292,7 +302,10 @@ def run_row(
 
 
 def rating_rows(
-    result: PowerRatingResult, audit: MasseyResult | None, conference_ids: Mapping[str, int]
+    result: PowerRatingResult,
+    audit: MasseyResult | None,
+    conference_ids: Mapping[str, int],
+    unlisted: frozenset[int] = frozenset(),
 ) -> list[dict[str, Any]]:
     """One row per rated team, with its national, conference and Massey ranks.
 
@@ -301,17 +314,20 @@ def rating_rows(
     - `massey_rank`: ranked teams within their island, by the Massey audit.
 
     Unranked teams (under MIN_MATCHES) carry no rank of any kind: listed, never placed.
+    `unlisted` teams (MLS club academies) keep their rating and Massey rank (the
+    admin audit) but take no national rank, conference rank or tier (SB-2137).
     """
     pub = result.publication
     ranked = [t for t in result.teams if t.ranked]  # result.teams is rating high to low
+    placed = [t for t in ranked if t.team_id not in unlisted]
 
     national: dict[int, int] = {}
     if pub.national:
-        main = [t for t in ranked if t.island == pub.main_island]
+        main = [t for t in placed if t.island == pub.main_island]
         national = {t.team_id: i for i, t in enumerate(main, start=1)}
 
     per_conference: dict[str, list[int]] = defaultdict(list)
-    for t in ranked:
+    for t in placed:
         if t.conference:
             per_conference[t.conference].append(t.team_id)
     conference_rank = {team_id: i for ids in per_conference.values() for i, team_id in enumerate(ids, start=1)}
@@ -348,7 +364,7 @@ def rating_rows(
                 "l": t.l,
                 "xconf_mp": t.xconf_mp,
                 "sos": t.sos,
-                "tier": t.tier,
+                "tier": None if t.team_id in unlisted else t.tier,
                 "badges": badges,
                 "massey_rank": massey_rank.get(t.team_id),
             }
@@ -472,7 +488,26 @@ class PowerRatingDAO(BaseDAO):
             include_test=False,
         )
         tournament_rows = self.get_tournament_results(season_id, age_group_id)
-        return to_rated_matches([*league_rows, *tournament_rows], age_group_id, scope.league_id)
+        gathered = to_rated_matches([*league_rows, *tournament_rows], age_group_id, scope.league_id)
+        in_pool = {m.home_team_id for m in gathered.matches if m.home_in_pool} | {
+            m.away_team_id for m in gathered.matches if m.away_in_pool
+        }
+        return replace(gathered, unlisted=self.pro_academy_team_ids(in_pool))
+
+    def pro_academy_team_ids(self, team_ids: Iterable[int]) -> frozenset[int]:
+        """Those of `team_ids` whose club is an MLS club academy. Raises on a read error."""
+        ids = sorted(set(team_ids))
+        if not ids:
+            return frozenset()
+        teams = self.client.table("teams").select("id, club_id").in_("id", ids).execute().data or []
+        club_ids = sorted({t["club_id"] for t in teams if t.get("club_id") is not None})
+        if not club_ids:
+            return frozenset()
+        clubs = (
+            self.client.table("clubs").select("id").in_("id", club_ids).eq("pro_academy", True).execute().data or []
+        )
+        pro = {c["id"] for c in clubs}
+        return frozenset(t["id"] for t in teams if t.get("club_id") in pro)
 
     # --- runs ---------------------------------------------------------------------
 

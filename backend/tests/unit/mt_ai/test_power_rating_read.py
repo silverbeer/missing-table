@@ -49,7 +49,7 @@ class TestNationalView:
         assert got.publication.reason is None
         assert [t.key for t in got.tiers] == ["elite", "contender", "above_average"]
         assert [t.min for t in got.tiers] == [1700, 1600, 1500]
-        assert [t.team_id for t in got.teams] == [1, 2, 8, 5, 6]
+        assert [t.team_id for t in got.teams] == [1, 2, 5, 6]
         top = got.teams[0]
         assert (top.rank, top.rating, top.tier, top.conference, top.conference_rank) == (
             1,
@@ -66,20 +66,17 @@ class TestNationalView:
         assert six.comparable_nationally is False
         assert six.conference == "Southeast"
 
-    def test_rows_carry_club_and_pro_academy(self):
+    def test_rows_carry_club(self):
         teams = by_team(ranking(national_world()))
         assert teams[1].club_id == 1
         assert teams[1].club_logo_url == "https://logos/club1.png"
         assert teams[2].club_logo_url is None
-        assert teams[8].club_id == PRO_CLUB
-        assert teams[8].pro_academy is True
-        assert teams[1].pro_academy is False
         assert teams[2].badges == ["provisional"]
 
     def test_test_teams_are_never_shown(self):
         got = ranking(national_world())
         assert 9 not in by_team(got)
-        assert got.coverage.teams_in_pool == 6
+        assert got.coverage.teams_in_pool == 5  # 6 shown and unranked, less pro academy 8
 
     def test_conference_view_of_a_national_run_has_no_tiers(self):
         got = ranking(national_world(), view="conference")
@@ -125,10 +122,9 @@ class TestMovement:
     def test_compared_with_the_run_a_week_before_the_latest(self):
         got = ranking(national_world())
         assert got.movement_since.run_id == 10  # Nov 20, not the Nov 25 run
-        one, two, eight = (by_team(got)[i] for i in (1, 2, 8))
+        one, two = (by_team(got)[i] for i in (1, 2))
         assert (one.rank_change_7d, one.rating_change_7d) == (2, 12)
         assert (two.rank_change_7d, two.rating_change_7d) == (-1, -9)  # 1651 - 1660, the shown numbers
-        assert (eight.rank_change_7d, eight.rating_change_7d) == (-1, 10)
 
     def test_a_team_not_in_last_weeks_run_has_null_movement_not_zero(self):
         five = by_team(ranking(national_world()))[5]
@@ -187,12 +183,15 @@ class TestUnrankedAndCoverage:
 
     def test_coverage_states_its_denominator(self):
         cov = ranking(national_world()).coverage
-        assert (cov.teams_in_pool, cov.ranked, cov.unranked_count, cov.matches_counted) == (6, 5, 1, 40)
+        # Counts are of listed teams; the pro academy (team 8) is counted apart.
+        assert (cov.teams_in_pool, cov.ranked, cov.unranked_count, cov.matches_counted) == (5, 4, 1, 40)
+        assert cov.not_listed == 1
         assert cov.matches_excluded["out_of_pool_opponent"] == 2
         assert cov.min_matches == 6
         assert cov.note == (
-            "MT Power Rating from 6 Homegrown U15 teams in MT, rated on 40 matches; 5 with 6 or more matches "
-            "are ranked. Conferences meet only at Flex and national events."
+            "MT Power Rating from 5 Homegrown U15 teams in MT, rated on 40 matches; 4 with 6 or more matches "
+            "are ranked. Conferences meet only at Flex and national events. "
+            "1 pro academy team rated but not listed."
         )
 
     def test_conference_note_says_not_comparable(self):
@@ -400,3 +399,43 @@ def test_weekly_history_skips_runs_without_the_team():
     ]
     points = weekly_history(runs, [{"run_id": 2, "rating": 1510.4, "rank": None, "conference_rank": 3}])
     assert [(p.run_id, p.rating, p.conference_rank) for p in points] == [(2, 1510, 3)]
+
+
+class TestProAcademy:
+    """SB-2137: MLS club academies are rated (results against them count) but never listed."""
+
+    def test_a_pro_academy_is_on_neither_list(self):
+        got = ranking(national_world())
+        assert 8 not in by_team(got)
+        assert 8 not in {u.team_id for u in got.unranked}
+        assert all(not t.pro_academy for t in got.teams)
+
+    def test_an_unranked_pro_academy_is_not_listed_either(self):
+        store = FakePowerRating(runs=[run(1, "2026-11-27")], ratings={1: [rating(8, 1500.0, 2, conf=SOUTHEAST)]})
+        got = ranking(store)
+        assert (got.teams, got.unranked) == ([], [])
+        assert got.coverage.not_listed == 1
+        assert got.reason is None  # rated matches exist: not "no rated matches yet"
+
+    def test_a_place_stored_before_the_rule_is_not_served(self):
+        # A run written before SB-2137 may hold a rank for a pro academy.
+        store = FakePowerRating(
+            runs=[run(1, "2026-11-27", national=True)],
+            ratings={1: [rating(8, 1700.0, 9, conf=SOUTHEAST, rank=1, conference_rank=1, tier="elite"),
+                         rating(1, 1600.0, 9, rank=2, conference_rank=1)]},
+        )  # fmt: skip
+        assert [t.team_id for t in ranking(store).teams] == [1]
+        team = get_power_rating_team(deps(store), 8, "U15", today=TODAY)
+        assert (team.rank, team.conference_rank, team.tier) == (None, None, None)
+
+    def test_its_own_panel_answers_with_its_rating_and_why_it_is_not_listed(self):
+        team = get_power_rating_team(deps(national_world()), 8, "U15", today=TODAY)
+        assert team.error is None
+        assert (team.pro_academy, team.listed, team.in_run, team.rating) == (True, False, True, 1540)
+        assert (team.rank, team.conference_rank, team.tier) == (None, None, None)
+        assert team.reason == "Pro academies are rated, so results against them count, but are not listed."
+        assert team.club_id == PRO_CLUB
+
+    def test_any_other_team_is_listed(self):
+        team = get_power_rating_team(deps(national_world()), 1, "U15", today=TODAY)
+        assert (team.listed, team.reason) == (True, None)

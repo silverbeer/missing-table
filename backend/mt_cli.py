@@ -2195,8 +2195,6 @@ def _ranking_cells(row: dict[str, Any]) -> list[str]:
     if row.get("conference") and row.get("conference_rank"):
         conference += f" · {_ordinal(row['conference_rank'])}"
     badges = [b.replace("_", " ") for b in row.get("badges") or []]
-    if row.get("pro_academy"):
-        badges.append("pro academy")
     return [
         "" if row.get("rank") is None else str(row["rank"]),
         str(row.get("team") or "?"),
@@ -2316,6 +2314,8 @@ def _print_ranking_team(result: dict[str, Any]) -> None:
         f"[dim]{result.get('mp', 0)} matches · {result.get('w', 0)}-{result.get('d', 0)}-{result.get('l', 0)} · "
         f"{result.get('xconf_mp', 0)} against other conferences[/dim]"
     )
+    if result.get("listed") is False:  # a pro academy (SB-2137)
+        console.print(f"[yellow]{result.get('reason')}[/yellow]")
     if not result.get("ranked"):
         mp = result.get("mp", 0)
         console.print(f"[yellow]Unranked: {mp} of {mp + (result.get('needed') or 0)} matches[/yellow]")

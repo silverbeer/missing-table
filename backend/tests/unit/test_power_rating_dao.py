@@ -7,6 +7,7 @@ the latest run only" is checked on what is left in the tables.
 The default fixture is the common case: scraped results and nothing else.
 """
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from itertools import count
 
@@ -198,6 +199,10 @@ class TestFingerprint:
             to_rated_matches(forfeited, U17, HOMEGROWN)
         )
 
+    def test_a_club_becoming_a_pro_academy_changes_it(self):
+        gathered = to_rated_matches([row(1, 1, 2), row(2, 2, 1)], U17, HOMEGROWN)
+        assert fingerprint(gathered) != fingerprint(replace(gathered, unlisted=frozenset({1})))
+
     def test_the_params_version_is_part_of_it(self):
         gathered = to_rated_matches(self.ROWS, U17, HOMEGROWN)
         assert fingerprint(gathered) == fingerprint(gathered, PARAMS_VERSION)
@@ -265,6 +270,29 @@ class TestRatingRows:
         assert newcomer["mp"] == 1
         assert (newcomer["rank"], newcomer["conference_rank"], newcomer["massey_rank"]) == (None, None, None)
         assert "provisional" not in newcomer["badges"]
+
+    def test_a_pro_academy_is_rated_but_takes_no_place(self):
+        # SB-2137: team 3 is an MLS club academy. Its matches still rate everyone else.
+        matches = league_season("Northeast", [1, 2, 3, 4], 1) + league_season("Southeast", [5, 6, 7, 8], 100)
+        bridges = [
+            RatedMatch(500 + i, date(2026, 10, 1 + i), h, a, 1, 0, competition="flex")
+            for i, (h, a) in enumerate([(1, 5), (2, 6), (3, 7), (4, 8), (5, 2), (6, 1)])
+        ]
+        result = rate(matches + bridges)
+        assert result.publication.national
+        rows = {
+            r["team_id"]: r
+            for r in rating_rows(result, massey(matches + bridges), {"Northeast": NORTHEAST}, frozenset({3}))
+        }
+        pro = rows[3]
+        assert pro["rating"] == next(t.rating for t in result.teams if t.team_id == 3)
+        assert (pro["rank"], pro["conference_rank"], pro["tier"]) == (None, None, None)
+        assert pro["massey_rank"] is not None  # the admin audit still sees it
+        placed = sorted((r for r in rows.values() if r["rank"] is not None), key=lambda r: r["rank"])
+        assert [r["rank"] for r in placed] == list(range(1, 8))  # contiguous without it
+        assert [r["rating"] for r in placed] == sorted((r["rating"] for r in placed), reverse=True)
+        northeast = sorted((r for t, r in rows.items() if t in (1, 2, 4)), key=lambda r: r["conference_rank"])
+        assert [r["conference_rank"] for r in northeast] == [1, 2, 3]
 
     def test_badges_from_the_engine_flags(self):
         # 6 matches each: ranked, still provisional (< 8), no cross-conference matches.
@@ -534,3 +562,23 @@ class TestRunPayload:
         )
         dao.write_run(scope_run(21), [{"team_id": 1, "massey_rank": 9}], [])
         assert dao.massey_ranks(run_id) == {1: 2, 2: 1}
+
+
+class TestProAcademyTeamIds:
+    """SB-2137: which in-pool teams are MLS club academies, read from their clubs."""
+
+    def test_teams_of_pro_academy_clubs(self):
+        client = FakeClient()
+        client.tables["teams"] = [
+            {"id": 1, "club_id": 10},
+            {"id": 2, "club_id": 20},
+            {"id": 3, "club_id": None},
+            {"id": 4, "club_id": 10},
+        ]
+        client.tables["clubs"] = [{"id": 10, "pro_academy": True}, {"id": 20, "pro_academy": False}]
+        assert make_dao(client).pro_academy_team_ids([1, 2, 3]) == frozenset({1})
+
+    def test_no_teams_reads_nothing(self):
+        client = FakeClient(fail_on=())
+        assert make_dao(client).pro_academy_team_ids([]) == frozenset()
+        assert client.tables == {}
