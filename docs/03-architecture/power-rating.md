@@ -586,6 +586,35 @@ line sits at the top, the unranked list at the bottom, dimmed, with "4 of 6 matc
   API's `reason`. Answers are cached by the list per team, age group, league and season for the
   life of the tab, so reopening a team is not a request. Failures are not cached.
 
+### Every match behind a rating (SB-2145)
+
+The panel shows where the number comes from, not only the 3 biggest movers.
+
+- **Every match**, folded by default (*Every match · 16*, a button with `aria-expanded`). One row
+  per rated match, oldest first: result and score from the team's side (shoot-out as
+  "(4–3 pens)"), date, competition (League, Flex or the tournament's name), **×2** on the team's
+  first matches (`k` above the base 30), the opponent's rating going in, the expected share, the
+  change in whole points and the rating after it.
+- **The sum.** *Start of season 1,500 · 16 rated matches +161 · Power Rating now 1,661.* The start is
+  the first rated match's `rating_before`, so a pro academy squad shows its own start (1,550,
+  1,625 or 1,700). Changes are shown in whole points; the total is `rating − start`, so the rows
+  can be a point off the total by rounding, never the total itself.
+- **Didn't count.** The team's own played matches at this age group that the run did not rate,
+  each with why. Checked in this order: forfeit · no score recorded · not a rated tournament
+  (e.g. Copa Rayados) · this kind of match is not rated (Friendly) · opponent played at another
+  age group · played after the last update · opponent has no rating in this list (an AD team at
+  Fest) · not rated. A match at another age group belongs to that list and is left out here. These
+  rows show no change at all, never "±0".
+- **States.** `unrated: null` (could not be read) and `[]` (everything counted) both show no
+  section; the rest of the panel still answers when only that read fails. A payload from before
+  SB-2145 (no `competition`, `rating_after`, `start_rating`) still renders rows without them.
+
+API additions on `GET /api/rankings/teams/{id}` and mt-mcp `get_power_rating_team`:
+`deltas[].competition`, `rating_before`, `rating_after`, `opponent_rating`, `doubled`;
+`start_rating`; `unrated[]` (`reason` key, `reason_text`, score from the team's side). Pure
+logic: `unrated_matches` and `competition_label` in `mt_tools/power_rating_read.py`; read:
+`PowerRatingDAO.team_season_matches`. CLI: `mt rankings team "IFA" --age U16 --all`.
+
 ### Built (SB-1811)
 
 | Piece | Where |

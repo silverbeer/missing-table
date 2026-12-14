@@ -84,7 +84,11 @@ def score(match_id: int, day: str, home: int, away: int, hs: int, as_: int, hp=N
 class FakePowerRating:
     """Stands in for PowerRatingDAO's serving reads; one scope (U15 Homegrown, season 7)."""
 
-    def __init__(self, runs=(), ratings=None, deltas=None, matches=(), *, fail: bool = False):
+    def __init__(
+        self, runs=(), ratings=None, deltas=None, matches=(), *, fail: bool = False, team_matches=(), tournaments=()
+    ):
+        self.team_rows = list(team_matches)
+        self.rated_tournaments = list(tournaments)
         self.run_rows = list(runs)
         self.ratings = ratings or {}
         self.deltas = deltas or {}
@@ -153,6 +157,14 @@ class FakePowerRating:
     def matches_by_ids(self, match_ids):
         self._check()
         return [dict(self.matches[i]) for i in set(match_ids) if i in self.matches]
+
+    def team_season_matches(self, season_id, team_id):
+        self._check()
+        return [dict(r) for r in self.team_rows if team_id in (r["home_team_id"], r["away_team_id"])]
+
+    def rated_tournament_ids(self):
+        self._check()
+        return list(self.rated_tournaments)
 
     def massey_ranks(self, run_id):
         self._check()

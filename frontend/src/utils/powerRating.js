@@ -223,3 +223,78 @@ export const sparkline = (history, width = 200, height = 40, pad = 3) => {
     last: pts[pts.length - 1],
   };
 };
+
+const score = (gf, ga) => (gf != null && ga != null ? `${gf}–${ga}` : null);
+
+const pens = (pf, pa) =>
+  pf != null && pa != null && pf !== pa ? `(${pf}–${pa} pens)` : null;
+
+/**
+ * One rated match in the "Every match" list (SB-2145):
+ * `{ result: "W", line: "3–2 v FA Euro", meta: "Oct 3 · League · opponent 1,468 · expected 74%",
+ *    delta: "+16", direction: "up", after: "1,616" }`.
+ * A missing score, opponent rating or running rating is left out, never 0.
+ */
+export const formatLedgerRow = move => {
+  const line = [score(move.goals_for, move.goals_against), 'v', move.opponent]
+    .filter(Boolean)
+    .join(' ');
+  const meta = [
+    formatMatchDate(move.match_date),
+    move.competition,
+    move.doubled ? '×2' : null,
+    move.opponent_rating != null
+      ? `opponent ${formatRating(move.opponent_rating)}`
+      : null,
+    move.expected != null
+      ? `expected ${Math.round(move.expected * 100)}%`
+      : null,
+  ].filter(Boolean);
+  return {
+    result: move.result,
+    line: [line, pens(move.penalties_for, move.penalties_against)]
+      .filter(Boolean)
+      .join(' '),
+    meta: meta.join(' · '),
+    delta: formatDelta(move.delta),
+    direction: move.delta > 0 ? 'up' : move.delta < 0 ? 'down' : 'flat',
+    after: move.rating_after != null ? formatRating(move.rating_after) : null,
+  };
+};
+
+/** One of the team's matches that moved nothing, with why (SB-2145). Never a "±0". */
+export const formatUnrated = u => {
+  const line = [score(u.goals_for, u.goals_against), 'v', u.opponent]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    result: u.result,
+    line: [line, pens(u.penalties_for, u.penalties_against)]
+      .filter(Boolean)
+      .join(' '),
+    meta: [formatMatchDate(u.match_date), u.competition, u.reason_text]
+      .filter(Boolean)
+      .join(' · '),
+  };
+};
+
+/**
+ * The sum under "Every match": start + every change = the rating now.
+ * Null without a start (no rated match) or a rating.
+ */
+export const ledgerTotals = team => {
+  if (!team || team.start_rating == null || team.rating == null) return null;
+  const change = team.rating - team.start_rating;
+  return {
+    start: formatRating(team.start_rating),
+    change:
+      change > 0
+        ? `+${formatRating(change)}`
+        : change < 0
+          ? `${MINUS}${formatRating(-change)}`
+          : '±0',
+    direction: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
+    rating: formatRating(team.rating),
+    count: (team.deltas || []).length,
+  };
+};

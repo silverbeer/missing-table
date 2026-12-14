@@ -264,7 +264,7 @@ mt team matches "IFA U15" -c Flex      # one competition
 mt team matches "IFA U15" -c qualifying  # League + Flex — whatever is flagged
 mt leaders U15 -l Homegrown            # cross-conference stat boards (SB-1781): a stat board, not a ranking
 mt rankings U17 [--view conference]    # MT Power Rating, latest nightly run (SB-1808); national only once published
-mt rankings team "IFA" --age U15       # one team: rating, SOS, the 3 matches that moved it most, weekly history
+mt rankings team "IFA" --age U15 [--all]  # one team: rating, SOS, top 3 movers, weekly history; --all: every match + what didn't count (SB-2145)
 mt match show 1190                     # status, lineups, events
 mt player stats 42
 mt search --age U15 --days 30

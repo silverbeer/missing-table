@@ -58,7 +58,7 @@ from mt_ai.tools.deps import ToolDeps
 from mt_ai.tools.schemas import ToolError, Viewer
 from mt_ai.tools.visibility import DataUnavailableError, TeamIndex, load_team_index
 from mt_tools.leaderboards import _age_group, _InvalidArgsError, _leagues, _season
-from mt_tools.power_rating import MIN_MATCHES, TIERS, tier_for
+from mt_tools.power_rating import MIN_MATCHES, TIERS, K, tier_for
 
 logger = structlog.get_logger()
 
@@ -199,6 +199,42 @@ class MatchMove(BaseModel):
     penalties_against: int | None = None
     expected: float  # the share of the points the team was expected to take
     delta: float
+    # SB-2145: where the number comes from.
+    competition: str | None = None  # "League", "Flex" or the tournament's name
+    rating_before: int | None = None
+    rating_after: int | None = None
+    opponent_rating: int | None = None  # the opponent's rating going into the match
+    doubled: bool = False  # one of the team's first rated matches, worth double
+
+
+# Why a team's own match moved nothing (SB-2145). Keys are stable; texts are what a reader sees.
+UNRATED_REASONS: dict[str, str] = {
+    "forfeit": "Forfeit: never rated",
+    "no_score": "No score recorded",
+    "tournament_not_rated": "Not a rated tournament",
+    "match_type_not_rated": "This kind of match is not rated",
+    "other_age_group": "Opponent played at another age group",
+    "after_update": "Played after the last update",
+    "opponent_unrated": "Opponent has no rating in this list",
+    "not_rated": "Not rated",
+}
+
+
+class UnratedMatch(BaseModel):
+    """One of the team's own matches that moved nothing, and why. Never a 0 change."""
+
+    match_id: int
+    match_date: date | None = None
+    opponent_id: int
+    opponent: str
+    result: Literal["W", "D", "L"] | None = None  # null with no score
+    goals_for: int | None = None
+    goals_against: int | None = None
+    penalties_for: int | None = None
+    penalties_against: int | None = None
+    competition: str | None = None
+    reason: str  # a key of UNRATED_REASONS
+    reason_text: str
 
 
 class ScheduleStrength(BaseModel):
@@ -243,6 +279,9 @@ class PowerRatingTeamResult(BaseModel):
     sos: ScheduleStrength | None = None
     biggest_movers: list[MatchMove] | None = None  # largest |delta| first, at most 3
     deltas: list[MatchMove] | None = None  # every rated match, oldest first
+    start_rating: int | None = None  # the season's starting rating; start + every delta = rating
+    # The team's own matches at this age group that moved nothing (SB-2145); null when unknown.
+    unrated: list[UnratedMatch] | None = None
     history: list[HistoryPoint] | None = None  # one point per week: the week's last run
     reason: str | None = None
     error: ToolError | None = None
@@ -578,6 +617,7 @@ def match_moves(
         own, other = ("home", "away") if home else ("away", "home")
         result = d["result"]
         opponent = teams.get(d["opponent_id"])
+        before = d.get("rating_before")
         out.append(
             MatchMove(
                 match_id=d["match_id"],
@@ -591,6 +631,101 @@ def match_moves(
                 penalties_against=m.get(f"{other}_penalty_score") if m else None,
                 expected=round(d["expected"], 3),
                 delta=round(d["delta"], 1),
+                competition=competition_label(m),
+                rating_before=round(before) if before is not None else None,
+                rating_after=round(before + d["delta"]) if before is not None else None,
+                opponent_rating=round(d["opponent_before"]) if d.get("opponent_before") is not None else None,
+                doubled=(d.get("k") or 0) > K,
+            )
+        )
+    out.sort(key=lambda x: (x.match_date is None, x.match_date or date.min, x.match_id))
+    return out
+
+
+def competition_label(match: Mapping[str, Any]) -> str | None:
+    """ "League", "Flex" or the tournament's name, from a match row with its joins."""
+    if not match:
+        return None
+    tournament = match.get("tournament") or {}
+    if match.get("tournament_id") and tournament.get("name"):
+        return tournament["name"]
+    return (match.get("match_type") or {}).get("name")
+
+
+def _side_age(row: Mapping[str, Any], side: str) -> Any:
+    return row.get(f"{side}_age_group_id") or row.get("age_group_id")
+
+
+def unrated_matches(
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    team_id: int,
+    age_group_id: int,
+    rated_match_ids: Iterable[int],
+    rated_team_ids: Iterable[int],
+    rated_tournament_ids: Iterable[int],
+    through_date: str | None,
+    teams: Mapping[int, TeamInfo],
+) -> list[UnratedMatch]:
+    """The team's own played matches at this age group that the run did not rate, each with why.
+
+    `rows`: the team's completed and forfeit matches in the season (any age
+    group, any competition). A row at another age group belongs to that age
+    group's list and is left out here.
+    """
+    rated = set(rated_match_ids)
+    in_list = set(rated_team_ids)
+    tournaments = set(rated_tournament_ids)
+    out = []
+    for row in rows:
+        if row["id"] in rated:
+            continue
+        home = row.get("home_team_id") == team_id
+        own, other = ("home", "away") if home else ("away", "home")
+        if _side_age(row, own) != age_group_id:
+            continue
+        gf, ga = row.get(f"{own}_score"), row.get(f"{other}_score")
+        opponent_id = row.get(f"{other}_team_id")
+        day = str(row.get("match_date") or "")[:10] or None
+        mtype = (row.get("match_type") or {}).get("name")
+        if row.get("match_status") == "forfeit":
+            reason = "forfeit"
+        elif gf is None or ga is None:
+            reason = "no_score"
+        elif row.get("tournament_id") and row["tournament_id"] not in tournaments:
+            reason = "tournament_not_rated"
+        elif not row.get("tournament_id") and mtype not in ("League", "Flex"):
+            reason = "match_type_not_rated"
+        elif _side_age(row, other) != age_group_id:
+            reason = "other_age_group"
+        elif through_date and day and day > str(through_date)[:10]:
+            reason = "after_update"
+        elif opponent_id not in in_list:
+            reason = "opponent_unrated"
+        else:
+            reason = "not_rated"
+        pf, pa = row.get(f"{own}_penalty_score"), row.get(f"{other}_penalty_score")
+        result = None
+        if gf is not None and ga is not None:
+            result = "D" if gf == ga else "W" if gf > ga else "L"
+        opponent = teams.get(opponent_id)
+        text = UNRATED_REASONS[reason]
+        if reason == "match_type_not_rated" and mtype:
+            text = f"{mtype} matches are not rated"
+        out.append(
+            UnratedMatch(
+                match_id=row["id"],
+                match_date=day,
+                opponent_id=opponent_id,
+                opponent=opponent.name if opponent else str(opponent_id),
+                result=result,
+                goals_for=gf,
+                goals_against=ga,
+                penalties_for=pf,
+                penalties_against=pa,
+                competition=competition_label(row),
+                reason=reason,
+                reason_text=text,
             )
         )
     out.sort(key=lambda x: (x.match_date is None, x.match_date or date.min, x.match_id))
@@ -639,6 +774,7 @@ def build_team(
     league: str,
     age_group: str,
     season: str,
+    unrated: list[UnratedMatch] | None = None,
 ) -> PowerRatingTeamResult:
     info = teams.get(team_id) or TeamInfo(name=str(team_id))
     base = {
@@ -695,6 +831,8 @@ def build_team(
         sos=schedule_strength(row, payload),
         biggest_movers=biggest_movers(moves),
         deltas=moves,
+        start_rating=moves[0].rating_before if moves else None,
+        unrated=unrated,
         history=weekly_history(runs, history_ratings),
     )
 
@@ -815,6 +953,26 @@ def get_power_rating(
     return result
 
 
+def _unrated(store, s: _Scope, team_id: int, latest, payload, deltas, teams) -> list[UnratedMatch] | None:
+    """The team's unrated matches, or None when they could not be read: unknown, never "none"."""
+    try:
+        rows = store.team_season_matches(s.season_id, team_id)
+        tournaments = store.rated_tournament_ids()
+    except Exception as exc:
+        logger.warning("power_rating_unrated_unavailable", team_id=team_id, error=str(exc))
+        return None
+    return unrated_matches(
+        rows,
+        team_id=team_id,
+        age_group_id=s.age_group_id,
+        rated_match_ids=[d["match_id"] for d in deltas],
+        rated_team_ids=[r["team_id"] for r in payload.get("ratings") or []],
+        rated_tournament_ids=tournaments,
+        through_date=latest.get("through_date"),
+        teams=teams,
+    )
+
+
 def get_power_rating_team(
     deps: ToolDeps,
     team_id: int,
@@ -854,11 +1012,13 @@ def get_power_rating_team(
         payload = _payload(store, latest["id"])
         in_run = any(r["team_id"] == team_id for r in payload.get("ratings") or [])
         runs = history = deltas = matches = []
+        unrated = None
         if in_run:
             runs = store.runs(s.season_id, s.age_group_id, s.league_id)
             history = store.team_ratings(team_id, [r["id"] for r in runs])
             deltas = store.team_deltas(latest["id"], team_id)
             matches = store.matches_by_ids(d["match_id"] for d in deltas)
+            unrated = _unrated(store, s, team_id, latest, payload, deltas, teams)
         return build_team(
             team_id,
             payload,
@@ -870,6 +1030,7 @@ def get_power_rating_team(
             league=s.league,
             age_group=s.age_group,
             season=s.season,
+            unrated=unrated,
         )
     except _InvalidArgsError as exc:
         return fail("invalid_args", str(exc))

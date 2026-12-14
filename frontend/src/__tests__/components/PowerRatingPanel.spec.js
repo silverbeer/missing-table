@@ -972,3 +972,163 @@ describe('PowerRatingPanel why panel (SB-1810)', () => {
     expect(w.text()).not.toMatch(/\bgames?\b/i);
   });
 });
+
+describe('PowerRatingTeamPanel: every match behind the rating (SB-2145)', () => {
+  const ledgerTeam = (over = {}) =>
+    teamWhy({
+      rating: 1554,
+      start_rating: 1500,
+      deltas: [
+        mover({
+          competition: 'Flex',
+          rating_before: 1500,
+          rating_after: 1560,
+          opponent_rating: 1500,
+          expected: 0.43,
+          delta: 60,
+          goals_for: 7,
+          goals_against: 0,
+          doubled: true,
+        }),
+        mover({
+          match_id: 905,
+          match_date: '2026-12-09',
+          opponent: 'Sporting AC',
+          competition: '2026 MLS NEXT Fest',
+          result: 'D',
+          goals_for: 2,
+          goals_against: 2,
+          penalties_for: 4,
+          penalties_against: 3,
+          rating_before: 1560,
+          rating_after: 1554,
+          opponent_rating: 1673,
+          expected: 0.48,
+          delta: -6.2,
+          doubled: false,
+        }),
+      ],
+      unrated: [
+        {
+          match_id: 950,
+          match_date: '2026-08-29',
+          opponent_id: 40,
+          opponent: 'Bethesda SC',
+          result: 'D',
+          goals_for: 1,
+          goals_against: 1,
+          penalties_for: null,
+          penalties_against: null,
+          competition: 'Copa Rayados East Coast',
+          reason: 'tournament_not_rated',
+          reason_text: 'Not a rated tournament',
+        },
+        {
+          match_id: 951,
+          match_date: '2026-11-30',
+          opponent_id: 41,
+          opponent: 'Late FC',
+          result: null,
+          goals_for: null,
+          goals_against: null,
+          penalties_for: null,
+          penalties_against: null,
+          competition: 'League',
+          reason: 'no_score',
+          reason_text: 'No score recorded',
+        },
+      ],
+      ...over,
+    });
+
+  const open = async (answer = ledgerTeam()) => {
+    routeApi(undefined, () => Promise.resolve(answer));
+    const w = await mountPanel();
+    await w.findAll('[data-testid="pr-row"]')[0].trigger('click');
+    await flushPromises();
+    return w;
+  };
+
+  it('is folded by default and opens on a tap', async () => {
+    const w = await open();
+    const toggle = w.find('[data-testid="pr-why-ledger-toggle"]');
+    expect(toggle.text()).toContain('Every match · 2');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(w.find('[data-testid="pr-why-ledger-list"]').exists()).toBe(false);
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(w.findAll('[data-testid="pr-why-ledger-row"]')).toHaveLength(2);
+  });
+
+  it('shows each match: result, score, competition, opponent rating, expected, change and rating after', async () => {
+    const w = await open();
+    await w.find('[data-testid="pr-why-ledger-toggle"]').trigger('click');
+    const [first, fest] = w.findAll('[data-testid="pr-why-ledger-row"]');
+    expect(first.text()).toContain('W 7–0 v NEFC U17');
+    expect(first.find('[data-testid="pr-why-ledger-meta"]').text()).toBe(
+      'Nov 2 · Flex · ×2 · opponent 1,500 · expected 43%'
+    );
+    expect(first.find('[data-testid="pr-why-ledger-delta"]').text()).toBe(
+      '+60'
+    );
+    expect(first.find('[data-testid="pr-why-ledger-after"]').text()).toBe(
+      '→ 1,560'
+    );
+    expect(fest.text()).toContain('D 2–2 v Sporting AC (4–3 pens)');
+    expect(fest.text()).toContain('2026 MLS NEXT Fest');
+    expect(fest.find('[data-testid="pr-why-ledger-delta"]').text()).toBe('−6');
+  });
+
+  it('adds it up: start + changes = rating now', async () => {
+    const w = await open();
+    await w.find('[data-testid="pr-why-ledger-toggle"]').trigger('click');
+    const totals = w.find('[data-testid="pr-why-ledger-totals"]').text();
+    expect(totals).toContain('Start of season');
+    expect(totals).toContain('1,500');
+    expect(totals).toContain('2 rated matches');
+    expect(totals).toContain('+54');
+    expect(totals).toContain('Power Rating now');
+    expect(totals).toContain('1,554');
+  });
+
+  it('a pro academy start shows its own starting rating', async () => {
+    const w = await open(ledgerTeam({ start_rating: 1625, rating: 1460 }));
+    await w.find('[data-testid="pr-why-ledger-toggle"]').trigger('click');
+    const totals = w.find('[data-testid="pr-why-ledger-totals"]').text();
+    expect(totals).toContain('1,625');
+    expect(totals).toContain('−165');
+  });
+
+  it('lists what did not count, with why, and never as a zero change', async () => {
+    const w = await open();
+    const section = w.find('[data-testid="pr-why-unrated"]');
+    expect(section.text()).toContain("Didn't count · 2");
+    const [copa, unscored] = w.findAll('[data-testid="pr-why-unrated-row"]');
+    expect(copa.text()).toContain('D 1–1 v Bethesda SC');
+    expect(copa.text()).toContain(
+      'Aug 29 · Copa Rayados East Coast · Not a rated tournament'
+    );
+    expect(unscored.text()).toContain('v Late FC');
+    expect(unscored.text()).not.toMatch(/0–0|±0/);
+    expect(unscored.text()).toContain('No score recorded');
+  });
+
+  it('no rated match: no list; unknown or empty unrated: no section', async () => {
+    const w = await open(
+      ledgerTeam({ deltas: [], start_rating: null, unrated: null })
+    );
+    expect(w.find('[data-testid="pr-why-ledger"]').exists()).toBe(false);
+    expect(w.find('[data-testid="pr-why-unrated"]').exists()).toBe(false);
+  });
+
+  it('a payload from before SB-2145 still renders', async () => {
+    const w = await open(teamWhy({ deltas: [mover()] }));
+    await w.find('[data-testid="pr-why-ledger-toggle"]').trigger('click');
+    const row = w.find('[data-testid="pr-why-ledger-row"]');
+    expect(row.text()).toContain('W 3–0 v NEFC U17');
+    expect(row.find('[data-testid="pr-why-ledger-after"]').exists()).toBe(
+      false
+    );
+    expect(w.find('[data-testid="pr-why-ledger-totals"]').exists()).toBe(false);
+  });
+});

@@ -8,7 +8,7 @@ import json
 from datetime import date
 
 import pytest
-from leaderboards_fakes import PRO_CLUB, SOUTHEAST
+from leaderboards_fakes import PRO_CLUB, SOUTHEAST, U15
 from power_rating_fakes import (
     FakePowerRating,
     conference_world,
@@ -21,13 +21,16 @@ from power_rating_fakes import (
 )
 
 from mt_tools.power_rating_read import (
+    UNRATED_REASONS,
     TeamInfo,
     build_rankings,
     build_team,
+    competition_label,
     coverage_note,
     get_power_rating,
     get_power_rating_team,
     pro_academy_rows,
+    unrated_matches,
     weekly_history,
 )
 
@@ -567,3 +570,144 @@ class TestProAcademyList:
             2, pro_payload(), [], [], [], [], pro_teams(), league="Homegrown", age_group="U17", season="2026-2027"
         )
         assert (team.listed, team.listing, team.rank, team.tier) == (True, "homegrown", 2, "above_average")
+
+
+# --- every match behind the rating (SB-2145) ---------------------------------
+
+FEST = 9
+COPA = 8
+
+
+def played(match_id, day, home, away, hs, as_, *, status="completed", mtype="League", tournament=None, **extra):
+    """A team_season_matches row: completed at U15 unless told otherwise."""
+    return {
+        **score(match_id, day, home, away, hs, as_),
+        "match_status": status,
+        "age_group_id": U15,
+        "home_age_group_id": None,
+        "away_age_group_id": None,
+        "tournament_id": tournament,
+        "match_type": {"name": "Tournament" if tournament else mtype},
+        "tournament": {"name": {FEST: "2026 MLS NEXT Fest", COPA: "Copa Rayados"}.get(tournament)}
+        if tournament
+        else None,
+        **extra,
+    }
+
+
+def ledger_world(**kwargs) -> FakePowerRating:
+    store = team_world()
+    store.deltas[3][0] = {**store.deltas[3][0], "rating_before": 1500.0, "opponent_before": 1612.4, "k": 60.0}
+    store.matches[101] = {**store.matches[101], "match_type": {"name": "Flex"}}
+    store.matches[104] = {
+        **store.matches[104],
+        "tournament_id": FEST,
+        "tournament": {"name": "2026 MLS NEXT Fest"},
+        "match_type": {"name": "Tournament"},
+    }
+    store.team_rows = kwargs.get("team_matches", [])
+    store.rated_tournaments = [FEST]
+    return store
+
+
+class TestEveryMatch:
+    def test_each_match_carries_where_the_number_comes_from(self):
+        first = team(store=ledger_world()).deltas[0]
+        assert first.match_id == 101
+        assert (first.competition, first.rating_before, first.rating_after) == ("Flex", 1500, 1524)
+        assert first.opponent_rating == 1612
+        assert first.doubled is True
+
+    def test_a_tournament_match_is_labelled_with_its_name(self):
+        moves = {m.match_id: m for m in team(store=ledger_world()).deltas}
+        assert moves[104].competition == "2026 MLS NEXT Fest"
+        assert moves[102].doubled is False  # k 30: past the first matches
+
+    def test_start_rating_is_the_first_rated_matchs_rating_before(self):
+        assert team(store=ledger_world()).start_rating == 1500
+
+    def test_no_rated_match_no_start(self):
+        assert team(store=ledger_world()).start_rating is not None
+        got = team(3, store=ledger_world())
+        assert got.deltas == [] and got.start_rating is None
+
+    def test_competition_label(self):
+        assert competition_label({}) is None
+        assert competition_label({"match_type": {"name": "League"}}) == "League"
+        assert competition_label({"tournament_id": 9, "tournament": {"name": "Fest"}, "match_type": {"name": "Tournament"}}) == "Fest"  # fmt: skip
+
+
+def _unrated(rows, **kw):
+    args = {
+        "team_id": 1,
+        "age_group_id": U15,
+        "rated_match_ids": [101],
+        "rated_team_ids": [1, 2, 5],
+        "rated_tournament_ids": [FEST],
+        "through_date": "2026-11-27",
+        "teams": {2: TeamInfo("Team 2"), 4: TeamInfo("AD Team")},
+    }
+    return unrated_matches(rows, **{**args, **kw})
+
+
+class TestUnrated:
+    def test_a_rated_match_is_not_listed(self):
+        assert _unrated([played(101, "2026-11-01", 1, 2, 3, 0)]) == []
+
+    @pytest.mark.parametrize(
+        ("row", "reason"),
+        [
+            (played(201, "2026-11-01", 1, 2, 0, 0, status="forfeit"), "forfeit"),
+            (played(202, "2026-11-01", 1, 2, None, None), "no_score"),
+            (played(203, "2026-08-29", 1, 2, 1, 1, tournament=COPA), "tournament_not_rated"),
+            (played(204, "2026-11-01", 1, 2, 2, 0, mtype="Friendly"), "match_type_not_rated"),
+            (played(205, "2026-11-01", 1, 2, 2, 0, away_age_group_id=16), "other_age_group"),
+            (played(206, "2026-11-28", 1, 2, 2, 0), "after_update"),
+            (played(207, "2026-12-08", 1, 4, 5, 0, tournament=FEST), "opponent_unrated"),
+            (played(208, "2026-11-01", 1, 2, 2, 0), "not_rated"),
+        ],
+    )
+    def test_each_reason(self, row, reason):
+        through = "2026-12-13" if reason == "opponent_unrated" else "2026-11-27"
+        (got,) = _unrated([row], through_date=through)
+        assert got.reason == reason
+        assert got.reason_text
+
+    def test_a_friendly_names_its_kind(self):
+        (got,) = _unrated([played(204, "2026-11-01", 1, 2, 2, 0, mtype="Friendly")])
+        assert got.reason_text == "Friendly matches are not rated"
+
+    def test_score_from_the_teams_side_and_no_score_is_absent_not_zero(self):
+        away_loss, unscored = _unrated(
+            [played(209, "2026-08-29", 2, 1, 3, 1, tournament=COPA), played(210, "2026-11-01", 1, 2, None, None)]
+        )
+        assert (away_loss.result, away_loss.goals_for, away_loss.goals_against) == ("L", 1, 3)
+        assert away_loss.opponent == "Team 2" and away_loss.competition == "Copa Rayados"
+        assert (unscored.result, unscored.goals_for, unscored.goals_against) == (None, None, None)
+
+    def test_a_match_at_another_age_group_belongs_to_that_list(self):
+        assert _unrated([played(211, "2026-11-01", 1, 2, 1, 0, home_age_group_id=16)]) == []
+
+    def test_oldest_first(self):
+        rows = [played(213, "2026-11-02", 1, 2, 1, 0, mtype="Friendly"), played(212, "2026-08-29", 1, 2, 1, 0, tournament=COPA)]  # fmt: skip
+        assert [u.match_id for u in _unrated(rows)] == [212, 213]
+
+    def test_every_reason_has_words(self):
+        assert all(UNRATED_REASONS.values())
+
+    def test_the_team_panel_lists_them(self):
+        store = ledger_world(team_matches=[played(203, "2026-08-29", 1, 2, 1, 1, tournament=COPA)])
+        got = team(store=store)
+        assert [(u.match_id, u.reason) for u in got.unrated] == [(203, "tournament_not_rated")]
+
+    def test_unknown_is_null_not_empty(self):
+        store = ledger_world()
+
+        def boom(*a):
+            raise RuntimeError("down")
+
+        store.team_season_matches = boom
+        got = team(store=store)
+        assert got.error is None and got.in_run is True
+        assert got.unrated is None
+        assert got.deltas  # the rest of the panel still answers
