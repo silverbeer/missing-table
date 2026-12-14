@@ -30,6 +30,7 @@ from mt_tools.power_rating_read import (
     get_power_rating,
     get_power_rating_team,
     pro_academy_rows,
+    registered_division,
     unrated_matches,
     weekly_history,
 )
@@ -711,3 +712,61 @@ class TestUnrated:
         assert got.error is None and got.in_run is True
         assert got.unrated is None
         assert got.deltas  # the rest of the panel still answers
+
+
+# --- the registered division as a fallback (SB-2148) -------------------------
+
+
+def registered_world() -> FakePowerRating:
+    """Team 1 played League matches; team 5 (Southeast) and team 7 (Flex only) played none."""
+    return FakePowerRating(
+        runs=[run(1, "2026-11-27")],
+        ratings={
+            1: [
+                rating(1, 1600.0, 8, conference_rank=1),
+                rating(5, 1520.0, 8, conf=None),
+                rating(7, 1480.0, 4, conf=None),
+            ]
+        },
+    )
+
+
+class TestRegisteredDivision:
+    def test_a_team_with_a_conference_is_unchanged(self):
+        row = by_team(ranking(registered_world()))[1]
+        assert (row.conference, row.registered_division) == ("Northeast", None)
+
+    def test_no_league_match_shows_the_registered_division_never_a_place(self):
+        row = by_team(ranking(registered_world()))[5]
+        assert row.conference is None
+        assert row.registered_division == "Southeast"
+        assert row.conference_rank is None
+
+    def test_only_a_registration_in_the_runs_league_counts(self):
+        # Team 7 is registered in Turnpike, a Flex division: not a Homegrown conference.
+        got = ranking(registered_world())
+        (unranked,) = [u for u in got.unranked if u.team_id == 7]
+        assert (unranked.conference, unranked.registered_division) == (None, None)
+
+    def test_a_registration_never_creates_a_conference_list(self):
+        got = ranking(registered_world(), conference="Southeast")
+        assert got.error.kind == "invalid_args"
+        assert "Northeast" in got.error.message and "Southeast" not in got.error.message
+        northeast = ranking(registered_world(), conference="Northeast")
+        assert 5 not in {t.team_id for t in northeast.teams}
+
+    def test_the_team_panel_shows_it(self):
+        got = team(5, store=registered_world())
+        assert (got.conference, got.registered_division, got.conference_rank) == (None, "Southeast", None)
+
+    def test_the_team_panel_with_a_conference_has_none(self):
+        assert team(1, store=registered_world()).registered_division is None
+
+
+def test_registered_division_picks_the_runs_age_and_league_first_by_name():
+    info = TeamInfo("RSL", registrations=((16, 1, "West (Pro Player Pathway)"), (16, 2, "Frontier"), (17, 1, "Alpha")))
+    assert registered_division(info, 16, 1) == "West (Pro Player Pathway)"
+    assert registered_division(info, 15, 1) is None
+    assert registered_division(None, 16, 1) is None
+    two = TeamInfo("X", registrations=((16, 1, "Southwest"), (16, 1, "West")))
+    assert registered_division(two, 16, 1) == "Southwest"

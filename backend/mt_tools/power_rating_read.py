@@ -133,6 +133,8 @@ class RankedTeam(BaseModel):
     l: int
     mp: int
     conference: str | None = None
+    # No League match yet: the division it is registered in, never a place (SB-2148).
+    registered_division: str | None = None
     conference_rank: int | None = None
     tier: str | None = None  # national view only
     badges: list[str]
@@ -147,6 +149,7 @@ class UnrankedTeam(BaseModel):
     club_id: int | None = None
     club_logo_url: str | None = None
     conference: str | None = None
+    registered_division: str | None = None  # SB-2148, as on RankedTeam
     mp: int
     needed: int = MIN_MATCHES
 
@@ -266,6 +269,7 @@ class PowerRatingTeamResult(BaseModel):
     rating: int | None = None
     rank: int | None = None
     conference: str | None = None
+    registered_division: str | None = None  # no League match yet (SB-2148); never a place
     conference_rank: int | None = None
     tier: str | None = None
     badges: list[str] = []
@@ -295,6 +299,20 @@ class TeamInfo(NamedTuple):
     club_id: int | None = None
     logo_url: str | None = None
     pro_academy: bool = False
+    # (age_group_id, league_id, division name), one per team_mappings row (SB-2148).
+    registrations: tuple[tuple[int, int | None, str], ...] = ()
+
+
+def registered_division(info: TeamInfo | None, age_group_id: int | None, league_id: int | None) -> str | None:
+    """The division the team is registered in at this age group and league (SB-2148).
+
+    Shown only when the run gives the team no conference (no League match yet), and
+    never as a conference place. Several registrations: the first by name.
+    """
+    if info is None or age_group_id is None:
+        return None
+    names = sorted(name for age, league, name in info.registrations if age == age_group_id and league == league_id)
+    return names[0] if names else None
 
 
 def _moment(value: Any) -> datetime:
@@ -464,6 +482,7 @@ def build_rankings(
         conf = conferences.get(r["team_id"])
         if chosen is not None and conf != chosen:
             continue
+        registered = None if conf else registered_division(info, run.get("age_group_id"), run.get("league_id"))
         if r["mp"] < MIN_MATCHES:
             unranked_rows.append(
                 UnrankedTeam(
@@ -472,6 +491,7 @@ def build_rankings(
                     club_id=info.club_id,
                     club_logo_url=info.logo_url,
                     conference=conf,
+                    registered_division=registered,
                     mp=r["mp"],
                 )
             )
@@ -492,6 +512,7 @@ def build_rankings(
                 l=r["l"],
                 mp=r["mp"],
                 conference=conf,
+                registered_division=registered,
                 conference_rank=r.get("conference_rank"),
                 tier=r.get("tier") if served == "national" else None,
                 badges=list(r.get("badges") or []),
@@ -798,6 +819,7 @@ def build_team(
             reason=f"{info.name} has no rated match at {age_group} {league} in {season}.",
         )
     moves = match_moves(deltas, {m["id"]: m for m in matches}, teams)
+    conference = _conference_names(payload).get(team_id)
     ranked = row["mp"] >= MIN_MATCHES
     listed = base["listed"]
     if info.pro_academy and listed:
@@ -816,7 +838,10 @@ def build_team(
         rating=round(row["rating"]),
         # A run stored before SB-2137 may hold a Homegrown place for a pro academy: never serve it.
         rank=row.get("rank") if listed else None,
-        conference=_conference_names(payload).get(team_id),
+        conference=conference,
+        registered_division=None
+        if conference
+        else registered_division(info, payload["run"].get("age_group_id"), payload["run"].get("league_id")),
         conference_rank=row.get("conference_rank") if listed else None,
         tier=row.get("tier") if listed else None,
         reason=None if listed else NOT_LISTED,
@@ -840,6 +865,16 @@ def build_team(
 # --- gathering -----------------------------------------------------------------
 
 
+def _registrations(team: Mapping[str, Any]) -> tuple[tuple[int, int | None, str], ...]:
+    out = []
+    for mapping in team.get("team_mappings") or []:
+        age = (mapping.get("age_groups") or {}).get("id") or mapping.get("age_group_id")
+        division = mapping.get("divisions") or {}
+        if age is not None and division.get("name"):
+            out.append((age, division.get("league_id"), division["name"]))
+    return tuple(out)
+
+
 def _team_info(index: TeamIndex) -> dict[int, TeamInfo]:
     out = {}
     for team_id, team in index.teams.items():
@@ -849,6 +884,7 @@ def _team_info(index: TeamIndex) -> dict[int, TeamInfo]:
             club_id=team.get("club_id"),
             logo_url=club.get("logo_url") or None,
             pro_academy=bool(club.get("pro_academy")),
+            registrations=_registrations(team),
         )
     return out
 

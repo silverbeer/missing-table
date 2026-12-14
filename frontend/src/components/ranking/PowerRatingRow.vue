@@ -81,6 +81,7 @@ import {
   BADGES,
   formatMovement,
   formatRating,
+  conferenceLabel,
   ordinal,
 } from '@/utils/powerRating';
 
@@ -121,7 +122,7 @@ const MOVEMENT_CLASS = {
 };
 
 const conferenceLine = computed(() => {
-  const conf = props.row.conference || 'No conference';
+  const conf = conferenceLabel(props.row);
   const place = ordinal(props.row.conference_rank);
   return place ? `${conf} · ${place}` : conf;
 });
