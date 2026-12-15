@@ -11,7 +11,7 @@
     >
       <!-- Header -->
       <div class="p-4 border-b border-line flex justify-between items-center">
-        <h3 class="text-lg font-semibold text-fg">Roster: {{ teamName }}</h3>
+        <h3 class="text-lg font-semibold text-fg">Squad: {{ teamName }}</h3>
         <button
           @click="$emit('close')"
           class="text-fg-muted hover:text-fg"
@@ -139,7 +139,7 @@
         data-testid="roster-empty"
       >
         <div class="text-4xl mb-2">👤</div>
-        <p v-if="roster.length === 0">No players on roster yet</p>
+        <p v-if="roster.length === 0">No players in the squad yet</p>
         <p v-else>No players in this age group</p>
         <p class="text-sm mt-1">Add players individually or use bulk import</p>
       </div>
@@ -778,7 +778,7 @@ export default {
         );
         roster.value = response.roster || [];
       } catch (err) {
-        error.value = err.message || 'Failed to load roster';
+        error.value = err.message || 'Failed to load squad';
         console.error('Error fetching roster:', err);
       } finally {
         loading.value = false;
@@ -961,7 +961,7 @@ export default {
     const deletePlayer = async player => {
       if (
         !confirm(
-          `Remove #${player.jersey_number} (${player.display_name}) from roster?`
+          `Remove #${player.jersey_number} (${player.display_name}) from the squad?`
         )
       ) {
         return;

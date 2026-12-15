@@ -54,7 +54,7 @@
         </svg>
       </div>
       <h3>No Team Assigned</h3>
-      <p>You need to be assigned to a team to view the roster.</p>
+      <p>You need to be assigned to a team to view the squad.</p>
       <p class="sub-text">
         Contact your team manager or administrator to get assigned.
       </p>

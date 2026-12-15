@@ -439,7 +439,7 @@
         </div>
       </div>
       <div v-else class="text-slate-500 text-xs">
-        No roster players found for this team.
+        No squad players found for this team.
       </div>
     </div>
   </div>

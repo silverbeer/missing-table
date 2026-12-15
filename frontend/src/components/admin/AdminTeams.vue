@@ -161,7 +161,7 @@
                 class="text-purple-600 hover:text-purple-900 mr-3"
                 data-testid="manage-roster-button"
               >
-                Roster
+                Squad
               </button>
               <button
                 @click="deleteTeam(team)"

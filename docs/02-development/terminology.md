@@ -23,6 +23,7 @@ Never "game".
 | table | standings |
 | P (played) | GP, MP |
 | Apps, Starts (a player's) | GP, GS, Games Played/Started |
+| squad | roster |
 | shirt number | jersey number |
 | pens | PK |
 | play-offs, quarter-finals, semi-finals | playoffs, quarterfinals, semifinals |
@@ -42,7 +43,6 @@ Never "game".
 
 ## Pending
 
-- **roster → squad**: SB-2157. Both words appear today.
 - Not yet reviewed: iOS and Android apps, `mt` CLI output (only Golden Boot's
   Apps/Starts, which must match the web), backend error messages, Instagram
   captions, Slack alerts.

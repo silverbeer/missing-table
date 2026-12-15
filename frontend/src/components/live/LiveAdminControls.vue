@@ -265,7 +265,7 @@
         <div class="form-group">
           <label for="player-select">Goal Scorer</label>
           <div v-if="rostersLoading" class="roster-loading">
-            Loading roster...
+            Loading squad...
           </div>
           <select
             v-else-if="currentTeamRoster.length > 0"
@@ -283,7 +283,7 @@
             </option>
             <option value="other">Other (type name)</option>
           </select>
-          <div v-else class="no-roster-message">No roster available</div>
+          <div v-else class="no-roster-message">No squad available</div>
           <!-- Fallback text input when "Other" is selected or no roster -->
           <input
             v-if="
@@ -457,7 +457,7 @@
         <div class="form-group">
           <label for="card-player-select">Player</label>
           <div v-if="rostersLoading" class="roster-loading">
-            Loading roster...
+            Loading squad...
           </div>
           <select
             v-else-if="cardTeamRoster.length > 0"
@@ -475,7 +475,7 @@
             </option>
             <option value="other">Other (type name)</option>
           </select>
-          <div v-else class="no-roster-message">No roster available</div>
+          <div v-else class="no-roster-message">No squad available</div>
           <!-- Fallback text input when "Other" is selected or no roster -->
           <input
             v-if="cardPlayerId === 'other' || cardTeamRoster.length === 0"

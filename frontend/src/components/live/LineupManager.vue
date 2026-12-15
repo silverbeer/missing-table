@@ -33,7 +33,7 @@
     <div class="bench-section">
       <h4 class="bench-title">Bench ({{ unassignedPlayers.length }})</h4>
       <!-- SB-68: distinguish "no roster set up for this age group" from
-           "every roster player is on the pitch". When the roster array is
+           "every squad player is on the pitch". When the squad array is
            empty, surface a helpful pointer; when it's just fully assigned,
            keep the original message. -->
       <div
@@ -42,13 +42,13 @@
         data-testid="lineup-empty-no-roster"
       >
         <p class="no-bench-headline">
-          No roster set
+          No squad set
           <template v-if="ageGroupName"> for {{ ageGroupName }}</template>
           <template v-if="teamName"> on {{ teamName }} </template>
         </p>
         <p class="no-bench-hint">
           Live-scoring still works — use "Other player" when recording events,
-          or set up the roster via Profile → My Club.
+          or set up the squad via Profile → My Club.
         </p>
       </div>
       <div v-else-if="unassignedPlayers.length === 0" class="no-bench">
@@ -160,7 +160,7 @@
           </template>
 
           <!-- Fallback: only when no one fits the slot's group (e.g. a
-               quick-added roster with no positions) so the picker never
+               quick-added squad with no positions) so the picker never
                dead-ends. Otherwise the list is filtered to fitting players. -->
           <template v-else-if="otherPlayers.length > 0">
             <button
@@ -182,7 +182,7 @@
             v-if="suggestedPlayers.length === 0 && otherPlayers.length === 0"
             class="no-players"
           >
-            No roster players — enter a shirt number above
+            No squad players — enter a shirt number above
           </div>
         </div>
 

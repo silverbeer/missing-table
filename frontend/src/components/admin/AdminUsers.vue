@@ -351,7 +351,7 @@
             </div>
 
             <!-- Kept away from Save, behind its own confirmation: this is
-                 irreversible, and some of what it removes (roster history)
+                 irreversible, and some of what it removes (squad history)
                  cannot be reconstructed (SB-1132). -->
             <div class="mt-5 pt-4 border-t border-line">
               <button
