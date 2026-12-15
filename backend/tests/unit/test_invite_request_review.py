@@ -175,6 +175,21 @@ class TestRejectionEmail:
         assert "<b>Pat</b>" not in sent["html"]
         assert "Hi <b>Pat</b>," in sent["text"]
 
+    def test_does_not_claim_mt_is_open_to_everyone(self, monkeypatch):
+        """MT is invite-only (SB-1768); the email must not say otherwise (SB-2162)."""
+        from services import email_service
+
+        monkeypatch.setenv("RESEND_API_KEY", "re_test")
+        sent = {}
+        monkeypatch.setattr(email_service.resend.Emails, "send", lambda payload: sent.update(payload))
+
+        email_service.EmailService().send_invite_request_rejection("pat@example.com", "Pat")
+
+        for body in (sent["html"], sent["text"]):
+            assert "no account needed" not in body
+            assert "open to everyone" not in body
+            assert "invite-only" in body
+
     def test_provider_failure_returns_false(self, monkeypatch):
         from services import email_service
 
