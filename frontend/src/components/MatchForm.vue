@@ -111,8 +111,8 @@
               </option>
             </select>
             <p class="text-xs text-fg-muted mt-1">
-              Division is required for League matches to ensure proper standings
-              calculation
+              Division is required for League matches so the table is calculated
+              correctly
             </p>
           </div>
         </div>
@@ -140,8 +140,8 @@
               <option value="cancelled">Cancelled</option>
             </select>
             <p class="text-xs text-fg-muted mt-1">
-              Status determines whether the match counts toward standings. Only
-              "Completed" matches affect team standings.
+              Status determines whether the match counts towards the table. Only
+              "Completed" matches affect the table.
             </p>
           </div>
         </div>
@@ -163,7 +163,7 @@
 
         <div>
           <label class="block text-xs font-medium text-fg mb-1"
-            >Kickoff Time
+            >Kick-off Time
             <span class="text-fg-muted text-[10px]">(optional)</span></label
           >
           <input

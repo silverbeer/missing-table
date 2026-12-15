@@ -192,7 +192,7 @@ describe('GoldenBoot (SB-433)', () => {
     await flushPromises();
 
     const headers = wrapper.findAll('thead .gb-sort-button').map(b => b.text());
-    expect(headers).toEqual(['GP', 'GS', 'G', 'A', 'YC', 'RC']);
+    expect(headers).toEqual(['Apps', 'Starts', 'G', 'A', 'YC', 'RC']);
   });
 
   it('explains an unlogged season instead of showing a squad of zeroes', async () => {

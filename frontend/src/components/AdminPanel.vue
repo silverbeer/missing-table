@@ -433,7 +433,7 @@ export default {
       { id: 'goals', name: 'Goals', adminOnly: false, category: 'matches' },
       {
         id: 'playoffs',
-        name: 'Playoffs',
+        name: 'Play-offs',
         adminOnly: true,
         category: 'matches',
       },

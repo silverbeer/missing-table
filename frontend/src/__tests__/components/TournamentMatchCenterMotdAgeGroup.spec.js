@@ -225,7 +225,7 @@ describe('Match of the Day — the viewed age group (SB-1750)', () => {
 
   it('follows the standings view own age selection', async () => {
     const w = await mountSmall();
-    await clickButton(w, 'Standings');
+    await clickButton(w, 'Tables');
 
     // Standings opens on its first age group, whatever the list chip says.
     expect(w.vm.ageGroupFilter).toBe(null);

@@ -44,7 +44,7 @@ export const suggestedInviteType = request => {
  * What AdminInvites needs to open its form pre-filled from a request.
  * The invite form has no name field, so the name goes in the note. The
  * requester's answers (SB-2001) suggest the invite type, age group and
- * jersey number; the club/team is still the admin's to match from the
+ * shirt number; the club/team is still the admin's to match from the
  * free-text Team/Club.
  */
 export const invitePrefillFromRequest = request => {

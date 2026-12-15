@@ -239,7 +239,7 @@
           <label class="role-option">
             <input v-model="selectedRole" type="radio" value="team-fan" />
             <span>Team Fan</span>
-            <small>View games and league tables</small>
+            <small>View fixtures and league tables</small>
           </label>
           <label class="role-option">
             <input v-model="selectedRole" type="radio" value="team-player" />
@@ -249,7 +249,7 @@
           <label class="role-option">
             <input v-model="selectedRole" type="radio" value="team-manager" />
             <span>Team Manager</span>
-            <small>Manage your team and games</small>
+            <small>Manage your team and matches</small>
           </label>
         </div>
 

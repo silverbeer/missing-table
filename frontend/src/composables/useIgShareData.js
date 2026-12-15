@@ -111,7 +111,7 @@ const formatGoalMinute = event => {
 
 // Identity key for tallying a player's goals across the match. Prefer the
 // stable player_id; fall back to the displayed name scoped to the team —
-// live-scored youth matches often store only a jersey number like "#9"
+// live-scored youth matches often store only a shirt number like "#9"
 // with no id, and that number is unique only within a team (both sides
 // can field a #9). Goals with neither id nor name stay unique so they
 // never group into a phantom brace/hat-trick.

@@ -49,7 +49,7 @@
       </button>
     </div>
     <p class="m-0 mt-1 text-xs text-fg-muted">
-      Get the final score the moment it's in, plus kickoff and goals when the
+      Get the final score the moment it's in, plus kick-off and goals when the
       match is live-scored.
       <template v-if="mode === 'nudge'">
         Search for your team, then tap Follow.

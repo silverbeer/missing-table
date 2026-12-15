@@ -185,7 +185,7 @@ describe('LiveAdminControls kickoff XI (SB-2119)', () => {
     expect(w.find('.lm-stub').exists()).toBe(false);
     const xi = w.find('[data-testid="kickoff-xi"]');
     expect(xi.text()).toContain(
-      'Kickoff XI — use Subs for changes during the match'
+      'Kick-off XI — use Subs for changes during the match'
     );
     expect(xi.find('.position-marker.clickable').exists()).toBe(false);
     expect(xi.text()).toContain('Declan M');
@@ -197,7 +197,7 @@ describe('LiveAdminControls kickoff XI (SB-2119)', () => {
     await w.find('[data-testid="edit-kickoff-xi"]').trigger('click');
     expect(w.find('.lm-stub').exists()).toBe(true);
     expect(w.find('[data-testid="kickoff-warning"]').text()).toBe(
-      'Changes here rewrite the kickoff lineup. For a sub, use Subs.'
+      'Changes here rewrite the kick-off lineup. For a sub, use Subs.'
     );
   });
 

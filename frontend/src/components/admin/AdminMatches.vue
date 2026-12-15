@@ -258,7 +258,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-fg mb-2"
-                  >Kickoff Time
+                  >Kick-off Time
                   <span class="text-fg-muted text-xs">(optional)</span></label
                 >
                 <input

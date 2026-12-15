@@ -28,9 +28,9 @@
               </th>
               <th
                 class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
-                title="Games Played"
+                title="Played"
               >
-                GP
+                P
               </th>
               <th
                 class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"

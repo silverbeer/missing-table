@@ -127,10 +127,10 @@
           </select>
         </div>
 
-        <!-- Jersey Number + Season (for team_player invites) -->
+        <!-- Shirt Number + Season (for team_player invites) -->
         <div v-if="newInvite.inviteType === 'team_player'">
           <label class="block text-sm font-medium text-fg mb-2"
-            >Jersey Number (Optional)</label
+            >Shirt Number (Optional)</label
           >
           <input
             v-model.number="newInvite.jerseyNumber"
@@ -294,7 +294,7 @@
             {{ getAgeGroupName(createdInvite.age_group_id) }}
           </p>
           <p v-if="createdInvite.jersey_number">
-            <span class="font-medium">Jersey Number:</span>
+            <span class="font-medium">Shirt Number:</span>
             #{{ createdInvite.jersey_number }}
           </p>
           <p v-if="createdInvite.note">
@@ -905,7 +905,7 @@
               <dt
                 class="text-xs font-medium text-fg-muted uppercase tracking-wider"
               >
-                Jersey #
+                Shirt #
               </dt>
               <dd class="mt-1 text-fg">
                 {{ selectedInvite.jersey_number }}
@@ -1071,9 +1071,9 @@ const generatedInviteMessage = computed(() => {
     day: 'numeric',
   });
 
-  // Add jersey number info if present
+  // Add shirt number info if present
   const jerseyInfo = invite.jersey_number
-    ? `\n\n🏃 Your jersey number #${invite.jersey_number} has been reserved for you!`
+    ? `\n\n🏃 Your shirt number #${invite.jersey_number} has been reserved for you!`
     : '';
 
   return `🎉 You're Invited!

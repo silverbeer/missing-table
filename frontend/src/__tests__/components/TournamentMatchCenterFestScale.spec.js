@@ -261,7 +261,7 @@ describe('Fest scale — a groups-plus-finals age group (U13)', () => {
 
   it('has no Standings tab, though it has group-stage matches', async () => {
     const w = await mountGroups();
-    expect(buttonTexts(w)).not.toContain('Standings');
+    expect(buttonTexts(w)).not.toContain('Tables');
     expect(w.vm.viewMode).toBe('list');
   });
 
@@ -772,7 +772,7 @@ describe('Small tournament — unchanged', () => {
       'Championship — Semifinal',
     ]);
     expect(buttonTexts(w)).toEqual(
-      expect.arrayContaining(['List', 'Bracket', 'Standings'])
+      expect.arrayContaining(['List', 'Bracket', 'Tables'])
     );
     expect(w.find('[data-testid="tournament-filters"]').exists()).toBe(false);
     expect(w.find('[data-testid="tournament-page-footer"]').exists()).toBe(

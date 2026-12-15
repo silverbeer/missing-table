@@ -139,7 +139,7 @@ export function clubDayEyebrow(phase, rows) {
     const played = rows.filter(r => r.status === 'final').length;
     return `Day so far · ${played} of ${rows.length}`;
   }
-  return rows.length === 1 ? 'Match day' : `Match day · ${rows.length} games`;
+  return rows.length === 1 ? 'Match day' : `Match day · ${rows.length} matches`;
 }
 
 /**

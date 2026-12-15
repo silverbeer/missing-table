@@ -616,7 +616,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-fg mb-1"
-                  >Kickoff Time</label
+                  >Kick-off Time</label
                 >
                 <input
                   v-model="mForm.scheduled_kickoff"
@@ -748,7 +748,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-fg mb-1"
-                  >Home PK Score</label
+                  >Home Pens</label
                 >
                 <input
                   v-model.number="mForm.home_penalty_score"
@@ -760,7 +760,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-fg mb-1"
-                  >Away PK Score</label
+                  >Away Pens</label
                 >
                 <input
                   v-model.number="mForm.away_penalty_score"

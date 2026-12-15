@@ -1118,7 +1118,7 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      expect(wrapper.text()).toContain('completed');
+      expect(wrapper.text()).toContain('FT');
     });
 
     it('shows postponed status for postponed matches', async () => {
@@ -1127,7 +1127,7 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      expect(wrapper.text()).toContain('postponed');
+      expect(wrapper.text()).toContain('Postponed');
     });
 
     it('shows cancelled status for cancelled matches', async () => {
@@ -1136,7 +1136,7 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      expect(wrapper.text()).toContain('cancelled');
+      expect(wrapper.text()).toContain('Cancelled');
     });
   });
 

@@ -360,7 +360,7 @@
                  a strip of marks in kick order, then who took them. -->
             <template v-if="col.kicks.length">
               <div class="pk-strip" :data-testid="`ig-fest-pk-${col.side}`">
-                <span class="eyebrow pk-strip-label">PK</span>
+                <span class="eyebrow pk-strip-label">Pens</span>
                 <span
                   v-for="k in col.kicks"
                   :key="`pk-${k.id}`"

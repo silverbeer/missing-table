@@ -267,7 +267,7 @@
                 <button
                   @click="openChangeNumberModal(player)"
                   class="text-fg-muted hover:text-fg"
-                  title="Change jersey number"
+                  title="Change shirt number"
                   data-testid="change-number-button"
                 >
                   #
@@ -312,7 +312,7 @@
             <form @submit.prevent="addPlayer" data-testid="add-player-form">
               <div class="mb-4">
                 <label class="block text-sm font-medium text-fg mb-2">
-                  Jersey Number <span class="text-red-500">*</span>
+                  Shirt Number <span class="text-red-500">*</span>
                 </label>
                 <input
                   v-model.number="addForm.jersey_number"
@@ -477,7 +477,7 @@
         >
           <div class="p-6">
             <h4 class="text-lg font-medium text-fg mb-4">
-              Change Jersey Number
+              Change Shirt Number
             </h4>
             <p class="text-sm text-fg-muted mb-4">
               Current: #{{ editingPlayer?.jersey_number }} ({{
@@ -541,7 +541,7 @@
               Bulk Import Players
             </h4>
             <p class="text-sm text-fg-muted mb-4">
-              One player per line: a jersey number, optionally followed by last
+              One player per line: a shirt number, optionally followed by last
               and first name (e.g. <code>7, Smith, Gabe</code>). Names can be
               added later.
             </p>
@@ -561,7 +561,7 @@
                   </option>
                 </select>
                 <p class="mt-1 text-xs text-fg-muted">
-                  Jersey numbers are unique within an age group — umbrella clubs
+                  Shirt numbers are unique within an age group — umbrella clubs
                   can reuse numbers across squads.
                 </p>
               </div>
@@ -932,7 +932,7 @@ export default {
       }
     };
 
-    // Change jersey number
+    // Change shirt number
     const changeJerseyNumber = async () => {
       if (!editingPlayer.value || !newJerseyNumber.value) return;
 
@@ -951,7 +951,7 @@ export default {
         await fetchRoster();
         closeInnerModals();
       } catch (err) {
-        error.value = err.message || 'Failed to change jersey number';
+        error.value = err.message || 'Failed to change shirt number';
       } finally {
         formLoading.value = false;
       }
@@ -1004,7 +1004,7 @@ export default {
           .filter(Boolean);
 
         if (players.length === 0) {
-          error.value = 'No valid jersey numbers found';
+          error.value = 'No valid shirt numbers found';
           formLoading.value = false;
           return;
         }

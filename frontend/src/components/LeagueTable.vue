@@ -134,7 +134,7 @@
             : 'bg-yellow-500 text-white hover:bg-yellow-600'
         "
       >
-        {{ showBracket ? 'Show Standings' : 'Show Playoff Bracket' }}
+        {{ showBracket ? 'Show Table' : 'Show Play-off Bracket' }}
       </button>
     </div>
 

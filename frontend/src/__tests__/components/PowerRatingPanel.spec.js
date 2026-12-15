@@ -431,7 +431,7 @@ describe('PowerRatingPanel (SB-1809)', () => {
       'Northeast · 1st'
     );
     expect(first.get('[data-testid="pr-record"]').text()).toBe(
-      '· MP 12 · 10-1-1'
+      '· P 12 · 10-1-1'
     );
     expect(first.get('[data-testid="pr-rating"]').text()).toBe('1,754');
     expect(first.get('[data-testid="pr-movement"]').text()).toBe('▲2 · +12');

@@ -40,8 +40,8 @@
       data-testid="live-scoring-hint-panel"
     >
       <p>
-        Team managers can live score matches in Missing Table: goals, halftime
-        and full time, as they happen.
+        Team managers can live score matches in Missing Table: goals, half-time
+        and full-time, as they happen.
       </p>
       <button
         type="button"

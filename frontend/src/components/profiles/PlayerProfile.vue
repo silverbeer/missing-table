@@ -47,7 +47,7 @@
         </div>
         <div class="form-row">
           <div class="form-group half">
-            <label>Jersey Number</label>
+            <label>Shirt Number</label>
             <input
               :value="editableNumber || '—'"
               type="text"
@@ -340,13 +340,13 @@
           <div class="stat-value">
             {{ individualStats.stats?.games_played || 0 }}
           </div>
-          <div class="stat-label">Games Played</div>
+          <div class="stat-label">Appearances</div>
         </div>
         <div class="stat-item">
           <div class="stat-value">
             {{ individualStats.stats?.games_started || 0 }}
           </div>
-          <div class="stat-label">Games Started</div>
+          <div class="stat-label">Starts</div>
         </div>
         <div class="stat-item">
           <div class="stat-value">
@@ -376,7 +376,7 @@
       <div class="stats-row">
         <div class="stat-item">
           <div class="stat-value">{{ totalGames }}</div>
-          <div class="stat-label">Games</div>
+          <div class="stat-label">Matches</div>
         </div>
         <div class="stat-item">
           <div class="stat-value">{{ wins }}</div>

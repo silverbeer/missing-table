@@ -17,7 +17,7 @@
         class="py-1.5 text-sm"
         data-testid="unranked-row"
       >
-        <!-- Name gets the full width; conference and MP go underneath so a
+        <!-- Name gets the full width; conference and P go underneath so a
              chip never squeezes the name on a phone (SB-1796). -->
         <span class="line-clamp-2 break-words leading-snug text-fg">{{
           row.team.name
@@ -29,7 +29,7 @@
             >No Homegrown conference</span
           >
           <span v-else>{{ row.conference || '—' }}</span>
-          <span class="tabular-nums"> · {{ row.gp }} MP</span>
+          <span class="tabular-nums"> · P {{ row.gp }}</span>
         </span>
       </li>
     </ul>

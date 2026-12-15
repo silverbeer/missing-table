@@ -68,7 +68,7 @@
         data-testid="shootout-cancel"
         @click="$emit('cancel-shootout')"
       >
-        Back to full time
+        Back to full-time
       </button>
       <button
         type="button"

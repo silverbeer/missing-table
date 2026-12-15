@@ -48,7 +48,7 @@
           data-testid="kickoff-xi"
         >
           <p class="kickoff-note">
-            Kickoff XI — use Subs for changes during the match
+            Kick-off XI — use Subs for changes during the match
           </p>
           <button
             type="button"
@@ -56,7 +56,7 @@
             data-testid="edit-kickoff-xi"
             @click="editKickoffXi = true"
           >
-            Edit kickoff XI
+            Edit kick-off XI
           </button>
           <FormationField
             :formation="activeLineup.formation_name"
@@ -75,7 +75,7 @@
             class="kickoff-warning"
             data-testid="kickoff-warning"
           >
-            Changes here rewrite the kickoff lineup. For a sub, use Subs.
+            Changes here rewrite the kick-off lineup. For a sub, use Subs.
           </p>
           <LineupManager
             v-if="activeLineupTab === 'home'"
@@ -130,7 +130,7 @@
         @click="clickHalftime"
         class="control-button halftime"
       >
-        Halftime
+        Half-time
       </button>
 
       <button
@@ -146,7 +146,7 @@
         v-if="matchPeriod === 'Halftime'"
         @click="showCancelHalftimeModal = true"
         class="control-button rewind"
-        title="Roll back to first half if halftime was clicked by mistake"
+        title="Roll back to first half if half-time was clicked by mistake"
       >
         Back to 1st Half
       </button>
@@ -528,7 +528,7 @@
     >
       <div class="modal-content" data-testid="end-match-modal">
         <h3 class="modal-title">
-          {{ offerPens ? 'Level at full time' : 'End Match?' }}
+          {{ offerPens ? 'Level at full-time' : 'End Match?' }}
         </h3>
         <p class="confirm-text">
           Final score:
@@ -611,7 +611,7 @@
       @click.self="showHalftimeConfirmModal = false"
     >
       <div class="modal-content">
-        <h3 class="modal-title">Halftime already?</h3>
+        <h3 class="modal-title">Half-time already?</h3>
         <p class="confirm-text">
           Only <strong>{{ formatClock(firstHalfElapsedSeconds) }}</strong> has
           been played. Each half is set to
@@ -645,11 +645,11 @@
         <h3 class="modal-title">Back to first half?</h3>
         <p class="confirm-text">
           The match clock will resume at
-          <strong>{{ formatClock(projectedResumeSeconds) }}</strong> game time
-          (counted from kickoff).
+          <strong>{{ formatClock(projectedResumeSeconds) }}</strong> match time
+          (counted from kick-off).
         </p>
         <p class="confirm-subtext">
-          Use this if halftime was clicked by mistake. Goals and cards are
+          Use this if half-time was clicked by mistake. Goals and cards are
           unaffected.
         </p>
         <div class="modal-actions">
@@ -1375,7 +1375,7 @@ function formatPlayerOption(player) {
   const jerseyNum = player.jersey_number;
   const displayName = player.display_name;
 
-  // If display_name is empty, null, or just the jersey number (with or without #), show only jersey number
+  // If display_name is empty, null, or just the shirt number (with or without #), show only shirt number
   if (
     !displayName ||
     displayName === `#${jerseyNum}` ||
