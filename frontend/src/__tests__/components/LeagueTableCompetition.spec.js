@@ -117,6 +117,8 @@ const mountTable = ({
   coverage = null,
   divisions = DIVISIONS,
   leagues = LEAGUES,
+  props = {},
+  divisionsDelay = () => 0,
 } = {}) => {
   const calls = [];
   mockAuthStore = {
@@ -166,11 +168,15 @@ const mountTable = ({
           params.get('match_type') === 'Flex' && params.get('league_id') === '1'
             ? 290
             : Number(params.get('league_id'));
-        return Promise.resolve(
-          (typeof divisions === 'function' ? divisions(url) : divisions)
-            .filter(d => d.league_id === leagueId)
-            .map(d => ({ ...d }))
-        );
+        const list = (
+          typeof divisions === 'function' ? divisions(url) : divisions
+        )
+          .filter(d => d.league_id === leagueId)
+          .map(d => ({ ...d }));
+        const ms = divisionsDelay(params);
+        return ms
+          ? new Promise(resolve => setTimeout(() => resolve(list), ms))
+          : Promise.resolve(list);
       }
       if (url.includes('/api/leagues'))
         return Promise.resolve(leagues.map(l => ({ ...l })));
@@ -178,6 +184,7 @@ const mountTable = ({
     }),
   };
   const wrapper = mount(LeagueTable, {
+    props,
     global: { stubs: { PlayoffBracket: true, ClubLogo: true } },
   });
   return { wrapper, calls };
@@ -804,4 +811,48 @@ describe('LeagueTable empty table', () => {
       'No fixtures for this selection.'
     );
   });
+});
+
+// Two Flex conferences, so "the first one" is not the one asked for.
+const FLEX_CONFERENCES = [
+  ...DIVISIONS,
+  { id: 297, name: 'Empire', league_id: 290 },
+  { id: 304, name: 'New England', league_id: 290 },
+];
+
+describe('LeagueTable linked Flex conference (SB-2178)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  // Back to /?league=1&division=304&type=Flex remounts the table. Setting the
+  // season and league on mount starts a refresh while the competition is
+  // still League; its conference list arrived after the address was applied,
+  // had no 304, and moved the selection — to Northeast, then, once the Flex
+  // list came back without that id, to its first conference: Empire.
+  it.each([0, 5, 20])(
+    'keeps New England when a League conference list arrives %ims late',
+    async lateMs => {
+      const { wrapper, calls } = mountTable({
+        divisions: FLEX_CONFERENCES,
+        divisionsDelay: params =>
+          params.get('match_type') === 'Flex' ? 0 : lateMs,
+        props: {
+          filterKey: 1,
+          initialAgeGroupId: 1,
+          initialSeasonId: 1,
+          initialLeagueId: 1,
+          initialDivisionId: 304,
+          initialMatchType: 'Flex',
+        },
+      });
+      await flushPromises();
+      await new Promise(resolve => setTimeout(resolve, lateMs + 10));
+      await flushPromises();
+
+      const last = tableCalls(calls).at(-1);
+      expect(last).toContain('division_id=304');
+      expect(last).toContain('match_type=Flex');
+      const filters = wrapper.emitted('filters-changed').at(-1)[0];
+      expect(filters.divisionId).toBe(304);
+    }
+  );
 });

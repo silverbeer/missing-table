@@ -667,7 +667,15 @@ export default {
     // nothing to show there, so nothing is lost by moving.
     const COMBINED_VIEWS = new Set(['qualifying', 'all']);
 
+    // Several refreshes can overlap: on mount, setting the season and league
+    // starts one before an address's conference and competition are applied
+    // (SB-2178). Only the newest request may reconcile the selection; an older
+    // list would move it off a conference the newer one offers.
+    let divisionsRequestSeq = 0;
+    let competitionsRequestSeq = 0;
+
     const fetchDivisions = async () => {
+      const seq = ++divisionsRequestSeq;
       if (!selectedLeagueId.value) {
         divisions.value = [];
         selectedDivisionId.value = null;
@@ -689,8 +697,10 @@ export default {
         const data = await authStore.apiRequest(
           `${getApiBaseUrl()}/api/divisions/available?${params}`
         );
+        if (seq !== divisionsRequestSeq) return; // superseded
         divisions.value = data;
       } catch (err) {
+        if (seq !== divisionsRequestSeq) return;
         console.error('Error fetching divisions:', err);
         return;
       }
@@ -799,6 +809,7 @@ export default {
     // division and its child leagues (SB-1039): Homegrown at U15 is League and
     // Flex; at U13 it is League alone, so there is no control to show.
     const fetchCompetitions = async () => {
+      const seq = ++competitionsRequestSeq;
       if (!selectedLeagueId.value) {
         competitions.value = [];
         return;
@@ -809,10 +820,13 @@ export default {
           age_group_id: selectedAgeGroupId.value,
           league_id: selectedLeagueId.value,
         });
-        competitions.value = await authStore.apiRequest(
+        const data = await authStore.apiRequest(
           `${getApiBaseUrl()}/api/match-types/available?${params}`
         );
+        if (seq !== competitionsRequestSeq) return; // superseded
+        competitions.value = data;
       } catch (err) {
+        if (seq !== competitionsRequestSeq) return;
         console.error('Error fetching competitions:', err);
         competitions.value = [];
       }
