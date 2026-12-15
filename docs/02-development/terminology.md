@@ -3,7 +3,8 @@
 MT's screens use British football wording, chosen so that an American parent
 still understands every word. This page decides which word a new screen uses.
 It covers text a person reads: screens, API error messages, `mt` CLI output,
-Slack and push alerts (SB-2158), Instagram cards and captions (SB-2159). API fields, database columns, component names
+Slack and push alerts (SB-2158), Instagram cards and captions (SB-2159), and the
+iOS (mt-ios #54) and Android (missing-table-android #160) apps. API fields, database columns, component names
 and OpenAPI field descriptions (`game_date`, `roster`, `TeamRosterPage`) keep
 their names.
 
@@ -45,7 +46,3 @@ Never "game".
 | **team manager** | the US youth role (a parent volunteer) and a login role; in the UK "manager" means the head coach |
 | **vs** | understood both sides of the Atlantic |
 | **0**, not "nil", on scoreboards | "nil" is fine in MT AI's replies, not where a parent glances at a score |
-
-## Pending
-
-- iOS app (SB-2160) and Android app (SB-2161), in their own repos.
