@@ -1,7 +1,7 @@
 <template>
   <!--
     Tournament Round template (SB-32). Mirrors IgSplit but uses the
-    tournament round name (QUARTERFINAL / SEMIFINAL / FINAL) as the hero
+    tournament round name (QUARTER-FINAL / SEMI-FINAL / FINAL) as the hero
     wordmark. Photo half is on the left to differentiate from Split.
     Only shown when match.tournament_round is set.
   -->

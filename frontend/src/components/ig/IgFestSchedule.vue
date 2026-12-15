@@ -265,7 +265,7 @@ export default {
       return parts.join(' · ');
     };
 
-    // "5–4 PK" under a final's score where the shootout is worth points.
+    // "5–4 pens" under a final's score where the shootout is worth points.
     function chipPk(row) {
       return row.status === 'final' && row.result?.shootoutPoints
         ? row.result.pens

@@ -68,7 +68,7 @@ describe.each([
 
   it('a result shows the final score and no kickoff', () => {
     const w = mountCard(template, { mode: 'result' });
-    expect(byTest(w, 'ig-fest-eyebrow').text()).toBe('Full time');
+    expect(byTest(w, 'ig-fest-eyebrow').text()).toBe('Full-time');
     expect(byTest(w, 'ig-fest-score').text().replace(/\s+/g, '')).toBe('3–1');
     expect(byTest(w, 'ig-fest-date').exists()).toBe(false);
   });

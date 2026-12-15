@@ -535,8 +535,19 @@ def build_league_options(
     return out
 
 
+# British spelling of the knockout rounds (docs/02-development/terminology.md).
+_HYPHENATED_ROUNDS = {
+    "quarterfinal": "Quarter-final",
+    "quarterfinals": "Quarter-finals",
+    "semifinal": "Semi-final",
+    "semifinals": "Semi-finals",
+}
+
+
 def humanize_round(key: str) -> str:
-    """``round_of_16`` -> ``Round of 16``, ``group_stage`` -> ``Group Stage``."""
+    """``round_of_16`` -> ``Round of 16``, ``semifinal`` -> ``Semi-final`` (SB-2159)."""
+    if key in _HYPHENATED_ROUNDS:
+        return _HYPHENATED_ROUNDS[key]
     words = [w for w in key.split("_") if w]
     return " ".join(w if i and w in _LOWER_WORDS else w[:1].upper() + w[1:] for i, w in enumerate(words))
 

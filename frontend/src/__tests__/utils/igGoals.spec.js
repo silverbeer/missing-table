@@ -56,7 +56,7 @@ describe('igGoals', () => {
 
   it('labels a result', () => {
     expect(resultLabel({}, true)).toBe('Goal');
-    expect(resultLabel({ match_status: 'completed' }, false)).toBe('Full time');
+    expect(resultLabel({ match_status: 'completed' }, false)).toBe('Full-time');
     expect(resultLabel({ halftime_start: 'x' }, false)).toBe('Half-time');
     expect(
       resultLabel({ halftime_start: 'x', second_half_start: 'y' }, false)

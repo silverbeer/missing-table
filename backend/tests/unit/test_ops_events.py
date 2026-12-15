@@ -186,7 +186,7 @@ class TestBuildMatchFinalEvent:
             # Settled on penalties: the shootout winner lifts it, the score as played.
             ("final", (1, 1, 3, 4), "\U0001f3c6 NEFC 1\u20131 IFA", "\U0001f3c6 Final"),
             ("final", (1, 1, None, None), "\U0001f91d IFA 1\u20131 NEFC", "\U0001f3c6 Final"),
-            ("semifinal", (1, 0, None, None), "\u26bd IFA 1\u20130 NEFC", "Semifinal"),
+            ("semifinal", (1, 0, None, None), "\u26bd IFA 1\u20130 NEFC", "Semi-final"),
             ("placement_final", (1, 0, None, None), "\u26bd IFA 1\u20130 NEFC", "Placement Final"),
         ],
     )

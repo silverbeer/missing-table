@@ -208,7 +208,7 @@ describe('pathOutcome and teamPath', () => {
     const p = teamPath([...groupGames(), r16([2, 0])], NE);
     expect(p).toMatchObject({
       outcome: 'alive',
-      banner: 'INTO THE QUARTERFINALS',
+      banner: 'INTO THE QUARTER-FINALS',
     });
   });
 

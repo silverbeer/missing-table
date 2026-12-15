@@ -98,7 +98,7 @@
           <div v-if="shootoutLabel" class="pk-line" data-testid="ig-pk">
             {{ shootoutLabel }}
           </div>
-          <div class="status" data-testid="ig-status">Full time</div>
+          <div class="status" data-testid="ig-status">Full-time</div>
           <!--
             The winner on its own line, in sentence case. Folded into the
             status it became "FULL TIME · NEW ENGLAND REVOLUTION WIN" —

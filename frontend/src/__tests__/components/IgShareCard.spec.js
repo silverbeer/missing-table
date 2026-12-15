@@ -57,7 +57,9 @@ describe('IgShareCard', () => {
         mode: 'result',
         match: createCompletedMatch({ home_score: 4, away_score: 2 }),
       });
-      expect(wrapper.find('[data-testid="ig-status"]').text()).toBe('FINAL');
+      expect(wrapper.find('[data-testid="ig-status"]').text()).toBe(
+        'FULL-TIME'
+      );
       const score = wrapper.find('[data-testid="ig-score"]');
       expect(score.exists()).toBe(true);
       expect(score.text()).toMatch(/4\s*–\s*2/);

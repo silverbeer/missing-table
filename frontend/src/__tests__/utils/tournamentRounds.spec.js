@@ -18,7 +18,7 @@ describe('tournamentRounds util', () => {
   });
 
   it('derives long label maps from the canonical source', () => {
-    expect(ROUND_LABELS_LONG.quarterfinal).toBe('Quarterfinal');
+    expect(ROUND_LABELS_LONG.quarterfinal).toBe('Quarter-final');
     expect(ROUND_LABELS_LONG.round_of_16).toBe('Round of 16');
   });
 
@@ -29,7 +29,7 @@ describe('tournamentRounds util', () => {
   });
 
   it('roundLabel returns the long label by default', () => {
-    expect(roundLabel('semifinal')).toBe('Semifinal');
+    expect(roundLabel('semifinal')).toBe('Semi-final');
   });
 
   it('roundLabel returns the short label when requested', () => {

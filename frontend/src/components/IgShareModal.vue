@@ -372,7 +372,7 @@ const TEMPLATES = [
   {
     value: 'tournament-round',
     label: 'Tournament Round',
-    sub: 'Quarterfinal / Final',
+    sub: 'Quarter-final / Final',
     tournamentOnly: true,
   },
   // SB-1918: one team's road through a knockout tournament (GA Cup):

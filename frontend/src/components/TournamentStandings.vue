@@ -224,7 +224,7 @@ function formatScore(forGoals, againstGoals, match) {
     const pkAgainst = isHomePerspective
       ? match.away_penalty_score
       : match.home_penalty_score;
-    return `${forGoals}-${againstGoals} (${pkFor}-${pkAgainst} PK)`;
+    return `${forGoals}-${againstGoals} (${pkFor}-${pkAgainst} pens)`;
   }
   return `${forGoals}-${againstGoals}`;
 }

@@ -105,7 +105,7 @@
               data-testid="pref-toggle-kickoff"
               @change="onTogglePref('kickoff', $event.target.checked)"
             />
-            <span class="preference-name">Kickoff</span>
+            <span class="preference-name">Kick-off</span>
           </label>
         </li>
         <li class="preference-item">
@@ -131,7 +131,7 @@
               data-testid="pref-toggle-halftime"
               @change="onTogglePref('halftime', $event.target.checked)"
             />
-            <span class="preference-name">Halftime</span>
+            <span class="preference-name">Half-time</span>
           </label>
         </li>
         <li class="preference-item">
@@ -144,7 +144,7 @@
               data-testid="pref-toggle-fulltime"
               @change="onTogglePref('fulltime', $event.target.checked)"
             />
-            <span class="preference-name">Fulltime</span>
+            <span class="preference-name">Full-time</span>
           </label>
         </li>
         <li class="preference-item">

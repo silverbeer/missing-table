@@ -11,8 +11,8 @@ export const TOURNAMENT_ROUNDS = {
   crossover: { short: 'Crossover', long: 'Crossover' },
   round_of_32: { short: 'R32', long: 'Round of 32' },
   round_of_16: { short: 'R16', long: 'Round of 16' },
-  quarterfinal: { short: 'QF', long: 'Quarterfinal' },
-  semifinal: { short: 'SF', long: 'Semifinal' },
+  quarterfinal: { short: 'QF', long: 'Quarter-final' },
+  semifinal: { short: 'SF', long: 'Semi-final' },
   third_place: { short: '3rd Place', long: 'Third Place' },
   final: { short: 'Final', long: 'Final' },
   // MLS NEXT Fest (SB-1752). Real rounds, but not an elimination tree: none of

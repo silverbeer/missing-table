@@ -41,8 +41,8 @@ const RUNG_LABELS = {
 const REACHED = {
   round_of_32: 'ROUND OF 32',
   round_of_16: 'ROUND OF 16',
-  quarterfinal: 'QUARTERFINALS',
-  semifinal: 'SEMIFINALS',
+  quarterfinal: 'QUARTER-FINALS',
+  semifinal: 'SEMI-FINALS',
   final: 'FINAL',
 };
 

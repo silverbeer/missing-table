@@ -322,13 +322,13 @@ describe('a tournament that scores shootouts (SB-2122)', () => {
     expect(teamResult(bayVsDelco, 501)).toMatchObject({
       letter: 'W',
       score: '1–1',
-      pens: '5–4 PK',
+      pens: '5–4 pens',
       shootoutPoints: true,
     });
     expect(teamResult(bayVsDelco, 502)).toMatchObject({
       letter: 'L',
       score: '1–1',
-      pens: '4–5 PK',
+      pens: '4–5 pens',
     });
   });
 

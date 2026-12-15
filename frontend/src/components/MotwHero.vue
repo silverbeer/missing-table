@@ -374,7 +374,7 @@ export default {
 
     const statusLabel = computed(() => {
       if (state.value === 'live') return 'Live now';
-      if (state.value === 'final') return 'Full time';
+      if (state.value === 'final') return 'Full-time';
       if (!kickoff.value) return 'Time TBC';
 
       const delta = kickoff.value.getTime() - Date.now();
