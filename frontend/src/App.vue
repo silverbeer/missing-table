@@ -260,16 +260,16 @@
             <QoPStandings />
           </div>
 
-          <!-- Add Match Form (auth required) -->
+          <!-- Add Fixture form (auth required; tab id add-match) -->
           <div v-if="currentTab === 'add-match'" class="p-4">
             <div v-if="!authStore.isAuthenticated" class="auth-required">
-              <p>You must be logged in to add matches.</p>
+              <p>You must be logged in to add fixtures.</p>
               <button @click="showLoginModal = true" class="login-prompt-btn">
                 Login
               </button>
             </div>
             <div v-else-if="!authStore.canManageTeam" class="permission-denied">
-              <p>You need team manager or admin permissions to add matches.</p>
+              <p>You need team manager or admin permissions to add fixtures.</p>
             </div>
             <MatchForm v-else />
           </div>
@@ -656,7 +656,7 @@ export default {
       { id: 'qop', name: 'QoP', requiresAuth: true, hidden: true },
       {
         id: 'add-match',
-        name: 'Add Match',
+        name: 'Add Fixture',
         requiresAuth: true,
         requiresRole: ['admin', 'club_manager', 'team-manager'],
       },

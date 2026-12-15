@@ -12,7 +12,7 @@
             class="form-radio text-brand-600"
             data-testid="form-type-schedule"
           />
-          <span class="ml-2">Schedule New Match</span>
+          <span class="ml-2">Schedule New Fixture</span>
         </label>
         <label class="inline-flex items-center">
           <input
@@ -118,7 +118,7 @@
         </div>
       </div>
 
-      <!-- Game Status Row -->
+      <!-- Match Status Row -->
       <div
         class="p-3 bg-green-50 dark:bg-green-500/10 rounded-md border border-green-200 dark:border-green-900"
         data-testid="status-section"
@@ -126,7 +126,7 @@
         <div class="grid grid-cols-1 gap-3">
           <div>
             <label class="block text-xs font-medium text-fg mb-1"
-              >Game Status <span class="text-red-500">*</span></label
+              >Match Status <span class="text-red-500">*</span></label
             >
             <select
               v-model="selectedStatus"
@@ -328,7 +328,7 @@
           class="bg-brand-500 text-white px-4 py-1.5 rounded-md hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 text-sm"
           data-testid="submit-button"
         >
-          {{ formType === 'schedule' ? 'Schedule Game' : 'Submit Score' }}
+          {{ formType === 'schedule' ? 'Schedule Fixture' : 'Submit Score' }}
         </button>
       </div>
     </form>
