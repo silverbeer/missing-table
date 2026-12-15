@@ -115,11 +115,11 @@ describe('MatchForm', () => {
       expect(scheduleRadio.element.checked).toBe(true);
     });
 
-    it('renders submit button with "Schedule Game" text by default', () => {
+    it('renders submit button with "Schedule Fixture" text by default', () => {
       const wrapper = mountMatchForm();
 
       expect(wrapper.find('[data-testid="submit-button"]').text()).toBe(
-        'Schedule Game'
+        'Schedule Fixture'
       );
     });
   });
