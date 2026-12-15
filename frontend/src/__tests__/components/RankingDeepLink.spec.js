@@ -743,3 +743,102 @@ describe('Table and Fixtures filters in the address (SB-2172)', () => {
     expect(w.vm.fixturesLink.teamId).toBe(42);
   });
 });
+
+describe('deep links inside tabs (SB-2173)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    apiRequest.mockClear();
+    apiRequest.mockImplementation(routeApi);
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+    );
+    window.sessionStorage.clear();
+    fakeHistory();
+  });
+
+  afterEach(() => {
+    if (wrapper) wrapper.unmount();
+    wrapper = null;
+    vi.restoreAllMocks();
+    delete window.location.pathname;
+    delete window.location.hash;
+    window.location.search = '';
+  });
+
+  it('reads /rating/power?age=&team= into the Rating tab', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/rating/power?age=U17&team=4');
+    expect(activeTab(w)).toBe('Rating');
+    expect(w.vm.rankingLink).toEqual({
+      ageGroup: 'U17',
+      league: null,
+      team: 4,
+      view: 'power-rating',
+    });
+  });
+
+  it('a sub-tab is a history entry; Back returns to the Leaderboards', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/rating?age=U17');
+    await vi.waitFor(() =>
+      expect(address()).toBe('/rating?age=U17&league=Homegrown')
+    );
+
+    await w
+      .findAll('[data-testid="ranking-subnav"] button')
+      .find(b => b.text().startsWith('Power Rating'))
+      .trigger('click');
+    await flushPromises();
+    expect(address()).toBe('/rating/power?age=U17');
+
+    router.back();
+    await flushPromises();
+    expect(address()).toBe('/rating?age=U17&league=Homegrown');
+    expect(w.find('[data-testid="power-rating-launch"]').exists()).toBe(true);
+  });
+
+  it('the section an Admin visit opens on corrects the address; a click is a new entry', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/admin');
+    w.vm.onAdminSection('teams', true);
+    await flushPromises();
+    expect(address()).toBe('/admin/teams');
+    const entries = window.history.length;
+
+    w.vm.onAdminSection('clubs', false);
+    await flushPromises();
+    expect(address()).toBe('/admin/clubs');
+    expect(w.vm.adminLink.section).toBe('clubs');
+
+    router.back();
+    await flushPromises();
+    expect(address()).toBe('/admin/teams');
+    expect(window.history.length).toBeGreaterThanOrEqual(entries);
+  });
+
+  it('a player on My Club has an address, and closing it leaves it', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/my-club');
+    const id = '5b1c6a2e-0d3f-4c8e-9a71-2f4e6b8d0c13';
+    w.vm.onPlayerChanged(id);
+    await flushPromises();
+    expect(address()).toBe(`/my-club/players/${id}`);
+    expect(w.vm.playerId).toBe(id);
+
+    w.vm.onPlayerChanged(null);
+    await flushPromises();
+    expect(address()).toBe('/my-club');
+    expect(w.vm.playerId).toBe(null);
+  });
+
+  it('/live/<id> picks that match; the picker pushes one', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/live/12');
+    expect(w.vm.selectedLiveMatchId).toBe(12);
+
+    w.vm.selectLiveMatch(5);
+    await flushPromises();
+    expect(address()).toBe('/live/5');
+    expect(w.vm.selectedLiveMatchId).toBe(5);
+  });
+});

@@ -82,3 +82,44 @@ describe('TournamentMotdBanner ranking link', () => {
     expect(a.exists()).toBe(false);
   });
 });
+
+// A router link (SB-2173): a plain click stays in the app, a modified click
+// is the browser's (new tab), and without a router the href does its job.
+describe('TournamentMotdBanner ranking link in the app (SB-2173)', () => {
+  const inApp = async () => {
+    const { createMemoryHistory } = await import('vue-router');
+    const { createAppRouter } = await import('@/router');
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/tournaments/9');
+    const w = mount(TournamentMotdBanner, {
+      props: { pick: pick() },
+      global: { plugins: [router] },
+    });
+    await w.find('[data-testid="motd-disclosure"]').trigger('click');
+    return { router, a: w.find('[data-testid="motd-ranking-link"]') };
+  };
+
+  it('a click opens the Rating tab without reloading the page', async () => {
+    const { router, a } = await inApp();
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    a.element.dispatchEvent(event);
+    await new Promise(r => setTimeout(r));
+    expect(event.defaultPrevented).toBe(true);
+    expect(router.currentRoute.value.fullPath).toBe(
+      '/rating?age=U17&league=Homegrown'
+    );
+  });
+
+  it('a cmd-click is left to the browser', async () => {
+    const { router, a } = await inApp();
+    const event = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+    });
+    a.element.dispatchEvent(event);
+    await new Promise(r => setTimeout(r));
+    expect(event.defaultPrevented).toBe(false);
+    expect(router.currentRoute.value.fullPath).toBe('/tournaments/9');
+  });
+});

@@ -270,9 +270,14 @@
           <!-- Rating: Power Rating + cross-conference leaderboards (SB-1785, SB-2152) -->
           <div v-if="currentTab === 'ranking'" class="p-4">
             <RankingView
-              :initial-age-group="rankingFilters.ageGroup"
-              :initial-league="rankingFilters.league"
+              :key="linkKeys.ranking"
+              :initial-age-group="rankingLink.ageGroup"
+              :initial-league="rankingLink.league"
+              :initial-team="rankingLink.team"
+              :initial-view="rankingLink.view"
               @navigate-to-team="handleNavigateToTeam"
+              @view-changed="onRankingView"
+              @filters-changed="onRankingFilters"
             />
           </div>
 
@@ -305,7 +310,10 @@
 
           <!-- My Club (players only) -->
           <div v-if="currentTab === 'my-club'" class="p-4">
-            <TeamRosterRouter />
+            <TeamRosterRouter
+              :player-id="playerId"
+              @player-changed="onPlayerChanged"
+            />
           </div>
 
           <!-- MT AI chat (SB-1500): only listed when /api/ai/status is enabled -->
@@ -315,7 +323,11 @@
 
           <!-- Admin Panel (admin only) -->
           <div v-if="currentTab === 'admin'" class="p-4">
-            <AdminPanel />
+            <AdminPanel
+              :key="linkKeys.admin"
+              :initial-section="adminLink.section"
+              @section-changed="onAdminSection"
+            />
           </div>
 
           <!-- Live Match -->
@@ -408,7 +420,7 @@ import { useTournamentAnnouncements } from './composables/useTournamentAnnouncem
 import { useManagerRolesPage } from './composables/useManagerRolesPage';
 import { useBlockedUsers } from './composables/useBlockedUsers';
 import { getApiBaseUrl } from './config/api';
-import { parseRankingQuery } from './utils/rankingRoute';
+import { parseRankingQuery, rankingPath } from './utils/rankingRoute';
 import { recordPageView } from './faro';
 import { isOAuthConsentPath } from './utils/oauthConsent';
 
@@ -576,14 +588,6 @@ export default {
     // reaching it is always a full page load.
     const isPrivacyPage = /^\/privacy\/?$/.test(window.location.pathname);
     const isOAuthConsentPage = isOAuthConsentPath(window.location.pathname);
-    // /rating?age=&league= opens the Rating tab's Leaderboards on that
-    // board (SB-1933); old /ranking links redirect here (SB-2152).
-    // LeaderboardsPanel ignores values it lacks.
-    const rankingFilters = computed(() =>
-      route.name === 'ranking'
-        ? parseRankingQuery(`?${new URLSearchParams(route.query)}`)
-        : { ageGroup: null, league: null }
-    );
     // MT AI chat (SB-1500): the tab is listed only when the backend says the
     // feature is enabled for this deployment.
     const aiChatEnabled = ref(false);
@@ -617,7 +621,15 @@ export default {
 
     // Live match state
     const liveMatches = ref([]);
-    const selectedLiveMatchId = ref(null);
+    // /live/<match id> (SB-2173). A bare /live with one match live shows that
+    // match; with several, the picker.
+    const selectedLiveMatchId = computed(() => {
+      if (route.name !== 'live') return null;
+      if (route.params.matchId) return Number(route.params.matchId);
+      return liveMatches.value.length === 1
+        ? liveMatches.value[0].match_id
+        : null;
+    });
     let liveMatchPollInterval = null;
 
     // Fetch live matches for the LIVE tab
@@ -804,43 +816,113 @@ export default {
     const handleNavigateToTeam = filters =>
       router.push({ name: 'scores', query: teamFixturesQuery(filters) });
 
-    // ── Table and Fixtures filters in the address (SB-2172) ──
-    // The address wins: App reads it into each view's initial filters, and
-    // writes what the view shows back with router.replace. A view is
-    // remounted only when a navigation it did not make brings a different
-    // address (Back / Forward, a link) — returning from a match over the
-    // list keeps the list as it was.
-    // Held while another route is on top (a match over the list), so a view
-    // left mounted underneath never sees its filters change.
-    const heldLink = (name, read) => {
-      let last = read({});
+    // ── Views whose state is in the address (SB-2172, SB-2173) ──
+    // The address wins: App reads it into each view's initial state, and
+    // writes what the view shows back. A view is remounted only when a
+    // navigation it did not make brings a different address (Back / Forward,
+    // a link) — returning from a match over the list keeps the list as it was.
+    //
+    // Each link is held while another route is on top (a match over the
+    // list), so a view left mounted underneath never sees its state change.
+    const heldLink = (tab, read) => {
+      let last = read({ query: {}, params: {} });
       return computed(() => {
-        if (route.name === name) last = read(route.query);
+        if (route.meta.tab === tab) last = read(route);
         return last;
       });
     };
-    const tableLink = heldLink('table', readTableQuery);
-    const fixturesLink = heldLink('scores', readFixturesQuery);
-    const linkKeys = ref({ table: 0, scores: 0 });
-    const shownAddress = { table: null, scores: null };
-    const stopFilterNav = router.afterEach(to => {
-      const tab = to.name === 'table' || to.name === 'scores' ? to.name : null;
-      if (!tab || to.fullPath === shownAddress[tab]) return;
+    const tableLink = heldLink('table', r => readTableQuery(r.query));
+    const fixturesLink = heldLink('scores', r => readFixturesQuery(r.query));
+    // /rating?age=&league= (Leaderboards, SB-1933), /rating/power?age=&team=
+    // (Power Rating, SB-2173); old /ranking links redirect (SB-2152). The
+    // panels ignore values they lack.
+    const rankingLink = heldLink('ranking', r => ({
+      ...parseRankingQuery(`?${new URLSearchParams(r.query)}`),
+      view: r.params.view === 'power' ? 'power-rating' : 'leaderboards',
+    }));
+    // /admin/<section> (SB-2173).
+    const adminLink = heldLink('admin', r => ({
+      section: r.params.section || null,
+    }));
+
+    const OWNED_TABS = ['table', 'scores', 'ranking', 'admin'];
+    const linkKeys = ref(Object.fromEntries(OWNED_TABS.map(t => [t, 0])));
+    const shownAddress = {};
+    const stopOwnedNav = router.afterEach(to => {
+      const tab = to.meta.tab;
+      if (!OWNED_TABS.includes(tab) || to.fullPath === shownAddress[tab]) {
+        return;
+      }
       shownAddress[tab] = to.fullPath;
       linkKeys.value = { ...linkKeys.value, [tab]: linkKeys.value[tab] + 1 };
     });
-    onUnmounted(stopFilterNav);
-    const writeFilters = (tab, query) => {
-      if (route.name !== tab) return;
-      const target = router.resolve({ path: route.path, query });
+    onUnmounted(stopOwnedNav);
+
+    // A view's own navigation: recorded first, so it does not remount it.
+    // `replace` for a filter (no history entry per click), `push` for a
+    // different screen (a sub-tab, an admin section), so Back returns.
+    const navigateOwn = (tab, location, method = 'replace') => {
+      if (route.meta.tab !== tab) return;
+      const target = router.resolve(location);
       if (target.fullPath === route.fullPath) return;
       shownAddress[tab] = target.fullPath;
-      router.replace(target.fullPath);
+      router[method](target.fullPath);
     };
     const onTableFilters = filters =>
-      writeFilters('table', tableQuery(filters));
+      navigateOwn('table', { path: '/', query: tableQuery(filters) });
     const onFixturesFilters = filters =>
-      writeFilters('scores', fixturesQuery(filters));
+      navigateOwn('scores', {
+        path: '/fixtures',
+        query: fixturesQuery(filters),
+      });
+
+    const ratingPathFor = ({ view, ageGroup, league, team }) =>
+      view === 'power-rating'
+        ? rankingPath({ view: 'power', ageGroup, team })
+        : rankingPath({ ageGroup, league });
+    // A sub-tab is a screen: pushed, carrying the age group across.
+    const onRankingView = view =>
+      navigateOwn(
+        'ranking',
+        ratingPathFor({ view, ageGroup: rankingLink.value.ageGroup }),
+        'push'
+      );
+    // The panel says which view it is. A new sub-tab's panel reports before
+    // the push for it has landed: held until the address is that view's.
+    let pendingRating = null;
+    const onRankingFilters = filters => {
+      if (filters.view !== rankingLink.value.view) {
+        pendingRating = filters;
+        return;
+      }
+      pendingRating = null;
+      navigateOwn('ranking', ratingPathFor(filters));
+    };
+    watch(
+      () => rankingLink.value.view,
+      view => {
+        if (pendingRating?.view === view) onRankingFilters(pendingRating);
+      }
+    );
+
+    // The section a visit opens on (a bare /admin, or one this role cannot
+    // see) corrects the address; a section clicked after that is a new entry.
+    const onAdminSection = (section, opening) =>
+      navigateOwn('admin', `/admin/${section}`, opening ? 'replace' : 'push');
+
+    // /my-club/players/<id> (SB-2173). The roster stays mounted underneath,
+    // so this needs no remount: the page follows the param.
+    const playerId = computed(() =>
+      route.name === 'my-club-player' ? String(route.params.playerId) : null
+    );
+    const onPlayerChanged = id => {
+      if (id) {
+        if (playerId.value !== id) router.push(`/my-club/players/${id}`);
+      } else if (playerId.value) {
+        if (router.options.history.state?.back) router.back();
+        else router.replace(tabPath('my-club'));
+      }
+    };
 
     // Watch for tab changes and record page views. The address is the
     // route's own (SB-2168); nothing here writes the URL any more.
@@ -935,7 +1017,6 @@ export default {
         } else {
           stopLiveMatchPolling();
           liveMatches.value = [];
-          selectedLiveMatchId.value = null;
         }
       }
     );
@@ -1062,30 +1143,26 @@ export default {
       adminAttention.stopPolling();
     });
 
-    // Handle clicking on LIVE tab
+    // The LIVE tab: /live, which shows the one live match or the picker.
     const handleLiveTabClick = () => {
-      if (liveMatches.value.length === 1) {
-        // Single live match - go directly to it
-        selectedLiveMatchId.value = liveMatches.value[0].match_id;
-      } else if (liveMatches.value.length > 1) {
-        // Multiple live matches - show picker (just switch tab, picker shown in template)
-        selectedLiveMatchId.value = null;
-      }
-      currentTab.value = 'live';
+      if (route.name !== 'live') router.push(tabPath('live'));
     };
 
-    // Handle selecting a live match from picker
+    // Picking a match from the picker is a new entry: Back returns to it.
     const selectLiveMatch = matchId => {
-      selectedLiveMatchId.value = matchId;
+      router.push(`/live/${matchId}`);
     };
 
-    // Handle going back from live match view
+    // Back from a live match: the picker when there are several, else the
+    // Fixtures tab.
     const handleLiveMatchBack = () => {
       if (liveMatches.value.length > 1) {
-        // Go back to match picker
-        selectedLiveMatchId.value = null;
+        if (route.params.matchId && router.options.history.state?.back) {
+          router.back();
+        } else {
+          router.push(tabPath('live'));
+        }
       } else {
-        // Go back to previous tab
         currentTab.value = 'scores';
       }
     };
@@ -1109,7 +1186,13 @@ export default {
       namesFixtures,
       onTableFilters,
       onFixturesFilters,
-      rankingFilters,
+      rankingLink,
+      adminLink,
+      playerId,
+      onRankingView,
+      onRankingFilters,
+      onAdminSection,
+      onPlayerChanged,
       availableTabs,
       showLoginModal,
       showForgotPassword,

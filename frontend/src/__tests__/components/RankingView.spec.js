@@ -82,6 +82,70 @@ describe('RankingView (SB-1785)', () => {
   });
 });
 
+describe('RankingView in the address (SB-2173)', () => {
+  beforeEach(() => {
+    mockAuthStore = signedIn();
+  });
+
+  const STUBS = {
+    LeaderboardsPanel: {
+      emits: ['filters-changed'],
+      template:
+        "<button data-testid=\"lb\" @click=\"$emit('filters-changed', { ageGroup: 'U17', league: 'Homegrown' })\" />",
+    },
+    PowerRatingPanel: {
+      name: 'PowerRatingPanel',
+      props: ['initialAgeGroup', 'initialTeam'],
+      emits: ['filters-changed'],
+      template:
+        '<button data-testid="pr" @click="$emit(\'filters-changed\', { ageGroup: \'U17\', team: 4 })" />',
+    },
+  };
+  const mountView = async props => {
+    const { default: RankingView } =
+      await import('@/components/ranking/RankingView.vue');
+    return mount(RankingView, {
+      props: { powerRatingPublic: true, ...props },
+      global: { stubs: STUBS },
+    });
+  };
+
+  it('opens on the linked view, with the linked team', async () => {
+    const w = await mountView({ initialView: 'power-rating', initialTeam: 4 });
+    expect(w.find('[data-testid="pr"]').exists()).toBe(true);
+    expect(
+      w.findComponent({ name: 'PowerRatingPanel' }).props('initialTeam')
+    ).toBe(4);
+  });
+
+  it('falls back to the Leaderboards for a view it cannot show', async () => {
+    const w = await mountView({
+      initialView: 'power-rating',
+      powerRatingPublic: false,
+    });
+    expect(w.find('[data-testid="lb"]').exists()).toBe(true);
+  });
+
+  it('says when the viewer picks a sub-tab', async () => {
+    const w = await mountView();
+    await w
+      .findAll('[data-testid="ranking-subnav"] button')
+      .find(b => b.text().startsWith('Power Rating'))
+      .trigger('click');
+    expect(w.emitted('view-changed')).toEqual([['power-rating']]);
+  });
+
+  it('passes on each panel’s filters, marked with its view', async () => {
+    const w = await mountView();
+    await w.get('[data-testid="lb"]').trigger('click');
+    expect(w.emitted('filters-changed')[0][0]).toEqual({
+      view: 'leaderboards',
+      ageGroup: 'U17',
+      league: 'Homegrown',
+    });
+  });
+});
+
 describe('Ranking tab in App', () => {
   const STUBS = {
     AuthNav: true,

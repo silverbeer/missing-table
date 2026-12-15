@@ -165,7 +165,8 @@ const props = defineProps({
   initialAgeGroup: { type: String, default: null },
   initialLeague: { type: String, default: null },
 });
-const emit = defineEmits(['navigate-to-team']);
+// `filters-changed`: the board on screen, for the address (SB-2173).
+const emit = defineEmits(['navigate-to-team', 'filters-changed']);
 const authStore = useAuthStore();
 
 // Links are typed by hand as often as generated: "u17" is U17.
@@ -294,6 +295,11 @@ const navigateToTeam = row => {
 };
 
 watch([selectedAgeGroup, selectedLeague], fetchBoards);
+watch(
+  [selectedAgeGroup, selectedLeague],
+  ([ageGroup, league]) => emit('filters-changed', { ageGroup, league }),
+  { immediate: true }
+);
 
 onMounted(() => {
   fetchBoards();

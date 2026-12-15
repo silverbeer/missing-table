@@ -43,7 +43,8 @@ export const routes = [
   // /tournaments is the index, /tournaments/<id> one tournament (SB-1767).
   // TournamentMatchCenter still reads the id itself until SB-2170.
   tabRoute('match-center', '/tournaments/:id?'),
-  tabRoute('ranking'),
+  // /rating is the Leaderboards, /rating/power the Power Rating (SB-2173).
+  tabRoute('ranking', '/rating/:view(power)?'),
   // Old /ranking links (Fest MOTD cards, Instagram) keep working (SB-2152).
   {
     path: '/ranking',
@@ -51,10 +52,20 @@ export const routes = [
   },
   tabRoute('add-match'),
   tabRoute('my-club'),
-  tabRoute('admin'),
+  // One player's page on the My Club tab (SB-2173), by the player's user
+  // id (a UUID). Its own name, so the My Club tab button goes back to the
+  // roster.
+  {
+    ...tabRoute('my-club', '/my-club/players/:playerId([0-9a-fA-F-]{36})'),
+    name: 'my-club-player',
+  },
+  // /admin/<section> (SB-2173); AdminPanel falls back to the first section
+  // the role can see.
+  tabRoute('admin', '/admin/:section?'),
   tabRoute('chat'),
   tabRoute('profile'),
-  tabRoute('live'),
+  // /live/<match id> (SB-2173); /live alone is the picker.
+  tabRoute('live', '/live/:matchId(\\d+)?'),
   // One match's details (SB-2171), drawn over the tab it was opened from
   // (App.vue keeps that tab underneath), so Back closes it and the link can
   // be shared.

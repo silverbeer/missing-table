@@ -1177,3 +1177,62 @@ describe('conferenceLabel: the registered division as a fallback (SB-2148)', () 
     expect(conferenceLabel({})).toBe('No conference');
   });
 });
+
+/**
+ * `/rating/power?age=U17&team=<id>` (SB-2173): the age group, and the team
+ * whose "why" panel opens once the list has loaded.
+ */
+describe('PowerRatingPanel from the address (SB-2173)', () => {
+  beforeEach(() => {
+    apiRequest.mockReset();
+  });
+
+  const mountLinked = async props => {
+    const w = mount(PowerRatingPanel, { props });
+    await flushPromises();
+    await flushPromises();
+    return w;
+  };
+
+  it('asks for the linked age group', async () => {
+    routeApi();
+    await mountLinked({ initialAgeGroup: 'U17' });
+    expect(rankingCalls()[0]).toContain('age_group=U17');
+  });
+
+  it('ignores an age group it does not rate', async () => {
+    routeApi();
+    await mountLinked({ initialAgeGroup: 'U12' });
+    expect(rankingCalls()[0]).toContain('age_group=U15');
+  });
+
+  it('opens the linked team once its row is on screen', async () => {
+    routeApi();
+    const w = await mountLinked({ initialTeam: 22 });
+    expect(w.findAll('[data-testid="pr-why"]')).toHaveLength(1);
+    expect(teamCalls()[0]).toContain('/api/rankings/teams/22');
+  });
+
+  it('selects the linked team’s conference in the conference view', async () => {
+    routeApi(() => Promise.resolve(conferenceView()));
+    // Mid-Atlantic is the default; NE One is in the Northeast.
+    const w = await mountLinked({ initialTeam: 32 });
+    expect(w.vm.$.setupState.activeConference).toBe('Northeast');
+    expect(w.findAll('[data-testid="pr-why"]')).toHaveLength(1);
+  });
+
+  it('keeps naming the linked team until it opens, then reports it', async () => {
+    routeApi();
+    const w = await mountLinked({ initialAgeGroup: 'U17', initialTeam: 22 });
+    const seen = w.emitted('filters-changed').map(([f]) => f);
+    expect(seen[0]).toEqual({ ageGroup: 'U17', team: 22 });
+    expect(seen.at(-1)).toEqual({ ageGroup: 'U17', team: 22 });
+  });
+
+  it('drops a linked team that is not in the list', async () => {
+    routeApi();
+    const w = await mountLinked({ initialTeam: 999 });
+    expect(w.findAll('[data-testid="pr-why"]')).toHaveLength(0);
+    expect(w.emitted('filters-changed').at(-1)[0].team).toBe(null);
+  });
+});

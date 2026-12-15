@@ -113,6 +113,44 @@ describe('match details (SB-2171)', () => {
   });
 });
 
+describe('deep links inside tabs (SB-2173)', () => {
+  it('/rating/power is the Rating tab on its Power Rating', async () => {
+    const route = await at('/rating/power?age=U17&team=42');
+    expect(route.name).toBe('ranking');
+    expect(route.meta.tab).toBe('ranking');
+    expect(route.params.view).toBe('power');
+    expect((await at('/rating')).params.view).toBeFalsy();
+  });
+
+  it('no other Rating view exists', async () => {
+    expect((await at('/rating/other')).name).toBe('not-found');
+  });
+
+  it('/admin/<section> is the Admin tab', async () => {
+    const route = await at('/admin/teams');
+    expect(route.meta.tab).toBe('admin');
+    expect(route.params.section).toBe('teams');
+  });
+
+  it('/my-club/players/<id> is a player on the My Club tab', async () => {
+    const route = await at(
+      '/my-club/players/5b1c6a2e-0d3f-4c8e-9a71-2f4e6b8d0c13'
+    );
+    expect(route.name).toBe('my-club-player');
+    expect(route.meta).toMatchObject({ tab: 'my-club', requiresAuth: true });
+    expect(route.params.playerId).toBe('5b1c6a2e-0d3f-4c8e-9a71-2f4e6b8d0c13');
+    expect((await at('/my-club/players/abc')).name).toBe('not-found');
+    expect((await at('/my-club/players/7')).name).toBe('not-found');
+  });
+
+  it('/live/<match id> is a match on the LIVE tab', async () => {
+    const route = await at('/live/12');
+    expect(route.meta.tab).toBe('live');
+    expect(route.params.matchId).toBe('12');
+    expect((await at('/live/abc')).name).toBe('not-found');
+  });
+});
+
 describe('scrollBehavior', () => {
   it('leaves the scroll alone on a new navigation', async () => {
     expect(await scrollBehavior({}, {}, null)).toBe(false);
