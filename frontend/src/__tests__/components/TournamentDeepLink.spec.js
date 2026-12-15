@@ -137,17 +137,18 @@ const fakeHistory = () => {
 };
 
 let wrapper = null;
+// The app's router (SB-2168): the address bar is the route's.
+let router = null;
+const address = () => router.currentRoute.value.fullPath;
 
 const mountApp = async (pathname, hash = '') => {
   window.location.pathname = pathname;
   window.location.hash = hash;
   const { default: App } = await import('@/App.vue');
-  wrapper = (
-    await mountWithRouter(App, {
-      path: window.location.pathname + (window.location.search || ''),
-      global: { stubs: STUBS },
-    })
-  ).wrapper;
+  ({ wrapper, router } = await mountWithRouter(App, {
+    path: window.location.pathname + (window.location.search || ''),
+    global: { stubs: STUBS },
+  }));
   await flushPromises();
   return wrapper;
 };
@@ -273,7 +274,7 @@ describe('a tournament link', () => {
     });
     const w = await mountApp('/auth/callback', '#access_token=abc');
 
-    expect(window.location.pathname).toBe('/');
+    expect(address()).toBe('/profile');
     expect(activeTab(w)).toBe('Profile');
   });
 
@@ -297,8 +298,8 @@ describe('a tournament link', () => {
     const w = await mountApp('/');
     expect(activeTab(w)).toBe('Table');
 
-    window.location.pathname = '/tournaments/12';
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    // A tournament link followed from the Table, then Back and Forward.
+    await router.push('/tournaments/12');
     await vi.waitFor(() =>
       expect(heroName(w).exists() && heroName(w).text()).toBe(
         'Thanksgiving Cup'
@@ -306,18 +307,21 @@ describe('a tournament link', () => {
     );
     expect(activeTab(w)).toBe('Tournaments');
 
-    window.location.pathname = '/';
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    router.back();
     await flushPromises();
     expect(activeTab(w)).toBe('Table');
+    expect(address()).toBe('/');
+
+    router.forward();
+    await flushPromises();
+    expect(activeTab(w)).toBe('Tournaments');
   });
 
   it('signed out, back / forward onto a tournaments path fetches nothing', async () => {
     mockAuthStore = makeStore({ signedIn: false });
     const w = await mountApp('/');
 
-    window.location.pathname = '/tournaments/12';
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    await router.push('/tournaments/12');
     await flushPromises();
 
     expect(w.findComponent({ name: 'TournamentMatchCenter' }).exists()).toBe(

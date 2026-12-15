@@ -123,17 +123,18 @@ const fakeHistory = () => {
 };
 
 let wrapper = null;
+// The app's router (SB-2168): the address bar is the route's.
+let router = null;
+const address = () => router.currentRoute.value.fullPath;
 
 const mountApp = async (url, hash = '') => {
   setUrl(url);
   window.location.hash = hash;
   const { default: App } = await import('@/App.vue');
-  wrapper = (
-    await mountWithRouter(App, {
-      path: window.location.pathname + (window.location.search || ''),
-      global: { stubs: STUBS },
-    })
-  ).wrapper;
+  ({ wrapper, router } = await mountWithRouter(App, {
+    path: window.location.pathname + (window.location.search || ''),
+    global: { stubs: STUBS },
+  }));
   await flushPromises();
   return wrapper;
 };
@@ -202,8 +203,7 @@ describe('a ranking link', () => {
       expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
     );
     expect(selected(w, 'age-group-U17')).toBe(true);
-    expect(window.location.pathname).toBe('/rating');
-    expect(window.location.search).toBe('?age=U17&league=Homegrown');
+    expect(address()).toBe('/rating?age=U17&league=Homegrown');
   });
 
   it('takes an age group in any case', async () => {
@@ -281,8 +281,7 @@ describe('a ranking link', () => {
     const w = await mountApp('/auth/callback', '#access_token=abc');
 
     expect(activeTab(w)).toBe('Rating');
-    expect(window.location.pathname).toBe('/rating');
-    expect(window.location.search).toBe('?age=U17&league=Homegrown');
+    expect(address()).toBe('/rating?age=U17&league=Homegrown');
     await vi.waitFor(() =>
       expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
     );
@@ -299,7 +298,7 @@ describe('a ranking link', () => {
     });
     const w = await mountApp('/auth/callback', '#access_token=abc');
 
-    expect(window.location.pathname).toBe('/');
+    expect(address()).toBe('/profile');
     expect(activeTab(w)).toBe('Profile');
   });
 
@@ -313,24 +312,21 @@ describe('a ranking link', () => {
     await tab('Rating').trigger('click');
     await flushPromises();
     expect(activeTab(w)).toBe('Rating');
-    expect(window.location.pathname).toBe('/rating');
+    expect(address()).toBe('/rating');
 
     await tab('Table').trigger('click');
     await flushPromises();
     expect(activeTab(w)).toBe('Table');
-    expect(window.location.pathname).toBe('/');
+    expect(address()).toBe('/');
+
+    // Every tab change is a history entry now (SB-2168).
+    router.back();
+    await flushPromises();
+    expect(activeTab(w)).toBe('Rating');
   });
 });
 
-// jsdom's PopStateEvent drops its init state; set it as a browser would.
-const popState = state => {
-  const event = new Event('popstate');
-  Object.defineProperty(event, 'state', { value: state });
-  return event;
-};
-
 describe('Back from a team opened in the Table (SB-2154)', () => {
-  let history;
   beforeEach(() => {
     vi.resetModules();
     apiRequest.mockClear();
@@ -339,7 +335,7 @@ describe('Back from a team opened in the Table (SB-2154)', () => {
       Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
     );
     window.sessionStorage.clear();
-    history = fakeHistory();
+    fakeHistory();
   });
 
   afterEach(() => {
@@ -351,7 +347,7 @@ describe('Back from a team opened in the Table (SB-2154)', () => {
     window.location.search = '';
   });
 
-  it('pushes an entry for the team, and Back returns to the Table', async () => {
+  it('opens the team at /fixtures; Back returns to the Table, Forward to the team', async () => {
     mockAuthStore = makeStore({ signedIn: true });
     const w = await mountApp('/');
     expect(activeTab(w)).toBe('Table');
@@ -362,20 +358,14 @@ describe('Back from a team opened in the Table (SB-2154)', () => {
     });
     await flushPromises();
     expect(activeTab(w)).toBe('Fixtures');
+    expect(address()).toBe('/fixtures');
 
-    // The Table's entry is stamped with where it was; one new entry is pushed.
-    const [stamped] = history.replace.mock.calls.at(-1);
-    expect(stamped.mtTeamNav.tab).toBe('table');
-    expect(typeof stamped.mtTeamNav.scrollY).toBe('number');
-    expect(history.push).toHaveBeenCalledTimes(1);
-    expect(history.push.mock.calls[0][0].mtTeamNav.tab).toBe('scores');
-
-    window.dispatchEvent(popState(stamped));
+    router.back();
     await flushPromises();
     expect(activeTab(w)).toBe('Table');
+    expect(address()).toBe('/');
 
-    // Forward goes back to the team's fixtures.
-    window.dispatchEvent(popState(history.push.mock.calls[0][0]));
+    router.forward();
     await flushPromises();
     expect(activeTab(w)).toBe('Fixtures');
   });
@@ -388,16 +378,64 @@ describe('Back from a team opened in the Table (SB-2154)', () => {
     w.vm.handleNavigateToTeam({ teamId: 42 });
     await flushPromises();
     expect(activeTab(w)).toBe('Fixtures');
-    const [stamped, , url] = history.replace.mock.calls.find(
-      ([state]) => state?.mtTeamNav
-    );
-    expect(stamped.mtTeamNav.tab).toBe('ranking');
-    expect(url).toBe('/rating');
 
-    setUrl('/rating');
-    window.dispatchEvent(popState(stamped));
+    router.back();
     await flushPromises();
     expect(activeTab(w)).toBe('Rating');
-    expect(window.location.pathname).toBe('/rating');
+    expect(address()).toBe('/rating');
   });
+});
+
+describe('a route per tab (SB-2168)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    apiRequest.mockClear();
+    apiRequest.mockImplementation(routeApi);
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+    );
+    window.sessionStorage.clear();
+    fakeHistory();
+  });
+
+  afterEach(() => {
+    if (wrapper) wrapper.unmount();
+    wrapper = null;
+    vi.restoreAllMocks();
+    delete window.location.pathname;
+    delete window.location.hash;
+    window.location.search = '';
+  });
+
+  it('a /fixtures link opens the Fixtures tab', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/fixtures');
+    expect(activeTab(w)).toBe('Fixtures');
+  });
+
+  it('a reload keeps the tab: each tab click is its own address', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/');
+    const tab = name =>
+      w.findAll('nav[aria-label="Tabs"] button').find(b => b.text() === name);
+    await tab('Profile').trigger('click');
+    await flushPromises();
+    expect(address()).toBe('/profile');
+    expect(activeTab(w)).toBe('Profile');
+  });
+
+  it.each([
+    ['/admin', 'AdminPanel'],
+    ['/add-fixture', 'MatchForm'],
+    ['/chat', 'AiChat'],
+    ['/live', 'LiveMatchView'],
+  ])(
+    'a fan typing %s sees the Table, not that tab',
+    async (path, component) => {
+      mockAuthStore = makeStore({ signedIn: true });
+      const w = await mountApp(path);
+      expect(activeTab(w)).toBe('Table');
+      expect(w.findComponent({ name: component }).exists()).toBe(false);
+    }
+  );
 });

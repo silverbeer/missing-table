@@ -362,7 +362,9 @@
 </template>
 
 <script>
-import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { tabPath } from './router';
 import {
   OPEN_NOTIFICATION_SETTINGS,
   scrollToNotificationsCard,
@@ -537,15 +539,28 @@ export default {
     const tournamentAnnouncements = useTournamentAnnouncements();
     const blockedUsers = useBlockedUsers();
     const notificationSetup = useNotificationSetup();
-    const currentTab = ref('table');
+    // The open tab is the route's (SB-2168). Assigning `currentTab` pushes
+    // that tab's route, so Back / Forward / refresh follow every tab change.
+    // A tab this user cannot see (a typed /admin, /chat before the AI check
+    // says yes, /live with nothing live) shows the Table instead.
+    const route = useRoute();
+    const router = useRouter();
+    const routeTab = computed(() => route.meta.tab ?? 'table');
+    const currentTab = computed({
+      get: () => {
+        const tab = routeTab.value;
+        if (tab === 'table') return tab;
+        return availableTabs.value.some(t => t.id === tab) ? tab : 'table';
+      },
+      set: tab => {
+        if (tab !== routeTab.value) router.push(tabPath(tab));
+      },
+    });
     // /privacy is the one public page (SB-1310). Nothing on the web links to
     // it (SB-1328); the iOS app and App Store listing open it directly, so
     // reaching it is always a full page load.
     const isPrivacyPage = /^\/privacy\/?$/.test(window.location.pathname);
     const isOAuthConsentPage = isOAuthConsentPath(window.location.pathname);
-    // /chat opens the MT AI chat tab once the status check says it is on
-    // (SB-1500). There is no router; this is a one-shot deep link.
-    let openChatOnLoad = /^\/chat\/?$/.test(window.location.pathname);
     // /tournaments and /tournaments/<id> open the Tournaments tab (SB-1767);
     // TournamentMatchCenter reads the id. Signed out, the path only opens the
     // login prompt — nothing about the tournament renders or is fetched — and
@@ -558,18 +573,12 @@ export default {
     let openRankingOnLoad = isRankingPath(window.location.pathname);
     // What the link asked for; LeaderboardsPanel ignores values it lacks.
     const rankingFilters = ref({ ageGroup: null, league: null });
+    // The route is already /rating (old /ranking links redirect there).
     const openRankingFromUrl = () => {
       openRankingOnLoad = false;
-      rankingFilters.value = parseRankingQuery(window.location.search);
-      // An old /ranking link: the address bar says /rating, query kept.
-      if (/^\/ranking\/?$/.test(window.location.pathname)) {
-        window.history.replaceState(
-          null,
-          '',
-          `/rating${window.location.search}`
-        );
-      }
-      currentTab.value = 'ranking';
+      rankingFilters.value = parseRankingQuery(
+        `?${new URLSearchParams(route.query)}`
+      );
     };
     // MT AI chat (SB-1500): the tab is listed only when the backend says the
     // feature is enabled for this deployment.
@@ -772,30 +781,10 @@ export default {
       }
     };
 
-    // Back from a team's fixtures returns to where it was opened (SB-2154).
-    // There is no router: the entry being left is stamped with its tab and
-    // scroll position, and a new entry is pushed for the team's fixtures.
-    // handlePopState switches back. Same URL either way; the watcher below
-    // still owns /rating.
-    const TEAM_NAV_KEY = 'mtTeamNav';
+    // A team's fixtures, opened from the Table, Rating or Leaderboards. Back
+    // returns there, scrolled where it was (SB-2154): the router saves the
+    // position and scrollBehavior restores it.
     const handleNavigateToTeam = filters => {
-      const fromTab = currentTab.value;
-      if (fromTab !== 'scores') {
-        const here = window.location.pathname + window.location.search;
-        window.history.replaceState(
-          {
-            ...(window.history.state || {}),
-            [TEAM_NAV_KEY]: { tab: fromTab, scrollY: window.scrollY },
-          },
-          '',
-          here
-        );
-        window.history.pushState(
-          { [TEAM_NAV_KEY]: { tab: 'scores' } },
-          '',
-          '/'
-        );
-      }
       currentTab.value = 'scores';
       matchesFilters.value = {
         ageGroupId: filters.ageGroupId || null,
@@ -812,25 +801,13 @@ export default {
       };
     };
 
-    // Watch for tab changes and record page views
-    watch(currentTab, (newTab, oldTab) => {
+    // Watch for tab changes and record page views. The address is the
+    // route's own (SB-2168); nothing here writes the URL any more.
+    watch(currentTab, newTab => {
       recordPageView(newTab, {
         authenticated: authStore.isAuthenticated.value ? 'true' : 'false',
         user_role: authStore.userRole.value || 'anonymous',
       });
-      // As the Tournaments tab does (SB-1767): the address bar says /rating
-      // while the Rating tab is open, and goes back to / when it is left.
-      // A link's own ?age=&league= is kept.
-      const onRankingPath = isRankingPath(window.location.pathname);
-      if (newTab === 'ranking' && !onRankingPath) {
-        window.history.replaceState(null, '', '/rating');
-      } else if (
-        oldTab === 'ranking' &&
-        newTab !== 'ranking' &&
-        onRankingPath
-      ) {
-        window.history.replaceState(null, '', '/');
-      }
     });
 
     // Initialize auth on app start
@@ -855,23 +832,21 @@ export default {
             return;
           } else if (returnPath && isRankingReturnPath(returnPath)) {
             // Signed in from a rating link: back to that board.
-            window.history.replaceState(null, '', returnPath);
+            await router.replace(returnPath);
             openRankingFromUrl();
           } else if (returnPath) {
             // Signed in from a tournament link: back to that tournament.
-            window.history.replaceState(null, '', returnPath);
+            await router.replace(returnPath);
             openTournamentsOnLoad = false;
-            currentTab.value = 'match-center';
           } else {
-            // Redirect to home page and clear the OAuth tokens from URL
-            window.history.replaceState(null, '', '/');
-            currentTab.value = 'profile'; // Show profile tab after login
+            // Profile after login; the OAuth tokens leave the URL.
+            await router.replace(tabPath('profile'));
           }
           console.log('OAuth login successful');
         } else {
           console.error('OAuth callback failed:', result.error);
-          // Redirect to home even on failure to clear the callback URL
-          window.history.replaceState(null, '', '/');
+          // Home even on failure, to clear the callback URL
+          await router.replace('/');
         }
       } else {
         // Normal initialization
@@ -1025,8 +1000,6 @@ export default {
       } catch {
         aiChatEnabled.value = false;
       }
-      if (openChatOnLoad && aiChatEnabled.value) currentTab.value = 'chat';
-      openChatOnLoad = false;
     };
     watch(
       () => authStore.isAuthenticated.value,
@@ -1035,7 +1008,6 @@ export default {
           loadAiChatStatus();
           if (openTournamentsOnLoad) {
             openTournamentsOnLoad = false;
-            currentTab.value = 'match-center';
             takeReturnPath();
           }
           if (openRankingOnLoad) {
@@ -1064,39 +1036,6 @@ export default {
       { immediate: true }
     );
 
-    // Back / forward (SB-1767). This only switches tabs: a tournaments path
-    // opens the Tournaments tab, any other path leaves it. Index vs detail is
-    // TournamentMatchCenter's own popstate handler, so the two never fight.
-    // Signed out, nothing opens — the tab content is behind the session.
-    const handlePopState = event => {
-      const teamNav = event?.state?.[TEAM_NAV_KEY];
-      if (parseTournamentPath(window.location.pathname)) {
-        if (authStore.isAuthenticated.value) currentTab.value = 'match-center';
-      } else if (teamNav?.tab && authStore.isAuthenticated.value) {
-        currentTab.value = teamNav.tab;
-        if (teamNav.scrollY) restoreScroll(teamNav.scrollY);
-      } else if (currentTab.value === 'match-center') {
-        currentTab.value = 'table';
-      }
-    };
-    onMounted(() => window.addEventListener('popstate', handlePopState));
-
-    // The tab re-renders and refetches, so the page is short at first: retry
-    // each frame, for up to 2s, until the page is tall enough to reach y.
-    const restoreScroll = y => {
-      const until = Date.now() + 2000;
-      const attempt = () => {
-        const reachable =
-          document.documentElement.scrollHeight - window.innerHeight >= y;
-        if (reachable || Date.now() > until) {
-          window.scrollTo(0, y);
-          return;
-        }
-        requestAnimationFrame(attempt);
-      };
-      nextTick(attempt);
-    };
-
     // SB-1921: "Notification settings" links on the match and tournament
     // pages. Close an open match, show Profile, scroll to Notifications.
     const onOpenNotificationSettings = () => {
@@ -1121,7 +1060,6 @@ export default {
     onUnmounted(() => {
       stopLiveMatchPolling();
       adminAttention.stopPolling();
-      window.removeEventListener('popstate', handlePopState);
     });
 
     // Handle clicking on LIVE tab
