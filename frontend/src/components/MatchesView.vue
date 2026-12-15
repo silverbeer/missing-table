@@ -740,10 +740,18 @@ export default {
     initialClubId: { type: Number, default: null },
     initialTeamId: { type: Number, default: null },
     initialSeasonId: { type: Number, default: null },
-    initialMatchTypeId: { type: Number, default: null },
+    // undefined: not named. null: every competition. Else an id or
+    // 'qualifying' (SB-2172).
+    initialMatchTypeId: { type: [Number, String], default: undefined },
+    // From the address (SB-2172): `division=` (the chips) and `view=`.
+    initialDivisionIds: { type: Array, default: null },
+    initialViewTab: { type: String, default: null },
+    // > 0 when the address (or a link) names filters.
     filterKey: { type: Number, default: 0 },
   },
-  setup(props) {
+  // `filters-changed`: what is on screen, for the address (SB-2172).
+  emits: ['filters-changed'],
+  setup(props, { emit }) {
     const authStore = useAuthStore();
     const teams = ref([]);
     const matches = ref([]);
@@ -2380,8 +2388,17 @@ export default {
       // Apply initial filters from props if provided (navigation from FanProfile
       // or from clicking a team on the League Table)
       if (props.filterKey > 0) {
-        // Switch to My Club tab when filters are specified
-        selectedViewTab.value = 'myclub';
+        // The address's view; a link to a team's schedule opens My Club.
+        if (props.initialViewTab) {
+          selectedViewTab.value = props.initialViewTab;
+        } else if (
+          props.initialTeamId ||
+          props.initialClubId ||
+          props.initialLeagueId ||
+          props.initialDivisionId
+        ) {
+          selectedViewTab.value = 'myclub';
+        }
 
         if (props.initialAgeGroupId) {
           selectedAgeGroupId.value = props.initialAgeGroupId;
@@ -2389,7 +2406,7 @@ export default {
         if (props.initialSeasonId) {
           selectedSeasonId.value = props.initialSeasonId;
         }
-        if (props.initialMatchTypeId !== null) {
+        if (props.initialMatchTypeId !== undefined) {
           selectedMatchTypeId.value = props.initialMatchTypeId;
         }
         if (props.initialLeagueId) {
@@ -2448,10 +2465,30 @@ export default {
       // were last (SB-1112). Split around fetchMatches because age group and
       // season drive the query, while the division chips and the competition
       // filter the rows it returns and cannot be checked until they exist.
-      const saved = props.filterKey > 0 ? null : filterMemory.load();
+      //
+      // An address that names filters wins (SB-2172). One that names a team
+      // — directly, or by club / league / conference as a profile's link
+      // does — means that schedule, so memory is not read at all; otherwise
+      // memory fills in only what the address leaves out.
+      const linked = props.filterKey > 0;
+      const namesSchedule =
+        props.initialTeamId ||
+        props.initialClubId ||
+        props.initialLeagueId ||
+        props.initialDivisionId;
+      const saved = linked && namesSchedule ? null : filterMemory.load();
+      const named = {
+        ageGroupId: linked && props.initialAgeGroupId != null,
+        seasonId: linked && props.initialSeasonId != null,
+        viewTab: linked && !!props.initialViewTab,
+        divisionIds: linked && props.initialDivisionIds != null,
+        matchTypeId: linked && props.initialMatchTypeId !== undefined,
+      };
 
       if (saved) {
-        const ageGroupId = knownId(saved.ageGroupId, ageGroups.value);
+        const ageGroupId = named.ageGroupId
+          ? null
+          : knownId(saved.ageGroupId, ageGroups.value);
         if (ageGroupId !== null) {
           selectedAgeGroupId.value = ageGroupId;
           // Otherwise SB-599's late-profile watcher yanks it back to the
@@ -2459,10 +2496,15 @@ export default {
           ageGroupTouched.value = true;
         }
 
-        const seasonId = knownId(saved.seasonId, seasons.value);
+        const seasonId = named.seasonId
+          ? null
+          : knownId(saved.seasonId, seasons.value);
         if (seasonId !== null) selectedSeasonId.value = seasonId;
 
-        if (saved.viewTab === 'myclub' || saved.viewTab === 'all') {
+        if (
+          !named.viewTab &&
+          (saved.viewTab === 'myclub' || saved.viewTab === 'all')
+        ) {
           selectedViewTab.value = saved.viewTab;
         }
 
@@ -2476,28 +2518,49 @@ export default {
       // Fetch matches for the default "All Matches" tab with current week
       await fetchMatches();
 
-      if (saved) {
-        // Divisions come from the matches on screen, so an id from a season
-        // the viewer no longer has simply is not there — drop it and keep the
-        // rest. All of them gone lands on [], which is every division.
+      // Divisions come from the matches on screen, so an id from a season
+      // the viewer no longer has simply is not there — drop it and keep the
+      // rest. All of them gone lands on [], which is every division.
+      if (named.divisionIds) {
+        selectedDivisionIds.value = keepKnownIds(
+          props.initialDivisionIds,
+          visibleDivisions.value
+        );
+      } else if (saved) {
         selectedDivisionIds.value = keepKnownIds(
           saved.divisionIds,
           visibleDivisions.value
         );
+      }
 
-        // A competition with no chip has no matches here, and selecting it
-        // would filter the list to nothing with no chip lit to explain why.
-        const chipValues = matchTypeChips.value.map(chip => chip.value);
-        if (chipValues.includes(saved.matchTypeId ?? null)) {
-          selectedMatchTypeId.value = saved.matchTypeId ?? null;
+      // A competition with no chip has no matches here, and selecting it
+      // would filter the list to nothing with no chip lit to explain why.
+      const chipValues = matchTypeChips.value.map(chip => chip.value);
+      if (named.matchTypeId) {
+        if (!chipValues.includes(selectedMatchTypeId.value)) {
+          selectedMatchTypeId.value = null;
         }
+      } else if (saved && chipValues.includes(saved.matchTypeId ?? null)) {
+        selectedMatchTypeId.value = saved.matchTypeId ?? null;
       }
 
       filtersRestored.value = true;
+      emitFilters();
       // Not awaited: the hero is decoration on top of the schedule, and the
       // table should never wait on it to paint.
       fetchMotw();
     });
+
+    const currentFilters = () => ({
+      ageGroupId: selectedAgeGroupId.value,
+      seasonId: selectedSeasonId.value,
+      divisionIds: selectedDivisionIds.value,
+      matchTypeId: selectedMatchTypeId.value,
+      viewTab: selectedViewTab.value,
+      clubId: selectedClubId.value,
+      teamId: selectedTeam.value ? Number(selectedTeam.value) : null,
+    });
+    const emitFilters = () => emit('filters-changed', currentFilters());
 
     // Remember the filters for the next visit. Not the week: opening the app
     // on a matchday and being shown a fortnight ago is not a memory anyone
@@ -2514,15 +2577,8 @@ export default {
       ],
       () => {
         if (!filtersRestored.value) return;
-        filterMemory.save({
-          ageGroupId: selectedAgeGroupId.value,
-          seasonId: selectedSeasonId.value,
-          divisionIds: selectedDivisionIds.value,
-          matchTypeId: selectedMatchTypeId.value,
-          viewTab: selectedViewTab.value,
-          clubId: selectedClubId.value,
-          teamId: selectedTeam.value ? Number(selectedTeam.value) : null,
-        });
+        filterMemory.save(currentFilters());
+        emitFilters();
       },
       { deep: true }
     );

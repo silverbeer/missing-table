@@ -213,6 +213,7 @@ preference is a field there plus a UI control — no migration. Absent key means
 Table and Matches choose their opening age group in this order
 (`utils/defaultAgeGroup.js`):
 
+0. the address — `/?age=3`, `/fixtures?age=3` (SB-2172). A link always wins
 1. the remembered pick (`useFilterMemory`, SB-1112) — **last pick wins**. Kept in
    this browser and, signed in, on the account (`user_profiles.filter_memory`,
    SB-1715), so it follows the viewer to another device; the later-saved copy wins
