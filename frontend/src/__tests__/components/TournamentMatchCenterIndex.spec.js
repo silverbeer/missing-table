@@ -21,6 +21,7 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ apiRequest, isAuthenticated: { value: false } }),
 }));
 
+import { routerHistory } from '../helpers/routerHistory';
 import TournamentMatchCenter from '@/components/TournamentMatchCenter.vue';
 import { localDateKey } from '@/utils/tournamentStatus';
 
@@ -169,57 +170,14 @@ function mockApi(tournaments = ALL) {
   });
 }
 
-// A browser's session history, enough of it for push / replace / back.
-function fakeHistory(start) {
-  const entries = [start];
-  let index = 0;
-  // A URL with a query (SB-1865) splits the way a browser's does.
-  const sync = () => {
-    const [pathname, query] = entries[index].split('?');
-    window.location.pathname = pathname;
-    window.location.search = query ? `?${query}` : '';
-  };
-  sync();
-  const push = vi
-    .spyOn(window.history, 'pushState')
-    .mockImplementation((_s, _t, url) => {
-      entries.splice(index + 1);
-      entries.push(url);
-      index += 1;
-      sync();
-    });
-  const replace = vi
-    .spyOn(window.history, 'replaceState')
-    .mockImplementation((_s, _t, url) => {
-      entries[index] = url;
-      sync();
-    });
-  const go = delta => {
-    index = Math.max(0, Math.min(entries.length - 1, index + delta));
-    sync();
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
-  };
-  const back = vi
-    .spyOn(window.history, 'back')
-    .mockImplementation(() => go(-1));
-  return {
-    push,
-    replace,
-    back,
-    forward: () => go(1),
-    entries: () => entries.slice(),
-    path: () => entries[index],
-  };
-}
-
 let wrapper = null;
 let history = null;
 
 async function mountAt(path, tournaments = ALL) {
   mockApi(tournaments);
-  history = fakeHistory(path);
+  history = await routerHistory(path);
   wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: { plugins: [history.router], stubs: { MatchDetailView: true } },
   });
   await flushPromises();
   return wrapper;
@@ -250,7 +208,7 @@ afterEach(() => {
   wrapper = null;
   vi.restoreAllMocks();
   delete window.location.pathname;
-  window.history.replaceState(null, '', '/');
+  window.location.search = '';
 });
 
 describe('the season index', () => {
@@ -291,7 +249,7 @@ describe('the season index', () => {
       .trigger('click');
     await flushPromises();
 
-    expect(history.push).toHaveBeenCalledWith(null, '', '/tournaments/12');
+    expect(history.push).toHaveBeenCalledWith('/tournaments/12');
     expect(history.path()).toBe('/tournaments/12');
     expect(heroName(w).text()).toBe('Winter Showcase');
     expect(detailCalls(12)).toHaveLength(1);
@@ -437,12 +395,11 @@ describe('back to the index', () => {
     expect(cardIds(w)).toEqual([11, 12, 13]);
   });
 
-  it('a popstate to /tournaments shows the index', async () => {
+  it('a link to /tournaments from elsewhere shows the index', async () => {
     const w = await mountAt('/tournaments/12');
     expect(heroName(w).text()).toBe('Winter Showcase');
 
-    window.location.pathname = '/tournaments';
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    await history.router.push('/tournaments');
     await flushPromises();
 
     expect(cardIds(w)).toEqual([11, 12, 13]);
@@ -450,10 +407,17 @@ describe('back to the index', () => {
     expect(w.vm.viewMode).toBe('list');
   });
 
-  it('a popstate outside the tab is left to App', async () => {
+  it('a link to another tournament opens it', async () => {
     const w = await mountAt('/tournaments/12');
-    window.location.pathname = '/';
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    await history.router.push('/tournaments/13');
+    await flushPromises();
+    expect(heroName(w).text()).toBe('Fall Festival');
+    expect(w.vm.selectedId).toBe(13);
+  });
+
+  it('a page outside the tab is left to App', async () => {
+    const w = await mountAt('/tournaments/12');
+    await history.router.push('/');
     await flushPromises();
     expect(heroName(w).text()).toBe('Winter Showcase');
   });
@@ -492,19 +456,17 @@ describe('a season with one tournament', () => {
 });
 
 describe('leaving the tab', () => {
-  it('resets the URL so a reload elsewhere does not reopen a tournament', async () => {
+  // Each tab has its own address (SB-2168): leaving is the router's
+  // navigation, and this component writes nothing on the way out.
+  it('writes nothing to the address bar', async () => {
     await mountAt('/tournaments/11');
+    history.push.mockClear();
+    history.replace.mockClear();
     wrapper.unmount();
     wrapper = null;
-    expect(history.path()).toBe('/');
-  });
-
-  it('leaves a path outside the tab alone', async () => {
-    await mountAt('/tournaments/11');
-    window.location.pathname = '/chat';
-    wrapper.unmount();
-    wrapper = null;
-    expect(window.location.pathname).toBe('/chat');
+    expect(history.push).not.toHaveBeenCalled();
+    expect(history.replace).not.toHaveBeenCalled();
+    expect(history.path()).toBe('/tournaments/11');
   });
 });
 
@@ -541,9 +503,9 @@ function deferLists() {
 
 const mountDeferred = async path => {
   const lists = deferLists();
-  history = fakeHistory(path);
+  history = await routerHistory(path);
   wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: { plugins: [history.router], stubs: { MatchDetailView: true } },
   });
   await flushPromises();
   return lists;
@@ -560,19 +522,14 @@ describe('late answers', () => {
     // Tournaments, then Table, before the list arrives.
     wrapper.unmount();
     wrapper = null;
-    expect(history.path()).toBe('/');
     const before = apiRequest.mock.calls.length;
 
     // A one-tournament season: the live code path would open it.
     lists.release('4', [LIVE]);
     await flushPromises();
 
-    expect(history.path()).toBe('/');
-    expect(history.replace).not.toHaveBeenCalledWith(
-      null,
-      '',
-      '/tournaments/11'
-    );
+    expect(history.path()).toBe('/tournaments');
+    expect(history.replace).not.toHaveBeenCalledWith('/tournaments/11');
     expect(callsSince(before)).toEqual([]);
   });
 
@@ -592,7 +549,6 @@ describe('late answers', () => {
     await flushPromises();
 
     expect(callsSince(before)).toEqual([]);
-    expect(history.path()).toBe('/');
   });
 
   it('back to the index while a link lookup is in flight keeps the index', async () => {
@@ -601,9 +557,8 @@ describe('late answers', () => {
     await flushPromises();
     expect(cardIds(wrapper)).toEqual([11, 12, 13]);
 
-    // Forward to another season's tournament: the unfiltered lookup starts.
-    window.history.pushState(null, '', '/tournaments/21');
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    // A link to another season's tournament: the unfiltered lookup starts.
+    await history.push('/tournaments/21');
     await flushPromises();
     expect(lists.waiting()).toEqual(['4']);
     lists.release('4', [LIVE, LATER, DONE]);

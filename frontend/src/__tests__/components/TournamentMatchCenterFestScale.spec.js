@@ -20,6 +20,7 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ apiRequest, isAuthenticated: { value: false } }),
 }));
 
+import { routerAtLocation } from '../helpers/routerHistory';
 import TournamentMatchCenter from '@/components/TournamentMatchCenter.vue';
 import TournamentHeroCard from '@/components/TournamentHeroCard.vue';
 import { TOURNAMENT_PAGE_SIZE } from '@/composables/useTournamentMatches';
@@ -132,7 +133,10 @@ async function mountFest({
     return Promise.resolve(t ? { ...t, matches: t.detailMatches ?? [] } : null);
   });
   const wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: {
+      plugins: [await routerAtLocation()],
+      stubs: { MatchDetailView: true },
+    },
   });
   await flushPromises();
   return wrapper;

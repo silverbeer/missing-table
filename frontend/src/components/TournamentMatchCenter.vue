@@ -152,7 +152,7 @@
               >
                 <button
                   type="button"
-                  @click="viewMode = 'list'"
+                  @click="setViewMode('list')"
                   :class="[
                     'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
                     viewMode === 'list'
@@ -165,7 +165,7 @@
                 <button
                   v-if="isLargeTournament || hasBracketRounds"
                   type="button"
-                  @click="viewMode = 'bracket'"
+                  @click="setViewMode('bracket')"
                   :class="[
                     'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
                     viewMode === 'bracket'
@@ -178,7 +178,7 @@
                 <button
                   v-if="!isLargeTournament && hasStandingsRounds"
                   type="button"
-                  @click="viewMode = 'standings'"
+                  @click="setViewMode('standings')"
                   :class="[
                     'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
                     viewMode === 'standings'
@@ -192,7 +192,7 @@
                   v-if="isLargeTournament"
                   type="button"
                   data-testid="view-conferences"
-                  @click="viewMode = 'conferences'"
+                  @click="setViewMode('conferences')"
                   :class="[
                     'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
                     viewMode === 'conferences'
@@ -1003,6 +1003,7 @@
 
 <script>
 import { ref, computed, onMounted, onUnmounted, unref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useFilterMemory } from '@/composables/useFilterMemory';
 import { getApiBaseUrl } from '../config/api';
@@ -1242,16 +1243,62 @@ export default {
     // selector, so its watcher must not fetch or reset the URL.
     let seasonSetByLink = false;
 
-    const currentRoute = () => parseTournamentPath(window.location?.pathname);
-    const writeHistory = (method, path) => {
-      if (isUnmounted) return;
+    // The address is the router's (SB-2170). This component still decides
+    // index vs detail and the view, and writes them through the router.
+    const route = useRoute();
+    const router = useRouter();
+    const currentRoute = () =>
+      route.name === 'match-center' ? parseTournamentPath(route.path) : null;
+    // The query of the address, as `?a=b` ('' for none), for
+    // readTournamentQuery.
+    const currentSearch = () => {
+      const full = route.fullPath;
+      const at = full.indexOf('?');
+      if (at === -1) return '';
+      const hash = full.indexOf('#', at);
+      return full.slice(at, hash === -1 ? undefined : hash);
+    };
+    // Resolves once the router has moved, so what follows reads the new
+    // address. While one of ours is in flight the route watcher below
+    // ignores the change: this component already shows it.
+    //
+    // Ours run one after another: a router navigation started while another
+    // is pending cancels it, and a view change is a push then a replace. A
+    // `path` may be a function, asked only when its turn comes (null: write
+    // nothing), so it reads the address the previous one left.
+    let ownNavigations = 0;
+    let navQueue = Promise.resolve();
+    const navigate = async (method, path) => {
+      const target = typeof path === 'function' ? path() : path;
+      if (isUnmounted || target == null) return;
       try {
-        window.history[method](null, '', path);
+        await (method === 'pushState'
+          ? router.push(target)
+          : router.replace(target));
       } catch (err) {
-        // A sandboxed frame can refuse; the page still works without a URL.
         console.error('Error updating the address bar:', err);
       }
     };
+    const writeHistory = (method, path) => {
+      if (isUnmounted) return Promise.resolve();
+      ownNavigations += 1;
+      navQueue = navQueue
+        .then(() => navigate(method, path))
+        .finally(() => {
+          ownNavigations -= 1;
+        });
+      return navQueue;
+    };
+    // Any other change of address inside the tab — Back / Forward, or a link
+    // to another tournament or day — is followed. A path outside the tab is
+    // App.vue's: it switches tabs, and this unmounts.
+    watch(
+      () => route.fullPath,
+      () => {
+        if (ownNavigations > 0 || isUnmounted) return;
+        onPopState();
+      }
+    );
 
     const fetchTournamentList = async seasonId => {
       const url = new URL(`${getApiBaseUrl()}/api/tournaments`);
@@ -1361,7 +1408,8 @@ export default {
       indexRequested = true;
       indexNotice.value = null;
       if (pushedFromIndex) {
-        window.history.back();
+        // Back to the index entry; the route watcher then shows it (again).
+        router.back();
       } else {
         writeHistory('pushState', tournamentPath());
       }
@@ -1370,7 +1418,7 @@ export default {
 
     // Back / forward between the index and a tournament. A path outside the
     // tab is App.vue's to handle: it switches tabs, and this unmounts.
-    const onPopState = () => {
+    function onPopState() {
       const route = currentRoute();
       if (!route) return;
       navSeq += 1;
@@ -1382,8 +1430,9 @@ export default {
         return;
       }
       if (route.id === selectedId.value) {
-        // Same tournament, another day or filter: put that view back.
-        const view = readTournamentQuery(window.location?.search);
+        // Same tournament, another day, filter or view: put that back.
+        viewMode.value = linkedViewMode() ?? 'list';
+        const view = readTournamentQuery(currentSearch());
         if (view.clubId) {
           const club =
             clubView.value?.club?.id === view.clubId
@@ -1404,7 +1453,7 @@ export default {
       } else {
         fetchTournaments(route.id);
       }
-    };
+    }
 
     // ── Tournament Match of the Day (SB-1560) ──
     // Picks are decoration on top of the schedule: a failed fetch leaves the
@@ -1506,10 +1555,10 @@ export default {
       // One that names none opens on what this viewer last picked here
       // (SB-1905); a link that names a view always wins.
       const route = currentRoute();
-      let wanted =
-        route?.kind === 'detail' && route.id === id
-          ? readTournamentQuery(window.location?.search)
-          : {};
+      const linked = route?.kind === 'detail' && route.id === id;
+      let wanted = linked ? readTournamentQuery(currentSearch()) : {};
+      // `?view=` (SB-2170): which of List / Bracket / Tables / Conferences.
+      const wantedView = linked ? linkedViewMode() : null;
       if (!hasTournamentView(wanted)) {
         wanted = rememberedTournamentView(viewMemory.load(), id);
       }
@@ -1527,6 +1576,10 @@ export default {
             club: { id: wantedClub, name: '', logo_url: null },
             day: wanted.day || clubDayDefault(),
           };
+        }
+        // The linked view, if this tournament offers it.
+        if (wantedView && selectedId.value === id && viewOffered(wantedView)) {
+          viewMode.value = wantedView;
         }
         // The address bar says what actually opened, not what was asked.
         if (selectedId.value === id) syncViewUrl('replaceState');
@@ -1910,18 +1963,24 @@ export default {
           stage: tournamentMatches.selectedStage.value,
         });
       }
+      // The view mode, when it is not the default List (SB-2170).
+      if (viewMode.value !== 'list' && !clubView.value) {
+        query += `${query ? '&' : '?'}view=${viewMode.value}`;
+      }
       return `${tournamentPath(selectedId.value)}${query}`;
     };
     // Writes only while this tournament is the one in the address bar, and
     // only when the view actually differs from it.
     function syncViewUrl(method) {
-      const route = currentRoute();
-      if (route?.kind !== 'detail' || route.id !== selectedId.value) return;
-      const path = viewPath();
-      if (!path) return;
-      const now = `${window.location.pathname}${window.location.search}`;
-      if (now === path) return;
-      writeHistory(method, path);
+      return writeHistory(method, () => {
+        const here = currentRoute();
+        if (here?.kind !== 'detail' || here.id !== selectedId.value) {
+          return null;
+        }
+        const path = viewPath();
+        if (!path) return null;
+        return router.resolve(path).fullPath === route.fullPath ? null : path;
+      });
     }
 
     // A visitor's change is a new history entry, so back undoes it. The
@@ -1947,6 +2006,31 @@ export default {
       const view = readTournamentQuery(at === -1 ? '' : path.slice(at));
       viewMemory.save(tournamentViewToRemember(view, selectedId.value));
     }
+    // ── View mode in the URL (SB-2170) ──
+    // `?view=bracket|standings|conferences`; List is the default and is never
+    // written. A view this tournament does not offer is ignored.
+    const VIEW_MODES = ['list', 'bracket', 'standings', 'conferences'];
+    function linkedViewMode() {
+      const view = new URLSearchParams(currentSearch()).get('view');
+      return VIEW_MODES.includes(view) ? view : null;
+    }
+    function viewOffered(mode) {
+      if (mode === 'list') return true;
+      if (mode === 'bracket') {
+        return isLargeTournament.value || hasBracketRounds.value;
+      }
+      if (mode === 'standings') {
+        return !isLargeTournament.value && hasStandingsRounds.value;
+      }
+      return mode === 'conferences' && isLargeTournament.value;
+    }
+    // A visitor's switch: a new history entry, so Back returns to the last.
+    const setViewMode = mode => {
+      if (viewMode.value === mode) return;
+      viewMode.value = mode;
+      syncViewUrl('pushState');
+    };
+
     const onDay = day => changeView(() => tournamentMatches.setDay(day));
     const onAge = id => changeView(() => tournamentMatches.setAgeGroup(id));
     const onConference = id =>
@@ -2471,7 +2555,6 @@ export default {
         // Entered from the tab bar: the address bar says where we are.
         writeHistory('replaceState', tournamentPath());
       }
-      window.addEventListener('popstate', onPopState);
       const mountSeq = navSeq;
       await fetchSeasons();
       if (isUnmounted) return;
@@ -2486,12 +2569,10 @@ export default {
       bracketFollows.ensureLoaded();
     });
 
-    // Leaving the tab: a reload of the next tab must not reopen a tournament.
-    // A path outside the tab (back to another page) is left as it is. After
-    // this, nothing still in flight writes the address bar or fetches.
+    // After this, nothing still in flight writes the address bar or fetches.
+    // The tab's own address is the router's (SB-2168), so leaving the tab
+    // needs no rewrite.
     onUnmounted(() => {
-      window.removeEventListener('popstate', onPopState);
-      if (currentRoute()) writeHistory('replaceState', '/');
       isUnmounted = true;
     });
 
@@ -2598,6 +2679,7 @@ export default {
       motdDayLabel,
       motdMatchIds,
       viewMode,
+      setViewMode,
       hasBracketRounds,
       bracketAgeGroups,
       bracketAgeGroupId,

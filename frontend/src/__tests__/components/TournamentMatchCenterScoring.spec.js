@@ -43,6 +43,7 @@ vi.mock('@/composables/useMatchRealtime', () => ({
   })),
 }));
 
+import { routerAtLocation } from '../helpers/routerHistory';
 import TournamentMatchCenter from '@/components/TournamentMatchCenter.vue';
 
 const IFA = { id: 19, name: 'IFA' };
@@ -100,7 +101,10 @@ async function mountWith(matches = [mkMatch()], onPatch = null) {
     return Promise.resolve(null);
   });
   const wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: {
+      plugins: [await routerAtLocation()],
+      stubs: { MatchDetailView: true },
+    },
   });
   await flushPromises();
   return wrapper;

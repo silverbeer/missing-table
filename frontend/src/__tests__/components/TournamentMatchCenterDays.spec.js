@@ -15,6 +15,7 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ apiRequest, isAuthenticated: { value: false } }),
 }));
 
+import { routerHistory } from '../helpers/routerHistory';
 import TournamentMatchCenter from '@/components/TournamentMatchCenter.vue';
 
 const SEASONS = [
@@ -75,44 +76,6 @@ const requests = pathEnd =>
     .map(([url]) => url)
     .filter(url => parse(url).pathname.endsWith(pathEnd));
 
-function fakeHistory(start) {
-  const entries = [start];
-  let index = 0;
-  const sync = () => {
-    const [pathname, q] = entries[index].split('?');
-    window.location.pathname = pathname;
-    window.location.search = q ? `?${q}` : '';
-  };
-  sync();
-  const push = vi
-    .spyOn(window.history, 'pushState')
-    .mockImplementation((_s, _t, url) => {
-      entries.splice(index + 1);
-      entries.push(url);
-      index += 1;
-      sync();
-    });
-  const replace = vi
-    .spyOn(window.history, 'replaceState')
-    .mockImplementation((_s, _t, url) => {
-      entries[index] = url;
-      sync();
-    });
-  const go = delta => {
-    index = Math.max(0, Math.min(entries.length - 1, index + delta));
-    sync();
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
-  };
-  return {
-    push,
-    replace,
-    back: () => go(-1),
-    forward: () => go(1),
-    path: () => entries[index],
-    entries: () => entries.slice(),
-  };
-}
-
 let wrapper = null;
 let history = null;
 
@@ -164,9 +127,9 @@ async function mountAt(
     }
     return Promise.reject(new Error(`unexpected ${u.pathname}`));
   });
-  history = fakeHistory(path);
+  history = await routerHistory(path);
   wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: { plugins: [history.router], stubs: { MatchDetailView: true } },
   });
   await flushPromises();
   return wrapper;
@@ -587,5 +550,41 @@ describe('review fixes (SB-1865)', () => {
         .find('[data-testid="day-chip"][data-today="true"]')
         .attributes('data-date')
     ).toBe('2026-12-02');
+  });
+});
+
+describe('the view mode in the URL (SB-2170)', () => {
+  it('a ?view=conferences link opens on Conferences, filters kept', async () => {
+    const w = await mountAt(
+      '/tournaments/9?day=2026-12-02&age=3&view=conferences'
+    );
+    expect(w.vm.viewMode).toBe('conferences');
+    expect(history.path()).toBe(
+      '/tournaments/9?day=2026-12-02&age=3&view=conferences'
+    );
+  });
+
+  it('switching view is a history entry; Back returns to List', async () => {
+    const w = await mountAt('/tournaments/9');
+    expect(w.vm.viewMode).toBe('list');
+    expect(history.path()).toBe('/tournaments/9?day=2026-12-02&age=3');
+
+    await w.find('[data-testid="view-conferences"]').trigger('click');
+    await flushPromises();
+    expect(w.vm.viewMode).toBe('conferences');
+    expect(history.path()).toBe(
+      '/tournaments/9?day=2026-12-02&age=3&view=conferences'
+    );
+
+    history.back();
+    await flushPromises();
+    expect(w.vm.viewMode).toBe('list');
+    expect(history.path()).toBe('/tournaments/9?day=2026-12-02&age=3');
+  });
+
+  it('a view this tournament does not offer opens List and leaves the link', async () => {
+    const w = await mountAt('/tournaments/9?view=standings');
+    expect(w.vm.viewMode).toBe('list');
+    expect(history.path()).not.toContain('view=');
   });
 });
