@@ -118,11 +118,11 @@ describe('Ranking tab in App', () => {
     vi.restoreAllMocks();
   });
 
-  it('lists Ranking after Tournaments for a signed-in viewer, and opens it', async () => {
+  it('lists Rating after Tournaments for a signed-in viewer, and opens it', async () => {
     mockAuthStore = signedIn();
     const w = await mountApp();
     const names = tabs(w).map(b => b.text());
-    const at = names.indexOf('Ranking');
+    const at = names.indexOf('Rating');
     expect(at).toBeGreaterThan(-1);
     expect(names[at - 1]).toBe('Tournaments');
 
@@ -138,7 +138,7 @@ describe('Ranking tab in App', () => {
     mockAuthStore.initialize = vi.fn(() => Promise.resolve());
     mockAuthStore.clearError = vi.fn();
     const w = await mountApp();
-    expect(tabs(w).some(b => b.text() === 'Ranking')).toBe(false);
+    expect(tabs(w).some(b => b.text() === 'Rating')).toBe(false);
   });
 });
 

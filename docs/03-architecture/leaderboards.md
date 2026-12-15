@@ -13,7 +13,7 @@ conferences, they do not say who is stronger. Every response says so in
 | mt-mcp | `get_leaderboards` (read tier) |
 | CLI | `mt leaders U15 -l Homegrown [--season 2025-2026] [-n 10] [--board ppg] [--json]` — coverage first, then boards, then the unranked list once (dim) |
 | Code | `backend/mt_tools/leaderboards.py` — pure counting and ranking, plus `get_leaderboards(deps, ...)` |
-| Web | **Ranking** tab → Leaderboards (SB-1785) — see [Ranking tab](#ranking-tab) |
+| Web | **Rating** tab → Leaderboards (SB-1785) — see [Rating tab](#rating-tab) |
 
 ## Boards
 
@@ -95,11 +95,12 @@ nothing played is **200** with every board's `rows: []`, `unranked: []` and a
 `reason`. An unknown or child league, an unknown age group or season is 400
 (`invalid_args`); a failed read is 503 with a generic message.
 
-## Ranking tab
+## Rating tab
 
-The web UI (SB-1785) is a top-level **Ranking** tab, signed-in only, after
-Tournaments. Leaderboards is its first view; Power Rating will join it as a
-second sub-tab, and the sub-nav stays hidden until then. No `/ranking` deep link.
+The web UI (SB-1785) is a top-level **Rating** tab (named Ranking until SB-2152),
+signed-in only, after Tournaments. Leaderboards is its first view, Power Rating
+the second. Its address is `/rating?age=&league=` (SB-1933); the old `/ranking`
+address still opens it and the address bar is rewritten to `/rating`.
 
 | File | Role |
 |---|---|

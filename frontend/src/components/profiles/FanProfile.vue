@@ -242,7 +242,7 @@
         </li>
       </ul>
       <p class="my-team-hint" data-testid="other-alerts-hint">
-        Follow any team from its page on the Matches tab.
+        Follow any team from its page on the Fixtures tab.
       </p>
       <p
         v-if="squadSaveError && !showSquadPicker"

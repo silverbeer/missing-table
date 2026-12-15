@@ -38,19 +38,20 @@
               How the Power Rating works
             </h2>
             <p class="text-fg-muted" data-testid="pr-how-source">
-              {{ sourceLine }}
+              {{ SOURCE_LINE }}
             </p>
 
             <section data-testid="pr-how-summary">
               <h3>In short</h3>
               <p>
-                Every Homegrown team from U15 to U19 has one number, its rating.
-                Every team starts at {{ fmt(START) }}. After each match, points
-                pass from one team to the other. How many depends on how
-                surprising the result was: beating a stronger team earns a lot,
-                beating a weaker one earns a little, and a draw against a
-                stronger team earns something too. Over a season, the rating
-                settles where a team's results say it belongs.
+                Every Homegrown team from U15 to U19, and every pro academy
+                squad from U16 to U19, has one number, its rating. Every team
+                starts at {{ fmt(START) }}. After each match, points pass from
+                one team to the other. How many depends on how surprising the
+                result was: beating a stronger team earns a lot, beating a
+                weaker one earns a little, and a draw against a stronger team
+                earns something too. Over a season, the rating settles where a
+                team's results say it belongs.
               </p>
             </section>
 
@@ -363,7 +364,7 @@ new R = R + K × G × (S − E)</pre
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { formatDelta, formatRating } from '@/utils/powerRating';
 import {
   HOME_EDGE,
@@ -376,11 +377,6 @@ import {
   ratingChange,
 } from '@/utils/powerRatingModel';
 
-const props = defineProps({
-  // From the run's coverage, for "MT Power Rating, from N teams in MT".
-  teamsInPool: { type: Number, default: null },
-  ageGroup: { type: String, default: null },
-});
 const emit = defineEmits(['close']);
 
 // power-rating.md UI → "How it works screen".
@@ -434,13 +430,10 @@ const updateTime = (() => {
   return `${String(UPDATE_UTC_HOUR).padStart(2, '0')}:00 UTC (${local})`;
 })();
 
-const sourceLine = computed(() => {
-  if (props.teamsInPool == null) {
-    return 'MT Power Rating, from the teams in MT.';
-  }
-  const who = props.ageGroup ? `${props.ageGroup} teams` : 'teams';
-  return `MT Power Rating, from ${props.teamsInPool.toLocaleString('en-US')} ${who} in MT.`;
-});
+// The whole scope, not the age group on screen: the drawer explains every
+// list, and each list states its own team count (SB-2152).
+const SOURCE_LINE =
+  'MT Power Rating: Homegrown teams U15 to U19 and pro academies U16 to U19, from results in MT.';
 
 const closeButton = ref(null);
 const onKeydown = event => {
