@@ -14,6 +14,7 @@ This section documents the system architecture, design decisions, and technical 
 |----------|-------------|------------|
 | **[Backend Structure](backend-structure.md)** | FastAPI, DAO patterns, database access | 🟡 Intermediate |
 | **[Frontend Structure](frontend-structure.md)** | Vue.js, components, state management | 🟡 Intermediate |
+| **[Web navigation](navigation.md)** | vue-router: every route, the links kept forever, sign-in return, how views own their address, scroll | 🟡 Intermediate |
 | **[Authentication](authentication.md)** | Auth flow, JWT, role-based access | 🔴 Advanced |
 | **[Database Schema](database-schema.md)** | Tables, relationships, constraints | 🟡 Intermediate |
 | **[Clubs Architecture](../CLUBS_ARCHITECTURE.md)** | Clubs, teams, leagues separation | 🟡 Intermediate |

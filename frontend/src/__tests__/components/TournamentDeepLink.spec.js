@@ -202,6 +202,24 @@ describe('a tournament link', () => {
     expect(w.find('.modal-overlay').exists()).toBe(false);
   });
 
+  it('a path that is not a tournament id opens the index (SB-2174)', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/tournaments/abc');
+    await vi.waitFor(() =>
+      expect(
+        tournamentRequests().some(([url]) =>
+          new URL(url).pathname.endsWith('/api/tournaments')
+        )
+      ).toBe(true)
+    );
+    expect(activeTab(w)).toBe('Tournaments');
+    expect(
+      tournamentRequests().some(([url]) =>
+        /\/api\/tournaments\/\d/.test(new URL(url).pathname)
+      )
+    ).toBe(false);
+  });
+
   it('signed out, shows the login prompt and nothing about the tournament', async () => {
     mockAuthStore = makeStore({ signedIn: false });
     const w = await mountApp('/tournaments/12');

@@ -215,9 +215,9 @@ def admin_page(page: Page, base_url: str) -> AdminPage:
 
 
 @pytest.fixture(scope="function")
-def nav_bar(page: Page) -> NavigationBar:
+def nav_bar(page: Page, base_url: str) -> NavigationBar:
     """Navigation bar component fixture."""
-    return NavigationBar(page)
+    return NavigationBar(page, base_url)
 
 
 # ============================================================================

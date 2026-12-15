@@ -144,14 +144,12 @@ over HTTP to `/api/qop-rankings`.
 
 **Vue 3, plain JavaScript (no TypeScript), Vite 5, Tailwind 3** (`frontend/`).
 
-- **No vue-router**: `App.vue` switches views with a `currentTab` ref; views are
-  lazy-loaded via `utils/lazyView.js`. The few paths it reads on load are hand-parsed:
-  `/privacy` (public page), `/chat` (one-shot, opens the Ask tab), `/tournaments` and
-  `/tournaments/<id>` (the Tournaments tab and one tournament, kept in sync with
-  `history` and back/forward — `utils/tournamentRoute.js`, see
-  [TOURNAMENTS.md](../../features/TOURNAMENTS.md#urls)), and `?matchId=` (push-notification
-  match overlay). *Since the Web Navigation epic (SB-2167…) these are vue-router routes,
-  and a match is `/matches/<id>`.*
+- **vue-router 4** (epic *MT — Web Navigation*, SB-2167…2174): every tab, tournament,
+  match (`/matches/<id>`), filter set and sub-view has an address, and Back / Forward /
+  reload / sharing work everywhere. `App.vue` still draws every screen: a route's
+  `meta.tab` says which tab is open; views are lazy-loaded via `utils/lazyView.js`.
+  Routes, guards, the URL scheme and the old links kept forever:
+  [navigation.md](../navigation.md).
 - **No Pinia/Vuex**: `stores/auth.js` (~1,100 lines) is a module-level `reactive()`
   singleton, plus ~19 composables.
 - **API client**: `auth.apiRequest()` adds the bearer token and CSRF header and retries

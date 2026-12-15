@@ -466,6 +466,7 @@ Secrets are managed via Kubernetes Secrets - NEVER committed to git.
 
 ### Frontend (`frontend/`)
 - Vue 3 + Composition API
+- Routing: vue-router; every tab, match, filter set and sub-view has an address, and old links redirect forever. Routes and rules: [docs/03-architecture/navigation.md](docs/03-architecture/navigation.md)
 - Key components: `LeagueTable.vue`, `ScoresSchedule.vue`, `AdminPanel.vue`
 - State: `stores/`
 - Styling: Tailwind CSS
