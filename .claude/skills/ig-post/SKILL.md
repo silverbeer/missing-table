@@ -105,3 +105,13 @@ Errors: 409 "not the ones previewed" → something changed since the dry run:
 re-run step 5 and re-ask. 409 "already posted" → it is live; do not retry.
 429 → daily cap; try later. 502 → Meta's message is in the error; fix and
 re-preview.
+
+
+### A reel instead of a carousel
+For a short video made of the same slides (photos shown in turn, 30 fps), use
+`mt ig post-reel` with the same files, caption, dry run and "Go" rules. It
+needs FFmpeg on PATH (`brew install ffmpeg`). The dry run prints a `video:`
+path: open that MP4 for the user as the preview, since the swipeable preview
+is not what posts. `--seconds N` sets time per photo (default 3); keep it the
+same between dry run and `--go`, or the fingerprint will not match. Details:
+`docs/07-operations/instagram-posting.md`, "A reel from a photo sequence".

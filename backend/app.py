@@ -108,7 +108,7 @@ from models import (
 )
 from models.instagram import normalize_hashtags
 from mt_ai.api import router as mt_ai_router
-from notifications import instagram_carousel, instagram_posts
+from notifications import instagram_carousel, instagram_posts, instagram_reel
 from notifications.event_keys import clock_event_key, fulltime_event_key, recorded_event_key
 from notifications.score_change import final_alert_blocker, is_new_final_score
 from notifications.tasks import notify_event_task
@@ -10753,6 +10753,46 @@ async def post_instagram_carousel(
     except instagram_carousel.CarouselError as e:
         raise HTTPException(status_code=e.status, detail=e.message) from None
     logger.info("instagram.carousel_posted", media_id=result["media_id"], user_id=current_user.get("id"))
+    return {"dry_run": False, **result}
+
+
+@app.post("/api/admin/instagram/reel")
+async def post_instagram_reel(
+    file: UploadFile = File(...),
+    caption: str = Form(""),
+    dry_run: bool = Form(True),
+    fingerprint: str | None = Form(None),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """A Reel from a photo sequence `mt ig post-reel` stitched into an MP4 (SB-2179). Admin only.
+
+    Dry run (the default) checks the MP4 (an MP4 with its moov atom first, at
+    most 20 MB) and the caption, publishes nothing, and returns ``{dry_run,
+    bytes, caption_chars, fingerprint, configured}``. A real post sends
+    ``dry_run=false`` and the ``fingerprint`` that dry run returned; it returns
+    ``{media_id, permalink, fingerprint}``. Errors as the carousel: 400 a bad
+    video or caption, 403 not an admin, 409 not what was previewed or already
+    posted, 429 near the daily limit, 502/503 when it could not post.
+    """
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admins only")
+    video = await file.read(instagram_reel.MAX_VIDEO_BYTES + 1)
+    try:
+        if dry_run:
+            checked = instagram_reel.check_reel(video, caption)
+            return {
+                "dry_run": True,
+                "bytes": checked["bytes"],
+                "caption_chars": len(caption),
+                "fingerprint": checked["fingerprint"],
+                "configured": instagram_reel.configured(),
+            }
+        if not fingerprint:
+            raise HTTPException(status_code=400, detail="A real post needs the fingerprint from its dry run.")
+        result = await instagram_reel.post_reel(video, caption, fingerprint)
+    except instagram_reel.ReelError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    logger.info("instagram.reel_posted", media_id=result["media_id"], user_id=current_user.get("id"))
     return {"dry_run": False, **result}
 
 

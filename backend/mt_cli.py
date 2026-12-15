@@ -21,8 +21,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from datetime import UTC, datetime
 from getpass import getpass
@@ -76,7 +78,7 @@ app.add_typer(ai_app, name="ai")
 mcp_app = typer.Typer(help="mt-mcp: credentials for MCP clients such as Claude Code (SB-1304)")
 app.add_typer(mcp_app, name="mcp")
 motw_app = typer.Typer(help="Match of the Week: candidates and the current pick (admin)")
-ig_app = typer.Typer(help="Instagram: carousel posts to @getmissingtable (admin)")
+ig_app = typer.Typer(help="Instagram: carousel and reel posts to @getmissingtable (admin)")
 app.add_typer(motw_app, name="motw")
 app.add_typer(ig_app, name="ig")
 console = Console()
@@ -3851,6 +3853,174 @@ def ig_post_carousel(
             console.print("[yellow]Instagram posting is not configured on this environment.[/yellow]")
         console.print(f"fingerprint: [bold]{result['fingerprint']}[/bold]")
         console.print(f"[dim]Publish exactly this: mt ig post-carousel ... --go {result['fingerprint']}[/dim]")
+        return
+    console.print(f"[green]Posted[/green] media {result['media_id']}")
+    console.print(result.get("permalink") or "[dim]permalink not available yet[/dim]")
+
+
+# ── Instagram reels from a photo sequence (SB-2179) ─────────────────────────
+
+REEL_FPS = 30  # Meta takes 23-60 fps
+REEL_MAX_WIDTH = 1080  # Meta's ceiling is 1920; 1080 is what the Reels player shows
+REEL_MIN_SECONDS = 3.0  # Meta's floor for a reel
+REEL_MAX_IMAGE_BYTES = 8 * 1024 * 1024
+REEL_RATIO_TOLERANCE = 0.01
+FFMPEG_TIMEOUT_SECONDS = 300
+FFMPEG_MISSING = (
+    "FFmpeg is not on your PATH; post-reel needs it to make the video. "
+    "Install it (macOS: brew install ffmpeg; Debian/Ubuntu: apt install ffmpeg) and try again."
+)
+
+
+def reel_frame_size(sizes: list[tuple[int, int]]) -> tuple[int, int]:
+    """The video's size from the first photo's: at most REEL_MAX_WIDTH wide,
+    its shape kept, both sides even (H.264 4:2:0 needs that)."""
+    w, h = sizes[0]
+    scale = min(1.0, REEL_MAX_WIDTH / w)
+    out_w, out_h = round(w * scale), round(h * scale)
+    return out_w - out_w % 2, out_h - out_h % 2
+
+
+def check_reel_photos(paths: list[Path]) -> list[tuple[int, int]]:
+    """Every photo's size; fails listing every problem, photo by photo.
+
+    The same rules as a carousel's slides: JPEG or PNG, 8 MB at most, all one
+    shape (a reel does not crop, so a mismatched photo would get bars).
+    """
+    from PIL import Image
+
+    problems: list[str] = []
+    sizes: list[tuple[int, int]] = []
+    for n, p in enumerate(paths, start=1):
+        if p.stat().st_size > REEL_MAX_IMAGE_BYTES:
+            problems.append(f"photo {n}: larger than {REEL_MAX_IMAGE_BYTES // 1024 // 1024} MB")
+            continue
+        try:
+            with Image.open(p) as img:
+                fmt, size = img.format, img.size
+        except Exception:
+            problems.append(f"photo {n}: not an image")
+            continue
+        if fmt not in ("PNG", "JPEG"):
+            problems.append(f"photo {n}: {fmt} image; send JPEG or PNG")
+            continue
+        sizes.append(size)
+        w0, h0 = sizes[0]
+        if abs(size[0] / size[1] - w0 / h0) > REEL_RATIO_TOLERANCE:
+            problems.append(f"photo {n}: {size[0]}x{size[1]} does not match the first photo's shape ({w0}x{h0})")
+    if problems:
+        _fail("; ".join(problems))
+    return sizes
+
+
+def ffmpeg_reel_args(
+    ffmpeg: str, paths: list[Path], size: tuple[int, int], seconds_per_photo: float, out: Path
+) -> list[str]:
+    """The FFmpeg command that stitches photos into a Reel-ready MP4.
+
+    H.264 High, yuv420p, closed GOP, constant REEL_FPS, a silent AAC track
+    (Meta does not promise to take a video with no audio), moov atom first.
+    Bit-exact flags and no metadata make it deterministic: the same photos and
+    options give the same bytes, so the --go run matches its dry run's
+    fingerprint.
+    """
+    w, h = size
+    total = seconds_per_photo * len(paths)
+    args = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
+    for p in paths:
+        args += ["-loop", "1", "-framerate", str(REEL_FPS), "-t", f"{seconds_per_photo:g}", "-i", str(p)]
+    args += ["-f", "lavfi", "-t", f"{total:g}", "-i", "anullsrc=r=48000:cl=stereo"]
+    chains = [
+        f"[{i}:v]scale={w}:{h}:force_original_aspect_ratio=decrease:out_range=tv,"
+        f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1,format=yuv420p[v{i}]"
+        for i in range(len(paths))
+    ]
+    joined = "".join(f"[v{i}]" for i in range(len(paths)))
+    graph = ";".join(chains) + f";{joined}concat=n={len(paths)}:v=1:a=0[v]"
+    args += [
+        "-filter_complex", graph,
+        "-map", "[v]", "-map", f"{len(paths)}:a",
+        "-c:v", "libx264", "-preset", "medium", "-tune", "stillimage", "-crf", "23",
+        "-pix_fmt", "yuv420p", "-color_range", "tv", "-r", str(REEL_FPS), "-g", str(REEL_FPS * 10),
+        "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+        "-shortest", "-movflags", "+faststart", "-map_metadata", "-1",
+        "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact",
+        str(out),
+    ]  # fmt: skip
+    return args
+
+
+def build_reel(paths: list[Path], seconds_per_photo: float, out: Path) -> tuple[int, int]:
+    """Stitch the photos into `out` with FFmpeg; returns the video's size."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        _fail(FFMPEG_MISSING)
+    size = reel_frame_size(check_reel_photos(paths))
+    try:
+        subprocess.run(  # noqa: S603 - our own argument list, no shell
+            ffmpeg_reel_args(ffmpeg, paths, size, seconds_per_photo, out),
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=FFMPEG_TIMEOUT_SECONDS,
+        )
+    except subprocess.CalledProcessError as e:
+        _fail(f"FFmpeg could not make the video: {(e.stderr or '').strip()[-500:] or f'exit {e.returncode}'}")
+    except subprocess.TimeoutExpired:
+        _fail(f"FFmpeg took longer than {FFMPEG_TIMEOUT_SECONDS}s; giving up.")
+    return size
+
+
+@ig_app.command("post-reel")
+def ig_post_reel(
+    photos: list[Path] = typer.Argument(..., help="2-10 JPEG or PNG photos, in order, all one shape"),
+    caption_file: Path | None = typer.Option(None, "--caption-file", help="The caption, hashtags included"),
+    seconds: float = typer.Option(3.0, "--seconds", min=1.0, max=10.0, help="How long each photo is on screen"),
+    out: Path | None = typer.Option(None, "--out", help="Where to keep the MP4 (default: a temp file)"),
+    go: str | None = typer.Option(
+        None, "--go", help="Publish. The fingerprint the dry run printed: only that exact preview posts"
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print the API's answer as JSON"),
+):
+    """Make a Reel from photos and check it (default), or publish it with --go <fingerprint> (admin).
+
+    FFmpeg (on your PATH) stitches the photos into an MP4 here, at 30 fps;
+    the dry run checks it on the server, publishes nothing, and prints a
+    fingerprint and where the MP4 is so you can watch it. --go rebuilds the
+    same bytes from the same photos and options and posts only if they match
+    that fingerprint, so change a photo, the order, --seconds or a word of the
+    caption and you need a new dry run.
+    """
+    if not 2 <= len(photos) <= 10:
+        _fail(f"A reel takes 2 to 10 photos; got {len(photos)}.")
+    for p in photos:
+        if not p.is_file():
+            _fail(f"No such file: {p}")
+    if seconds * len(photos) < REEL_MIN_SECONDS:
+        _fail(f"A reel must run at least {REEL_MIN_SECONDS:g}s; raise --seconds.")
+    caption = ""
+    if caption_file is not None:
+        if not caption_file.is_file():
+            _fail(f"No such file: {caption_file}")
+        caption = caption_file.read_text().strip()
+    if out is None:
+        out = Path(tempfile.mkdtemp(prefix="mt-reel-")) / "reel.mp4"
+    w, h = build_reel(photos, seconds, out)
+    client, _ = get_client()
+    result = _api(client.post_instagram_reel, str(out), caption, dry_run=go is None, fingerprint=go)
+    if as_json:
+        console.print_json(data={**result, "video": str(out)})
+        return
+    if result.get("dry_run"):
+        console.print(
+            f"[green]OK[/green] {len(photos)} photos, {w}x{h}, {seconds * len(photos):g}s, "
+            f"{result['bytes'] // 1024} KB, caption {result['caption_chars']} chars"
+        )
+        console.print(f"video: {out}")
+        if not result.get("configured"):
+            console.print("[yellow]Instagram posting is not configured on this environment.[/yellow]")
+        console.print(f"fingerprint: [bold]{result['fingerprint']}[/bold]")
+        console.print(f"[dim]Publish exactly this: mt ig post-reel ... --go {result['fingerprint']}[/dim]")
         return
     console.print(f"[green]Posted[/green] media {result['media_id']}")
     console.print(result.get("permalink") or "[dim]permalink not available yet[/dim]")

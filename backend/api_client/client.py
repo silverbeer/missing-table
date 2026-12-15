@@ -208,8 +208,12 @@ class MissingTableClient:
         files: dict[str, Any] | None = None,
         data: dict[str, Any] | None = None,
         params: dict[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """Make a multipart/form-data request (for file uploads)."""
+        """Make a multipart/form-data request (for file uploads).
+
+        `timeout` overrides the client's for this one request, as in `_request`.
+        """
         url = urljoin(self.base_url, path)
         # Omit Content-Type header; httpx sets multipart boundary automatically
         headers = {}
@@ -225,6 +229,7 @@ class MissingTableClient:
             files=files,
             data=data,
             params=params,
+            **({} if timeout is None else {"timeout": timeout}),
         )
 
         if not response.is_success:
@@ -1335,6 +1340,23 @@ class MissingTableClient:
         if fingerprint:
             data["fingerprint"] = fingerprint
         response = self._request_multipart("POST", "/api/admin/instagram/carousel", files=files, data=data)
+        return response.json()
+
+    def post_instagram_reel(
+        self, path: str, caption: str, *, dry_run: bool = True, fingerprint: str | None = None
+    ) -> dict[str, Any]:
+        """Check (dry run) or publish a Reel from a local MP4 (SB-2179). Admin only.
+
+        A real post waits while Meta processes the video (up to five minutes),
+        so it gets a longer timeout than the client's default.
+        """
+        files = [("file", (Path(path).name, Path(path).read_bytes(), "video/mp4"))]
+        data: dict[str, Any] = {"caption": caption, "dry_run": "true" if dry_run else "false"}
+        if fingerprint:
+            data["fingerprint"] = fingerprint
+        response = self._request_multipart(
+            "POST", "/api/admin/instagram/reel", files=files, data=data, timeout=None if dry_run else 360.0
+        )
         return response.json()
 
     # Club logo
