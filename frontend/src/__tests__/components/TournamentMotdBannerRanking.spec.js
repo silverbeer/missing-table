@@ -40,7 +40,7 @@ describe('TournamentMotdBanner ranking link', () => {
     expect(a.exists()).toBe(true);
     expect(a.element.tagName).toBe('A');
     expect(a.text()).toBe('See the cross-conference leaders →');
-    expect(a.attributes('href')).toBe('/ranking?age=U17&league=Homegrown');
+    expect(a.attributes('href')).toBe('/rating?age=U17&league=Homegrown');
   });
 
   it("uses the teams' league when the match carries one", async () => {
@@ -50,7 +50,7 @@ describe('TournamentMotdBanner ranking link', () => {
         away_team_league_name: 'Academy',
       }),
     });
-    expect(a.attributes('href')).toBe('/ranking?age=U17&league=Academy');
+    expect(a.attributes('href')).toBe('/rating?age=U17&league=Academy');
   });
 
   it('falls back to Homegrown when the two teams are in different leagues', async () => {
@@ -60,14 +60,14 @@ describe('TournamentMotdBanner ranking link', () => {
         away_team_league_name: 'Homegrown',
       }),
     });
-    expect(a.attributes('href')).toBe('/ranking?age=U17&league=Homegrown');
+    expect(a.attributes('href')).toBe('/rating?age=U17&league=Homegrown');
   });
 
   it('reads the age group name off a flat match too', async () => {
     const a = await link({
       pick: pick({ age_group: undefined, age_group_name: 'U15' }),
     });
-    expect(a.attributes('href')).toBe('/ranking?age=U15&league=Homegrown');
+    expect(a.attributes('href')).toBe('/rating?age=U15&league=Homegrown');
   });
 
   it('is shown to signed-out visitors as well, beside the share when signed in', async () => {

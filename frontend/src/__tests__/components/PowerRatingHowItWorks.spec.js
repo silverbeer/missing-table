@@ -221,19 +221,17 @@ describe('PowerRatingHowItWorks (SB-1811)', () => {
     expect(text).toContain('Strength of schedule');
   });
 
-  it('names its source as MT, with the pool size when known', () => {
-    expect(
-      mountScreen({ teamsInPool: 147, ageGroup: 'U17' })
-        .get('[data-testid="pr-how-source"]')
-        .text()
-    ).toBe('MT Power Rating, from 147 U17 teams in MT.');
+  it('names its source as MT and its whole scope, not one age group (SB-2152)', () => {
     expect(mountScreen().get('[data-testid="pr-how-source"]').text()).toBe(
-      'MT Power Rating, from the teams in MT.'
+      'MT Power Rating: Homegrown teams U15 to U19 and pro academies U16 to U19, from results in MT.'
+    );
+    expect(mountScreen().get('[data-testid="pr-how-summary"]').text()).toMatch(
+      /pro academy\s+squad from U16 to U19/
     );
   });
 
   it('says matches, never games, and claims no official ranking', () => {
-    const text = mountScreen({ teamsInPool: 147, ageGroup: 'U17' }).text();
+    const text = mountScreen().text();
     expect(text).not.toMatch(/\bgames?\b/i);
     expect(text).not.toMatch(/official/i);
     expect(text).not.toMatch(/MLS NEXT rank/i);
@@ -279,7 +277,7 @@ describe('PowerRatingPanel → How it works (SB-1811)', () => {
     await w.get('[data-testid="pr-how-link"]').trigger('click');
     expect(w.find('[data-testid="pr-how-overlay"]').exists()).toBe(true);
     expect(w.get('[data-testid="pr-how-source"]').text()).toContain(
-      '147 U17 teams'
+      'U15 to U19'
     );
 
     await w.get('[data-testid="pr-how-close"]').trigger('click');

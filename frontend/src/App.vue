@@ -246,7 +246,7 @@
             <TournamentMatchCenter />
           </div>
 
-          <!-- Ranking: cross-conference leaderboards (SB-1785) -->
+          <!-- Rating: Power Rating + cross-conference leaderboards (SB-1785, SB-2152) -->
           <div v-if="currentTab === 'ranking'" class="p-4">
             <RankingView
               :initial-age-group="rankingFilters.ageGroup"
@@ -552,8 +552,8 @@ export default {
     // is remembered so the Google sign-in round trip comes back to it.
     let openTournamentsOnLoad =
       parseTournamentPath(window.location.pathname) != null;
-    // /ranking?age=&league= opens the Ranking tab's Leaderboards on that
-    // board (SB-1933). Signed out it behaves as a tournaments link: the login
+    // /rating?age=&league= opens the Rating tab's Leaderboards on that
+    // board (SB-1933); the old /ranking address still does (SB-2152). Signed out it behaves as a tournaments link: the login
     // prompt, and the link is remembered for the sign-in round trip.
     let openRankingOnLoad = isRankingPath(window.location.pathname);
     // What the link asked for; LeaderboardsPanel ignores values it lacks.
@@ -561,6 +561,14 @@ export default {
     const openRankingFromUrl = () => {
       openRankingOnLoad = false;
       rankingFilters.value = parseRankingQuery(window.location.search);
+      // An old /ranking link: the address bar says /rating, query kept.
+      if (/^\/ranking\/?$/.test(window.location.pathname)) {
+        window.history.replaceState(
+          null,
+          '',
+          `/rating${window.location.search}`
+        );
+      }
       currentTab.value = 'ranking';
     };
     // MT AI chat (SB-1500): the tab is listed only when the backend says the
@@ -640,9 +648,9 @@ export default {
     // Define all possible tabs
     const allTabs = [
       { id: 'table', name: 'Table', requiresAuth: true },
-      { id: 'scores', name: 'Matches', requiresAuth: true },
+      { id: 'scores', name: 'Fixtures', requiresAuth: true },
       { id: 'match-center', name: 'Tournaments', requiresAuth: true },
-      { id: 'ranking', name: 'Ranking', requiresAuth: true },
+      { id: 'ranking', name: 'Rating', requiresAuth: true },
       // Hidden pending a rethink (SB-1226). May return as an opt-in profile
       // switch for users following U13/U15 MLS Next Homegrown teams.
       { id: 'qop', name: 'QoP', requiresAuth: true, hidden: true },
@@ -787,12 +795,12 @@ export default {
         authenticated: authStore.isAuthenticated.value ? 'true' : 'false',
         user_role: authStore.userRole.value || 'anonymous',
       });
-      // As the Tournaments tab does (SB-1767): the address bar says /ranking
-      // while the Ranking tab is open, and goes back to / when it is left.
+      // As the Tournaments tab does (SB-1767): the address bar says /rating
+      // while the Rating tab is open, and goes back to / when it is left.
       // A link's own ?age=&league= is kept.
       const onRankingPath = isRankingPath(window.location.pathname);
       if (newTab === 'ranking' && !onRankingPath) {
-        window.history.replaceState(null, '', '/ranking');
+        window.history.replaceState(null, '', '/rating');
       } else if (
         oldTab === 'ranking' &&
         newTab !== 'ranking' &&
@@ -823,7 +831,7 @@ export default {
             window.location.replace(returnPath);
             return;
           } else if (returnPath && isRankingReturnPath(returnPath)) {
-            // Signed in from a ranking link: back to that board.
+            // Signed in from a rating link: back to that board.
             window.history.replaceState(null, '', returnPath);
             openRankingFromUrl();
           } else if (returnPath) {

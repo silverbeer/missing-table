@@ -1,7 +1,7 @@
 /**
  * `/ranking?age=&league=` at the App level (SB-1933).
  *
- * Signed in, the link opens the Ranking tab's Leaderboards on that age group
+ * Signed in, the link opens the Rating tab's Leaderboards on that age group
  * and league; values the panel does not offer are ignored. Signed out it
  * goes through the login prompt and comes back to the same link, including
  * across the Google sign-in round trip. Harness follows
@@ -166,11 +166,11 @@ describe('a ranking link', () => {
     window.sessionStorage.clear();
   });
 
-  it('signed in, opens the Ranking tab on that age group and league', async () => {
+  it('signed in, opens the Rating tab on that age group and league', async () => {
     mockAuthStore = makeStore({ signedIn: true });
-    const w = await mountApp('/ranking?age=U17&league=Homegrown');
+    const w = await mountApp('/rating?age=U17&league=Homegrown');
 
-    expect(activeTab(w)).toBe('Ranking');
+    expect(activeTab(w)).toBe('Rating');
     await vi.waitFor(() =>
       expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
     );
@@ -181,14 +181,27 @@ describe('a ranking link', () => {
     expect(params.get('age_group')).toBe('U17');
     expect(params.get('league')).toBe('Homegrown');
     // The link's own query stays in the address bar.
-    expect(window.location.pathname).toBe('/ranking');
+    expect(window.location.pathname).toBe('/rating');
     expect(window.location.search).toBe('?age=U17&league=Homegrown');
     expect(w.find('.modal-overlay').exists()).toBe(false);
   });
 
+  it('an old /ranking link opens the tab and moves the address to /rating (SB-2152)', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/ranking?age=U17&league=Homegrown');
+
+    expect(activeTab(w)).toBe('Rating');
+    await vi.waitFor(() =>
+      expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
+    );
+    expect(selected(w, 'age-group-U17')).toBe(true);
+    expect(window.location.pathname).toBe('/rating');
+    expect(window.location.search).toBe('?age=U17&league=Homegrown');
+  });
+
   it('takes an age group in any case', async () => {
     mockAuthStore = makeStore({ signedIn: true });
-    const w = await mountApp('/ranking?age=u19');
+    const w = await mountApp('/rating?age=u19');
     await vi.waitFor(() =>
       expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
     );
@@ -197,9 +210,9 @@ describe('a ranking link', () => {
 
   it('ignores values the leaderboards do not offer', async () => {
     mockAuthStore = makeStore({ signedIn: true });
-    const w = await mountApp('/ranking?age=U99&league=Nonsense');
+    const w = await mountApp('/rating?age=U99&league=Nonsense');
 
-    expect(activeTab(w)).toBe('Ranking');
+    expect(activeTab(w)).toBe('Rating');
     await vi.waitFor(() =>
       expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
     );
@@ -210,36 +223,36 @@ describe('a ranking link', () => {
     expect(params.get('league')).toBe('Homegrown');
   });
 
-  it('plain /ranking opens the tab on the defaults', async () => {
+  it('plain /rating opens the tab on the defaults', async () => {
     mockAuthStore = makeStore({ signedIn: true });
-    const w = await mountApp('/ranking');
-    expect(activeTab(w)).toBe('Ranking');
+    const w = await mountApp('/rating');
+    expect(activeTab(w)).toBe('Rating');
     await vi.waitFor(() => expect(leaderboardRequests()).toHaveLength(1));
     expect(leaderboardRequests()[0].get('age_group')).toBe('U15');
   });
 
   it('signed out, shows the login prompt, fetches nothing and keeps the link', async () => {
     mockAuthStore = makeStore({ signedIn: false });
-    const w = await mountApp('/ranking?age=U17&league=Homegrown');
+    const w = await mountApp('/rating?age=U17&league=Homegrown');
 
     expect(w.find('.modal-overlay').exists()).toBe(true);
     expect(w.find('[data-testid="login-form-stub"]').exists()).toBe(true);
     expect(w.find('[data-testid="ranking-view"]').exists()).toBe(false);
     expect(leaderboardRequests()).toHaveLength(0);
-    expect(window.location.pathname).toBe('/ranking');
+    expect(window.location.pathname).toBe('/rating');
     expect(window.sessionStorage.getItem('mt_return_path')).toBe(
-      '/ranking?age=U17&league=Homegrown'
+      '/rating?age=U17&league=Homegrown'
     );
   });
 
   it('signing in from there lands on that board', async () => {
     mockAuthStore = makeStore({ signedIn: false });
-    const w = await mountApp('/ranking?age=U17&league=Homegrown');
+    const w = await mountApp('/rating?age=U17&league=Homegrown');
 
     mockAuthStore.signIn();
     await flushPromises();
 
-    expect(activeTab(w)).toBe('Ranking');
+    expect(activeTab(w)).toBe('Rating');
     await vi.waitFor(() =>
       expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
     );
@@ -251,7 +264,7 @@ describe('a ranking link', () => {
   it('the Google sign-in round trip returns to the same link', async () => {
     window.sessionStorage.setItem(
       'mt_return_path',
-      '/ranking?age=U17&league=Homegrown'
+      '/rating?age=U17&league=Homegrown'
     );
     mockAuthStore = makeStore({ signedIn: false });
     mockAuthStore.handleOAuthCallback = vi.fn(async () => {
@@ -260,8 +273,8 @@ describe('a ranking link', () => {
     });
     const w = await mountApp('/auth/callback', '#access_token=abc');
 
-    expect(activeTab(w)).toBe('Ranking');
-    expect(window.location.pathname).toBe('/ranking');
+    expect(activeTab(w)).toBe('Rating');
+    expect(window.location.pathname).toBe('/rating');
     expect(window.location.search).toBe('?age=U17&league=Homegrown');
     await vi.waitFor(() =>
       expect(w.find('[data-testid="leaderboards-panel"]').exists()).toBe(true)
@@ -271,7 +284,7 @@ describe('a ranking link', () => {
   });
 
   it('a stored return path that only starts with /ranking is ignored', async () => {
-    window.sessionStorage.setItem('mt_return_path', '/rankings-evil?age=U17');
+    window.sessionStorage.setItem('mt_return_path', '/ratings-evil?age=U17');
     mockAuthStore = makeStore({ signedIn: false });
     mockAuthStore.handleOAuthCallback = vi.fn(async () => {
       mockAuthStore.signIn();
@@ -283,17 +296,17 @@ describe('a ranking link', () => {
     expect(activeTab(w)).toBe('Profile');
   });
 
-  it('the Ranking tab sets /ranking, and leaving it goes back to /', async () => {
+  it('the Rating tab sets /rating, and leaving it goes back to /', async () => {
     mockAuthStore = makeStore({ signedIn: true });
     const w = await mountApp('/');
     expect(activeTab(w)).toBe('Table');
 
     const tab = name =>
       w.findAll('nav[aria-label="Tabs"] button').find(b => b.text() === name);
-    await tab('Ranking').trigger('click');
+    await tab('Rating').trigger('click');
     await flushPromises();
-    expect(activeTab(w)).toBe('Ranking');
-    expect(window.location.pathname).toBe('/ranking');
+    expect(activeTab(w)).toBe('Rating');
+    expect(window.location.pathname).toBe('/rating');
 
     await tab('Table').trigger('click');
     await flushPromises();

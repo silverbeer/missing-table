@@ -1,6 +1,6 @@
 <template>
   <!--
-    The Ranking tab (SB-1785). Leaderboards first, then the Power Rating
+    The Rating tab (SB-1785; was Ranking until SB-2152). Leaderboards first, then the Power Rating
     (SB-1809) for whoever canSeePowerRating allows. The sub-nav stays hidden
     while there is one entry.
   -->
@@ -8,7 +8,7 @@
     <nav
       v-if="subTabs.length > 1"
       class="flex flex-wrap gap-2 mb-4"
-      aria-label="Ranking views"
+      aria-label="Rating views"
       data-testid="ranking-subnav"
     >
       <button
@@ -47,9 +47,9 @@
           >New</span
         >
         <strong class="font-semibold">Power Rating.</strong>
-        One rating for every Homegrown team from U15 to U19, built from League,
-        Flex and MLS NEXT Fest results and the strength of every opponent. See
-        where your team stands.
+        One rating for every Homegrown team from U15 to U19 and every pro
+        academy from U16 to U19, built from League, Flex and MLS NEXT Fest
+        results and the strength of every opponent. See where your team stands.
       </p>
       <button
         type="button"
@@ -96,7 +96,7 @@ import LeaderboardsPanel from './LeaderboardsPanel.vue';
 import PowerRatingPanel from './PowerRatingPanel.vue';
 
 const props = defineProps({
-  // From a `/ranking?age=&league=` link (SB-1933), for the Leaderboards.
+  // From a `/rating?age=&league=` link (SB-1933), for the Leaderboards.
   initialAgeGroup: { type: String, default: null },
   initialLeague: { type: String, default: null },
   // The launch gate below; a prop only so tests can render both states.

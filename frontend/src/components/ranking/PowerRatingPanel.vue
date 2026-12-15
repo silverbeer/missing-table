@@ -265,12 +265,7 @@
       </section>
     </template>
 
-    <PowerRatingHowItWorks
-      v-if="howOpen"
-      :teams-in-pool="result?.coverage?.teams_in_pool ?? null"
-      :age-group="result?.age_group || selectedAgeGroup"
-      @close="closeHow"
-    />
+    <PowerRatingHowItWorks v-if="howOpen" @close="closeHow" />
   </div>
 </template>
 

@@ -1,7 +1,7 @@
 /**
- * The Ranking tab's URL (SB-1933).
+ * The Rating tab's URL (SB-1933; renamed from Ranking in SB-2152).
  *
- * There is no router. `/ranking` opens the Ranking tab on its Leaderboards,
+ * There is no router. `/rating` opens the Rating tab on its Leaderboards,
  * and `?age=U17&league=Homegrown` preselects that board, so the Fest Match
  * of the Day can link to the cross-conference leaders for its age group.
  * App.vue opens the tab; LeaderboardsPanel decides which values it offers
@@ -10,9 +10,11 @@
  * Pure: no window, no history — callers pass the pathname and query in.
  */
 
-const RANKING_RE = /^\/ranking\/?$/;
+// `/ranking` is the tab's old address: links already shared (Fest MOTD cards,
+// Instagram) keep working, and App.vue rewrites the address bar to `/rating`.
+const RANKING_RE = /^\/(rating|ranking)\/?$/;
 
-/** True for `/ranking` (with or without a trailing slash). */
+/** True for `/rating` or the old `/ranking` (with or without a trailing slash). */
 export function isRankingPath(pathname) {
   return typeof pathname === 'string' && RANKING_RE.test(pathname);
 }
@@ -32,16 +34,16 @@ export function parseRankingQuery(search) {
   return { ageGroup: value('age'), league: value('league') };
 }
 
-/** `/ranking`, or `/ranking?age=..&league=..` for whichever are given. */
+/** `/rating`, or `/rating?age=..&league=..` for whichever are given. */
 export function rankingPath({ ageGroup = null, league = null } = {}) {
   const params = new URLSearchParams();
   if (ageGroup) params.set('age', ageGroup);
   if (league) params.set('league', league);
   const query = params.toString();
-  return query ? `/ranking?${query}` : '/ranking';
+  return query ? `/rating?${query}` : '/rating';
 }
 
-/** A same-site `/ranking` path, optionally with a query, and nothing else. */
+/** A same-site `/rating` (or `/ranking`) path, optionally with a query, and nothing else. */
 export function isRankingReturnPath(path) {
   if (typeof path !== 'string') return false;
   const q = path.indexOf('?');

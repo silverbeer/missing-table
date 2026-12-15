@@ -1,5 +1,6 @@
 /**
- * The Ranking tab's URL (SB-1933): `/ranking?age=&league=`.
+ * The Rating tab's URL (SB-1933, SB-2152): `/rating?age=&league=`, and the
+ * old `/ranking` address it replaced.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -10,7 +11,10 @@ import {
 } from '@/utils/rankingRoute';
 
 describe('rankingRoute', () => {
-  it('recognises /ranking and nothing else', () => {
+  it('recognises /rating and the old /ranking, and nothing else', () => {
+    expect(isRankingPath('/rating')).toBe(true);
+    expect(isRankingPath('/rating/')).toBe(true);
+    expect(isRankingPath('/ratings')).toBe(false);
     expect(isRankingPath('/ranking')).toBe(true);
     expect(isRankingPath('/ranking/')).toBe(true);
     expect(isRankingPath('/rankings')).toBe(false);
@@ -37,13 +41,15 @@ describe('rankingRoute', () => {
 
   it('builds the link with whichever values are given', () => {
     expect(rankingPath({ ageGroup: 'U17', league: 'Homegrown' })).toBe(
-      '/ranking?age=U17&league=Homegrown'
+      '/rating?age=U17&league=Homegrown'
     );
-    expect(rankingPath({ ageGroup: 'U15' })).toBe('/ranking?age=U15');
-    expect(rankingPath()).toBe('/ranking');
+    expect(rankingPath({ ageGroup: 'U15' })).toBe('/rating?age=U15');
+    expect(rankingPath()).toBe('/rating');
   });
 
-  it('trusts only a /ranking path as a stored return path', () => {
+  it('trusts only a /rating or /ranking path as a stored return path', () => {
+    expect(isRankingReturnPath('/rating?age=U17&league=Homegrown')).toBe(true);
+    expect(isRankingReturnPath('//evil.test/rating')).toBe(false);
     expect(isRankingReturnPath('/ranking?age=U17&league=Homegrown')).toBe(true);
     expect(isRankingReturnPath('/ranking')).toBe(true);
     expect(isRankingReturnPath('https://evil.test/ranking')).toBe(false);

@@ -1,7 +1,7 @@
 # MT Power Rating — design (SB-1784)
 
 **Status:** Design for owner approval, 2026-11-27. Not built. Open decisions are at the end.
-**Related:** SB-1781 leaderboards (a stat board, not a ranking), SB-1785 Ranking tab (where this
+**Related:** SB-1781 leaderboards (a stat board, not a ranking), SB-1785 Rating tab, named Ranking until SB-2152 (where this
 appears), SB-1803 coming-soon note, SB-1786/1787 (data fixes this depends on).
 **Inputs:** the owner's research brief (26 Nov 2026, cited as *brief §n*) and MT's own results. Where
 they disagree, MT's measurement wins and the table says so.
@@ -495,7 +495,7 @@ gap usually means few matches or few matches against other conferences.
   *Recompute now* posts to the admin recompute (every default age group), is disabled while it
   runs, shows each age group's status, run and team count, and then reads the audit again.
 
-## UI (Ranking tab → Power Rating)
+## UI (Rating tab → Power Rating)
 
 **Row:**
 - rank and team, with a conference chip carrying the conference rank ("Northeast · 1st")
@@ -536,7 +536,7 @@ line sits at the top, the unranked list at the bottom, dimmed, with "4 of 6 matc
 
 - **Launch gate.** `POWER_RATING_PUBLIC = false` in `RankingView.vue`. While it is false only
   admins (`authStore.isAdmin`) get the sub-nav and a "Power Rating" sub-tab with a *Preview*
-  chip; everyone else sees the Ranking tab as before (Leaderboards and the coming-soon note, no
+  chip; everyone else sees the Rating tab as before (Leaderboards and the coming-soon note, no
   sub-nav). Launching is setting it to `true`, which drops the chip and shows the sub-tab to every
   viewer. Remove the coming-soon note in the same change. The admin's Power Rating sub-tab does not
   show the note.
