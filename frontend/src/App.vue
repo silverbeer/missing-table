@@ -365,6 +365,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { tabPath } from './router';
+import { storeReturnPath, takeReturnPath } from './router/returnPath';
 import {
   OPEN_NOTIFICATION_SETTINGS,
   scrollToNotificationsCard,
@@ -377,36 +378,9 @@ import { useTournamentAnnouncements } from './composables/useTournamentAnnouncem
 import { useManagerRolesPage } from './composables/useManagerRolesPage';
 import { useBlockedUsers } from './composables/useBlockedUsers';
 import { getApiBaseUrl } from './config/api';
-import { parseTournamentPath } from './utils/tournamentRoute';
-import {
-  isRankingPath,
-  isRankingReturnPath,
-  parseRankingQuery,
-} from './utils/rankingRoute';
+import { parseRankingQuery } from './utils/rankingRoute';
 import { recordPageView } from './faro';
 import { isOAuthConsentPath } from './utils/oauthConsent';
-
-// The tournaments path (SB-1767) or ranking link (SB-1933) a signed-out
-// visitor arrived on, kept across the Google sign-in round trip, which
-// returns to /auth/callback.
-const RETURN_PATH_KEY = 'mt_return_path';
-const storeReturnPath = path => {
-  try {
-    window.sessionStorage.setItem(RETURN_PATH_KEY, path);
-  } catch {
-    // Storage blocked: sign-in still works, it just lands on the default tab.
-  }
-};
-const takeReturnPath = () => {
-  try {
-    const path = window.sessionStorage.getItem(RETURN_PATH_KEY);
-    window.sessionStorage.removeItem(RETURN_PATH_KEY);
-    // Only ever a tournaments or ranking path — never an arbitrary stored URL.
-    return parseTournamentPath(path) || isRankingReturnPath(path) ? path : null;
-  } catch {
-    return null;
-  }
-};
 
 // Eagerly loaded: initial-paint view (LeagueTable is the default tab) and the
 // always-mounted chrome (nav, footer, indicators, login screen). These belong
@@ -561,25 +535,14 @@ export default {
     // reaching it is always a full page load.
     const isPrivacyPage = /^\/privacy\/?$/.test(window.location.pathname);
     const isOAuthConsentPage = isOAuthConsentPath(window.location.pathname);
-    // /tournaments and /tournaments/<id> open the Tournaments tab (SB-1767);
-    // TournamentMatchCenter reads the id. Signed out, the path only opens the
-    // login prompt — nothing about the tournament renders or is fetched — and
-    // is remembered so the Google sign-in round trip comes back to it.
-    let openTournamentsOnLoad =
-      parseTournamentPath(window.location.pathname) != null;
     // /rating?age=&league= opens the Rating tab's Leaderboards on that
-    // board (SB-1933); the old /ranking address still does (SB-2152). Signed out it behaves as a tournaments link: the login
-    // prompt, and the link is remembered for the sign-in round trip.
-    let openRankingOnLoad = isRankingPath(window.location.pathname);
-    // What the link asked for; LeaderboardsPanel ignores values it lacks.
-    const rankingFilters = ref({ ageGroup: null, league: null });
-    // The route is already /rating (old /ranking links redirect there).
-    const openRankingFromUrl = () => {
-      openRankingOnLoad = false;
-      rankingFilters.value = parseRankingQuery(
-        `?${new URLSearchParams(route.query)}`
-      );
-    };
+    // board (SB-1933); old /ranking links redirect here (SB-2152).
+    // LeaderboardsPanel ignores values it lacks.
+    const rankingFilters = computed(() =>
+      route.name === 'ranking'
+        ? parseRankingQuery(`?${new URLSearchParams(route.query)}`)
+        : { ageGroup: null, league: null }
+    );
     // MT AI chat (SB-1500): the tab is listed only when the backend says the
     // feature is enabled for this deployment.
     const aiChatEnabled = ref(false);
@@ -740,9 +703,35 @@ export default {
       resetToken.value = null;
     };
 
+    // The one sign-in check (SB-2169). A signed-out visitor on any page that
+    // needs a login sees the landing page and the login prompt; nothing on
+    // the page renders or is fetched (its tab is not available signed out).
+    // The address stays as it is, so a password sign-in lands right there,
+    // and it is stored for Google's round trip through /auth/callback.
+    const askToSignIn = () => {
+      if (authStore.isAuthenticated.value || !route.meta.requiresAuth) return;
+      storeReturnPath(route.fullPath);
+      showLoginModal.value = true;
+    };
+    // Back / Forward onto such a page while signed out asks the same.
+    watch(
+      () => route.fullPath,
+      () => {
+        if (!authStore.state.loading) askToSignIn();
+      }
+    );
+    watch(
+      () => authStore.isAuthenticated.value,
+      (isAuth, wasAuth) => {
+        // Signed in where they were: the Google round trip's path is spent.
+        if (isAuth && !wasAuth) takeReturnPath(router);
+        // Signing out (or a session ending) on such a page goes home.
+        if (wasAuth && !isAuth && route.meta.requiresAuth) router.replace('/');
+      }
+    );
+
     const handleLoginSuccess = () => {
       showLoginModal.value = false;
-      // Optionally redirect to profile or keep current tab
     };
 
     const handleLogout = () => {
@@ -822,22 +811,18 @@ export default {
       if (accessToken) {
         // This is an OAuth callback - handle it
         console.log('OAuth callback detected, processing...');
+        // Taken first: signing in clears it (the watcher below).
+        const returnPath = takeReturnPath(router);
         const result = await authStore.handleOAuthCallback();
-        const returnPath = takeReturnPath();
         if (result.success) {
           if (returnPath && isOAuthConsentPath(returnPath.split('?')[0])) {
             // Signed in with Google from a connector's consent link (SB-1970):
             // reload there, so the page reads its authorization_id afresh.
             window.location.replace(returnPath);
             return;
-          } else if (returnPath && isRankingReturnPath(returnPath)) {
-            // Signed in from a rating link: back to that board.
-            await router.replace(returnPath);
-            openRankingFromUrl();
           } else if (returnPath) {
-            // Signed in from a tournament link: back to that tournament.
+            // Back to the address the visitor was going to (SB-2169).
             await router.replace(returnPath);
-            openTournamentsOnLoad = false;
           } else {
             // Profile after login; the OAuth tokens leave the URL.
             await router.replace(tabPath('profile'));
@@ -852,26 +837,10 @@ export default {
         // Normal initialization
         await authStore.initialize();
         // A return path is only for the sign-in that set it.
-        takeReturnPath();
+        takeReturnPath(router);
       }
 
-      // A tournament link, signed out: the login prompt and nothing else.
-      // The tab opens once someone signs in (the auth watcher below).
-      if (openTournamentsOnLoad && !authStore.isAuthenticated.value) {
-        storeReturnPath(window.location.pathname);
-        showLoginModal.value = true;
-      }
-      // A connector's consent link, signed out (SB-1970): log in first,
-      // keeping ?authorization_id= for a Google sign-in's round trip.
-      if (isOAuthConsentPage && !authStore.isAuthenticated.value) {
-        storeReturnPath(window.location.pathname + window.location.search);
-        showLoginModal.value = true;
-      }
-      // A ranking link, signed out: the same, keeping its ?age=&league=.
-      if (openRankingOnLoad && !authStore.isAuthenticated.value) {
-        storeReturnPath(window.location.pathname + window.location.search);
-        showLoginModal.value = true;
-      }
+      askToSignIn();
 
       // Record initial page view after auth initialization
       recordPageView(isPrivacyPage ? 'privacy' : currentTab.value, {
@@ -886,28 +855,29 @@ export default {
         showLoginModal.value = true;
       }
 
+      // ?reset_token= and ?matchId= are one-shot: they leave the address
+      // (through the router, so its history stays its own) and only an
+      // invite ?code= stays, for the signup it opens.
+      const keepOnlyInviteCode = () =>
+        router.replace({
+          path: route.path,
+          query: inviteCode ? { code: inviteCode } : {},
+        });
+
       // Check for password reset token in URL
       const resetTokenParam = urlParams.get('reset_token');
       if (resetTokenParam) {
         resetToken.value = resetTokenParam;
         showLoginModal.value = true;
-        // Clean token from URL without triggering a reload
-        const cleanUrl =
-          window.location.pathname +
-          (urlParams.get('code') ? `?code=${urlParams.get('code')}` : '');
-        window.history.replaceState({}, '', cleanUrl);
+        await keepOnlyInviteCode();
       }
 
       // Deep link from a push notification: ?matchId=<id> → open the match.
       const matchIdParam = urlParams.get('matchId');
       if (matchIdParam && /^\d+$/.test(matchIdParam)) {
         deepLinkMatchId.value = Number(matchIdParam);
-        // Strip matchId from the URL so a refresh/share doesn't re-trigger,
-        // preserving any invite code (mirrors the reset_token cleanup above).
-        const code = urlParams.get('code');
-        const cleanUrl =
-          window.location.pathname + (code ? `?code=${code}` : '');
-        window.history.replaceState({}, '', cleanUrl);
+        // A refresh or a shared link must not reopen it.
+        await keepOnlyInviteCode();
       }
 
       // Start live match polling if authenticated
@@ -1006,17 +976,8 @@ export default {
       isAuth => {
         if (isAuth) {
           loadAiChatStatus();
-          if (openTournamentsOnLoad) {
-            openTournamentsOnLoad = false;
-            takeReturnPath();
-          }
-          if (openRankingOnLoad) {
-            openRankingFromUrl();
-            takeReturnPath();
-          }
         } else {
           aiChatEnabled.value = false;
-          if (currentTab.value === 'chat') currentTab.value = 'table';
         }
       },
       { immediate: true }

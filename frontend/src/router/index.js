@@ -27,11 +27,14 @@ export const TAB_PATHS = {
 
 export const tabPath = tab => TAB_PATHS[tab] || '/';
 
+// Every tab but the Table needs a login (MT is invite-only, SB-1768). A
+// signed-out visitor to one sees the landing page and the login prompt, and
+// returns to the same address after signing in (SB-2169).
 const tabRoute = (tab, path = TAB_PATHS[tab]) => ({
   path,
   name: tab,
   component: AppShell,
-  meta: { tab },
+  meta: { tab, requiresAuth: tab !== 'table' },
 });
 
 export const routes = [
@@ -63,7 +66,7 @@ export const routes = [
     path: '/oauth/consent',
     name: 'oauth-consent',
     component: AppShell,
-    meta: { tab: null },
+    meta: { tab: null, requiresAuth: true },
   },
   // Anything else (e.g. Google's /auth/callback with its #access_token) shows
   // the Table and keeps its address, as it did before the router.

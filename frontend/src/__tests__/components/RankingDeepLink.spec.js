@@ -439,3 +439,113 @@ describe('a route per tab (SB-2168)', () => {
     }
   );
 });
+
+describe('one sign-in check (SB-2169)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    apiRequest.mockClear();
+    apiRequest.mockImplementation(routeApi);
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+    );
+    window.sessionStorage.clear();
+    fakeHistory();
+  });
+
+  afterEach(() => {
+    if (wrapper) wrapper.unmount();
+    wrapper = null;
+    vi.restoreAllMocks();
+    delete window.location.pathname;
+    delete window.location.hash;
+    window.location.search = '';
+    window.sessionStorage.clear();
+  });
+
+  const loginShown = w => w.find('[data-testid="login-form-stub"]').exists();
+
+  it('signed out, any page that needs a login asks for one and keeps the address', async () => {
+    mockAuthStore = makeStore({ signedIn: false });
+    const w = await mountApp('/fixtures?team=5');
+
+    expect(loginShown(w)).toBe(true);
+    expect(address()).toBe('/fixtures?team=5');
+    expect(w.findComponent({ name: 'MatchesView' }).exists()).toBe(false);
+    expect(window.sessionStorage.getItem('mt_return_path')).toBe(
+      '/fixtures?team=5'
+    );
+  });
+
+  it('signed out, the home page does not', async () => {
+    mockAuthStore = makeStore({ signedIn: false });
+    const w = await mountApp('/');
+
+    expect(loginShown(w)).toBe(false);
+    expect(window.sessionStorage.getItem('mt_return_path')).toBe(null);
+  });
+
+  it('signing in there opens that page', async () => {
+    mockAuthStore = makeStore({ signedIn: false });
+    const w = await mountApp('/profile');
+    mockAuthStore.signIn();
+    await flushPromises();
+
+    expect(activeTab(w)).toBe('Profile');
+    expect(address()).toBe('/profile');
+    expect(window.sessionStorage.getItem('mt_return_path')).toBe(null);
+  });
+
+  it('the Google round trip returns to any page, query and all', async () => {
+    window.sessionStorage.setItem('mt_return_path', '/fixtures?team=5');
+    mockAuthStore = makeStore({ signedIn: false });
+    mockAuthStore.handleOAuthCallback = vi.fn(async () => {
+      mockAuthStore.signIn();
+      return { success: true };
+    });
+    const w = await mountApp('/auth/callback', '#access_token=abc');
+
+    expect(address()).toBe('/fixtures?team=5');
+    expect(activeTab(w)).toBe('Fixtures');
+    expect(window.sessionStorage.getItem('mt_return_path')).toBe(null);
+  });
+
+  it('Back onto a page that needs a login, signed out, asks for one', async () => {
+    mockAuthStore = makeStore({ signedIn: false });
+    const w = await mountApp('/');
+    await router.push('/rating');
+    await flushPromises();
+
+    expect(loginShown(w)).toBe(true);
+    expect(activeTab(w)).toBeUndefined();
+  });
+
+  it('signing out on a page that needs a login goes home', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    await mountApp('/fixtures');
+    mockAuthStore.signOut();
+    await flushPromises();
+
+    expect(address()).toBe('/');
+  });
+
+  it('a password-reset link opens the form and leaves the address, invite kept', async () => {
+    mockAuthStore = makeStore({ signedIn: false });
+    const w = await mountApp('/?reset_token=secret&code=INV');
+
+    expect(w.find('.modal-overlay').exists()).toBe(true);
+    expect(w.vm.resetToken).toBe('secret');
+    expect(address()).toBe('/?code=INV');
+    // Replaced, not pushed: Back cannot bring the token back.
+    router.back();
+    await flushPromises();
+    expect(address()).not.toContain('reset_token');
+  });
+
+  it('a push link opens the match and leaves the address', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/?matchId=501');
+
+    expect(w.vm.deepLinkMatchId).toBe(501);
+    expect(address()).toBe('/');
+  });
+});
