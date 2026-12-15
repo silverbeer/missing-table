@@ -184,7 +184,7 @@
 
       <!-- Recent games section -->
       <div v-if="recentGames && recentGames.length > 0" class="games-section">
-        <h2 class="section-title">Recent Games</h2>
+        <h2 class="section-title">Recent Matches</h2>
         <div class="games-list">
           <div v-for="game in recentGames" :key="game.id" class="game-item">
             <div class="game-date">{{ formatDate(game.match_date) }}</div>

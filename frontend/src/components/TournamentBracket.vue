@@ -146,8 +146,8 @@ const finalCell = computed(() => placed.value.final[0]);
 const roundCells = computed(() => [
   { key: 'round_of_32', label: 'Round of 32', cells: r32Matches.value },
   { key: 'round_of_16', label: 'Round of 16', cells: r16Cells.value },
-  { key: 'quarterfinal', label: 'Quarterfinals', cells: qfCells.value },
-  { key: 'semifinal', label: 'Semifinals', cells: sfCells.value },
+  { key: 'quarterfinal', label: 'Quarter-finals', cells: qfCells.value },
+  { key: 'semifinal', label: 'Semi-finals', cells: sfCells.value },
   { key: 'final', label: 'Final', cells: [finalCell.value] },
 ]);
 

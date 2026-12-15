@@ -112,7 +112,7 @@
         <h3 class="modal-title">Select Player for {{ selectedPosition }}</h3>
 
         <div class="player-list">
-          <!-- Enter a jersey number directly — works even with an empty roster;
+          <!-- Enter a shirt number directly — works even with an empty roster;
                unknown numbers become placeholders materialized on save. -->
           <div class="jersey-entry">
             <input
@@ -121,7 +121,7 @@
               min="1"
               max="99"
               inputmode="numeric"
-              placeholder="Jersey #"
+              placeholder="Shirt #"
               class="jersey-input"
               @keyup.enter="assignJersey"
             />
@@ -182,7 +182,7 @@
             v-if="suggestedPlayers.length === 0 && otherPlayers.length === 0"
             class="no-players"
           >
-            No roster players — enter a jersey number above
+            No roster players — enter a shirt number above
           </div>
         </div>
 
@@ -256,7 +256,7 @@ const assignments = ref([]); // Array of { player_id, position, jersey_number, d
 const showPlayerModal = ref(false);
 const selectedPosition = ref(null);
 const originalLineup = ref(null);
-// Jersey number typed into the open picker (reset each time it opens).
+// Shirt number typed into the open picker (reset each time it opens).
 const jerseyInput = ref('');
 
 // Formation options
@@ -299,7 +299,7 @@ const suggestedPlayers = computed(() => {
       )
     )
     .sort((a, b) => {
-      // Primary-position match first, then jersey number
+      // Primary-position match first, then shirt number
       const aPrimary =
         groupForPosition(primaryPosition(parsePositions(a.positions))) ===
         slotGroup.value
@@ -423,7 +423,7 @@ function openPlayerSelector(positionCode) {
   showPlayerModal.value = true;
 }
 
-// Assign by jersey number. A number already on the roster picks that player;
+// Assign by shirt number. A number already on the roster picks that player;
 // an unknown number becomes a placeholder (negative id) that useMatchLineup
 // materializes into a roster row on save.
 function assignJersey() {
@@ -523,7 +523,7 @@ function fitScore(player, group) {
 // SB-288+: one-tap "Auto-fill" — assign best-fit unassigned players to every
 // OPEN slot (existing assignments are kept). Slots are filled GK->DEF->MID->FWD
 // (formation order), each taking the highest-fit remaining player; ties break
-// on jersey number. Non-matching fills still happen so the XI completes, but
+// on shirt number. Non-matching fills still happen so the XI completes, but
 // they surface via the out-of-position marker for the user to fix.
 function autoSuggestXI() {
   const formations = getFormations(props.sportType);

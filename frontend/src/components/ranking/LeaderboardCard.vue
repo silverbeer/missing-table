@@ -64,7 +64,7 @@
               <!-- Matches played sits under the name, not in its own column,
                    so the board's value always has room (SB-1795). -->
               <span class="tabular-nums" data-testid="row-gp">
-                · {{ row.gp ?? '—' }} MP</span
+                · P {{ row.gp ?? '—' }}</span
               >
             </span>
           </span>

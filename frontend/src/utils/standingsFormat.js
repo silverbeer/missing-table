@@ -36,13 +36,13 @@ export function formatStat(value, format = 'count') {
 const muted = 'text-fg-muted';
 
 // One list drives header and cells, in the order every client shows them.
-// GP, Pts and PPM lead so a phone shows why a team sits where it does
+// P, Pts and PPM lead so a phone shows why a team sits where it does
 // before any scrolling: 9 from 4 (2.25) above 11 from 5 (2.20).
 export const STAT_COLUMNS = [
   {
     key: 'played',
-    label: 'GP',
-    title: 'Games played',
+    label: 'P',
+    title: 'Played',
     testid: 'played',
     cellClass: muted,
   },

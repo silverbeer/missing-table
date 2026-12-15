@@ -95,7 +95,7 @@
             <th
               class="px-6 py-3 text-left text-xs font-medium text-fg-muted uppercase tracking-wider"
             >
-              Jersey #
+              Shirt #
             </th>
             <th
               class="px-6 py-3 text-left text-xs font-medium text-fg-muted uppercase tracking-wider"
@@ -283,7 +283,7 @@
             </div>
             <div class="mb-4">
               <label class="block text-sm font-medium text-fg mb-2"
-                >Jersey Number</label
+                >Shirt Number</label
               >
               <input
                 v-model.number="editForm.player_number"
@@ -335,7 +335,7 @@
           <h3 class="text-lg font-medium text-fg mb-1">Add Player</h3>
           <p class="text-sm text-fg-muted mb-4">
             Creates a roster entry — no account needed. The player can claim it
-            later via an invite with their jersey number.
+            later via an invite with their shirt number.
           </p>
           <form @submit.prevent="submitAddPlayer">
             <div class="grid grid-cols-2 gap-4 mb-4">
@@ -391,7 +391,7 @@
               </div>
               <div>
                 <label class="block text-sm text-fg-muted mb-1"
-                  >Jersey Number</label
+                  >Shirt Number</label
                 >
                 <input
                   v-model.number="addPlayerForm.jersey_number"
@@ -572,7 +572,7 @@
                 </div>
                 <div>
                   <label class="block text-sm text-fg-muted mb-1"
-                    >Jersey Number</label
+                    >Shirt Number</label
                   >
                   <input
                     v-model.number="assignmentForm.jersey_number"

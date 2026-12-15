@@ -158,7 +158,7 @@
           !
         </text>
 
-        <!-- Jersey number or position code -->
+        <!-- Shirt number or position code -->
         <text
           class="marker-text"
           text-anchor="middle"

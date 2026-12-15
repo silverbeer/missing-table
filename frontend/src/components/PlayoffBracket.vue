@@ -15,7 +15,7 @@
       v-else-if="bracket.length === 0"
       class="text-center py-8 text-fg-muted text-sm"
     >
-      No playoff bracket available.
+      No play-off bracket available.
     </div>
 
     <!-- Bracket display -->
@@ -25,7 +25,7 @@
         <div class="bracket-layout">
           <!-- Quarterfinals column -->
           <div class="bracket-column">
-            <h4 class="round-header">Quarterfinals</h4>
+            <h4 class="round-header">Quarter-finals</h4>
             <div class="matchups matchups-qf">
               <div
                 v-for="s in getSlotsByRound(tier.key, 'quarterfinal')"
@@ -177,7 +177,7 @@
 
           <!-- Semifinals column -->
           <div class="bracket-column">
-            <h4 class="round-header">Semifinals</h4>
+            <h4 class="round-header">Semi-finals</h4>
             <div class="matchups matchups-sf">
               <div
                 v-for="s in getSlotsByRound(tier.key, 'semifinal')"

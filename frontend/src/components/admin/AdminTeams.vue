@@ -267,7 +267,7 @@
                 <option value="tournament">Tournament Team</option>
               </select>
               <p class="text-xs text-fg-muted mt-1">
-                League teams can play in all game types. Guest teams are for
+                League teams can play in all match types. Guest teams are for
                 friendlies only. Tournament teams can play in tournaments and
                 friendlies.
               </p>
@@ -388,7 +388,7 @@
                  age group when the team is created. -->
             <div v-if="!showEditModal" class="mb-4">
               <label class="block text-sm font-medium text-fg mb-2">
-                Game Types Participation
+                Match Types Participation
                 <span class="text-xs text-fg-muted"
                   >(auto-selected based on team type)</span
                 >

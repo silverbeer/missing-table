@@ -107,7 +107,7 @@
           Pick an age group if you follow one team.
         </p>
         <div v-if="isPlayer">
-          <label for="invite-number" :class="labelClass">Jersey number</label>
+          <label for="invite-number" :class="labelClass">Shirt number</label>
           <input
             id="invite-number"
             v-model="form.jersey_number"

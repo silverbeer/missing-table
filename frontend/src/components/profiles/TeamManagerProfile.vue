@@ -82,9 +82,9 @@
 
           <div class="management-card" @click="showGames = !showGames">
             <div class="card-icon">⚽</div>
-            <h4>Games & Schedule</h4>
-            <p>View and manage team games</p>
-            <div class="card-stat">{{ gameCount }} games</div>
+            <h4>Fixtures & Results</h4>
+            <p>View and manage team fixtures</p>
+            <div class="card-stat">{{ gameCount }} matches</div>
           </div>
 
           <div class="management-card">
@@ -141,11 +141,11 @@
         class="games-section"
       >
         <div class="section-header">
-          <h3>Team Games</h3>
+          <h3>Fixtures & Results</h3>
           <button @click="showGames = false" class="close-btn">×</button>
         </div>
 
-        <div v-if="loadingGames" class="loading">Loading games...</div>
+        <div v-if="loadingGames" class="loading">Loading fixtures...</div>
         <div v-else class="games-list">
           <div v-for="game in teamGames" :key="game.id" class="game-card">
             <div class="game-date">
@@ -175,7 +175,7 @@
         <div class="stats-grid">
           <div class="stat-item">
             <div class="stat-number">{{ teamGames.length }}</div>
-            <div class="stat-label">Total Games</div>
+            <div class="stat-label">Total Matches</div>
           </div>
           <div class="stat-item">
             <div class="stat-number">{{ wins }}</div>
@@ -208,7 +208,7 @@
             <ul>
               <li>
                 <strong>A specific team</strong> - Manage one team's roster,
-                games, and statistics
+                fixtures, and statistics
               </li>
               <li>
                 <strong>An entire club</strong> - Manage all teams within a club

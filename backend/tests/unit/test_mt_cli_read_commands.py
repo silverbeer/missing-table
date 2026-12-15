@@ -306,7 +306,7 @@ class TestSortingAndFiltering:
         assert took_part(SQUAD[3]) is False  # nothing at all
 
     def test_stat_fields_match_the_board(self):
-        assert [label for label, _ in STAT_FIELDS] == ["GP", "GS", "G", "A", "YC", "RC"]
+        assert [label for label, _ in STAT_FIELDS] == ["Apps", "Starts", "G", "A", "YC", "RC"]
 
 
 # --- commands --------------------------------------------------------------

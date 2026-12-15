@@ -82,7 +82,7 @@ describe('InviteRequestForm', () => {
     await fill(w, { role: 'player', age: 'U15', level: 'ad' });
     await submit(w);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(message(w)).toBe('Players: enter a jersey number.');
+    expect(message(w)).toBe('Players: enter a shirt number.');
   });
 
   it('refuses a request with no team or club', async () => {
@@ -160,10 +160,10 @@ describe('inviteRequestForm utils', () => {
 
   it('refuses a number outside 0-99', () => {
     expect(inviteRequestError(player({ jersey_number: '100' }))).toBe(
-      'Jersey number must be 0 to 99.'
+      'Shirt number must be 0 to 99.'
     );
     expect(inviteRequestError(player({ jersey_number: '4.5' }))).toBe(
-      'Jersey number must be 0 to 99.'
+      'Shirt number must be 0 to 99.'
     );
   });
 

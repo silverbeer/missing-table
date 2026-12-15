@@ -121,10 +121,10 @@ import SupportEmailLink from '@/components/SupportEmailLink.vue';
 // Minutes are deliberately absent. They are recorded, but a substitution nobody
 // logged silently understates a player, and a column that is quietly wrong is
 // worse than a column that is missing. Everything here is either counted from
-// an event (G, A, YC, RC) or from an appearance record (GP, GS).
+// an event (G, A, YC, RC) or from an appearance record (Apps, Starts).
 const STAT_COLUMNS = [
-  { key: 'gp', short: 'GP', label: 'games played', field: 'games_played' },
-  { key: 'gs', short: 'GS', label: 'games started', field: 'games_started' },
+  { key: 'gp', short: 'Apps', label: 'appearances', field: 'games_played' },
+  { key: 'gs', short: 'Starts', label: 'starts', field: 'games_started' },
   { key: 'goals', short: 'G', label: 'goals', field: 'total_goals' },
   { key: 'assists', short: 'A', label: 'assists', field: 'total_assists' },
   {

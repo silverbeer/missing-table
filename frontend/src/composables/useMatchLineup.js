@@ -129,7 +129,7 @@ export function useMatchLineup(matchId, matchData) {
   /**
    * Materialize placeholder players before saving a lineup.
    *
-   * A jersey number typed into the picker for a player who isn't on the roster
+   * A shirt number typed into the picker for a player who isn't on the roster
    * yet is held as a negative player_id (-jersey). On save those numbers are
    * bulk-created as roster rows (the backend skips ones that already exist),
    * then the lineup positions are remapped to the new real ids. Mirrors the
@@ -151,7 +151,7 @@ export function useMatchLineup(matchId, matchData) {
     const age_group_id = match?.age_group_id ?? null;
     const base = getApiBaseUrl();
 
-    // Create the missing jersey numbers (duplicates are skipped server-side).
+    // Create the missing shirt numbers (duplicates are skipped server-side).
     await authStore.apiRequest(`${base}/api/teams/${teamId}/roster/bulk`, {
       method: 'POST',
       body: JSON.stringify({

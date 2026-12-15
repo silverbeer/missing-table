@@ -305,7 +305,7 @@ describe('LeaderboardsPanel (SB-1785)', () => {
     const rows = w.findAll('[data-testid="unranked-row"]');
     expect(rows).toHaveLength(1);
     expect(rows[0].text()).toContain('Late Starters');
-    expect(rows[0].text()).toContain('3 MP');
+    expect(rows[0].text()).toContain('P 3');
     expect(rows[0].find('[data-testid="row-rank"]').exists()).toBe(false);
     expect(w.get('[data-testid="unranked-more"]').text()).toBe('+4 more');
   });

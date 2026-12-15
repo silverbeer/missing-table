@@ -1,6 +1,6 @@
 <template>
   <!--
-    One Power Rating row (SB-1809). Conference, MP and the record sit under
+    One Power Rating row (SB-1809). Conference, P (played) and the record sit under
     the name so the rating column always has room at 360px (SB-1795); the
     name clamps to two lines rather than pushing it off screen. Tapping it
     opens the team's "why" panel (the default slot) inline beneath it
@@ -35,7 +35,7 @@
         <span class="block text-xs text-fg-muted" data-testid="pr-meta">
           <span data-testid="pr-conference">{{ conferenceLine }}</span>
           <span class="tabular-nums" data-testid="pr-record">
-            · MP {{ row.mp }} · {{ row.w }}-{{ row.d }}-{{ row.l }}</span
+            · P {{ row.mp }} · {{ row.w }}-{{ row.d }}-{{ row.l }}</span
           >
         </span>
         <span

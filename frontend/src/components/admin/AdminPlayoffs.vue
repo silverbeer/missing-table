@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="flex justify-between items-center mb-6">
-      <h3 class="text-lg font-semibold text-fg">Playoffs Management</h3>
+      <h3 class="text-lg font-semibold text-fg">Play-offs Management</h3>
       <div class="flex space-x-3">
         <!-- League selector -->
         <select
@@ -81,7 +81,7 @@
       <!-- No bracket exists - show configuration form -->
       <div v-if="bracket.length === 0" class="py-8">
         <p class="text-fg-muted mb-6 text-center">
-          No playoff bracket exists for this selection.
+          No play-off bracket exists for this selection.
         </p>
 
         <div v-if="divisions.length >= 2" class="max-w-lg mx-auto space-y-5">
@@ -146,7 +146,7 @@
           <!-- Start Date -->
           <div>
             <label class="block text-sm text-fg-muted mb-1"
-              >First Round Date (Quarterfinals)</label
+              >First Round Date (Quarter-finals)</label
             >
             <input
               type="date"
@@ -187,13 +187,15 @@
               :disabled="actionLoading || !canGenerate"
               class="w-full px-6 py-3 bg-brand-600 text-white rounded-md hover:bg-brand-700 disabled:opacity-50 font-medium"
             >
-              {{ actionLoading ? 'Generating...' : 'Generate Playoff Bracket' }}
+              {{
+                actionLoading ? 'Generating...' : 'Generate Play-off Bracket'
+              }}
             </button>
           </div>
         </div>
 
         <div v-else class="text-sm text-red-600 mt-2 text-center">
-          This league needs at least 2 divisions to generate a playoff bracket.
+          This league needs at least 2 divisions to generate a play-off bracket.
         </div>
       </div>
 
@@ -223,7 +225,7 @@
               <h4
                 class="text-sm font-semibold text-fg-muted uppercase mb-3 text-center"
               >
-                Quarterfinals
+                Quarter-finals
               </h4>
               <div class="space-y-4">
                 <BracketSlotCard
@@ -242,7 +244,7 @@
               <h4
                 class="text-sm font-semibold text-fg-muted uppercase mb-3 text-center"
               >
-                Semifinals
+                Semi-finals
               </h4>
               <div class="space-y-4 mt-12">
                 <BracketSlotCard
@@ -282,7 +284,7 @@
     <!-- Generate Bracket Confirmation Modal -->
     <ConfirmModal
       :show="showConfirmModal"
-      title="Generate Playoff Bracket"
+      title="Generate Play-off Bracket"
       confirmText="Generate Bracket"
       :loading="actionLoading"
       loadingText="Generating..."
@@ -549,7 +551,7 @@ export default {
         );
 
         bracket.value = data || [];
-        successMessage.value = 'Playoff bracket generated successfully!';
+        successMessage.value = 'Play-off bracket generated successfully!';
       } catch (err) {
         error.value = err.message || 'Failed to generate bracket';
       } finally {

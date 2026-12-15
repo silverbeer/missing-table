@@ -184,7 +184,7 @@ describe('clubDaySchedule', () => {
   it('phases: preview, progress, recap', () => {
     expect(clubDaySchedule(day(2), IFA, '2026-12-02')).toMatchObject({
       phase: 'preview',
-      eyebrow: 'Match day · 2 games',
+      eyebrow: 'Match day · 2 matches',
     });
     const mixed = clubDayRows(
       [

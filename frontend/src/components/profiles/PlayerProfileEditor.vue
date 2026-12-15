@@ -136,7 +136,7 @@
             <ColorInput
               v-model="localState.text_color"
               label="Text Color"
-              help-text="Color for your jersey number and position"
+              help-text="Color for your shirt number and position"
             />
           </div>
         </div>
@@ -146,7 +146,7 @@
           <h3>Player Information</h3>
           <div class="player-info-inputs">
             <div class="form-group">
-              <label for="playerNumber">Jersey Number</label>
+              <label for="playerNumber">Shirt Number</label>
               <input
                 id="playerNumber"
                 type="text"
@@ -270,7 +270,7 @@ export default {
     // Overlay style options
     const overlayStyles = [
       { value: 'badge', label: 'Badge', icon: '🏅' },
-      { value: 'jersey', label: 'Jersey', icon: '👕' },
+      { value: 'jersey', label: 'Shirt', icon: '👕' },
       { value: 'caption', label: 'Caption', icon: '📝' },
       { value: 'none', label: 'None', icon: '🚫' },
     ];

@@ -139,7 +139,7 @@ export function compareRows(home, away) {
     },
     {
       key: 'gf',
-      label: 'Goals for / game',
+      label: 'Goals for / match',
       home: perGame(gf[0]),
       away: perGame(gf[1]),
       better: better(gf[0], gf[1], true),
@@ -147,7 +147,7 @@ export function compareRows(home, away) {
     },
     {
       key: 'ga',
-      label: 'Goals against / game',
+      label: 'Goals against / match',
       home: perGame(ga[0]),
       away: perGame(ga[1]),
       better: better(ga[0], ga[1], false),

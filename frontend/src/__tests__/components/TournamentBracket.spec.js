@@ -361,7 +361,7 @@ describe('TournamentBracket — SB-119 compact path', () => {
     // Exactly 2 column headers: "Semifinals" and "Final".
     const headers = wrapper.findAll('.bracket-header');
     expect(headers).toHaveLength(2);
-    expect(headers[0].text()).toBe('Semifinals');
+    expect(headers[0].text()).toBe('Semi-finals');
     expect(headers[1].text()).toBe('Final');
 
     // All 3 matches produce a populated cell.
@@ -435,7 +435,7 @@ describe('TournamentBracket — SB-119 compact path', () => {
     // 2 SFs → firstRoundIdx points at 'semifinal' (index 3 in roundCells),
     // so rounds.length = 2 (SF + Final).
     expect(layout.nCols).toBe(2);
-    expect(layout.headers).toEqual(['Semifinals', 'Final']);
+    expect(layout.headers).toEqual(['Semi-finals', 'Final']);
 
     // firstSlots = 2 (two SF cells), totalRows = 2 * 2 = 4.
     expect(layout.totalRows).toBe(4);

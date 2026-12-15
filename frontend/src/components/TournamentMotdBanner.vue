@@ -130,7 +130,7 @@
             >
             <span v-if="s.record || s.ppg" class="motd-side-stats"
               >{{ s.record }}{{ s.record && s.ppg ? ' · ' : ''
-              }}{{ s.ppg ? `${s.ppg} pts/game` : '' }}</span
+              }}{{ s.ppg ? `${s.ppg} pts/match` : '' }}</span
             >
             <ScoutingFormStrip
               v-if="s.form.length"

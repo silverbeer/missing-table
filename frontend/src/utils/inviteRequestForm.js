@@ -1,7 +1,7 @@
 /**
  * The public invite request form (SB-2001): who is asking.
  *
- * A player names one team exactly — age group, HG/AD and jersey number are
+ * A player names one team exactly — age group, HG/AD and shirt number are
  * required, because a team_player invite needs all three. A fan may follow
  * one team (age group + level → team_fan) or a whole club (neither →
  * club_fan), so both are optional. Mirrors
@@ -54,14 +54,14 @@ export const inviteRequestError = form => {
   if (!form.age_group) return 'Players: choose an age group.';
   if (!form.team_level) return 'Players: choose HG or AD.';
   const number = jerseyValue(form.jersey_number);
-  if (number === null) return 'Players: enter a jersey number.';
+  if (number === null) return 'Players: enter a shirt number.';
   if (Number.isNaN(number) || number < 0 || number > 99) {
-    return 'Jersey number must be 0 to 99.';
+    return 'Shirt number must be 0 to 99.';
   }
   return null;
 };
 
-/** The body to POST. A fan sends no jersey number; blanks go as null. */
+/** The body to POST. A fan sends no shirt number; blanks go as null. */
 export const inviteRequestPayload = form => {
   const player = form.requester_role === 'player';
   return {

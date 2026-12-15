@@ -249,7 +249,7 @@ const cell = (wrapper, rowIndex, testid) =>
 describe('LeagueTable per-match columns (SB-1623)', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('shows the same columns as the apps, with GP, Pts and PPM first', async () => {
+  it('shows the same columns as the apps, with P, Pts and PPM first', async () => {
     const wrapper = mountTable(PER_MATCH);
     await flushPromises();
     const labels = wrapper
@@ -260,7 +260,7 @@ describe('LeagueTable per-match columns (SB-1623)', () => {
       '#',
       '+/-',
       'Team',
-      'GP',
+      'P',
       'Pts',
       'PPM',
       'W',

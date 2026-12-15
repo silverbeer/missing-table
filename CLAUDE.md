@@ -29,6 +29,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **MT scraper** = match-scraper repository (separate repo)
 - **MT db** = Supabase databases (local/prod environments)
 
+**On-screen wording** is British football English an American parent still understands: fixture vs match, table, P, shirt number, kick-off; "soccer" stays on signed-out pages. Rules: [docs/02-development/terminology.md](docs/02-development/terminology.md).
+
 ---
 
 ## CRITICAL: Git Workflow - Protected Main Branch

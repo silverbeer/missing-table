@@ -28,7 +28,7 @@
           <div class="admin-card" @click="navigateToAdmin">
             <div class="card-icon">⚙️</div>
             <h4>System Administration</h4>
-            <p>Manage teams, games, and leagues</p>
+            <p>Manage teams, matches, and leagues</p>
           </div>
 
           <div class="admin-card">

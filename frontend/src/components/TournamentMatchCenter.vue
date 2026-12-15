@@ -186,7 +186,7 @@
                       : 'text-fg-muted hover:text-fg',
                   ]"
                 >
-                  Standings
+                  Tables
                 </button>
                 <button
                   v-if="isLargeTournament"
@@ -587,8 +587,8 @@
                 class="mb-4"
                 :aria-label="
                   slot.label
-                    ? `Kickoff ${slot.label}`
-                    : 'Kickoff time to be decided'
+                    ? `Kick-off ${slot.label}`
+                    : 'Kick-off time to be decided'
                 "
                 data-testid="tournament-time-slot"
               >

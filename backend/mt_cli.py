@@ -1570,8 +1570,9 @@ class ResolutionError(Exception):
 # Mirrors GoldenBoot.vue, in the same order. A stat that disagrees between the
 # CLI and the web board is worse than one missing from either.
 STAT_FIELDS = [
-    ("GP", "games_played"),
-    ("GS", "games_started"),
+    # Apps and Starts, as GoldenBoot.vue labels them (SB-2156: British wording).
+    ("Apps", "games_played"),
+    ("Starts", "games_started"),
     ("G", "total_goals"),
     ("A", "total_assists"),
     ("YC", "total_yellow_cards"),
@@ -1579,6 +1580,8 @@ STAT_FIELDS = [
 ]
 
 SORT_FIELDS = {key.lower(): field for key, field in STAT_FIELDS}
+# The old column names still sort, so `--sort gp` in a script keeps working.
+SORT_FIELDS.update({"gp": "games_played", "gs": "games_started"})
 
 
 def resolve_team(client, term: str) -> dict:
@@ -1769,7 +1772,7 @@ def team_stats(
     competition: str = typer.Option(
         None, "--competition", "-c", help="League (default), Friendly, Tournament, or 'all'"
     ),
-    sort: str = typer.Option("g", "--sort", help="Column to sort by: gp, gs, g, a, yc, rc"),
+    sort: str = typer.Option("g", "--sort", help="Column to sort by: apps, starts, g, a, yc, rc"),
     everyone: bool = typer.Option(False, "--everyone", help="Include players who have not played"),
 ):
     """The Golden Boot board for a team."""

@@ -107,9 +107,9 @@ describe('TournamentMotdBanner — stats panel', () => {
     const away = w.find('[data-testid="motd-tape-away"]').text();
     // The pathway table, not the empty league row; short conference name.
     expect(home).toContain('1st of 8 · Southeast');
-    expect(home).toContain('5-1-1 · 2.29 pts/game');
+    expect(home).toContain('5-1-1 · 2.29 pts/match');
     expect(away).toContain('3rd of 7 · Northeast');
-    expect(away).toContain('1.40 pts/game');
+    expect(away).toContain('1.40 pts/match');
     // Both teams get a form strip, oldest to newest.
     const strips = w.findAll('[data-testid="scouting-form"]');
     expect(strips).toHaveLength(2);

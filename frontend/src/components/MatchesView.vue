@@ -40,7 +40,7 @@
                   : 'border-transparent text-fg-muted hover:text-fg hover:border-line',
               ]"
             >
-              All Matches
+              All Fixtures
             </button>
             <button
               @click="selectedViewTab = 'myclub'"
@@ -339,7 +339,7 @@
         >
           <div class="flex flex-wrap items-center gap-3 mb-2">
             <h3 class="text-lg font-semibold">
-              Matches for {{ getSelectedTeamName() }}
+              Fixtures & Results for {{ getSelectedTeamName() }}
             </h3>
             <FollowButton
               :team-id="Number(selectedTeam)"
@@ -387,7 +387,7 @@
               <h4 class="font-medium text-fg mb-3">Season Summary</h4>
               <div class="grid grid-cols-4 sm:grid-cols-8 gap-3 text-sm">
                 <div class="font-medium">
-                  GP: {{ seasonStats.matchesPlayed }}
+                  P: {{ seasonStats.matchesPlayed }}
                 </div>
                 <div class="font-medium">W: {{ seasonStats.wins }}</div>
                 <div class="font-medium">D: {{ seasonStats.draws }}</div>
@@ -514,7 +514,7 @@
                   #
                 </th>
                 <th class="border-b text-center w-28">Date</th>
-                <th class="border-b text-center w-20">Kick Off</th>
+                <th class="border-b text-center w-20">Kick-off</th>
                 <th class="border-b text-left px-2">Team</th>
                 <th class="border-b text-center w-24">Score</th>
                 <th
@@ -1379,7 +1379,11 @@ export default {
       if (isInProgress(match)) {
         return isLiveScored(match) ? '🔴 LIVE' : 'In Progress';
       }
-      return match.match_status || 'scheduled';
+      // British wording (SB-2156): a played match reads FT, the rest are
+      // capitalised. match_status itself is unchanged.
+      const status = match.match_status || 'scheduled';
+      if (status === 'completed') return 'FT';
+      return status.charAt(0).toUpperCase() + status.slice(1);
     };
 
     const getScoreDisplay = match => {

@@ -44,7 +44,7 @@
                 happens.
               </li>
               <li>Set the lineup for a match.</li>
-              <li>Build the roster: players and jersey numbers.</li>
+              <li>Build the roster: players and shirt numbers.</li>
               <li>Record goals, assists and cards after a match.</li>
               <li>Add match photos.</li>
               <li>Invite the team's players and fans.</li>
