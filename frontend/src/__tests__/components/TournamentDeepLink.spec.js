@@ -11,8 +11,9 @@
  * in this suite, so history writes are faked to update its pathname.
  */
 
+import { mountWithRouter } from '../helpers/mountWithRouter';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 import { reactive, ref } from 'vue';
 
 let mockAuthStore;
@@ -141,7 +142,12 @@ const mountApp = async (pathname, hash = '') => {
   window.location.pathname = pathname;
   window.location.hash = hash;
   const { default: App } = await import('@/App.vue');
-  wrapper = mount(App, { global: { stubs: STUBS } });
+  wrapper = (
+    await mountWithRouter(App, {
+      path: window.location.pathname + (window.location.search || ''),
+      global: { stubs: STUBS },
+    })
+  ).wrapper;
   await flushPromises();
   return wrapper;
 };

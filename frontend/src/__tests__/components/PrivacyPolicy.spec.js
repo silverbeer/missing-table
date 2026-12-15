@@ -7,8 +7,9 @@
  * loading spinner or swap it for the invite-only landing page.
  */
 
+import { mountWithRouter } from '../helpers/mountWithRouter';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 import { createUnauthenticatedStore } from '../helpers/matchFactories';
 import { PRIVACY_EFFECTIVE_DATE } from '@/components/PrivacyPolicy.vue';
 
@@ -49,7 +50,12 @@ const mountAppAt = async pathname => {
   window.location.pathname = pathname;
   window.location.hash = '';
   const { default: App } = await import('@/App.vue');
-  const wrapper = mount(App, { global: { stubs: CHROME_STUBS } });
+  const wrapper = (
+    await mountWithRouter(App, {
+      path: window.location.pathname + (window.location.search || ''),
+      global: { stubs: CHROME_STUBS },
+    })
+  ).wrapper;
   await flushPromises();
   return wrapper;
 };

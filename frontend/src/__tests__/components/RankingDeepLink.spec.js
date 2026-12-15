@@ -9,8 +9,9 @@
  * pathname and the query of the plain-object window.location.
  */
 
+import { mountWithRouter } from '../helpers/mountWithRouter';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 import { reactive, ref } from 'vue';
 
 let mockAuthStore;
@@ -127,7 +128,12 @@ const mountApp = async (url, hash = '') => {
   setUrl(url);
   window.location.hash = hash;
   const { default: App } = await import('@/App.vue');
-  wrapper = mount(App, { global: { stubs: STUBS } });
+  wrapper = (
+    await mountWithRouter(App, {
+      path: window.location.pathname + (window.location.search || ''),
+      global: { stubs: STUBS },
+    })
+  ).wrapper;
   await flushPromises();
   return wrapper;
 };
