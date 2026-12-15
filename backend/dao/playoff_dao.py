@@ -381,7 +381,7 @@ class PlayoffDAO(BaseDAO):
             raise ValueError(f"Match for slot {slot_id} has no scores")
         if match["home_score"] == match["away_score"]:
             raise ValueError(
-                f"Match for slot {slot_id} is tied — admin must resolve before advancing"
+                f"Match for slot {slot_id} is level — admin must resolve before advancing"
             )
 
         # Determine winner

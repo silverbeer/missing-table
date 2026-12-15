@@ -94,8 +94,8 @@ def status(match_id: int = typer.Argument(..., help="Match ID to check")):
     # Clock timestamps
     table.add_row("", "")  # Spacer
     table.add_row("[bold]Clock Timestamps[/bold]", "")
-    table.add_row("Kickoff Time", str(match.get("kickoff_time") or "Not started"))
-    table.add_row("Halftime Start", str(match.get("halftime_start") or "-"))
+    table.add_row("Kick-off Time", str(match.get("kickoff_time") or "Not started"))
+    table.add_row("Half-time Start", str(match.get("halftime_start") or "-"))
     table.add_row("Second Half Start", str(match.get("second_half_start") or "-"))
     table.add_row("Match End Time", str(match.get("match_end_time") or "-"))
 

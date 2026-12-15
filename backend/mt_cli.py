@@ -508,14 +508,14 @@ def _resolve_player(
             result = client.get_team_roster(team_id, season_id=season_id)
             roster = result.get("roster", [])
         except Exception as e:
-            console.print(f"[yellow]Could not fetch roster: {e}[/yellow]")
+            console.print(f"[yellow]Could not fetch squad: {e}[/yellow]")
 
     if jersey is not None:
         # Look up by jersey number
         player = next((p for p in roster if p.get("jersey_number") == jersey), None)
         if not player:
             if roster:
-                console.print(f"[yellow]No player #{jersey} on roster — recording goal without player[/yellow]")
+                console.print(f"[yellow]No player #{jersey} in the squad — recording goal without player[/yellow]")
             return None, f"#{jersey}"
 
         display = player.get("display_name") or player.get("first_name") or f"#{jersey}"
@@ -539,7 +539,7 @@ def _resolve_player(
             for p in matches:
                 name = p.get("display_name") or p.get("first_name") or "?"
                 console.print(f"  #{p.get('jersey_number')} {name}")
-            console.print("[yellow]Use the jersey number instead[/yellow]")
+            console.print("[yellow]Use the shirt number instead[/yellow]")
             raise typer.Exit(1)
 
     # No roster match — use as free-text name
@@ -556,7 +556,7 @@ def _parse_ts(value: str | None) -> datetime | None:
 def _match_clock(live: dict) -> tuple[str, str]:
     """Calculate current period and match minute from live state.
 
-    Returns (period, minute_display) e.g. ("1st Half", "23'") or ("Halftime", "40'").
+    Returns (period, minute_display) e.g. ("1st Half", "23'") or ("Half-time", "40'").
     """
     kickoff_time = _parse_ts(live.get("kickoff_time"))
     halftime_start = _parse_ts(live.get("halftime_start"))
@@ -568,7 +568,7 @@ def _match_clock(live: dict) -> tuple[str, str]:
         return "Pre-match", "-"
 
     if match_end_time:
-        return "Full time", f"{half_duration * 2}'"
+        return "Full-time", f"{half_duration * 2}'"
 
     now = datetime.now(UTC)
 
@@ -581,7 +581,7 @@ def _match_clock(live: dict) -> tuple[str, str]:
         return "2nd Half", f"{minute}'"
 
     if halftime_start:
-        return "Halftime", f"{half_duration}'"
+        return "Half-time", f"{half_duration}'"
 
     elapsed = int((now - kickoff_time).total_seconds() / 60) + 1
     if elapsed > half_duration:
@@ -875,7 +875,7 @@ def start(
 @match_app.command()
 def goal(
     team: str = typer.Option(..., "--team", "-t", help="Team: 'home', 'away', or team name"),
-    player: str = typer.Option(None, "--player", "-p", help="Player: jersey number or name (optional)"),
+    player: str = typer.Option(None, "--player", "-p", help="Player: shirt number or name (optional)"),
 ):
     """Record a goal."""
     client, state = get_client()
@@ -994,7 +994,7 @@ def halftime():
 
     clock = LiveMatchClock(action="start_halftime")
     client.update_match_clock(match_id, clock)
-    console.print(f"[green]Match {match_id} — Halftime[/green]")
+    console.print(f"[green]Match {match_id} — Half-time[/green]")
 
 
 @match_app.command()
@@ -1017,7 +1017,7 @@ def end():
     clock = LiveMatchClock(action="end_match")
     client.update_match_clock(match_id, clock)
 
-    console.print(f"[green]Match {match_id} — Full time[/green]")
+    console.print(f"[green]Match {match_id} — Full-time[/green]")
 
     # Clear match state
     state.match_id = None
@@ -1202,7 +1202,7 @@ def tournament_add_match(
     bracket: str = typer.Option(None, "--bracket", "-b", help="Bracket / tournament_group, e.g. 'Bracket A'"),
     round_: str = typer.Option("group_stage", "--round", "-r", help=f"Round ({', '.join(sorted(VALID_ROUNDS))})"),
     order: int = typer.Option(None, "--order", help="tournament_round_order (bracket position)"),
-    kickoff: str = typer.Option(None, "--kickoff", "-k", help="Scheduled kickoff ISO ts, e.g. 2026-06-07T14:00:00Z"),
+    kickoff: str = typer.Option(None, "--kickoff", "-k", help="Scheduled kick-off ISO ts, e.g. 2026-06-07T14:00:00Z"),
     home_score: int = typer.Option(None, "--home-score", help="Home score"),
     away_score: int = typer.Option(None, "--away-score", help="Away score"),
     status: str = typer.Option("scheduled", "--status", help="Match status"),
@@ -1479,7 +1479,7 @@ def tournament_motd_clear(
 
 def _motw_team(team: dict[str, Any]) -> str:
     pos = team.get("position")
-    where = f"{pos}/{team.get('table_size')}" if pos else "no games"
+    where = f"{pos}/{team.get('table_size')}" if pos else "no matches"
     return f"{team.get('name')} ({where})"
 
 
@@ -1507,7 +1507,7 @@ def motw_suggest(
     cov = result.get("coverage") or {}
     console.print(
         f"[dim]{cov.get('eligible', 0)} eligible of {cov.get('fixtures_in_week', 0)} pool fixtures; "
-        f"{cov.get('teams_low_sample', 0)} teams with under 3 games; rules {cov.get('rules_season') or 'none'}[/dim]"
+        f"{cov.get('teams_low_sample', 0)} teams with under 3 matches; rules {cov.get('rules_season') or 'none'}[/dim]"
     )
     candidates = result.get("candidates") or []
     if not candidates:
@@ -1963,7 +1963,7 @@ def team_dossier(
         table.add_column("Kind", style="dim")
         table.add_column("Conference", style="cyan")
         table.add_column("Pos", justify="right")
-        table.add_column("GP", justify="right")
+        table.add_column("P", justify="right")
         table.add_column("W-D-L", justify="right")
         table.add_column("GF-GA", justify="right")
         table.add_column("PPG", justify="right")
@@ -2148,7 +2148,7 @@ def leaders(
         table.add_column("#", style="dim", no_wrap=True)
         table.add_column("Team", style="white")
         table.add_column("Conference", style="cyan")
-        table.add_column("MP", justify="right")
+        table.add_column("P", justify="right")
         table.add_column("W-D-L", justify="right", style="dim")
         table.add_column("Value", justify="right", style="bold")
         for row in b.get("rows") or []:
@@ -2170,7 +2170,7 @@ def leaders(
         table = Table(style="dim")
         table.add_column("Team")
         table.add_column("Conference")
-        table.add_column("MP", justify="right")
+        table.add_column("P", justify="right")
         table.add_column("W-D-L", justify="right")
         for row in unranked_rows:
             _, name, conference, gp, record, _ = _leader_cells(row)
@@ -2229,7 +2229,7 @@ def _ranking_table(title: str, rows: list[dict[str, Any]]) -> Table:
     table.add_column("Rating", justify="right", style="bold")
     table.add_column("Move", justify="right")
     table.add_column("W-D-L", justify="right", style="dim")
-    table.add_column("MP", justify="right")
+    table.add_column("P", justify="right")
     table.add_column("Badges", style="dim")
     for row in rows:
         table.add_row(*_ranking_cells(row))
@@ -3153,7 +3153,7 @@ def match_show(match_id: int = typer.Argument(..., help="Match ID")):
 
 @player_app.command("stats")
 def player_stats(
-    player_id: int = typer.Argument(..., help="Roster player id"),
+    player_id: int = typer.Argument(..., help="Squad player id"),
     season: str = typer.Option(None, "--season", "-s", help="Season name (default: current)"),
 ):
     """A player's season line."""

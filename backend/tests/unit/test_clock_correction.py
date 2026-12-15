@@ -135,7 +135,7 @@ class TestClockCorrectionEndpoint:
         assert response.status_code == 200
         assert match_dao.update_match_clock.call_args.args[1] == "cancel_second_half"
         event_dao.update_event.assert_called_once_with(676, match_minute=45, extra_time=0)
-        assert event_dao.create_event.call_args.kwargs["message"] == "Returned to half time"
+        assert event_dao.create_event.call_args.kwargs["message"] == "Returned to half-time"
 
     def test_cancel_second_half_without_a_second_half_is_noop(self):
         match = _live_match(kickoff_time=KICKOFF, halftime_start=HALFTIME)

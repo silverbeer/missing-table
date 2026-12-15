@@ -81,7 +81,7 @@ class TestThePreflight:
             result = preflight("u-1")
 
         destroys = {d["what"]: d["count"] for d in result["destroys"]}
-        assert destroys["roster history entries"] == 3
+        assert destroys["squad history entries"] == 3
         assert destroys["followed teams"] == 2
 
     def test_a_table_with_nothing_in_it_is_not_listed(self, preflight):
@@ -96,7 +96,7 @@ class TestThePreflight:
             self._counts(client, {"player_team_history": 2, "match_events": 5})
             result = preflight("u-1")
 
-        assert [d["what"] for d in result["destroys"]] == ["roster history entries"]
+        assert [d["what"] for d in result["destroys"]] == ["squad history entries"]
         assert [o["what"] for o in result["orphans"]] == ["match events they recorded"]
 
     def test_sent_support_email_blocks_the_delete(self, preflight):

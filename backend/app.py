@@ -2352,7 +2352,7 @@ async def update_user_profile(
 # cannot be deleted at all; the database refuses. Better to say so than to
 # let it surface as a 500.
 _DELETE_CASCADES = [
-    ("player_team_history", "player_id", "roster history entries"),
+    ("player_team_history", "player_id", "squad history entries"),
     ("user_team_follows", "user_id", "followed teams"),
     ("user_bracket_follows", "user_id", "followed brackets"),
     ("push_subscriptions", "user_id", "push devices"),
@@ -4126,13 +4126,13 @@ async def update_match_clock(
         # Create status change event
         action_messages = {
             "start_first_half": "Match kicked off",
-            "start_halftime": "Halftime",
+            "start_halftime": "Half-time",
             "cancel_halftime": "Returned to first half",
             "start_second_half": "Second half started",
-            "cancel_second_half": "Returned to half time",
+            "cancel_second_half": "Returned to half-time",
             "start_shootout": "Penalty shootout",
             "cancel_shootout": "Shootout cancelled",
-            "end_match": "Full time",
+            "end_match": "Full-time",
         }
         match_event_dao.create_event(
             match_id=match_id,
@@ -5057,10 +5057,10 @@ def _kick_saver(kick: LivePenaltyKick, home_id: int, away_id: int, label: str = 
 
 
 def _kick_message(taker: str, scored: bool, saver: str | None) -> str:
-    """'PK: Eddie L scored ✅', or 'PK: Achilles FC missed ❌ (saved by Cole R)'."""
+    """'Pen: Eddie L scored ✅', or 'Pen: Achilles FC missed ❌ (saved by Cole R)'."""
     if scored:
-        return f"PK: {taker} scored ✅"
-    return f"PK: {taker} missed ❌" + (f" (saved by {saver})" if saver else "")
+        return f"Pen: {taker} scored ✅"
+    return f"Pen: {taker} missed ❌" + (f" (saved by {saver})" if saver else "")
 
 
 def _resync_shootout_score(match_id: int, match: dict, user_id: str | None) -> None:
@@ -7370,7 +7370,7 @@ async def get_team_roster(
         raise
     except Exception as e:
         logger.error(f"Error getting team roster: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to get team roster") from e
+        raise HTTPException(status_code=500, detail="Failed to get team squad") from e
 
 
 @app.post("/api/teams/{team_id}/roster")
@@ -7402,7 +7402,7 @@ async def create_roster_entry(
             scope = " in this age group" if player.age_group_id is not None else ""
             raise HTTPException(
                 status_code=409,
-                detail=f"Jersey number {player.jersey_number} is already taken{scope} for this season",
+                detail=f"Shirt number {player.jersey_number} is already taken{scope} for this season",
             )
 
         # Create roster entry
@@ -7418,7 +7418,7 @@ async def create_roster_entry(
         )
 
         if not created:
-            raise HTTPException(status_code=500, detail="Failed to create roster entry")
+            raise HTTPException(status_code=500, detail="Failed to add player to squad")
 
         return {"success": True, "player": created}
 
@@ -7426,7 +7426,7 @@ async def create_roster_entry(
         raise
     except Exception as e:
         logger.error(f"Error creating roster entry: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to create roster entry") from e
+        raise HTTPException(status_code=500, detail="Failed to add player to squad") from e
 
 
 @app.post("/api/teams/{team_id}/roster/bulk")
@@ -7464,7 +7464,7 @@ async def bulk_create_roster(
                 "created": [],
                 "created_count": 0,
                 "skipped_count": len(data.players),
-                "message": "All jersey numbers already exist in this age group",
+                "message": "All shirt numbers already exist in this age group",
             }
 
         # Bulk create
@@ -7487,7 +7487,7 @@ async def bulk_create_roster(
         raise
     except Exception as e:
         logger.error(f"Error bulk creating roster: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to bulk create roster") from e
+        raise HTTPException(status_code=500, detail="Failed to bulk create squad") from e
 
 
 @app.patch("/api/teams/{team_id}/players/age-group")
@@ -7570,7 +7570,7 @@ async def update_roster_entry(
         )
 
         if not updated:
-            raise HTTPException(status_code=500, detail="Failed to update roster entry")
+            raise HTTPException(status_code=500, detail="Failed to update squad player")
 
         return {"success": True, "player": updated}
 
@@ -7578,7 +7578,7 @@ async def update_roster_entry(
         raise
     except Exception as e:
         logger.error(f"Error updating roster entry: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to update roster entry") from e
+        raise HTTPException(status_code=500, detail="Failed to update squad player") from e
 
 
 @app.put("/api/teams/{team_id}/roster/{player_id}/number")
@@ -7611,13 +7611,13 @@ async def update_jersey_number(
             team_id, player["season_id"], data.new_number, age_group_id=player.get("age_group_id")
         )
         if existing and existing["id"] != player_id:
-            raise HTTPException(status_code=409, detail=f"Jersey number {data.new_number} is already taken")
+            raise HTTPException(status_code=409, detail=f"Shirt number {data.new_number} is already taken")
 
         # Update number
         updated = roster_dao.update_jersey_number(player_id, data.new_number)
 
         if not updated:
-            raise HTTPException(status_code=500, detail="Failed to update jersey number")
+            raise HTTPException(status_code=500, detail="Failed to update shirt number")
 
         return {"success": True, "player": updated}
 
@@ -7625,7 +7625,7 @@ async def update_jersey_number(
         raise
     except Exception as e:
         logger.error(f"Error updating jersey number: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to update jersey number") from e
+        raise HTTPException(status_code=500, detail="Failed to update shirt number") from e
 
 
 @app.post("/api/teams/{team_id}/roster/renumber")
@@ -7663,7 +7663,7 @@ async def bulk_renumber_roster(
         )
 
         if not success:
-            raise HTTPException(status_code=500, detail="Failed to renumber roster")
+            raise HTTPException(status_code=500, detail="Failed to renumber squad")
 
         # Return updated roster
         roster = roster_dao.get_team_roster(team_id, season_id)
@@ -7674,7 +7674,7 @@ async def bulk_renumber_roster(
         raise
     except Exception as e:
         logger.error(f"Error renumbering roster: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to renumber roster") from e
+        raise HTTPException(status_code=500, detail="Failed to renumber squad") from e
 
 
 @app.delete("/api/teams/{team_id}/roster/{player_id}")
@@ -7705,15 +7705,15 @@ async def delete_roster_entry(
         success = roster_dao.delete_player(player_id)
 
         if not success:
-            raise HTTPException(status_code=500, detail="Failed to delete roster entry")
+            raise HTTPException(status_code=500, detail="Failed to remove player from squad")
 
-        return {"success": True, "message": "Player removed from roster"}
+        return {"success": True, "message": "Player removed from squad"}
 
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Error deleting roster entry: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to delete roster entry") from e
+        raise HTTPException(status_code=500, detail="Failed to remove player from squad") from e
 
 
 # =============================================================================
@@ -8089,7 +8089,7 @@ async def advance_playoff_winner_by_manager(
             if match.get("home_score") is None or match.get("away_score") is None:
                 raise HTTPException(status_code=400, detail="Match has no scores")
             if match["home_score"] == match["away_score"]:
-                raise HTTPException(status_code=400, detail="Match is tied - admin must resolve")
+                raise HTTPException(status_code=400, detail="Match is level - admin must resolve")
 
             # Determine the winner
             winner_team_id = home_team_id if match["home_score"] > match["away_score"] else away_team_id
@@ -10893,7 +10893,7 @@ async def get_tournament_conference_standings(
         raise
     except Exception as e:
         logger.exception("Error computing conference standings", tournament_id=tournament_id)
-        raise HTTPException(status_code=500, detail="Could not load conference standings") from e
+        raise HTTPException(status_code=500, detail="Could not load conference tables") from e
 
 
 @app.get("/api/admin/teams/lookup")

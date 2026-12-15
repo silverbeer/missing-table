@@ -136,7 +136,7 @@ class TestFulltimePush:
 
     def test_shootout_result_rides_on_the_headline(self):
         text = format_fulltime(self._match(home_penalty_score=5, away_penalty_score=4), self.TZ)
-        assert text.splitlines()[0] == "🏁 FT · IFA 1-1 NEFC (5-4 PK)"
+        assert text.splitlines()[0] == "🏁 FT · IFA 1-1 NEFC (5-4 pens)"
 
     def test_no_shootout_no_suffix(self):
         assert "PK" not in format_fulltime(self._match(), self.TZ)
@@ -348,7 +348,7 @@ class TestPenaltyKickEndpoint:
         assert created["event_type"] == "penalty_kick"
         assert created["penalty_scored"] is True
         assert created["player_name"] == "Sam R."
-        assert created["message"] == "PK: Sam R. scored ✅"
+        assert created["message"] == "Pen: Sam R. scored ✅"
         # No minute: a shootout kick is not match time.
         assert created.get("match_minute") is None
         dao.update_penalty_scores.assert_called_once_with(123, 1, 0, updated_by="test-user-id")
@@ -362,7 +362,7 @@ class TestPenaltyKickEndpoint:
         created = events.create_event.call_args.kwargs
         assert created["player_id"] is None
         assert created["player_name"] is None
-        assert created["message"] == "PK: Away FC missed ❌"
+        assert created["message"] == "Pen: Away FC missed ❌"
 
     def test_kicker_from_the_other_team_is_refused(self):
         player = {"id": 7, "team_id": AWAY, "display_name": "Sam R.", "jersey_number": 9}

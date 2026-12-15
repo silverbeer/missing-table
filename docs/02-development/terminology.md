@@ -2,8 +2,10 @@
 
 MT's screens use British football wording, chosen so that an American parent
 still understands every word. This page decides which word a new screen uses.
-It covers on-screen text only: API fields, database columns and component
-names (`game_date`, `roster`, `TeamRosterPage`) keep their names.
+It covers text a person reads: screens, API error messages, `mt` CLI output,
+Slack and push alerts (SB-2158). API fields, database columns, component names
+and OpenAPI field descriptions (`game_date`, `roster`, `TeamRosterPage`) keep
+their names.
 
 ## Fixture vs match
 
@@ -25,12 +27,14 @@ Never "game".
 | Apps, Starts (a player's) | GP, GS, Games Played/Started |
 | squad | roster |
 | shirt number | jersey number |
-| pens | PK |
+| pens, "Pen: Sam R. scored" | PK |
 | play-offs, quarter-finals, semi-finals | playoffs, quarterfinals, semifinals |
 | kick-off, half-time, full-time | kickoff, kick off, halftime, full time |
 | FT (a played match's status) | completed |
 | pts/match, goals / match | pts/game, goals / game |
 | towards | toward |
+| level (a drawn score) | tied |
+| squad place (an invite's player row) | roster spot |
 
 ## Keep American
 
@@ -43,6 +47,5 @@ Never "game".
 
 ## Pending
 
-- Not yet reviewed: iOS and Android apps, `mt` CLI output (only Golden Boot's
-  Apps/Starts, which must match the web), backend error messages, Instagram
-  captions, Slack alerts.
+- Instagram cards and captions (SB-2159).
+- iOS app (SB-2160) and Android app (SB-2161), in their own repos.
