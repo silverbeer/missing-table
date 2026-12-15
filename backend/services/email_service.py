@@ -360,8 +360,8 @@ class EmailService:
     <p>Hi <strong>{safe_name}</strong>,</p>
     <p>Thanks for your interest in Missing Table. We're not able to approve your request to join right now.</p>
     <p>
-      Standings, schedules and results are open to everyone at
-      <a href="{self.app_base_url}" style="color: #2563eb;">missingtable.com</a> - no account needed.
+      Missing Table is invite-only. If your team or club uses it, its team manager
+      can send you an invite.
     </p>
     {_support_html_block()}
     <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
@@ -375,8 +375,8 @@ class EmailService:
             f"Hi {name},\n\n"
             "Thanks for your interest in Missing Table. We're not able to "
             "approve your request to join right now.\n\n"
-            "Standings, schedules and results are open to everyone at "
-            f"{self.app_base_url} - no account needed.\n\n"
+            "Missing Table is invite-only. If your team or club uses it, its "
+            "team manager can send you an invite.\n\n"
             f"{_support_text_block()}"
             "— Missing Table"
         )
