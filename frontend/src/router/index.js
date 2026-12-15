@@ -55,6 +55,15 @@ export const routes = [
   tabRoute('chat'),
   tabRoute('profile'),
   tabRoute('live'),
+  // One match's details (SB-2171), drawn over the tab it was opened from
+  // (App.vue keeps that tab underneath), so Back closes it and the link can
+  // be shared.
+  {
+    path: '/matches/:id(\\d+)',
+    name: 'match',
+    component: AppShell,
+    meta: { tab: null, requiresAuth: true },
+  },
   // Pages outside the tabs, drawn by App.vue from the path (full loads only).
   {
     path: '/privacy',
@@ -101,9 +110,51 @@ export async function scrollBehavior(to, from, savedPosition) {
   return savedPosition;
 }
 
+/**
+ * `?matchId=N` on any address is the old match link (push notifications,
+ * Slack, Instagram, SB-86): it goes to `/matches/N` for good. Anything else
+ * in the query (an invite `?code=`) comes along.
+ */
+export function matchIdRedirect(to) {
+  const id = to.query.matchId;
+  if (typeof id !== 'string' || !/^\d+$/.test(id)) return undefined;
+  const query = { ...to.query };
+  delete query.matchId;
+  return { path: `/matches/${id}`, query, hash: to.hash, replace: true };
+}
+
+/**
+ * Open a match's details. `share` opens the share sheet on arrival; `motw`
+ * (`{ blurb, reasons, pick_number }`) marks it Match of the Week; `backLabel`
+ * names where Back goes. They ride in the history entry's state, so a reload
+ * keeps them and a shared link (which has none) shows the plain page.
+ */
+export function openMatch(
+  router,
+  id,
+  { share = false, motw = null, backLabel = null } = {}
+) {
+  return router.push({
+    path: `/matches/${id}`,
+    state: {
+      mtShare: share,
+      mtMotw: motw
+        ? {
+            blurb: motw.blurb ?? null,
+            reasons: motw.reasons ?? null,
+            pick_number: motw.pick_number ?? null,
+          }
+        : null,
+      mtBackLabel: backLabel,
+    },
+  });
+}
+
 /** A router over `history` (`createWebHistory()` in the app, memory in tests). */
 export function createAppRouter(history) {
-  return createRouter({ history, routes, scrollBehavior });
+  const router = createRouter({ history, routes, scrollBehavior });
+  router.beforeEach(matchIdRedirect);
+  return router;
 }
 
 /**

@@ -1,21 +1,8 @@
 <template>
   <div>
-    <!-- Match Detail View -->
-    <MatchDetailView
-      v-if="selectedMatchId"
-      :matchId="selectedMatchId"
-      :auto-open-share="detailAutoShare"
-      :is-motw="!!selectedMatchMotw"
-      :motw-blurb="selectedMatchMotw && selectedMatchMotw.blurb"
-      :motw-reasons="
-        selectedMatchMotw ? (selectedMatchMotw.reasons ?? null) : null
-      "
-      :motw-week-number="selectedMatchMotw && selectedMatchMotw.pick_number"
-      @back="handleBackFromDetail"
-    />
-
-    <!-- Matches List View -->
-    <div v-else>
+    <!-- Matches list. A match's details open at /matches/:id (SB-2171),
+         drawn by App.vue over this list, so Back returns here. -->
+    <div>
       <!-- Loading State -->
       <div v-if="loading" class="text-center py-4" data-testid="loading-state">
         Loading teams and matches...
@@ -709,7 +696,8 @@ import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import { pickDefaultAgeGroupId } from '../utils/defaultAgeGroup';
 import MatchEditModal from '@/components/MatchEditModal.vue';
-import MatchDetailView from '@/components/MatchDetailView.vue';
+import { useRouter } from 'vue-router';
+import { openMatch } from '@/router';
 import ClubCombobox from '@/components/ui/ClubCombobox.vue';
 import TeamCombobox from '@/components/ui/TeamCombobox.vue';
 import FollowButton from '@/components/notifications/FollowButton.vue';
@@ -737,7 +725,6 @@ export default {
   name: 'MatchesView',
   components: {
     MatchEditModal,
-    MatchDetailView,
     FollowButton,
     ClubCombobox,
     TeamCombobox,
@@ -911,15 +898,10 @@ export default {
     const motw = ref(null);
     const motwLoading = ref(false);
     const motwSaving = ref(false);
-    // Set when the hero's share button opened the detail view, so the detail
-    // view can open the Instagram modal straight away instead of making the
-    // admin find the button again.
-    const detailAutoShare = ref(false);
     const error = ref(null);
     const loading = ref(true);
     const showEditModal = ref(false);
     const editingMatch = ref(null);
-    const selectedMatchId = ref(null); // For match detail view navigation
     let liveMatchRefreshInterval = null; // Auto-refresh interval for live matches
 
     const fetchAgeGroups = async () => {
@@ -2035,15 +2017,11 @@ export default {
       showEditModal.value = true;
     };
 
-    const viewMatch = match => {
-      detailAutoShare.value = false;
-      selectedMatchId.value = match.id;
-    };
-
-    const handleBackFromDetail = () => {
-      selectedMatchId.value = null;
-      detailAutoShare.value = false;
-    };
+    // A match's details are a page of their own (SB-2171). A Match of the
+    // Week pick carries its blurb along.
+    const router = useRouter();
+    const viewMatch = match =>
+      openMatch(router, match.id, { motw: motwPickFor(match.id) });
 
     // ---- Match of the Week (SB-1010) ------------------------------------
 
@@ -2166,12 +2144,6 @@ export default {
 
     const isMotw = match => !!motwPickFor(match.id);
 
-    // The pick behind the detail view. Opened from a row it can be another
-    // slot's pick than the one in the hero.
-    const selectedMatchMotw = computed(() =>
-      selectedMatchId.value ? motwPickFor(selectedMatchId.value) : null
-    );
-
     // Pick, or unpick if it is already the pick. One button, because the
     // second click a person wants after picking the wrong match is undo.
     const toggleMotw = async match => {
@@ -2274,10 +2246,11 @@ export default {
       if (filtersRestored.value) fetchMotw();
     });
 
-    const shareMotw = match => {
-      detailAutoShare.value = true;
-      selectedMatchId.value = match.id;
-    };
+    const shareMotw = match =>
+      openMatch(router, match.id, {
+        share: true,
+        motw: motwPickFor(match.id),
+      });
 
     const closeEditModal = () => {
       showEditModal.value = false;
@@ -2660,7 +2633,6 @@ export default {
       motwPool,
       motwSlotLabel,
       motwSlotExists,
-      selectedMatchMotw,
       motwLoading,
       motwSaving,
       saveMotwBlurb,
@@ -2668,7 +2640,6 @@ export default {
       isMotw,
       toggleMotw,
       shareMotw,
-      detailAutoShare,
       visibleDivisions,
       selectedDivisionIds,
       conferenceGroups,
@@ -2710,8 +2681,6 @@ export default {
       canEditGame,
       editMatch,
       viewMatch,
-      handleBackFromDetail,
-      selectedMatchId,
       closeEditModal,
       onGameUpdated,
       showEditModal,

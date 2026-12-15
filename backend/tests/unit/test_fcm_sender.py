@@ -34,7 +34,7 @@ _PAYLOAD = {
     "icon": "/pwa/icon-192.png",
     "badge": "/pwa/icon-192.png",
     "tag": "match-555-goal",
-    "data": {"url": "/?matchId=555", "matchId": 555, "eventType": "goal"},
+    "data": {"url": "/matches/555", "matchId": 555, "eventType": "goal"},
 }
 
 
@@ -218,7 +218,7 @@ class TestRequest:
             "message": {
                 "fid": FID,
                 "notification": {"title": _PAYLOAD["title"], "body": "12' Smith"},
-                "data": {"matchId": "555", "eventType": "goal", "url": "/?matchId=555"},
+                "data": {"matchId": "555", "eventType": "goal", "url": "/matches/555"},
                 "android": {
                     "collapse_key": "match-555-goal",
                     "priority": "high",

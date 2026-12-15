@@ -1,18 +1,30 @@
 <template>
   <div class="min-h-screen bg-surface">
-    <!-- Deep-link match detail (from a push notification: ?matchId=). Overlays
-         everything; works for any match status. Shares ModalOverlay with the
-         tournament preview so both get the same close affordances, scroll lock
-         and dialog semantics (SB-896) -- this copy previously had none of
-         them, and a hardcoded bg-white that ignored dark mode. -->
+    <!-- A match's details at /matches/:id (SB-2171), over the tab it was
+         opened from. Every way in — a row in Fixtures or Tournaments, a push
+         notification, an old ?matchId= link — is this one page, so Back
+         closes it and the address can be shared. ModalOverlay gives it the
+         close affordances, scroll lock and dialog semantics (SB-896). -->
     <ModalOverlay
-      v-if="deepLinkMatchId"
+      v-if="openMatchId"
       label="Match details"
       max-width="max-w-6xl"
       close-label="Close match details"
-      @close="closeDeepLinkMatch"
+      @close="closeMatch"
     >
-      <MatchDetailView :matchId="deepLinkMatchId" @back="closeDeepLinkMatch" />
+      <MatchDetailView
+        :key="openMatchId"
+        :matchId="openMatchId"
+        :auto-open-share="matchState.mtShare === true"
+        :is-motw="!!matchState.mtMotw"
+        :motw-blurb="matchState.mtMotw?.blurb ?? null"
+        :motw-reasons="matchState.mtMotw?.reasons ?? null"
+        :motw-week-number="matchState.mtMotw?.pick_number ?? null"
+        v-bind="
+          matchState.mtBackLabel ? { backLabel: matchState.mtBackLabel } : {}
+        "
+        @back="closeMatch"
+      />
     </ModalOverlay>
 
     <!-- PWA chrome: install prompt, offline indicator, update banner -->
@@ -519,7 +531,17 @@ export default {
     // says yes, /live with nothing live) shows the Table instead.
     const route = useRoute();
     const router = useRouter();
-    const routeTab = computed(() => route.meta.tab ?? 'table');
+    // A page drawn over a tab (a match's details) keeps the tab it was
+    // opened from underneath; loaded directly, that is the Table.
+    const backgroundTab = ref('table');
+    watch(
+      () => route.meta.tab,
+      tab => {
+        if (tab) backgroundTab.value = tab;
+      },
+      { immediate: true }
+    );
+    const routeTab = computed(() => route.meta.tab ?? backgroundTab.value);
     const currentTab = computed({
       get: () => {
         const tab = routeTab.value;
@@ -527,7 +549,8 @@ export default {
         return availableTabs.value.some(t => t.id === tab) ? tab : 'table';
       },
       set: tab => {
-        if (tab !== routeTab.value) router.push(tabPath(tab));
+        // By route name, so a tab clicked under a match closes the match.
+        if (route.name !== tab) router.push(tabPath(tab));
       },
     });
     // /privacy is the one public page (SB-1310). Nothing on the web links to
@@ -546,11 +569,25 @@ export default {
     // MT AI chat (SB-1500): the tab is listed only when the backend says the
     // feature is enabled for this deployment.
     const aiChatEnabled = ref(false);
-    // Deep link from a push notification: ?matchId=<id> opens MatchDetailView
-    // as an overlay (SB-86). Works for any match status, incl. completed.
-    const deepLinkMatchId = ref(null);
-    const closeDeepLinkMatch = () => {
-      deepLinkMatchId.value = null;
+    // The match at /matches/:id (SB-2171); old ?matchId= links redirect
+    // there (router/index.js). Works for any match status, incl. completed.
+    // Signed out, nothing about the match renders or is fetched (invite-only,
+    // SB-1768): the sign-in check asks for a login and keeps the address.
+    const openMatchId = computed(() =>
+      route.name === 'match' && authStore.isAuthenticated.value
+        ? Number(route.params.id)
+        : null
+    );
+    // What the opener put in the history entry (openMatch): share sheet,
+    // Match of the Week, the Back label. Read again on every navigation.
+    const matchState = computed(() => {
+      if (!openMatchId.value) return {};
+      return router.options.history.state || {};
+    });
+    // Back to where it was opened from; opened directly, to the tab below.
+    const closeMatch = () => {
+      if (router.options.history.state?.back) router.back();
+      else router.replace(tabPath(backgroundTab.value));
     };
     // "What's New" changelog overlay, opened from the footer version.
     const showWhatsNew = ref(false);
@@ -855,29 +892,17 @@ export default {
         showLoginModal.value = true;
       }
 
-      // ?reset_token= and ?matchId= are one-shot: they leave the address
-      // (through the router, so its history stays its own) and only an
-      // invite ?code= stays, for the signup it opens.
-      const keepOnlyInviteCode = () =>
-        router.replace({
-          path: route.path,
-          query: inviteCode ? { code: inviteCode } : {},
-        });
-
-      // Check for password reset token in URL
+      // ?reset_token= is one-shot: it leaves the address (through the
+      // router, so its history stays its own) and only an invite ?code=
+      // stays, for the signup it opens.
       const resetTokenParam = urlParams.get('reset_token');
       if (resetTokenParam) {
         resetToken.value = resetTokenParam;
         showLoginModal.value = true;
-        await keepOnlyInviteCode();
-      }
-
-      // Deep link from a push notification: ?matchId=<id> → open the match.
-      const matchIdParam = urlParams.get('matchId');
-      if (matchIdParam && /^\d+$/.test(matchIdParam)) {
-        deepLinkMatchId.value = Number(matchIdParam);
-        // A refresh or a shared link must not reopen it.
-        await keepOnlyInviteCode();
+        await router.replace({
+          path: route.path,
+          query: inviteCode ? { code: inviteCode } : {},
+        });
       }
 
       // Start live match polling if authenticated
@@ -1000,7 +1025,6 @@ export default {
     // SB-1921: "Notification settings" links on the match and tournament
     // pages. Close an open match, show Profile, scroll to Notifications.
     const onOpenNotificationSettings = () => {
-      if (deepLinkMatchId.value) closeDeepLinkMatch();
       currentTab.value = 'profile';
       scrollToNotificationsCard();
     };
@@ -1058,8 +1082,9 @@ export default {
       currentTab,
       isPrivacyPage,
       isOAuthConsentPage,
-      deepLinkMatchId,
-      closeDeepLinkMatch,
+      openMatchId,
+      matchState,
+      closeMatch,
       showWhatsNew,
       managerRoles,
       tableFilters,

@@ -541,11 +541,108 @@ describe('one sign-in check (SB-2169)', () => {
     expect(address()).not.toContain('reset_token');
   });
 
-  it('a push link opens the match and leaves the address', async () => {
+  it('an old push link opens the match at /matches/<id> (SB-2171)', async () => {
     mockAuthStore = makeStore({ signedIn: true });
     const w = await mountApp('/?matchId=501');
 
-    expect(w.vm.deepLinkMatchId).toBe(501);
+    expect(address()).toBe('/matches/501');
+    expect(w.vm.openMatchId).toBe(501);
+    expect(w.findComponent({ name: 'MatchDetailView' }).exists()).toBe(true);
+    // The Table underneath, as a direct link has nothing else to show.
+    expect(activeTab(w)).toBe('Table');
+  });
+});
+
+describe('match details at /matches/:id (SB-2171)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    apiRequest.mockClear();
+    apiRequest.mockImplementation(routeApi);
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+    );
+    window.sessionStorage.clear();
+    fakeHistory();
+  });
+
+  afterEach(() => {
+    if (wrapper) wrapper.unmount();
+    wrapper = null;
+    vi.restoreAllMocks();
+    delete window.location.pathname;
+    delete window.location.hash;
+    window.location.search = '';
+  });
+
+  const detail = w => w.findComponent({ name: 'MatchDetailView' });
+
+  it('opens over the tab it came from, and Back returns there', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/fixtures');
+    const { openMatch } = await import('@/router');
+
+    await openMatch(router, 42);
+    await flushPromises();
+    expect(address()).toBe('/matches/42');
+    expect(detail(w).exists()).toBe(true);
+    expect(w.vm.openMatchId).toBe(42);
+    expect(activeTab(w)).toBe('Fixtures');
+
+    router.back();
+    await flushPromises();
+    expect(address()).toBe('/fixtures');
+    expect(detail(w).exists()).toBe(false);
+  });
+
+  it('a share or Match of the Week opener reaches the page', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/fixtures');
+    const { openMatch } = await import('@/router');
+
+    await openMatch(router, 42, {
+      share: true,
+      motw: { blurb: 'Big one.', reasons: null, pick_number: 3 },
+    });
+    await flushPromises();
+    expect(detail(w).exists()).toBe(true);
+    expect(w.vm.matchState).toMatchObject({
+      mtShare: true,
+      mtMotw: { blurb: 'Big one.', reasons: null, pick_number: 3 },
+    });
+  });
+
+  it('closing a match opened from a link shows the tab underneath', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/matches/42');
+    expect(detail(w).exists()).toBe(true);
+
+    w.vm.closeMatch();
+    await flushPromises();
     expect(address()).toBe('/');
+    expect(detail(w).exists()).toBe(false);
+  });
+
+  it('a tab clicked under an open match closes it', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/fixtures');
+    const { openMatch } = await import('@/router');
+    await openMatch(router, 42);
+    await flushPromises();
+
+    await w
+      .findAll('nav[aria-label="Tabs"] button')
+      .find(b => b.text() === 'Fixtures')
+      .trigger('click');
+    await flushPromises();
+    expect(address()).toBe('/fixtures');
+    expect(detail(w).exists()).toBe(false);
+  });
+
+  it('signed out, a match link asks for a login and opens nothing', async () => {
+    mockAuthStore = makeStore({ signedIn: false });
+    const w = await mountApp('/matches/42');
+    expect(w.find('[data-testid="login-form-stub"]').exists()).toBe(true);
+    expect(detail(w).exists()).toBe(false);
+    expect(window.sessionStorage.getItem('mt_return_path')).toBe('/matches/42');
   });
 });

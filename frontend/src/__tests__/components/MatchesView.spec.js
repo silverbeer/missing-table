@@ -7,7 +7,9 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { createMemoryHistory } from 'vue-router';
 import MatchesView from '@/components/MatchesView.vue';
+import { createAppRouter } from '@/router';
 import {
   createMockAuthStore,
   createTeamManagerAuthStore,
@@ -83,9 +85,13 @@ vi.mock('@/composables/useMatchRealtime', () => ({
 /**
  * Helper to mount MatchesView with default options
  */
+// A match's details open at /matches/:id through the app's router (SB-2171).
+let router = null;
 const mountMatchesView = (options = {}) => {
+  router = createAppRouter(createMemoryHistory());
   return mount(MatchesView, {
     global: {
+      plugins: [router],
       stubs: {
         MatchDetailView: true,
         MatchEditModal: true,
@@ -866,11 +872,14 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      wrapper.vm.viewMatch({ id: 78 });
+      await wrapper.vm.viewMatch({ id: 78 });
       await flushPromises();
 
-      expect(wrapper.vm.selectedMatchMotw.blurb).toBe('Pathway line.');
-      expect(wrapper.vm.selectedMatchMotw.pick_number).toBe(4);
+      expect(router.currentRoute.value.fullPath).toBe('/matches/78');
+      const { mtMotw, mtShare } = router.options.history.state;
+      expect(mtMotw.blurb).toBe('Pathway line.');
+      expect(mtMotw.pick_number).toBe(4);
+      expect(mtShare).toBe(false);
     });
   });
 

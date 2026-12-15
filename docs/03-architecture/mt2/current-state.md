@@ -150,7 +150,8 @@ over HTTP to `/api/qop-rankings`.
   `/tournaments/<id>` (the Tournaments tab and one tournament, kept in sync with
   `history` and back/forward — `utils/tournamentRoute.js`, see
   [TOURNAMENTS.md](../../features/TOURNAMENTS.md#urls)), and `?matchId=` (push-notification
-  match overlay).
+  match overlay). *Since the Web Navigation epic (SB-2167…) these are vue-router routes,
+  and a match is `/matches/<id>`.*
 - **No Pinia/Vuex**: `stores/auth.js` (~1,100 lines) is a module-level `reactive()`
   singleton, plus ~19 composables.
 - **API client**: `auth.apiRequest()` adds the bearer token and CSRF header and retries

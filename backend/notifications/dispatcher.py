@@ -92,10 +92,10 @@ def _build_push_payload(event_type: str, match: dict, content: str) -> dict:
         "badge": "/pwa/icon-192.png",
         "tag": f"match-{match_id}-{event_type}",
         "data": {
-            # Deep link to the match detail. The SPA reads ?matchId= on load and
-            # opens MatchDetailView (works for completed matches too — unlike the
-            # old ?tab=live link, which nothing read). See App.vue (SB-86).
-            "url": f"/?matchId={match_id}",
+            # Deep link to the match's page (SB-2171; works for completed
+            # matches too). Old /?matchId= links still redirect there. The
+            # apps read the matchId field, not this.
+            "url": f"/matches/{match_id}",
             "matchId": match_id,
             "eventType": event_type,
         },
