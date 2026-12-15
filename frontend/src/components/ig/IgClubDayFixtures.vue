@@ -167,7 +167,7 @@ export default {
     };
 
     const resultWord = row =>
-      ({ W: 'WIN', D: 'DRAW', L: 'LOSS' })[row.result?.letter] || 'FULL TIME';
+      ({ W: 'WIN', D: 'DRAW', L: 'LOSS' })[row.result?.letter] || 'FULL-TIME';
 
     const whenClass = row => {
       if (row.status === 'live') return 'when--live';

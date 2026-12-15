@@ -47,7 +47,7 @@
           class="status status-final"
           data-testid="ig-status"
         >
-          FINAL
+          FULL-TIME
         </span>
         <span v-else class="status status-preview" data-testid="ig-status">
           MATCH PREVIEW
@@ -138,7 +138,7 @@
           </span>
         </div>
         <div v-if="kickoffLabel" class="detail">
-          <span class="detail-label">KICKOFF</span>
+          <span class="detail-label">KICK-OFF</span>
           <span class="detail-value">{{ kickoffLabel }}</span>
         </div>
         <div class="detail">

@@ -53,12 +53,12 @@ export function scorerLine(scorers) {
 }
 
 /**
- * One side's shootout kicks on a line (SB-2130): "PK 48 ✓ · 46 ✓", the
+ * One side's shootout kicks on a line (SB-2130): "Pens 48 ✓ · 46 ✓", the
  * kicker or "—" when nobody recorded who. Empty with no kicks.
  */
 export function kickLine(kicks) {
   if (!kicks?.length) return '';
-  return `PK ${kicks.map(k => `${k.name || '—'} ${k.scored ? '✓' : '✕'}`).join(' · ')}`;
+  return `Pens ${kicks.map(k => `${k.name || '—'} ${k.scored ? '✓' : '✕'}`).join(' · ')}`;
 }
 
 /**
@@ -67,7 +67,7 @@ export function kickLine(kicks) {
  */
 export function resultLabel(match, isGoal) {
   if (isGoal) return 'Goal';
-  if (match?.match_status === 'completed') return 'Full time';
+  if (match?.match_status === 'completed') return 'Full-time';
   if (match?.halftime_start && !match?.second_half_start) return 'Half-time';
   return 'Live';
 }

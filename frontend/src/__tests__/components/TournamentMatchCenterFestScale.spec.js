@@ -202,7 +202,7 @@ describe('Fest scale — a showcase-only age group (U15)', () => {
       'AD · Showcase',
       'HD · Showcase',
       // SB-1875: GA Cup Qualifier is a stage, its sections by round.
-      'GA Cup Qualifier — Quarterfinal',
+      'GA Cup Qualifier — Quarter-final',
       'GA Cup Qualifier — Consolation',
     ]);
     // Nothing falls into the catch-all bucket.
@@ -769,7 +769,7 @@ describe('Small tournament — unchanged', () => {
     // SB-1875: "Championship" on the semifinal is a stage of its own.
     expect(sectionTitles(w)).toEqual([
       'Group Stage',
-      'Championship — Semifinal',
+      'Championship — Semi-final',
     ]);
     expect(buttonTexts(w)).toEqual(
       expect.arrayContaining(['List', 'Bracket', 'Tables'])

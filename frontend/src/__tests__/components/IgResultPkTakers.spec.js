@@ -183,7 +183,7 @@ describe('result cards name the PK takers (SB-2130)', () => {
         { name: '#48', scored: true },
         { name: null, scored: false },
       ])
-    ).toBe('PK #48 ✓ · — ✕');
+    ).toBe('Pens #48 ✓ · — ✕');
     expect(kickLine([])).toBe('');
   });
 });

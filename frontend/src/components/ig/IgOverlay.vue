@@ -123,7 +123,7 @@
           class="ig-status ig-status-final"
           data-testid="ig-status"
         >
-          <span class="ig-status-text">FINAL</span>
+          <span class="ig-status-text">FULL-TIME</span>
         </span>
         <span
           v-else

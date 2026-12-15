@@ -266,7 +266,7 @@ describe('MotwHero', () => {
       });
 
       expect(wrapper.find('[data-testid="motw-status"]').text()).toBe(
-        'Full time'
+        'Full-time'
       );
     });
 

@@ -3,7 +3,7 @@
 MT's screens use British football wording, chosen so that an American parent
 still understands every word. This page decides which word a new screen uses.
 It covers text a person reads: screens, API error messages, `mt` CLI output,
-Slack and push alerts (SB-2158). API fields, database columns, component names
+Slack and push alerts (SB-2158), Instagram cards and captions (SB-2159). API fields, database columns, component names
 and OpenAPI field descriptions (`game_date`, `roster`, `TeamRosterPage`) keep
 their names.
 
@@ -29,6 +29,7 @@ Never "game".
 | shirt number | jersey number |
 | pens, "Pen: Sam R. scored" | PK |
 | play-offs, quarter-finals, semi-finals | playoffs, quarterfinals, semifinals |
+| FULL-TIME on a result card | FINAL, FULL TIME |
 | kick-off, half-time, full-time | kickoff, kick off, halftime, full time |
 | FT (a played match's status) | completed |
 | pts/match, goals / match | pts/game, goals / game |
@@ -47,5 +48,4 @@ Never "game".
 
 ## Pending
 
-- Instagram cards and captions (SB-2159).
 - iOS app (SB-2160) and Android app (SB-2161), in their own repos.

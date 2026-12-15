@@ -206,7 +206,7 @@ export default {
     });
 
     const eyebrow = computed(() =>
-      data.isResult.value ? 'Full time' : 'Matchday'
+      data.isResult.value ? 'Full-time' : 'Matchday'
     );
 
     const dateLine = computed(() => {

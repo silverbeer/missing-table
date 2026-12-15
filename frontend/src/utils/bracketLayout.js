@@ -20,8 +20,8 @@ const SLOTS = {
 export const BRACKET_COLUMN_HEADINGS = {
   round_of_32: 'Round of 32',
   round_of_16: 'Round of 16',
-  quarterfinal: 'Quarterfinals',
-  semifinal: 'Semifinals',
+  quarterfinal: 'Quarter-finals',
+  semifinal: 'Semi-finals',
   final: 'Final',
 };
 

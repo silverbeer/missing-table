@@ -51,7 +51,7 @@ export const scoresShootouts = m => m?.tournament_shootout_points === true;
  *
  * In a tournament that scores shootouts (SB-2122) a level match with both PK
  * scores is a W or an L, whatever the round, and the shootout reads
- * "5–4 PK". A level match with no shootout recorded is a draw there too, as
+ * "5–4 pens". A level match with no shootout recorded is a draw there too, as
  * the source reports it.
  */
 export function teamResult(match, teamId) {
@@ -74,11 +74,10 @@ export function teamResult(match, teamId) {
     (shootoutPoints || SHOOTOUT_ROUNDS.has(match.tournament_round));
   let letter = own > opp ? 'W' : own < opp ? 'L' : 'D';
   if (shootout && ownPens !== oppPens) letter = ownPens > oppPens ? 'W' : 'L';
-  const pensWord = shootoutPoints ? 'PK' : 'pens';
   return {
     letter,
     score: `${own}–${opp}`,
-    pens: shootout ? `${ownPens}–${oppPens} ${pensWord}` : null,
+    pens: shootout ? `${ownPens}–${oppPens} pens` : null,
     shootoutPoints,
     live: isLive(match),
     own,

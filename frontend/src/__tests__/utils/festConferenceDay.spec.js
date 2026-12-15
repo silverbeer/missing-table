@@ -88,7 +88,7 @@ describe('conferenceDayRows', () => {
       7
     );
     expect(row.score).toBe('1–1');
-    expect(row.pens).toBe('5–4 PK');
+    expect(row.pens).toBe('5–4 pens');
   });
 });
 

@@ -408,7 +408,7 @@ describe('MatchDetailView', () => {
       await flushPromises();
 
       expect(wrapper.text()).toContain('Round');
-      expect(wrapper.text()).toContain('Quarterfinal');
+      expect(wrapper.text()).toContain('Quarter-final');
       // Division label/value suppressed for tournament matches
       expect(wrapper.text()).not.toContain('Northeast');
     });

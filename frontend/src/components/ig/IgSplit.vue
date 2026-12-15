@@ -70,7 +70,7 @@
           {{ ageGroupLabel }}
         </span>
         <h1 class="hero-title" data-testid="ig-status">
-          <template v-if="isResult">FULL TIME</template>
+          <template v-if="isResult">FULL-TIME</template>
           <template v-else>MATCH<br />PREVIEW</template>
         </h1>
       </div>

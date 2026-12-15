@@ -70,12 +70,12 @@ describe('IgSplit template', () => {
     expect(wrapper.find('[data-testid="ig-vs"]').exists()).toBe(true);
   });
 
-  it('renders FULL TIME and the score in result mode', () => {
+  it('renders FULL-TIME and the score in result mode', () => {
     const wrapper = mountCard('split', {
       match: createCompletedMatch({ home_score: 2, away_score: 1 }),
       mode: 'result',
     });
-    expect(wrapper.find('[data-testid="ig-status"]').text()).toBe('FULL TIME');
+    expect(wrapper.find('[data-testid="ig-status"]').text()).toBe('FULL-TIME');
     expect(wrapper.find('[data-testid="ig-score"]').text()).toMatch(
       /2\s*–\s*1/
     );
@@ -101,7 +101,7 @@ describe('IgTournamentRound template', () => {
   it('uses the round name as the hero', () => {
     const wrapper = mountCard('tournament-round', { match: tournamentMatch() });
     expect(wrapper.find('[data-testid="ig-status"]').text()).toBe(
-      'QUARTERFINAL'
+      'QUARTER-FINAL'
     );
   });
 
@@ -119,12 +119,12 @@ describe('IgTournamentRound template', () => {
     const r8 = mountCard('tournament-round', {
       match: tournamentMatch({ tournament_round: 'round_of_8' }),
     });
-    expect(r8.find('[data-testid="ig-status"]').text()).toBe('QUARTERFINAL');
+    expect(r8.find('[data-testid="ig-status"]').text()).toBe('QUARTER-FINAL');
 
     const sf = mountCard('tournament-round', {
       match: tournamentMatch({ tournament_round: 'semifinal' }),
     });
-    expect(sf.find('[data-testid="ig-status"]').text()).toBe('SEMIFINAL');
+    expect(sf.find('[data-testid="ig-status"]').text()).toBe('SEMI-FINAL');
   });
 });
 
@@ -281,7 +281,7 @@ describe('IgStadium template', () => {
     expect(wrapper.find('[data-testid="ig-score"]').text()).toMatch(
       /4\s*–\s*2/
     );
-    expect(wrapper.find('[data-testid="ig-status"]').text()).toBe('FINAL');
+    expect(wrapper.find('[data-testid="ig-status"]').text()).toBe('FULL-TIME');
   });
 });
 
@@ -407,7 +407,7 @@ describe('IgMotw template (SB-1010)', () => {
       mode: 'result',
     });
     expect(after.find('[data-testid="ig-status"]').text()).toContain(
-      'Full time'
+      'Full-time'
     );
     expect(after.find('[data-testid="ig-score"]').text()).toContain('3');
   });
@@ -440,7 +440,7 @@ describe('IgMotw template (SB-1010)', () => {
       mode: 'result',
     });
 
-    // "Full time" says the match is over; on a result post the thing people
+    // "Full-time" says the match is over; on a result post the thing people
     // came for is who won.
     expect(wrapper.find('[data-testid="ig-winner"]').text()).toContain('win');
     expect(wrapper.find('[data-testid="ig-away-name"]').classes()).toContain(

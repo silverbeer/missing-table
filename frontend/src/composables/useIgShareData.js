@@ -221,7 +221,7 @@ export function useIgShareData(
 
   const homeScore = computed(() => matchRef.value?.home_score ?? 0);
   const awayScore = computed(() => matchRef.value?.away_score ?? 0);
-  // A level match decided on penalties (SB-2126): "3–1 PK", home first, as
+  // A level match decided on penalties (SB-2126): "3–1 pens", home first, as
   // the score is. Null without both shootout scores — no shootout is shown
   // as none, never as 0–0.
   const shootoutLabel = computed(() => {
@@ -230,7 +230,7 @@ export function useIgShareData(
     const ap = m?.away_penalty_score;
     if (hp == null || ap == null) return null;
     if (m?.home_score == null || m.home_score !== m.away_score) return null;
-    return `${hp}–${ap} PK`;
+    return `${hp}–${ap} pens`;
   });
   const homeInitials = computed(() => initialsFor(homeTeamName.value));
   const awayInitials = computed(() => initialsFor(awayTeamName.value));
@@ -282,11 +282,11 @@ export function useIgShareData(
       'round of 64': 'Round of 64',
       'round of 32': 'Round of 32',
       'round of 16': 'Round of 16',
-      'round of 8': 'Quarterfinal',
-      quarterfinal: 'Quarterfinal',
-      quarterfinals: 'Quarterfinals',
-      semifinal: 'Semifinal',
-      semifinals: 'Semifinals',
+      'round of 8': 'Quarter-final',
+      quarterfinal: 'Quarter-final',
+      quarterfinals: 'Quarter-finals',
+      semifinal: 'Semi-final',
+      semifinals: 'Semi-finals',
       final: 'Final',
       'third place': 'Third Place',
       'group stage': 'Group Stage',

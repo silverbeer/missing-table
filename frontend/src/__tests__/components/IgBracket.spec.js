@@ -54,7 +54,7 @@ describe('IgBracket', () => {
       w.findAll('[data-testid="bk-round"]').map(r => r.attributes('data-round'))
     ).toEqual(['semifinal', 'final']);
     expect(w.findAll('[data-testid="bk-tbd"]')).toHaveLength(1);
-    expect(w.text()).toContain('Semifinals · Dec 8');
+    expect(w.text()).toContain('Semi-finals · Dec 8');
   });
 
   it('shows a result, and no score for a match not played', () => {

@@ -1,6 +1,6 @@
 /**
  * Result cards show the shootout (SB-2126). A Fest Showcase game level after
- * regulation goes to PKs: FC Greater Boston Bolts 2–2 Indy Eleven, 3–1 PK
+ * regulation goes to PKs: FC Greater Boston Bolts 2–2 Indy Eleven, 3–1 pens
  * (2026-12-12, match 12734) drew as a bare "2–2" on the Full Time card.
  */
 import { describe, it, expect } from 'vitest';
@@ -40,10 +40,10 @@ const pk = (template, match, mode = 'result') =>
   );
 
 describe('result cards show the shootout (SB-2126)', () => {
-  it.each(RESULT_TEMPLATES)('%s: "3–1 PK" under a level score', template => {
+  it.each(RESULT_TEMPLATES)('%s: "3–1 pens" under a level score', template => {
     const line = pk(template, bolts());
     expect(line.exists()).toBe(true);
-    expect(line.text()).toBe('3–1 PK');
+    expect(line.text()).toBe('3–1 pens');
   });
 
   it.each(RESULT_TEMPLATES)('%s: no PK line without a shootout', template => {
