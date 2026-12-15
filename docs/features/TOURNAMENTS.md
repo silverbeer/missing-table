@@ -157,8 +157,12 @@ is left in the address bar and kept in `sessionStorage['mt_return_path']`, so:
 
 - signing in with a password opens the tab on that tournament;
 - signing in with Google — which returns to `/auth/callback` — restores the
-  path instead of landing on Profile. The stored value is used only if it parses
-  as a tournaments path, and is cleared after use.
+  path instead of landing on Profile. The stored value is used only if it is a
+  page of the app (a same-site path the router knows), and is cleared after use.
+
+This is the app-wide sign-in check (SB-2169), not a tournaments special case:
+every page but the Table (`/`) needs a login and behaves the same way. See
+`frontend/src/router/returnPath.js`.
 
 **No title, no preview.** Nothing sets `document.title` or any meta / Open
 Graph tag from tournament or team data: the title stays "Missing Table" and a
