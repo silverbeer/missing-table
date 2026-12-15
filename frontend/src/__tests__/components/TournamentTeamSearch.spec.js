@@ -58,6 +58,15 @@ const mountSearch = () => {
 };
 const input = w => w.find('[data-testid="team-search-input"]');
 
+// Resolve once Date.now() has moved past the millisecond it is called in.
+const nextMillisecond = () => {
+  const start = Date.now();
+  return new Promise(resolve => {
+    const tick = () => (Date.now() > start ? resolve() : setTimeout(tick, 0));
+    tick();
+  });
+};
+
 async function typeAndWait(w, text) {
   await input(w).trigger('focus');
   await input(w).setValue(text);
@@ -299,12 +308,16 @@ describe('TournamentTeamSearch — phone overlay', () => {
   });
 
   it('Escape closes the overlay', async () => {
-    // Vue ignores an event stamped before its listener was attached, and the
-    // fake clock makes a native event look that old.
+    // Vue drops an event stamped at or before the millisecond its listener
+    // was attached (runtime-dom's `_vts <= invoker.attached`). The fake clock
+    // makes every event look that old, and on a fast machine mount, click and
+    // dispatch can share one real millisecond too: then onEscape never runs
+    // (SB-2177). A real keypress always comes later, so wait for the clock.
     vi.useRealTimers();
     const w = mountSearch();
     await w.find('[data-testid="team-search-open"]').trigger('click');
     await flushPromises();
+    await nextMillisecond();
     bodyInput().dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
     );
