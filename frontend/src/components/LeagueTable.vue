@@ -426,12 +426,23 @@ export default {
       type: Number,
       default: null,
     },
+    // From the address (SB-2172): `/?season=&type=`.
+    initialSeasonId: {
+      type: Number,
+      default: null,
+    },
+    initialMatchType: {
+      type: String,
+      default: null,
+    },
+    // > 0 when the address (or a link) names filters.
     filterKey: {
       type: Number,
       default: 0,
     },
   },
-  emits: ['navigate-to-team'],
+  // `filters-changed`: what is on screen, for the address (SB-2172).
+  emits: ['navigate-to-team', 'filters-changed'],
   setup(props, { emit }) {
     const authStore = useAuthStore();
     const tableData = ref([]);
@@ -1091,7 +1102,13 @@ export default {
       // fetchCompetitions, which refresh() runs below, already drop a
       // selection this division no longer offers, so a stale one falls back
       // the same way any other does.
-      const saved = props.filterKey > 0 ? null : filterMemory.load();
+      //
+      // An address that names filters wins (SB-2172). One that names a
+      // league means that table, so memory is not read at all; otherwise
+      // memory fills in what the address leaves out.
+      const linked = props.filterKey > 0;
+      const saved =
+        linked && props.initialLeagueId ? null : filterMemory.load();
       let restoredLeague = false;
 
       if (saved) {
@@ -1115,8 +1132,19 @@ export default {
         }
       }
 
+      // The address's age group and season, over anything remembered.
+      if (linked) {
+        const ageGroupId = knownId(props.initialAgeGroupId, ageGroups.value);
+        if (ageGroupId !== null) {
+          selectedAgeGroupId.value = ageGroupId;
+          ageGroupTouched.value = true;
+        }
+        const seasonId = knownId(props.initialSeasonId, seasons.value);
+        if (seasonId !== null) selectedSeasonId.value = seasonId;
+      }
+
       // Apply initial filters from props if provided (e.g., from team card click)
-      if (props.filterKey > 0 && props.initialLeagueId) {
+      if (linked && props.initialLeagueId) {
         console.log('Applying initial filters from props');
         if (props.initialAgeGroupId) {
           selectedAgeGroupId.value = props.initialAgeGroupId;
@@ -1124,6 +1152,10 @@ export default {
         selectLeague(props.initialLeagueId);
         if (props.initialDivisionId) {
           selectedDivisionId.value = props.initialDivisionId;
+        }
+        // refresh() drops a competition this division does not play.
+        if (props.initialMatchType) {
+          selectedMatchType.value = props.initialMatchType;
         }
       } else if (restoredLeague) {
         // Restored. Personalizing on top would undo the viewer's own pick.
@@ -1179,7 +1211,17 @@ export default {
       await refresh();
       checkBracketExists();
       filtersRestored.value = true;
+      emitFilters();
     });
+
+    const currentFilters = () => ({
+      ageGroupId: selectedAgeGroupId.value,
+      seasonId: selectedSeasonId.value,
+      leagueId: selectedLeagueId.value,
+      divisionId: selectedDivisionId.value,
+      matchType: selectedMatchType.value,
+    });
+    const emitFilters = () => emit('filters-changed', currentFilters());
 
     // Remember the filters for the next visit (SB-1112). Runs after refresh()
     // has reconciled them, so what is stored is what is actually on screen —
@@ -1194,13 +1236,8 @@ export default {
       ],
       () => {
         if (!filtersRestored.value) return;
-        filterMemory.save({
-          ageGroupId: selectedAgeGroupId.value,
-          seasonId: selectedSeasonId.value,
-          leagueId: selectedLeagueId.value,
-          divisionId: selectedDivisionId.value,
-          matchType: selectedMatchType.value,
-        });
+        filterMemory.save(currentFilters());
+        emitFilters();
       }
     );
 

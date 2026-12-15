@@ -378,3 +378,92 @@ describe('Table tab — filters survive the round trip', () => {
     );
   });
 });
+
+// ── The address (SB-2172) ──
+// App reads `/fixtures?…` and `/?…` into these props. The address wins;
+// memory fills in only what it leaves out, and never for a link to a team.
+
+describe('Matches tab — filters from the address', () => {
+  it('the address wins; memory fills in what it leaves out', async () => {
+    await visitMatches(vm => {
+      vm.selectAgeGroup(3);
+      vm.selectedSeasonId = 100;
+      vm.toggleDivision(9);
+      vm.selectedMatchTypeId = 2;
+    });
+
+    // /fixtures?age=2 — only the age group.
+    const wrapper = mountMatches({ filterKey: 1, initialAgeGroupId: 2 });
+    await flushPromises();
+
+    expect(wrapper.vm.selectedAgeGroupId).toBe(2);
+    expect(wrapper.vm.selectedSeasonId).toBe(100);
+    expect(wrapper.vm.selectedDivisionIds).toEqual([9]);
+    expect(wrapper.vm.selectedMatchTypeId).toBe(2);
+  });
+
+  it('a full address reloads exactly: divisions, competition, view', async () => {
+    await visitMatches(vm => {
+      vm.toggleDivision(9);
+      vm.selectedMatchTypeId = 2;
+    });
+
+    const wrapper = mountMatches({
+      filterKey: 1,
+      initialAgeGroupId: 3,
+      initialDivisionIds: [1],
+      initialMatchTypeId: null,
+      initialViewTab: 'all',
+    });
+    await flushPromises();
+
+    expect(wrapper.vm.selectedAgeGroupId).toBe(3);
+    expect(wrapper.vm.selectedDivisionIds).toEqual([1]);
+    expect(wrapper.vm.selectedMatchTypeId).toBe(null);
+    expect(wrapper.vm.selectedViewTab).toBe('all');
+  });
+
+  it('says what is on screen once restored, and on every change', async () => {
+    const wrapper = mountMatches({ filterKey: 1, initialAgeGroupId: 3 });
+    await flushPromises();
+    const first = wrapper.emitted('filters-changed').at(-1)[0];
+    expect(first).toMatchObject({ ageGroupId: 3, divisionIds: [] });
+
+    wrapper.vm.toggleDivision(9);
+    await flushPromises();
+    expect(wrapper.emitted('filters-changed').at(-1)[0].divisionIds).toEqual([
+      9,
+    ]);
+  });
+});
+
+describe('Table tab — filters from the address', () => {
+  it('the address wins; memory fills in what it leaves out', async () => {
+    const first = mountTable();
+    await flushPromises();
+    first.vm.selectAgeGroup(3);
+    first.vm.selectedSeasonId = 100;
+    await flushPromises();
+    first.unmount();
+
+    // /?age=2 — only the age group.
+    const wrapper = mountTable({ filterKey: 1, initialAgeGroupId: 2 });
+    await flushPromises();
+    expect(wrapper.vm.selectedAgeGroupId).toBe(2);
+    expect(wrapper.vm.selectedSeasonId).toBe(100);
+  });
+
+  it('takes the season from the address', async () => {
+    const wrapper = mountTable({ filterKey: 1, initialSeasonId: 100 });
+    await flushPromises();
+    expect(wrapper.vm.selectedSeasonId).toBe(100);
+  });
+
+  it('says what is on screen once restored', async () => {
+    const wrapper = mountTable({ filterKey: 1, initialAgeGroupId: 3 });
+    await flushPromises();
+    expect(wrapper.emitted('filters-changed').at(-1)[0]).toMatchObject({
+      ageGroupId: 3,
+    });
+  });
+});

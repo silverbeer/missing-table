@@ -358,7 +358,8 @@ describe('Back from a team opened in the Table (SB-2154)', () => {
     });
     await flushPromises();
     expect(activeTab(w)).toBe('Fixtures');
-    expect(address()).toBe('/fixtures');
+    // Team, age group: never the Table's conference or competition (SB-1116).
+    expect(address()).toBe('/fixtures?team=42&age=3');
 
     router.back();
     await flushPromises();
@@ -644,5 +645,101 @@ describe('match details at /matches/:id (SB-2171)', () => {
     expect(w.find('[data-testid="login-form-stub"]').exists()).toBe(true);
     expect(detail(w).exists()).toBe(false);
     expect(window.sessionStorage.getItem('mt_return_path')).toBe('/matches/42');
+  });
+});
+
+describe('Table and Fixtures filters in the address (SB-2172)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    apiRequest.mockClear();
+    apiRequest.mockImplementation(routeApi);
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+    );
+    window.sessionStorage.clear();
+    fakeHistory();
+  });
+
+  afterEach(() => {
+    if (wrapper) wrapper.unmount();
+    wrapper = null;
+    vi.restoreAllMocks();
+    delete window.location.pathname;
+    delete window.location.hash;
+    window.location.search = '';
+  });
+
+  const view = (w, name) => w.findComponent({ name });
+
+  it('a Fixtures address becomes the view’s filters', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/fixtures?team=42&age=3&division=1,9&type=all');
+    expect(w.vm.fixturesLink).toMatchObject({
+      teamId: 42,
+      ageGroupId: 3,
+      divisionIds: [1, 9],
+      matchTypeId: null,
+    });
+    expect(w.vm.namesFixtures(w.vm.fixturesLink)).toBe(true);
+  });
+
+  it('a bare address names nothing: memory decides', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/');
+    expect(w.vm.namesTable(w.vm.tableLink)).toBe(false);
+  });
+
+  it('what the view shows is written back with replace, not push', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/');
+    const before = window.history.length;
+
+    view(w, 'LeagueTable').vm.$emit('filters-changed', {
+      ageGroupId: 3,
+      seasonId: 4,
+      leagueId: 1,
+      divisionId: 9,
+      matchType: 'League',
+    });
+    await flushPromises();
+    expect(address()).toBe('/?age=3&season=4&league=1&division=9&type=League');
+    expect(window.history.length).toBe(before);
+  });
+
+  it('writing back does not remount the view; a new address does', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/fixtures');
+    const first = view(w, 'MatchesView').vm;
+
+    first.$emit('filters-changed', { ageGroupId: 3, matchTypeId: null });
+    await flushPromises();
+    expect(address()).toBe('/fixtures?age=3&type=all');
+    expect(view(w, 'MatchesView').vm).toBe(first);
+
+    w.vm.handleNavigateToTeam({ teamId: 42, ageGroupId: 3 });
+    await flushPromises();
+    expect(address()).toBe('/fixtures?team=42&age=3');
+    expect(view(w, 'MatchesView').vm).not.toBe(first);
+  });
+
+  it('a profile’s jump to the Table is an address', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/profile');
+    w.vm.handleSwitchTab('table', {
+      ageGroupId: 3,
+      leagueId: 1,
+      divisionId: 9,
+    });
+    await flushPromises();
+    expect(address()).toBe('/?age=3&league=1&division=9');
+  });
+
+  it('a match over Fixtures leaves its filters alone', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/fixtures?team=42');
+    const { openMatch } = await import('@/router');
+    await openMatch(router, 7);
+    await flushPromises();
+    expect(w.vm.fixturesLink.teamId).toBe(42);
   });
 });

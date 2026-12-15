@@ -106,9 +106,40 @@ const waitUntilReachable = (top, until = Date.now() + 2000) =>
  */
 export async function scrollBehavior(to, from, savedPosition) {
   if (!savedPosition) return false;
-  await waitUntilReachable(savedPosition.top || 0);
+  const top = savedPosition.top || 0;
+  await waitUntilReachable(top);
+  holdScroll(top);
   return savedPosition;
 }
+
+/**
+ * A tab can paint, collapse to a loading state while it refetches, and paint
+ * again: the browser clamps the restored position to the short page and it
+ * is lost. For up to 2s, put it back whenever the page is tall enough again,
+ * unless the viewer has scrolled or pressed a key themselves.
+ */
+const holdScroll = (top, until = Date.now() + 2000) => {
+  if (!top || typeof window === 'undefined') return;
+  let held = true;
+  const release = () => {
+    held = false;
+  };
+  const inputs = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+  inputs.forEach(e =>
+    window.addEventListener(e, release, { once: true, passive: true })
+  );
+  const check = () => {
+    if (!held || Date.now() > until) {
+      inputs.forEach(e => window.removeEventListener(e, release));
+      return;
+    }
+    const reachable =
+      document.documentElement.scrollHeight - window.innerHeight >= top;
+    if (reachable && window.scrollY < top) window.scrollTo(0, top);
+    requestAnimationFrame(check);
+  };
+  requestAnimationFrame(check);
+};
 
 /**
  * `?matchId=N` on any address is the old match link (push notifications,

@@ -510,17 +510,18 @@ overlap: the `coverage` block on `/api/table` is about *one table* mixing
 matches against teams outside it, while this is about *whole competitions*
 sending nothing.
 
-## Team click and browser Back (SB-2154)
+## Team click and browser Back (SB-2154, SB-2172)
 
 Clicking a team in the Table (or in the Rating tab) opens that team's fixtures
-on the Fixtures tab. There is no router, so `App.vue` (`handleNavigateToTeam`)
-writes the history itself:
+on the Fixtures tab: `App.vue` (`handleNavigateToTeam`) pushes
+`/fixtures?team=…&club=…&age=…&season=…`. Team, club, age group and season
+only — the Table's conference or competition would hide some of that team's
+fixtures (SB-849, SB-1116).
 
-| Step | History |
+| Step | What happens |
 |------|---------|
-| Team clicked | `replaceState` stamps the current entry with `mtTeamNav: { tab, scrollY }`, then `pushState({ mtTeamNav: { tab: 'scores' } }, '/')` |
-| Back | `popstate` sees `mtTeamNav` and switches to that tab; the Table's filters come back from filter memory and the scroll position is restored once the page is tall enough (up to 2 s) |
+| Team clicked | `router.push('/fixtures?team=…')`; the router saves the scroll position |
+| Back | The Table's own address (`/?age=…&league=…`, written as its filters changed) comes back, and `scrollBehavior` restores the position once the page is tall enough (up to 2 s) |
 | Forward | Back to the team's fixtures |
 
-Tournament paths are handled first, so this never fights the Tournaments
-tab's own history. A router would replace all of this (SB ticket "Adopt vue-router").
+The filters' address format: [filter-memory-format.md](filter-memory-format.md#on-the-web-the-address-comes-first-sb-2172).

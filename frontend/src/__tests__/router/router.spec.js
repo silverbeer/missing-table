@@ -2,7 +2,7 @@
  * The router (SB-2167, SB-2168): a route per tab, old links still work, and
  * the app mounts only after the first navigation.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createApp, h } from 'vue';
 import { createMemoryHistory } from 'vue-router';
 import {
@@ -122,6 +122,53 @@ describe('scrollBehavior', () => {
     expect(await scrollBehavior({}, {}, { left: 0, top: 0 })).toEqual({
       left: 0,
       top: 0,
+    });
+  });
+  describe('through a refetch (SB-2172)', () => {
+    let height;
+    let scrollY;
+    const frame = () => new Promise(r => setTimeout(r, 20));
+
+    beforeEach(() => {
+      height = 2000;
+      scrollY = 0;
+      vi.spyOn(
+        document.documentElement,
+        'scrollHeight',
+        'get'
+      ).mockImplementation(() => height);
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+      vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY);
+      vi.spyOn(window, 'scrollTo').mockImplementation((x, y) => {
+        // A short page clamps, as a browser does.
+        scrollY = Math.min(y, Math.max(0, height - 800));
+      });
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb =>
+        setTimeout(cb, 5)
+      );
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('puts the position back when the page collapses and grows again', async () => {
+      await scrollBehavior({}, {}, { left: 0, top: 300 });
+      window.scrollTo(0, 300);
+      // The tab shows its loading state: the browser clamps to 0.
+      height = 800;
+      window.scrollTo(0, 300);
+      expect(scrollY).toBe(0);
+      await frame();
+      height = 2000;
+      await frame();
+      expect(scrollY).toBe(300);
+    });
+
+    it('lets go once the viewer scrolls themselves', async () => {
+      await scrollBehavior({}, {}, { left: 0, top: 300 });
+      window.dispatchEvent(new Event('wheel'));
+      scrollY = 0;
+      await frame();
+      expect(scrollY).toBe(0);
     });
   });
 });

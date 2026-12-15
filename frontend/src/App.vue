@@ -231,25 +231,34 @@
           <!-- Standings -->
           <div v-if="currentTab === 'table'" class="p-4">
             <LeagueTable
-              :initial-age-group-id="tableFilters.ageGroupId"
-              :initial-league-id="tableFilters.leagueId"
-              :initial-division-id="tableFilters.divisionId"
-              :filter-key="tableFilters.key"
+              :key="linkKeys.table"
+              :initial-age-group-id="tableLink.ageGroupId"
+              :initial-league-id="tableLink.leagueId"
+              :initial-division-id="tableLink.divisionId"
+              :initial-season-id="tableLink.seasonId"
+              :initial-match-type="tableLink.matchType"
+              :filter-key="namesTable(tableLink) ? linkKeys.table + 1 : 0"
               @navigate-to-team="handleNavigateToTeam"
+              @filters-changed="onTableFilters"
             />
           </div>
 
           <!-- Matches -->
           <div v-if="currentTab === 'scores'" class="p-4">
             <MatchesView
-              :initial-age-group-id="matchesFilters.ageGroupId"
-              :initial-league-id="matchesFilters.leagueId"
-              :initial-division-id="matchesFilters.divisionId"
-              :initial-club-id="matchesFilters.clubId"
-              :initial-team-id="matchesFilters.teamId"
-              :initial-season-id="matchesFilters.seasonId"
-              :initial-match-type-id="matchesFilters.matchTypeId"
-              :filter-key="matchesFilters.key"
+              :key="linkKeys.scores"
+              :initial-age-group-id="fixturesLink.ageGroupId"
+              :initial-league-id="fixturesLink.leagueId"
+              :initial-club-id="fixturesLink.clubId"
+              :initial-team-id="fixturesLink.teamId"
+              :initial-season-id="fixturesLink.seasonId"
+              :initial-match-type-id="fixturesLink.matchTypeId"
+              :initial-division-ids="fixturesLink.divisionIds"
+              :initial-view-tab="fixturesLink.viewTab"
+              :filter-key="
+                namesFixtures(fixturesLink) ? linkKeys.scores + 1 : 0
+              "
+              @filters-changed="onFixturesFilters"
             />
           </div>
 
@@ -377,6 +386,15 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { tabPath } from './router';
+import {
+  fixturesQuery,
+  namesFixtures,
+  namesTable,
+  readFixturesQuery,
+  readTableQuery,
+  tableQuery,
+  teamFixturesQuery,
+} from './utils/filterQuery';
 import { storeReturnPath, takeReturnPath } from './router/returnPath';
 import {
   OPEN_NOTIFICATION_SETTINGS,
@@ -592,22 +610,6 @@ export default {
     // "What's New" changelog overlay, opened from the footer version.
     const showWhatsNew = ref(false);
     const managerRoles = useManagerRolesPage();
-    const tableFilters = ref({
-      ageGroupId: null,
-      leagueId: null,
-      divisionId: null,
-      key: 0, // Used to force re-render when filters change
-    });
-    const matchesFilters = ref({
-      ageGroupId: null,
-      leagueId: null,
-      divisionId: null,
-      clubId: null,
-      teamId: null,
-      seasonId: null,
-      matchTypeId: null,
-      key: 0, // Used to force re-render when filters change
-    });
     const showLoginModal = ref(false);
     const showForgotPassword = ref(false);
     const resetToken = ref(null);
@@ -779,53 +781,66 @@ export default {
       }
     };
 
+    // A profile's jump to the Table or Fixtures, with filters: an address
+    // like any other (SB-2172).
     const handleSwitchTab = (tabId, filters = null) => {
-      // Switch to the requested tab
-      currentTab.value = tabId;
-
-      // If filters provided and switching to table, apply them
       if (tabId === 'table' && filters) {
-        tableFilters.value = {
-          ageGroupId: filters.ageGroupId || null,
-          leagueId: filters.leagueId || null,
-          divisionId: filters.divisionId || null,
-          key: tableFilters.value.key + 1, // Force re-render
-        };
-      }
-
-      // If filters provided and switching to scores/matches, apply them
-      if (tabId === 'scores' && filters) {
-        matchesFilters.value = {
-          ageGroupId: filters.ageGroupId || null,
-          leagueId: filters.leagueId || null,
-          divisionId: filters.divisionId || null,
-          teamId: filters.teamId || null,
-          seasonId: filters.seasonId || null,
-          matchTypeId: filters.matchTypeId || null,
-          key: matchesFilters.value.key + 1, // Force re-render
-        };
+        router.push({ name: 'table', query: tableQuery(filters) });
+      } else if (tabId === 'scores' && filters) {
+        const query = teamFixturesQuery(filters);
+        if (filters.leagueId) query.league = String(filters.leagueId);
+        if (filters.matchTypeId) query.type = String(filters.matchTypeId);
+        router.push({ name: 'scores', query });
+      } else {
+        currentTab.value = tabId;
       }
     };
 
-    // A team's fixtures, opened from the Table, Rating or Leaderboards. Back
-    // returns there, scrolled where it was (SB-2154): the router saves the
-    // position and scrollBehavior restores it.
-    const handleNavigateToTeam = filters => {
-      currentTab.value = 'scores';
-      matchesFilters.value = {
-        ageGroupId: filters.ageGroupId || null,
-        leagueId: filters.leagueId || null,
-        divisionId: filters.divisionId || null,
-        clubId: filters.clubId || null,
-        teamId: filters.teamId || null,
-        seasonId: filters.seasonId || null,
-        // Every competition, not just League (SB-849). Navigating to a team
-        // should show that team's schedule; pinning League here hid their
-        // Flex fixtures behind a filter they had not chosen.
-        matchTypeId: null,
-        key: matchesFilters.value.key + 1,
-      };
+    // A team's fixtures, opened from the Table, Rating or Leaderboards:
+    // `/fixtures?team=…` (SB-2172). Back returns there, scrolled where it was
+    // (SB-2154): the router saves the position and scrollBehavior restores
+    // it. Team, club, age and season only, so no filter from the page it came
+    // from hides any of that team's fixtures (SB-849, SB-1116).
+    const handleNavigateToTeam = filters =>
+      router.push({ name: 'scores', query: teamFixturesQuery(filters) });
+
+    // ── Table and Fixtures filters in the address (SB-2172) ──
+    // The address wins: App reads it into each view's initial filters, and
+    // writes what the view shows back with router.replace. A view is
+    // remounted only when a navigation it did not make brings a different
+    // address (Back / Forward, a link) — returning from a match over the
+    // list keeps the list as it was.
+    // Held while another route is on top (a match over the list), so a view
+    // left mounted underneath never sees its filters change.
+    const heldLink = (name, read) => {
+      let last = read({});
+      return computed(() => {
+        if (route.name === name) last = read(route.query);
+        return last;
+      });
     };
+    const tableLink = heldLink('table', readTableQuery);
+    const fixturesLink = heldLink('scores', readFixturesQuery);
+    const linkKeys = ref({ table: 0, scores: 0 });
+    const shownAddress = { table: null, scores: null };
+    const stopFilterNav = router.afterEach(to => {
+      const tab = to.name === 'table' || to.name === 'scores' ? to.name : null;
+      if (!tab || to.fullPath === shownAddress[tab]) return;
+      shownAddress[tab] = to.fullPath;
+      linkKeys.value = { ...linkKeys.value, [tab]: linkKeys.value[tab] + 1 };
+    });
+    onUnmounted(stopFilterNav);
+    const writeFilters = (tab, query) => {
+      if (route.name !== tab) return;
+      const target = router.resolve({ path: route.path, query });
+      if (target.fullPath === route.fullPath) return;
+      shownAddress[tab] = target.fullPath;
+      router.replace(target.fullPath);
+    };
+    const onTableFilters = filters =>
+      writeFilters('table', tableQuery(filters));
+    const onFixturesFilters = filters =>
+      writeFilters('scores', fixturesQuery(filters));
 
     // Watch for tab changes and record page views. The address is the
     // route's own (SB-2168); nothing here writes the URL any more.
@@ -1087,8 +1102,13 @@ export default {
       closeMatch,
       showWhatsNew,
       managerRoles,
-      tableFilters,
-      matchesFilters,
+      tableLink,
+      fixturesLink,
+      linkKeys,
+      namesTable,
+      namesFixtures,
+      onTableFilters,
+      onFixturesFilters,
       rankingFilters,
       availableTabs,
       showLoginModal,

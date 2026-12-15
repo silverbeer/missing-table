@@ -8,6 +8,26 @@ they follow the viewer to another device **and to another platform**. That only
 works if every client means the same thing by the same field. This page is
 that agreement.
 
+## On the web, the address comes first (SB-2172)
+
+The web Table and Fixtures also write their filters into the address, so a
+reload, a shared link and Back all show the same thing:
+
+| View | Address |
+|------|---------|
+| Table | `/?age=&season=&league=&division=&type=` (`type` = competition name or `qualifying`) |
+| Fixtures | `/fixtures?team=&club=&age=&season=&division=&type=&view=` (`division` = comma list; `type` = match-type id, `qualifying` or `all`) |
+
+**The address wins; memory fills the gaps.** A field the address names is
+taken from it; a field it leaves out comes from memory. A link that names a
+team (Fixtures `team`/`club`/`league`, Table `league`) means *that* team, so
+memory is not read at all. Memory is still saved on every change, so a bare
+`/fixtures` opens where the viewer left off. Parsing and writing live in
+`frontend/src/utils/filterQuery.js`; App.vue reads the address into each view's
+initial filters and writes the view's `filters-changed` back with
+`router.replace` (no history entry per filter change). Mobile clients are
+unaffected.
+
 ## Envelope
 
 `GET /api/auth/me` returns, under `user.profile.filter_memory`:
