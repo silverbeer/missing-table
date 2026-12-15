@@ -144,8 +144,8 @@ class TestPutRecordedShootout:
         assert [c.kwargs["event_type"] for c in calls] == ["penalty_kick"] * 5
         assert [c.kwargs["penalty_scored"] for c in calls] == [True, True, True, False, True]
         assert [c.kwargs["player_name"] for c in calls] == ["Kicker 48", None, "#46", None, "Kicker 40"]
-        assert calls[1].kwargs["message"] == "PK: Achilles FC scored ✅"
-        assert calls[3].kwargs["message"] == "PK: Achilles FC missed ❌"
+        assert calls[1].kwargs["message"] == "Pen: Achilles FC scored ✅"
+        assert calls[3].kwargs["message"] == "Pen: Achilles FC missed ❌"
         match_dao.record_shootout.assert_called_once()
         args = match_dao.record_shootout.call_args.args
         assert args == (123, 3, "2026-12-12T16:00:00+00:00", 1, 3)
@@ -221,7 +221,7 @@ class TestPutRecordedShootout:
         saved = event_dao.create_event.call_args_list[3].kwargs
         assert saved["saved_by_player_id"] == 31
         assert saved["saved_by_player_name"] == "Cole R"
-        assert saved["message"] == "PK: Achilles FC missed ❌ (saved by Cole R)"
+        assert saved["message"] == "Pen: Achilles FC missed ❌ (saved by Cole R)"
         assert response.json()["kicks"][3]["saved_by_player_name"] == "Cole R"
         others = [c.kwargs["saved_by_player_id"] for i, c in enumerate(event_dao.create_event.call_args_list) if i != 3]
         assert others == [None, None, None, None]

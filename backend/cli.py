@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 CLI tool for managing the sports league.
-Quick way to add games and manage data via the backend API.
+Quick way to add matches and manage data via the backend API.
 """
 
 import sys
@@ -36,14 +36,14 @@ def get_teams():
 
 @app.command()
 def add_game(
-    date: str | None = typer.Option(None, "--date", "-d", help="Game date (YYYY-MM-DD)"),
+    date: str | None = typer.Option(None, "--date", "-d", help="Match date (YYYY-MM-DD)"),
     home_team: str | None = typer.Option(None, "--home", "-h", help="Home team name"),
     away_team: str | None = typer.Option(None, "--away", "-a", help="Away team name"),
     home_score: int | None = typer.Option(None, "--home-score", "-hs", help="Home team score"),
     away_score: int | None = typer.Option(None, "--away-score", "-as", help="Away team score"),
 ):
     """Add a new game to the league."""
-    console.print("[bold cyan]Add New Game[/bold cyan]\n")
+    console.print("[bold cyan]Add New Fixture[/bold cyan]\n")
 
     # Get list of teams for validation and display
     teams = get_teams()
@@ -65,7 +65,7 @@ def add_game(
         # Get game details interactively
         if not date:
             default_date = datetime.now().strftime("%Y-%m-%d")
-            date = Prompt.ask("Game date (YYYY-MM-DD)", default=default_date)
+            date = Prompt.ask("Match date (YYYY-MM-DD)", default=default_date)
 
         if not home_team:
             home_team = Prompt.ask("Home team", choices=team_names)
@@ -102,14 +102,14 @@ def add_game(
         return
 
     # Display game summary
-    console.print("\n[bold]Game Summary:[/bold]")
+    console.print("\n[bold]Fixture Summary:[/bold]")
     console.print(f"Date: [cyan]{date}[/cyan]")
     console.print(f"Home: [green]{home_team}[/green] - Score: [yellow]{home_score}[/yellow]")
     console.print(f"Away: [blue]{away_team}[/blue] - Score: [yellow]{away_score}[/yellow]")
 
     # Confirm before submitting
-    if not Confirm.ask("\nAdd this game?"):
-        console.print("[yellow]Game not added.[/yellow]")
+    if not Confirm.ask("\nAdd this fixture?"):
+        console.print("[yellow]Fixture not added.[/yellow]")
         return
 
     # Submit to API
@@ -124,9 +124,9 @@ def add_game(
     try:
         response = httpx.post(f"{API_BASE_URL}/api/games", json=game_data)
         response.raise_for_status()
-        console.print("[green]✓ Game added successfully![/green]")
+        console.print("[green]✓ Fixture added successfully![/green]")
     except httpx.HTTPStatusError as e:
-        console.print(f"[red]Error adding game: {e.response.text}[/red]")
+        console.print(f"[red]Error adding fixture: {e.response.text}[/red]")
     except httpx.RequestError as e:
         console.print(f"[red]Error connecting to API: {e}[/red]")
 
@@ -148,7 +148,7 @@ def list_teams():
 
 
 @app.command()
-def recent_games(limit: int = typer.Option(10, "--limit", "-l", help="Number of games to show")):
+def recent_games(limit: int = typer.Option(10, "--limit", "-l", help="Number of matches to show")):
     """Show recent games."""
     try:
         response = httpx.get(f"{API_BASE_URL}/api/games")
@@ -159,7 +159,7 @@ def recent_games(limit: int = typer.Option(10, "--limit", "-l", help="Number of 
         games.sort(key=lambda x: x["game_date"], reverse=True)
         recent = games[:limit]
 
-        table = Table(title=f"Recent {limit} Games")
+        table = Table(title=f"Recent {limit} Matches")
         table.add_column("Date", style="cyan")
         table.add_column("Home Team", style="green")
         table.add_column("Score", style="yellow", justify="center")

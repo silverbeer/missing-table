@@ -36,7 +36,7 @@ MATCH = {
 class TestFormatKickoff:
     def test_includes_matchup_emoji_and_tag(self):
         text = format_kickoff(MATCH, ET)
-        assert "KICKOFF" in text
+        assert "KICK-OFF" in text
         assert "IFA vs NEFC" in text
         assert "⏱" in text
         assert "U14" in text
@@ -163,7 +163,7 @@ class TestFormatLineup:
         text = format_lineup({"team_id": 20, "formation": "4-3-3", "player_count": 11}, MATCH, ET)
         assert text.startswith("📋 LINEUP — IFA vs NEFC")
         assert "NEFC lineup is up in Missing Table: 11 players, 4-3-3" in text
-        assert "Kickoff" in text
+        assert "Kick-off" in text
 
     def test_routed_through_format_event(self):
         assert format_event("lineup", MATCH, {"team_id": 10, "player_count": 1}, ET).count("1 player") == 1
@@ -189,7 +189,7 @@ class TestCompetitionTag:
             ("Homegrown", "League", "Homegrown League · U14 · Northeast"),
             ("Flex", "Flex", "Homegrown Flex · U14 · Northeast"),
             ("Academy", "League", "Academy · U14 · Northeast"),
-            ("Homegrown", "Playoff", "Homegrown League Playoff · U14 · Northeast"),
+            ("Homegrown", "Playoff", "Homegrown League Play-off · U14 · Northeast"),
             ("Homegrown", "Friendly", "Friendly · U14 · Northeast"),
         ],
     )

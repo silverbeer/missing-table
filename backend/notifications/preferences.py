@@ -40,10 +40,10 @@ def is_player_only(event_type: str) -> bool:
 
 # What setup screens call each event. Keys match CHANNEL_EVENT_TYPES exactly.
 EVENT_LABELS: dict[str, str] = {
-    "kickoff": "Kickoff",
+    "kickoff": "Kick-off",
     "goal": "Goals",
-    "halftime": "Halftime",
-    "fulltime": "Full time",
+    "halftime": "Half-time",
+    "fulltime": "Full-time",
     "yellow_card": "Yellow cards",
     "red_card": "Red cards",
     "lineup": "Lineup posted",

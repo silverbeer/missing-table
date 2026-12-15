@@ -239,7 +239,7 @@ class PlayerHistoryCreate(BaseModel):
     def validate_jersey_number(cls, v):
         """Validate jersey number is 1-99."""
         if v is not None and (v < 1 or v > 99):
-            raise ValueError("Jersey number must be between 1 and 99")
+            raise ValueError("Shirt number must be between 1 and 99")
         return v
 
 
@@ -256,7 +256,7 @@ class PlayerHistoryUpdate(BaseModel):
     def validate_jersey_number(cls, v):
         """Validate jersey number is 1-99."""
         if v is not None and (v < 1 or v > 99):
-            raise ValueError("Jersey number must be between 1 and 99")
+            raise ValueError("Shirt number must be between 1 and 99")
         return v
 
 
@@ -291,7 +291,7 @@ class AdminPlayerTeamAssignment(BaseModel):
     def validate_jersey_number(cls, v):
         """Validate jersey number is 1-99."""
         if v is not None and (v < 1 or v > 99):
-            raise ValueError("Jersey number must be between 1 and 99")
+            raise ValueError("Shirt number must be between 1 and 99")
         return v
 
 

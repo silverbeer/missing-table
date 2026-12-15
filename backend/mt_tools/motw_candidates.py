@@ -771,7 +771,7 @@ def suggest_motw_candidates(
                 tables[key] = standings_from_rows(data.get("standings") or [])
         except Exception:
             logger.exception("motw standings failed", division_id=division.id, age_group_id=match["age_group_id"])
-            return fail("unavailable", "MOTW candidates are unavailable right now (standings).")
+            return fail("unavailable", "MOTW candidates are unavailable right now (table).")
         # One team row plays every age group (a club in a league), so history is
         # scoped to the fixture's age group: IFA U16's form is not IFA U19's.
         age_history = [m for m in every if m.get("age_group_id") == match["age_group_id"]]

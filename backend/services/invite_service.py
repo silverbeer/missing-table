@@ -9,8 +9,9 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 
-from dao.base_dao import clear_cache
 from supabase import Client
+
+from dao.base_dao import clear_cache
 
 logger = logging.getLogger(__name__)
 
@@ -245,11 +246,11 @@ class InviteService:
                     spot = self._find_roster_spot(team_id, season_id, jersey_number, age_group_id)
                     if spot is None:
                         raise ValueError(
-                            f"No roster spot with jersey #{jersey_number} for this "
-                            f"team/season/age group. Add the player to the roster first."
+                            f"No squad place with shirt #{jersey_number} for this "
+                            f"team/season/age group. Add the player to the squad first."
                         )
                     if spot.get("user_profile_id"):
-                        raise ValueError(f"Jersey #{jersey_number} is already claimed by another account.")
+                        raise ValueError(f"Shirt #{jersey_number} is already claimed by another account.")
                     player_id = spot["id"]
                     tester_name = (spot.get("first_name"), spot.get("last_name"))
                 elif player_id:
@@ -262,9 +263,9 @@ class InviteService:
                         .execute()
                     )
                     if not check.data:
-                        raise ValueError("That roster entry no longer exists.")
+                        raise ValueError("That squad place no longer exists.")
                     if check.data[0].get("user_profile_id"):
-                        raise ValueError("That roster spot is already claimed by another account.")
+                        raise ValueError("That squad place is already claimed by another account.")
                     jersey_number = jersey_number or check.data[0].get("jersey_number")
                     tester_name = (check.data[0].get("first_name"), check.data[0].get("last_name"))
             else:
@@ -637,14 +638,14 @@ class InviteService:
                 )
             except Exception as e:
                 logger.error(f"Error checking roster spot {player_id}: {e}")
-                return False, "Could not verify the roster spot. Please try again."
+                return False, "Could not verify the squad place. Please try again."
             if not response.data:
                 return False, (
-                    "The roster spot for this invite no longer exists. Ask your team manager for a new invite."
+                    "The squad place for this invite no longer exists. Ask your team manager for a new invite."
                 )
             if response.data[0].get("user_profile_id"):
                 return False, (
-                    "This roster spot has already been claimed by another account. "
+                    "This squad place has already been claimed by another account. "
                     "Ask your team manager for a new invite."
                 )
             return True, None
@@ -659,12 +660,12 @@ class InviteService:
             )
             if spot is None:
                 return False, (
-                    f"No roster spot with jersey #{jersey_number} exists for this team. "
-                    "Ask your team manager to add you to the roster first."
+                    f"No squad place with shirt #{jersey_number} exists for this team. "
+                    "Ask your team manager to add you to the squad first."
                 )
             if spot.get("user_profile_id"):
                 return False, (
-                    f"Jersey #{jersey_number} has already been claimed by another account. "
+                    f"Shirt #{jersey_number} has already been claimed by another account. "
                     "Ask your team manager for a new invite."
                 )
             return True, None

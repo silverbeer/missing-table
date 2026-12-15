@@ -29,16 +29,16 @@ def profile_error(role: str | None, age_group: str | None, level: str | None, je
     if level is not None and level not in LEVELS:
         return "Choose HG or AD."
     if jersey_number is not None and not JERSEY_MIN <= jersey_number <= JERSEY_MAX:
-        return "Jersey number must be 0 to 99."
+        return "Shirt number must be 0 to 99."
     if role == "player":
         if age_group is None:
             return "Players: choose an age group."
         if level is None:
             return "Players: choose HG or AD."
         if jersey_number is None:
-            return "Players: enter a jersey number."
+            return "Players: enter a shirt number."
     elif jersey_number is not None:
-        return "Only players have a jersey number."
+        return "Only players have a shirt number."
     return None
 
 

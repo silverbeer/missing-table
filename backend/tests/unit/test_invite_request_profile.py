@@ -18,7 +18,7 @@ class TestProfileError:
         [
             (None, "hg", 7, "Players: choose an age group."),
             ("U15", None, 7, "Players: choose HG or AD."),
-            ("U15", "hg", None, "Players: enter a jersey number."),
+            ("U15", "hg", None, "Players: enter a shirt number."),
         ],
     )
     def test_player_needs_one_team_exactly(self, age, level, number, message):
@@ -29,7 +29,7 @@ class TestProfileError:
         assert profile_error("fan", age, level, None) is None
 
     def test_fan_has_no_jersey_number(self):
-        assert profile_error("fan", "U16", "ad", 9) == "Only players have a jersey number."
+        assert profile_error("fan", "U16", "ad", 9) == "Only players have a shirt number."
 
     @pytest.mark.parametrize(
         ("role", "age", "level", "number"),

@@ -137,10 +137,10 @@ def get_standings(
     except _NotFoundError as exc:
         return fail("not_found", str(exc))
     except DataUnavailableError as exc:
-        return fail("unavailable", f"Standings are unavailable right now ({exc}).")
+        return fail("unavailable", f"The table is unavailable right now ({exc}).")
     except Exception:
         logger.exception("get_standings failed", team_id=team_id, division_id=division_id)
-        return fail("unavailable", "Standings are unavailable right now.")
+        return fail("unavailable", "The table is unavailable right now.")
 
     return result(
         season=season,

@@ -79,7 +79,7 @@ def _competition(match: dict) -> str | None:
         return None
 
     if match_type == "Playoff":
-        name = f"{name} Playoff"
+        name = f"{name} Play-off"
     return name
 
 
@@ -112,7 +112,7 @@ def _kickoff_time_str(match: dict, tz: ZoneInfo) -> str:
 
 def format_kickoff(match: dict, tz: ZoneInfo) -> str:
     """Match has kicked off."""
-    lines = [f"{_EMOJI['kickoff']} KICKOFF — {_matchup_line(match)}"]
+    lines = [f"{_EMOJI['kickoff']} KICK-OFF — {_matchup_line(match)}"]
     tag = _tag(match)
     if tag:
         lines.append(tag)
@@ -175,13 +175,13 @@ def format_halftime(match: dict, tz: ZoneInfo) -> str:
 
 
 def _shootout_suffix(match: dict) -> str:
-    """' (5-4 PK)' for a level match settled on penalties, else ''."""
+    """' (5-4 pens)' for a level match settled on penalties, else ''."""
     home_pens, away_pens = match.get("home_penalty_score"), match.get("away_penalty_score")
     if home_pens is None or away_pens is None:
         return ""
     if (match.get("home_score") or 0) != (match.get("away_score") or 0):
         return ""
-    return f" ({home_pens}-{away_pens} PK)"
+    return f" ({home_pens}-{away_pens} pens)"
 
 
 def format_fulltime(match: dict, tz: ZoneInfo) -> str:
@@ -244,7 +244,7 @@ def format_lineup(event: dict, match: dict, tz: ZoneInfo) -> str | None:
     lines.append(f"{detail}, {formation}" if formation else detail)
     time_str = _kickoff_time_str(match, tz)
     if time_str:
-        lines.append(f"Kickoff {time_str}")
+        lines.append(f"Kick-off {time_str}")
     return "\n".join(lines)
 
 
