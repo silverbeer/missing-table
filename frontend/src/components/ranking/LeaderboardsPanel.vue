@@ -92,11 +92,10 @@
         <p class="font-medium" data-testid="board-coverage">
           {{ coverageLine }}
         </p>
+        <!-- SB-2152: one short line; the why is in the note below. -->
         <p data-testid="board-counted">
-          League and Flex matches only: Fest and other tournaments are not
-          counted.
+          League and Flex only. Fest not counted.
         </p>
-        <p>Stat boards, not a ranking: conferences only meet at tournaments.</p>
         <details>
           <summary
             class="cursor-pointer text-brand-600 dark:text-brand-300 w-fit"
