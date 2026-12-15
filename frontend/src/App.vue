@@ -181,6 +181,8 @@
             <button
               v-for="tab in availableTabs"
               :key="tab.id"
+              :data-testid="`tab-${tab.id}`"
+              :aria-current="currentTab === tab.id ? 'page' : undefined"
               @click="
                 tab.id === 'live' ? handleLiveTabClick() : (currentTab = tab.id)
               "

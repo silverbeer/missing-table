@@ -80,8 +80,9 @@ entered again.
 
 ## URLs
 
-The router (SB-2168) owns `/tournaments/:id?`; `utils/tournamentRoute.js`
-(`parseTournamentPath`, `tournamentPath`) still says what the path means:
+The router (SB-2168) owns `/tournaments/:id?`; TournamentMatchCenter reads
+`:id` (SB-2174) and `utils/tournamentRoute.js` (`tournamentPath`) builds the
+links. Every route in the app: [navigation.md](../03-architecture/navigation.md).
 
 | Path | Opens |
 |------|-------|

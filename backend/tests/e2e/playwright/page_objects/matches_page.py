@@ -47,7 +47,7 @@ class MatchesPage(BasePage):
             assert len(matches) > 0
     """
 
-    URL_PATH = "/matches"
+    URL_PATH = "/fixtures"  # the Fixtures tab (SB-2168); /matches/<id> is one match
     PAGE_TITLE = "Matches"
     LOAD_INDICATOR = ".matches-list, [data-testid='matches-list'], .match-card"
 

@@ -1009,7 +1009,7 @@ import ConferenceDayPost from './ConferenceDayPost.vue';
 import { clubFromTeam } from '@/utils/clubDay';
 import TournamentFollowPrompt from './TournamentFollowPrompt.vue';
 import ClubLogo from './shared/ClubLogo.vue';
-import { parseTournamentPath, tournamentPath } from '../utils/tournamentRoute';
+import { tournamentPath } from '../utils/tournamentRoute';
 import { useLiveRowSync } from '@/composables/useLiveRowSync';
 import { useBracketFollows } from '../composables/useBracketFollows';
 import { usePushNotifications } from '../composables/usePushNotifications';
@@ -1216,8 +1216,17 @@ export default {
     // index vs detail and the view, and writes them through the router.
     const route = useRoute();
     const router = useRouter();
-    const currentRoute = () =>
-      route.name === 'match-center' ? parseTournamentPath(route.path) : null;
+    // Index vs detail, from the route's `:id` (anything but a positive id is
+    // the index); null outside the tab.
+    const currentRoute = () => {
+      if (route.name !== 'match-center') return null;
+      const id = /^\d+$/.test(route.params.id || '')
+        ? Number(route.params.id)
+        : null;
+      return Number.isSafeInteger(id) && id > 0
+        ? { kind: 'detail', id }
+        : { kind: 'index' };
+    };
     // The query of the address, as `?a=b` ('' for none), for
     // readTournamentQuery.
     const currentSearch = () => {
@@ -1241,7 +1250,7 @@ export default {
       const target = typeof path === 'function' ? path() : path;
       if (isUnmounted || target == null) return;
       try {
-        await (method === 'pushState'
+        await (method === 'push'
           ? router.push(target)
           : router.replace(target));
       } catch (err) {
@@ -1296,7 +1305,7 @@ export default {
         const id = tournaments.value[0].id;
         // Replaced, not pushed: there is no index behind it to go back to.
         pushedFromIndex = false;
-        writeHistory('replaceState', tournamentPath(id));
+        writeHistory('replace', tournamentPath(id));
         await selectTournament(id);
       } else {
         showIndex();
@@ -1331,7 +1340,7 @@ export default {
       // each, so a link never confirms that a tournament exists.
       indexNotice.value = "That tournament isn't available.";
       showIndex();
-      writeHistory('replaceState', tournamentPath());
+      writeHistory('replace', tournamentPath());
     };
 
     // `wantedId`: an id from the URL, opened once the list can say where it
@@ -1366,7 +1375,7 @@ export default {
       if (id === selectedId.value) return;
       navSeq += 1;
       const fromIndex = selectedId.value == null;
-      writeHistory('pushState', tournamentPath(id));
+      writeHistory('push', tournamentPath(id));
       pushedFromIndex = fromIndex;
       indexNotice.value = null;
       await selectTournament(id);
@@ -1380,7 +1389,7 @@ export default {
         // Back to the index entry; the route watcher then shows it (again).
         router.back();
       } else {
-        writeHistory('pushState', tournamentPath());
+        writeHistory('push', tournamentPath());
       }
       showIndex();
     };
@@ -1413,7 +1422,7 @@ export default {
         clubView.value = null;
         tournamentMatches
           .applyView(view)
-          .then(() => syncViewUrl('replaceState'))
+          .then(() => syncViewUrl('replace'))
           .catch(err => console.error('Error restoring the view:', err));
         return;
       }
@@ -1551,7 +1560,7 @@ export default {
           viewMode.value = wantedView;
         }
         // The address bar says what actually opened, not what was asked.
-        if (selectedId.value === id) syncViewUrl('replaceState');
+        if (selectedId.value === id) syncViewUrl('replace');
       } catch (err) {
         error.value = err.message;
       } finally {
@@ -1957,11 +1966,11 @@ export default {
     // new age does not have is dropped, say).
     const changeView = async change => {
       const pending = change();
-      syncViewUrl('pushState');
+      syncViewUrl('push');
       try {
         await pending;
       } finally {
-        syncViewUrl('replaceState');
+        syncViewUrl('replace');
         rememberView();
       }
     };
@@ -1997,7 +2006,7 @@ export default {
     const setViewMode = mode => {
       if (viewMode.value === mode) return;
       viewMode.value = mode;
-      syncViewUrl('pushState');
+      syncViewUrl('push');
     };
 
     const onDay = day => changeView(() => tournamentMatches.setDay(day));
@@ -2063,16 +2072,16 @@ export default {
     };
     const onOpenClubDay = (club, day = null) => {
       clubView.value = { club, day: day || clubDayDefault() };
-      syncViewUrl('pushState');
+      syncViewUrl('push');
     };
     const onClubDay = day => {
       if (!clubView.value) return;
       clubView.value = { ...clubView.value, day };
-      syncViewUrl('pushState');
+      syncViewUrl('push');
     };
     const onCloseClubDay = () => {
       clubView.value = null;
-      syncViewUrl('pushState');
+      syncViewUrl('push');
     };
 
     // ── who is viewing ──
@@ -2513,7 +2522,7 @@ export default {
       navSeq += 1;
       indexRequested = false;
       indexNotice.value = null;
-      writeHistory('replaceState', tournamentPath());
+      writeHistory('replace', tournamentPath());
       fetchTournaments();
     });
 
@@ -2522,7 +2531,7 @@ export default {
       const wantedId = route?.kind === 'detail' ? route.id : null;
       if (!route) {
         // Entered from the tab bar: the address bar says where we are.
-        writeHistory('replaceState', tournamentPath());
+        writeHistory('replace', tournamentPath());
       }
       const mountSeq = navSeq;
       await fetchSeasons();

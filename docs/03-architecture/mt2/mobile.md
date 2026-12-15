@@ -98,7 +98,7 @@ a fair hearing.
 
 | For | Against |
 |-----|---------|
-| Reuses 106 Vue components and the whole PWA — fastest route to both stores | The Vue app has no router (tab state in `App.vue`) and an ~1,100-line auth store; a WebView inherits both |
+| Reuses 106 Vue components and the whole PWA — fastest route to both stores | The Vue app's screens are all drawn by `App.vue` (routes since SB-2167, [navigation.md](../navigation.md)) and it has an ~1,100-line auth store; a WebView inherits both |
 | One UI codebase across web and mobile | Offline scoring in a WebView needs an IndexedDB queue the web app does not have — the Kotlin app exists precisely because that reliability mattered |
 | Web Push work partly reusable | Push still needs native plugins (APNs/FCM), so web push is not reused as-is |
 | | Store review of thin web wrappers is a known risk and must be checked against current App Store guidance before committing |

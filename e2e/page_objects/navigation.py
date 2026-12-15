@@ -1,7 +1,9 @@
 """
-Navigation Bar Component for Missing Table.
+Navigation for Missing Table: the account bar and the tab strip.
 
-This component handles the main navigation bar that appears on all pages.
+Every tab has a route (vue-router, SB-2167…SB-2174; see
+docs/03-architecture/navigation.md), so a test can open any screen by its
+address with ``go_to``, or click its tab like a visitor with ``click_tab``.
 """
 
 from __future__ import annotations
@@ -16,20 +18,43 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Each tab's id (App.vue) and address (frontend/src/router/index.js TAB_PATHS).
+TAB_PATHS = {
+    "table": "/",
+    "scores": "/fixtures",
+    "match-center": "/tournaments",
+    "ranking": "/rating",
+    "add-match": "/add-fixture",
+    "my-club": "/my-club",
+    "admin": "/admin",
+    "chat": "/chat",
+    "profile": "/profile",
+    "live": "/live",
+}
+
 
 class NavigationBar(Component):
     """
-    Reusable navigation bar component.
-    
+    Reusable navigation component.
+
     Handles:
-    - Main menu navigation links
-    - User authentication status
-    - User dropdown menu
-    - Mobile responsive menu
+    - The tab strip (signed in only): one button per tab, ``tab-<id>``
+    - User authentication status and the user dropdown
+
+    There is no mobile menu: on a phone the tab strip scrolls sideways.
     """
-    
+
     # Selectors - using data-testid for stability
     NAV_CONTAINER = "[data-testid='main-nav'], nav.auth-nav"
+    TABS = "nav[aria-label='Tabs']"
+    TAB = "nav[aria-label='Tabs'] [data-testid='tab-{tab}']"
+
+    # Tabs (SB-2174: these were referenced but never defined)
+    LINK_HOME = TAB.format(tab="table")
+    LINK_STANDINGS = TAB.format(tab="table")
+    LINK_MATCHES = TAB.format(tab="scores")
+    LINK_ADMIN = TAB.format(tab="admin")
+    LINK_PROFILE = TAB.format(tab="profile")
 
     # Brand
     NAV_BRAND = "[data-testid='nav-brand']"
@@ -43,48 +68,53 @@ class NavigationBar(Component):
     DROPDOWN_MENU = "[data-testid='dropdown-menu']"
     LOGOUT_BUTTON = "[data-testid='logout-button']"
     LOADING_BAR = "[data-testid='loading-bar']"
-    
-    def __init__(self, page: Page) -> None:
+
+    def __init__(self, page: Page, base_url: str = "http://localhost:8080") -> None:
         super().__init__(page)
         self.container = page.locator(self.NAV_CONTAINER)
+        self.base_url = base_url.rstrip("/")
 
     # =========================================================================
     # Navigation Actions
     # =========================================================================
 
-    def click_home(self) -> None:
-        """Navigate to home page."""
-        logger.info("Clicking Home link")
-        self.page.click(self.LINK_HOME)
+    def go_to(self, path: str) -> None:
+        """Open an address directly, e.g. ``/fixtures?team=42`` or ``/admin/teams``."""
+        logger.info("Opening %s", path)
+        self.page.goto(f"{self.base_url}{path}")
         self.page.wait_for_load_state("networkidle")
+
+    def click_tab(self, tab: str) -> None:
+        """Click a tab by its id (``table``, ``scores``, ``admin``, ...)."""
+        logger.info("Clicking the %s tab", tab)
+        self.page.click(self.TAB.format(tab=tab))
+        self.page.wait_for_url(f"**{TAB_PATHS[tab]}**")
+        self.page.wait_for_load_state("networkidle")
+
+    def click_home(self) -> None:
+        """Open the Table (the home page)."""
+        self.click_tab("table")
 
     def click_standings(self) -> None:
-        """Navigate to standings page."""
-        logger.info("Clicking Standings link")
-        self.page.click(self.LINK_STANDINGS)
-        self.page.wait_for_load_state("networkidle")
+        """Open the Table."""
+        self.click_tab("table")
 
     def click_matches(self) -> None:
-        """Navigate to matches page."""
-        logger.info("Clicking Matches link")
-        self.page.click(self.LINK_MATCHES)
-        self.page.wait_for_load_state("networkidle")
+        """Open Fixtures."""
+        self.click_tab("scores")
 
     def click_admin(self) -> None:
-        """Navigate to admin panel."""
-        logger.info("Clicking Admin link")
-        self.page.click(self.LINK_ADMIN)
-        self.page.wait_for_load_state("networkidle")
+        """Open the Admin tab."""
+        self.click_tab("admin")
+
+    def click_profile(self) -> None:
+        """Open the Profile tab."""
+        self.click_tab("profile")
 
     def click_login(self) -> None:
         """Click login button."""
         logger.info("Clicking Login button")
         self.page.click(self.LOGIN_BUTTON)
-
-    def click_signup(self) -> None:
-        """Click signup button."""
-        logger.info("Clicking Sign Up button")
-        self.page.click(self.SIGNUP_BUTTON)
 
     # =========================================================================
     # User Menu Actions
@@ -103,32 +133,23 @@ class NavigationBar(Component):
         self.page.click(self.LOGOUT_BUTTON)
         self.page.wait_for_load_state("networkidle")
 
-    def click_profile(self) -> None:
-        """Click profile link from user menu."""
-        logger.info("Clicking Profile")
-        self.open_user_menu()
-        self.page.click(self.PROFILE_LINK)
-        self.page.wait_for_load_state("networkidle")
-
     # =========================================================================
     # State Queries
     # =========================================================================
 
     def is_logged_in(self) -> bool:
         """Check if user is logged in (user menu visible)."""
-        # Try to find user menu or logout indicators
-        return self.page.locator(self.USER_MENU).is_visible() or \
-               self.page.locator(self.LOGOUT_BUTTON).is_visible()
+        return self.page.locator(self.USER_MENU).is_visible() or self.page.locator(self.LOGOUT_BUTTON).is_visible()
 
     def is_admin_visible(self) -> bool:
-        """Check if Admin link is visible (admin user logged in)."""
+        """Check if the Admin tab is offered (admin or club manager signed in)."""
         return self.page.locator(self.LINK_ADMIN).is_visible()
 
     def get_current_nav_item(self) -> str | None:
-        """Get the currently active navigation item."""
-        active_link = self.container.locator(".active, [aria-current='page']")
-        if active_link.count() > 0:
-            return active_link.inner_text()
+        """The open tab's label, or None when no tab strip is shown (signed out)."""
+        active = self.page.locator(f"{self.TABS} [aria-current='page']")
+        if active.count() > 0:
+            return active.inner_text().strip()
         return None
 
     def get_username(self) -> str | None:
@@ -137,25 +158,3 @@ class NavigationBar(Component):
             user_menu = self.page.locator(self.USER_MENU)
             return user_menu.inner_text()
         return None
-
-    # =========================================================================
-    # Mobile Menu
-    # =========================================================================
-
-    def is_mobile_view(self) -> bool:
-        """Check if we're in mobile responsive view."""
-        return self.page.locator(self.MOBILE_MENU_BUTTON).is_visible()
-
-    def open_mobile_menu(self) -> None:
-        """Open mobile navigation menu."""
-        if self.is_mobile_view():
-            logger.info("Opening mobile menu")
-            self.page.click(self.MOBILE_MENU_BUTTON)
-            self.wait_for_animation()
-
-    def close_mobile_menu(self) -> None:
-        """Close mobile navigation menu."""
-        if self.is_mobile_view():
-            # Usually clicking outside or pressing Escape
-            self.page.keyboard.press("Escape")
-            self.wait_for_animation()

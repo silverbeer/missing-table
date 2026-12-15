@@ -1,10 +1,11 @@
 /**
  * "Notification settings" links from anywhere in the app (SB-1921).
  *
- * There is no router: App owns the tabs, and a component several levels down
- * (the match page, the tournament page) cannot reach them. It fires this
- * event instead; App switches to Profile and scrolls to the Notifications
- * card, where push permission and per-event preferences live.
+ * A component several levels down (the match page, the tournament page)
+ * fires this event; App opens the Profile tab (`/profile`, a router push, so
+ * Back returns) and scrolls to the Notifications card, where push permission
+ * and per-event preferences live. The scroll is why this is an event and not
+ * a plain link: the card renders a beat after the tab does.
  */
 export const OPEN_NOTIFICATION_SETTINGS = 'mt:open-notification-settings';
 

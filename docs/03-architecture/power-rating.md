@@ -473,7 +473,7 @@ gap usually means few matches or few matches against other conferences.
 | Read model | `backend/mt_tools/power_rating_audit.py`: pure `build_audit` over the stored rows, and `get_power_rating_audit`, which gathers through `ToolDeps.power_rating` |
 | Storage read | `PowerRatingDAO.massey_ranks(run_id)`: the stored `massey_rank` per team, read uncached and apart from `run_payload`, so the cached payloads keep their shape |
 | API | `GET /api/admin/power-rating/audit?age_group=&league=Homegrown&season=&min_gap=30`, admin only (`require_admin`; club and team managers get 403) |
-| Admin UI | Admin → System → *Power Rating audit* (`frontend/src/components/admin/AdminPowerRatingAudit.vue`), `adminOnly`, so club managers never see it |
+| Admin UI | Admin → System → *Power Rating audit*, at `/admin/power-rating-audit` (`frontend/src/components/admin/AdminPowerRatingAudit.vue`), `adminOnly`, so club managers never see it |
 
 - **Like with like.** The stored `massey_rank` counts ranked teams (6+ matches) **within their
   island**. The national `rank` counts the main island only, and only on a national run, so it is
@@ -496,6 +496,11 @@ gap usually means few matches or few matches against other conferences.
   runs, shows each age group's status, run and team count, and then reads the audit again.
 
 ## UI (Rating tab → Power Rating)
+
+**Address (SB-2173):** `/rating/power?age=U17&team=<id>`. `team` opens that team's "why"
+panel once the list loads, selecting its conference and scrolling to it; a team not in the
+list is dropped from the address. The age group and open team are written back as they
+change. See [navigation.md](navigation.md).
 
 **Row:**
 - rank and team, with a conference chip carrying the conference rank ("Northeast · 1st")
