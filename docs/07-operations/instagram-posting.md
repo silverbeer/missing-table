@@ -41,7 +41,9 @@ end_match (live clock, by a listed scorer)          [preview sheet opens]
 Meta downloads the image itself, so it needs a **public JPEG URL**:
 `GET /api/share-cards/public/{key}.jpg`. This is the one public route that
 serves a card, and the only one listed in `PUBLIC_ROUTES` for it. It serves
-only what was parked, and the link is dead after an hour.
+only what was parked, and the link is dead after an hour. A reel's video is
+parked the same way and served from `GET /api/share-cards/public/{key}.mp4`
+(SB-2179).
 
 The caption reuses the Fest feed's title and details (`ops_events.py`), plus
 `INSTAGRAM_CAPTION_SUFFIX` (default: "Scores, tables and brackets at
@@ -493,3 +495,54 @@ The `ig-post` Claude skill (`.claude/skills/ig-post/`, SB-2036) drives this from
 session: draft the slides as HTML, render them to JPEG, open an Instagram-style
 preview (`scripts/preview.py`: swipeable slides, folded caption, hashtags, the
 exact files), and publish only on an explicit "Go".
+
+
+## A reel from a photo sequence (SB-2179)
+
+The carousel's sibling: 2-10 photos become one short video and post as a
+Reel. `mt` stitches the photos into an MP4 with **FFmpeg on the admin's
+machine** — the server never runs FFmpeg — then sends the video through the
+same dry-run-then-`--go` flow.
+
+```bash
+mt --env prod ig post-reel p1.jpg p2.jpg p3.jpg --caption-file caption.txt [--seconds 3] [--out reel.mp4]
+#   OK 3 photos, 1080x1350, 9s, 861 KB, caption 812 chars
+#   video: /var/folders/.../mt-reel-abc/reel.mp4      ← watch it before you say go
+#   fingerprint: c7e8f593c4694bad
+mt --env prod ig post-reel p1.jpg p2.jpg p3.jpg --caption-file caption.txt --go c7e8f593c4694bad
+#   Posted media 1790...
+#   https://www.instagram.com/reel/...
+```
+
+`POST /api/admin/instagram/reel` (multipart: `file`, `caption`, `dry_run`,
+`fingerprint`), admin only. Errors as the carousel: 400 a bad video or
+caption, 403 not an admin, 409 not what was previewed or already posted in 24
+hours, 429 near the daily cap, 502 Meta refused (its message is passed back),
+503 not configured or Redis down.
+
+- **FFmpeg must be on PATH** (`brew install ffmpeg`); without it `mt` stops
+  before calling the API and says so.
+- **Photos**: JPEG or PNG, at most 8 MB each, all one shape (a reel does not
+  crop, so a mismatched photo would get bars). The video takes the first
+  photo's shape, at most 1080 wide, sides even. Meta recommends 9:16 for the
+  Reels tab; other shapes show with bars there.
+- **The video**: H.264 High, yuv420p, closed GOP, 30 fps, `--seconds` per photo
+  (default 3, 1-10; at least 3 s in all, Meta's minimum), a silent AAC track
+  (Meta's spec does not say an audio track is optional), moov atom first
+  (`+faststart`). Meta's Reel spec: MP4/MOV, H.264 or HEVC, 23-60 fps,
+  3 s - 15 min, width at most 1920.
+- **The fingerprint is the video's bytes and the caption.** `mt` encodes
+  bit-exactly (no metadata, `+bitexact`), so `--go` rebuilds the same bytes
+  from the same photos, order, `--seconds` and FFmpeg build, and the server
+  matches its dry run. Change any of those — upgrading FFmpeg in between
+  included — and the post is refused (409) until a new dry run.
+- The server checks the container only (MP4, moov before mdat, at most 20 MB);
+  codec and duration are `mt`'s settings, and Meta has the last word when it
+  processes the video.
+- **A real post waits for Meta to process the video**: up to 5 minutes, polled
+  every 10 s (Meta suggests once a minute for at most 5). The CLI allows that
+  request 6 minutes, and the route has its own Ingress
+  (`<release>-reel-upload`, `ingress.reelUpload` in values) with a 25m body and
+  a 360 s read timeout. Every other route keeps nginx's defaults (1m, 60 s).
+- `share_to_feed` is on: the reel shows on the profile grid as well as the
+  Reels tab.

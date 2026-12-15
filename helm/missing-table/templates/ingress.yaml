@@ -75,3 +75,56 @@ spec:
               number: 8080
   {{- end }}
 {{- end }}
+{{- if and .Values.ingress.enabled .Values.ingress.reelUpload.enabled }}
+---
+# The Instagram Reel upload (SB-2179) alone gets a bigger body and a longer
+# read: an MP4 of photos is several MB (nginx's default is 1m), and a real post
+# waits while Meta processes the video, up to five minutes (default read is
+# 60s). An Exact path outranks the /api Prefix above, so no other route moves.
+# No cert-manager annotation here: the main Ingress owns the certificate; this
+# one only names the same secret so nginx serves TLS for the path.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "missing-table.fullname" . }}-reel-upload
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: {{ include "missing-table.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  annotations:
+    {{- range $k, $v := .Values.ingress.annotations }}
+    {{- if not (hasPrefix "cert-manager.io/" $k) }}
+    {{ $k }}: {{ $v | quote }}
+    {{- end }}
+    {{- end }}
+    nginx.ingress.kubernetes.io/proxy-body-size: {{ .Values.ingress.reelUpload.bodySize | quote }}
+    nginx.ingress.kubernetes.io/proxy-read-timeout: {{ .Values.ingress.reelUpload.timeoutSeconds | quote }}
+    nginx.ingress.kubernetes.io/proxy-send-timeout: {{ .Values.ingress.reelUpload.timeoutSeconds | quote }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  {{- if .Values.ingress.tls }}
+  tls:
+  {{- range .Values.ingress.tls }}
+  - hosts:
+    {{- range .hosts }}
+    - {{ . }}
+    {{- end }}
+    secretName: {{ .secretName }}
+  {{- end }}
+  {{- end }}
+  rules:
+  {{- range .Values.ingress.hosts }}
+  - host: {{ . }}
+    http:
+      paths:
+      - path: /api/admin/instagram/reel
+        pathType: Exact
+        backend:
+          service:
+            name: {{ include "missing-table.fullname" $ }}-backend
+            port:
+              number: 8000
+  {{- end }}
+{{- end }}

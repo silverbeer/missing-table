@@ -32,6 +32,10 @@ REQUEST_TIMEOUT_SECONDS = 30.0
 # Images are usually ready at once; give Meta a minute before calling it stuck.
 POLL_INTERVAL_SECONDS = 3.0
 POLL_ATTEMPTS = 20
+# Videos take minutes. Meta: "querying a container's status once per minute,
+# for no more than 5 minutes". Poll a little faster, inside the same 5 minutes.
+REEL_POLL_INTERVAL_SECONDS = 10.0
+REEL_POLL_ATTEMPTS = 30
 
 MediaKind = Literal["feed", "story"]
 # Meta's limit on carousel items.
@@ -90,6 +94,7 @@ class InstagramClient:
         self._ig = config.ig_user_id
         self._base = base_url.rstrip("/")
         self._poll_interval = POLL_INTERVAL_SECONDS if poll_interval is None else poll_interval
+        self._reel_poll_interval = REEL_POLL_INTERVAL_SECONDS if poll_interval is None else poll_interval
 
     async def _call(self, client: httpx.AsyncClient, method: str, path: str, **params: Any) -> dict[str, Any]:
         params["access_token"] = self._token
@@ -181,6 +186,42 @@ class InstagramClient:
                 raise InstagramError("Graph API returned no media id")
             return str(media)
 
+    async def publish_reel(
+        self, video_url: str, caption: str | None = None, *, share_to_feed: bool = True, reserve: int = 0
+    ) -> str:
+        """Publish one MP4 as a Reel; returns the new media id (SB-2179).
+
+        A REELS container pointing at a public video URL (Meta downloads it),
+        then a wait while Meta transcodes, then publish. `share_to_feed` also
+        shows it on the profile grid, not only the Reels tab. Raises
+        InstagramError.
+        """
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
+            left = await self.quota_left(client)
+            if left is not None and left <= reserve:
+                raise QuotaExhausted("Instagram publishing cap reached for the last 24 hours")
+
+            params: dict[str, Any] = {
+                "media_type": "REELS",
+                "video_url": video_url,
+                "share_to_feed": "true" if share_to_feed else "false",
+            }
+            if caption:
+                params["caption"] = caption
+            container = (await self._call(client, "POST", f"{self._ig}/media", **params)).get("id")
+            if not container:
+                raise InstagramError("Graph API returned no container id")
+            await self._wait_until_finished(
+                client,
+                container,
+                attempts=REEL_POLL_ATTEMPTS,
+                interval=self._reel_poll_interval,
+            )
+            media = (await self._call(client, "POST", f"{self._ig}/media_publish", creation_id=container)).get("id")
+            if not media:
+                raise InstagramError("Graph API returned no media id")
+            return str(media)
+
     async def permalink(self, media_id: str) -> str | None:
         """The post's public URL, or None if Meta would not say (the post still went out)."""
         async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
@@ -190,12 +231,20 @@ class InstagramClient:
                 logger.warning("instagram.permalink_unknown", error=str(e))
                 return None
 
-    async def _wait_until_finished(self, client: httpx.AsyncClient, container: str) -> None:
-        for _ in range(POLL_ATTEMPTS):
+    async def _wait_until_finished(
+        self,
+        client: httpx.AsyncClient,
+        container: str,
+        *,
+        attempts: int = POLL_ATTEMPTS,
+        interval: float | None = None,
+    ) -> None:
+        wait = self._poll_interval if interval is None else interval
+        for _ in range(attempts):
             status = (await self._call(client, "GET", container, fields="status_code")).get("status_code")
             if status == "FINISHED":
                 return
             if status in {"ERROR", "EXPIRED"}:
                 raise InstagramError(f"Container {status}")
-            await asyncio.sleep(self._poll_interval)
+            await asyncio.sleep(wait)
         raise InstagramError("Container not ready in time")

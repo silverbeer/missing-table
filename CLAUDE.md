@@ -290,6 +290,7 @@ mt tournament motd candidates -T 9 -d 2026-12-02  # a day's matches by MOTD slot
 mt tournament motd set -T 12 -m 501 -r "why"  # tournament Match of the Day (SB-1559), one per age group + stage, admin
 mt motw suggest --week 2026-11-14 --facts      # ranked Match of the Week candidates (SB-1551), admin
 mt ig post-carousel s1.jpg s2.jpg --caption-file c.txt  # dry run → fingerprint; add --go <fp> to publish (SB-2035), admin
+mt ig post-reel p1.jpg p2.jpg --caption-file c.txt     # photos → MP4 via FFmpeg (on PATH), same dry run / --go flow (SB-2179), admin
 ```
 
 ### Login

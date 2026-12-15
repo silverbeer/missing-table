@@ -31,6 +31,10 @@ PUBLIC_ROUTES = {
         "Instagram downloads the card itself without a login (SB-2017); serves only a card "
         "parked under a random 256-bit key for an hour, names nothing but the key"
     ),
+    ("GET", "/api/share-cards/public/{key}.mp4"): (
+        "Instagram downloads a reel's video itself without a login (SB-2179); same random "
+        "256-bit key and one-hour life as a card, names nothing but the key"
+    ),
     ("GET", "/health"): "liveness probe",
     ("GET", "/health/full"): "readiness probe",
     ("GET", "/metrics"): "Prometheus scrape",

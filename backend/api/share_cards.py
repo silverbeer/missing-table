@@ -240,6 +240,7 @@ async def get_share_card(
 
 PUBLIC_CARD_TTL_SECONDS = 3600
 PUBLIC_CARD_PREFIX = "mt:share-card:public:"
+PUBLIC_VIDEO_PREFIX = "mt:share-card:public-video:"
 JPEG_QUALITY = 92
 
 
@@ -276,6 +277,20 @@ def stash_public_card(jpeg: bytes) -> str:
     return f"{public_api_base()}/api/share-cards/public/{key}.jpg"
 
 
+def stash_public_video(mp4: bytes) -> str:
+    """Park an MP4 for Meta to fetch (a Reel, SB-2179); returns its URL. Same
+    one-hour random key as a card, under its own prefix so the .jpg route can
+    never serve it. Raises if Redis is down."""
+    import secrets
+
+    cache = get_cache()
+    if cache is None:
+        raise RuntimeError("share-card cache unavailable")
+    key = secrets.token_urlsafe(32)
+    cache.setex(f"{PUBLIC_VIDEO_PREFIX}{key}", PUBLIC_CARD_TTL_SECONDS, mp4)
+    return f"{public_api_base()}/api/share-cards/public/{key}.mp4"
+
+
 @router.get(
     "/api/share-cards/public/{key}.jpg",
     response_class=Response,
@@ -294,3 +309,24 @@ async def get_public_card(key: str):
     if not jpeg:
         raise HTTPException(404, "Not found")
     return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.get(
+    "/api/share-cards/public/{key}.mp4",
+    response_class=Response,
+    responses={200: {"content": {"video/mp4": {}}, "description": "A reel parked for Instagram"}},
+)
+async def get_public_video(key: str):
+    """A reel parked for Instagram to download (SB-2179). Public by design,
+    like the card route above: Meta fetches it without a login. 404 once the
+    key expires."""
+    cache = get_cache()
+    mp4 = None
+    if cache is not None and len(key) <= 64:
+        try:
+            mp4 = cache.get(f"{PUBLIC_VIDEO_PREFIX}{key}")
+        except Exception as e:
+            logger.warning("public_video_read_failed", error=str(e))
+    if not mp4:
+        raise HTTPException(404, "Not found")
+    return Response(mp4, media_type="video/mp4", headers={"Cache-Control": "no-store"})
