@@ -219,6 +219,7 @@
 <script>
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import { getApiBaseUrl } from '@/config/api';
 import PlayerPhotoOverlay from './PlayerPhotoOverlay.vue';
 
 export default {
@@ -285,12 +286,15 @@ export default {
       error.value = null;
 
       try {
-        const response = await fetch(`/api/players/${props.playerId}/profile`, {
-          headers: {
-            Authorization: `Bearer ${authStore.accessToken}`,
-            'Content-Type': 'application/json',
-          },
-        });
+        const response = await fetch(
+          `${getApiBaseUrl()}/api/players/${props.playerId}/profile`,
+          {
+            headers: {
+              Authorization: `Bearer ${authStore.accessToken}`,
+              'Content-Type': 'application/json',
+            },
+          }
+        );
 
         if (!response.ok) {
           if (response.status === 403) {
