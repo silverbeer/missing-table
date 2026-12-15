@@ -99,8 +99,18 @@ nothing played is **200** with every board's `rows: []`, `unranked: []` and a
 
 The web UI (SB-1785) is a top-level **Rating** tab (named Ranking until SB-2152),
 signed-in only, after Tournaments. Leaderboards is its first view, Power Rating
-the second. Its address is `/rating?age=&league=` (SB-1933); the old `/ranking`
-address still opens it and the address bar is rewritten to `/rating`.
+the second. Each view has an address (SB-1933, SB-2173):
+
+| Address | Opens |
+|---|---|
+| `/rating?age=U17&league=Homegrown` | Leaderboards on that board |
+| `/rating/power?age=U17&team=<id>` | Power Rating at that age group; `team` opens that team's "why" panel, selecting its conference and scrolling to it |
+
+The address follows the screen: a filter change rewrites it (`router.replace`),
+a sub-tab is a new history entry, so Back returns to the other view. The old
+`/ranking` address still opens the tab and the address bar is rewritten to
+`/rating`. The Fest Match of the Day's "cross-conference leaders" link goes
+through the router on a plain click, so it no longer reloads the page.
 
 | File | Role |
 |---|---|

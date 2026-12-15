@@ -343,7 +343,14 @@ export default {
     AdminContentReports,
     AdminPowerRatingAudit,
   },
-  setup() {
+  props: {
+    // From `/admin/<section>` (SB-2173). One this role cannot see falls back
+    // to the first it can.
+    initialSection: { type: String, default: null },
+  },
+  // `section-changed`: the section on screen, for the address (SB-2173).
+  emits: ['section-changed'],
+  setup(props, { emit }) {
     const authStore = useAuthStore();
 
     // Define all sections with role requirements + category assignment.
@@ -482,9 +489,13 @@ export default {
         .filter(cat => cat.sections.length > 0);
     });
 
-    // Default to the first section the user can actually see.
-    const initialSection = adminSections.value[0]?.id || 'teams';
-    const currentSection = ref(initialSection);
+    // The linked section if this role sees it, else the first one it does.
+    const firstSection = adminSections.value[0]?.id || 'teams';
+    const currentSection = ref(
+      adminSections.value.some(s => s.id === props.initialSection)
+        ? props.initialSection
+        : firstSection
+    );
 
     const currentCategory = computed(() => {
       const section = allAdminSections.find(s => s.id === currentSection.value);
@@ -517,6 +528,14 @@ export default {
     watch(currentSection, section => {
       if (section !== 'invites') invitePrefill.value = null;
     });
+
+    // Second argument: true for the section the panel opened on.
+    watch(
+      currentSection,
+      (section, previous) =>
+        emit('section-changed', section, previous === undefined),
+      { immediate: true }
+    );
 
     return {
       authStore,

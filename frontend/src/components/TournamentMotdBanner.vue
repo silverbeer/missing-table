@@ -191,6 +191,7 @@
         <a
           v-if="rankingHref"
           :href="rankingHref"
+          @click="openRanking"
           class="text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline"
           data-testid="motd-ranking-link"
           >See the cross-conference leaders →</a
@@ -210,7 +211,7 @@
 </template>
 
 <script setup>
-import { computed, ref, useId, watch } from 'vue';
+import { computed, getCurrentInstance, ref, useId, watch } from 'vue';
 import ScoutingFormStrip from '@/components/match/ScoutingFormStrip.vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
@@ -311,6 +312,27 @@ const rankingHref = computed(() =>
     ? rankingPath({ ageGroup: ageGroupName.value, league: league.value })
     : ''
 );
+
+// A router link (SB-2173): a plain click navigates in the app rather than
+// reloading it. A modified click (new tab, new window) is the browser's.
+// Without a router (a test, a page outside the app) the href does its job.
+const instance = getCurrentInstance();
+const openRanking = event => {
+  const router = instance?.proxy?.$router;
+  if (
+    !router ||
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return;
+  }
+  event.preventDefault();
+  router.push(rankingHref.value);
+};
 
 // null (never written) and [] (written, empty) both render no "Why" section;
 // the distinction lives in the data for the adoption funnel, not on screen.

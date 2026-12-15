@@ -299,10 +299,20 @@ const VIEWS = [
   { id: 'conference', name: 'By conference' },
 ];
 
-const emit = defineEmits(['navigate-to-team']);
+// From `/rating/power?age=U17&team=<id>` (SB-2173): the age group, and the
+// team whose "why" panel opens once the list has loaded.
+const props = defineProps({
+  initialAgeGroup: { type: String, default: null },
+  initialTeam: { type: Number, default: null },
+});
+
+// `filters-changed`: the age group and open team, for the address.
+const emit = defineEmits(['navigate-to-team', 'filters-changed']);
 const authStore = useAuthStore();
 
-const selectedAgeGroup = ref('U15');
+const selectedAgeGroup = ref(
+  AGE_GROUPS.includes(props.initialAgeGroup) ? props.initialAgeGroup : 'U15'
+);
 const selectedListing = ref('homegrown');
 const hasProList = computed(() =>
   PRO_LIST_AGE_GROUPS.includes(selectedAgeGroup.value)
@@ -420,6 +430,7 @@ const fetchRankings = async () => {
     );
     if (id !== requestId) return;
     result.value = data;
+    openLinkedTeam();
   } catch (err) {
     if (id !== requestId) return;
     result.value = null;
@@ -475,6 +486,38 @@ const navigateToTeam = row => {
     seasonId: idByName(lookups.value.seasons, r?.season),
   });
 };
+
+// A linked team opens once, on the first list it is in. Its conference is
+// selected so the row is on screen, and the page scrolls to it.
+let linkedTeam = props.initialTeam;
+const openLinkedTeam = async () => {
+  if (!linkedTeam) return;
+  const r = result.value;
+  const row = [...(r?.teams || []), ...(r?.unranked || [])].find(
+    t => t.team_id === linkedTeam
+  );
+  linkedTeam = null;
+  if (!row) {
+    // Not in this list: the address stops naming it.
+    emitFilters();
+    return;
+  }
+  if (row.conference && r?.view !== 'national') {
+    selectedConference.value = row.conference;
+  }
+  await nextTick();
+  openTeamId.value = row.team_id;
+  await nextTick();
+  document.getElementById(whyId(row))?.scrollIntoView?.({ block: 'center' });
+};
+
+// Until the linked team has opened, the address keeps naming it.
+const emitFilters = () =>
+  emit('filters-changed', {
+    ageGroup: selectedAgeGroup.value,
+    team: openTeamId.value ?? linkedTeam,
+  });
+watch([selectedAgeGroup, openTeamId], emitFilters, { immediate: true });
 
 watch([selectedAgeGroup, selectedView, activeListing], () => {
   openTeamId.value = null;

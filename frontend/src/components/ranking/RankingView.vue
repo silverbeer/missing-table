@@ -81,10 +81,18 @@
       :initial-age-group="initialAgeGroup"
       :initial-league="initialLeague"
       @navigate-to-team="$emit('navigate-to-team', $event)"
+      @filters-changed="
+        $emit('filters-changed', { view: 'leaderboards', ...$event })
+      "
     />
     <PowerRatingPanel
       v-else-if="activeSubTab === 'power-rating'"
+      :initial-age-group="initialAgeGroup"
+      :initial-team="initialTeam"
       @navigate-to-team="$emit('navigate-to-team', $event)"
+      @filters-changed="
+        $emit('filters-changed', { view: 'power-rating', ...$event })
+      "
     />
   </div>
 </template>
@@ -99,10 +107,18 @@ const props = defineProps({
   // From a `/rating?age=&league=` link (SB-1933), for the Leaderboards.
   initialAgeGroup: { type: String, default: null },
   initialLeague: { type: String, default: null },
+  // `/rating/power` (SB-2173): which sub-tab, and the team whose panel opens.
+  initialView: { type: String, default: null },
+  initialTeam: { type: Number, default: null },
   // The launch gate below; a prop only so tests can render both states.
   powerRatingPublic: { type: Boolean, default: undefined },
 });
-defineEmits(['navigate-to-team']);
+// `view-changed` / `filters-changed`: for the address (SB-2173).
+const emit = defineEmits([
+  'navigate-to-team',
+  'view-changed',
+  'filters-changed',
+]);
 
 // Launch gate (SB-1809). Public since SB-2150, after the Fest backtest
 // (SB-1806): every signed-in viewer of the Ranking tab gets the sub-tab,
@@ -128,12 +144,15 @@ const subTabs = computed(() => [
       ]
     : []),
 ]);
-const activeSubTab = ref('leaderboards');
+// A view this viewer cannot see falls back to the first one.
+const offeredView = view =>
+  subTabs.value.some(t => t.id === view) ? view : subTabs.value[0].id;
+const activeSubTab = ref(offeredView(props.initialView || 'leaderboards'));
 
 // Signing out of admin mid-view must not leave a hidden panel on screen.
-watch(subTabs, tabs => {
-  if (!tabs.some(t => t.id === activeSubTab.value)) {
-    activeSubTab.value = tabs[0].id;
-  }
+watch(subTabs, () => {
+  activeSubTab.value = offeredView(activeSubTab.value);
 });
+
+watch(activeSubTab, view => emit('view-changed', view));
 </script>

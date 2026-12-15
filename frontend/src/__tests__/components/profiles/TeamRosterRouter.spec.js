@@ -6,7 +6,7 @@
  * checks now read the same list, and these pin that they agree.
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import TeamRosterRouter from '@/components/profiles/TeamRosterRouter.vue';
 import { TEAM_PAGE_ROLES, hasAnyRole } from '@/utils/roles';
@@ -113,5 +113,41 @@ describe('TeamRosterRouter admin access (SB-792)', () => {
 
     expect(wrapper.find('.roster-page').exists()).toBe(false);
     expect(wrapper.text()).toContain('No Team Assigned');
+  });
+});
+
+// `/my-club/players/<id>` (SB-2173): the page follows the address, and says
+// when a player is opened or closed so App can write it.
+const PLAYER = '5b1c6a2e-0d3f-4c8e-9a71-2f4e6b8d0c13';
+
+describe('TeamRosterRouter player page (SB-2173)', () => {
+  beforeEach(() => {
+    for (const key of Object.keys(profile)) delete profile[key];
+    Object.assign(profile, { role: 'team-player', team_id: 11, club_id: null });
+  });
+
+  it('opens the linked player, and follows Back / Forward', async () => {
+    const w = mount(TeamRosterRouter, { props: { playerId: PLAYER } });
+    expect(w.vm.selectedPlayerId).toBe(PLAYER);
+    await w.setProps({ playerId: null });
+    expect(w.vm.selectedPlayerId).toBe(null);
+  });
+
+  it('keeps the roster mounted under a player', () => {
+    const w = mount(TeamRosterRouter, { props: { playerId: PLAYER } });
+    const roster = w.find('.roster-page');
+    expect(roster.exists()).toBe(true);
+    expect(roster.attributes('style')).toContain('display: none');
+  });
+
+  it('says when a player is opened and closed', async () => {
+    const w = mount(TeamRosterRouter);
+    w.findComponent({ name: 'TeamRosterPage' }).vm.$emit('viewPlayer', {
+      id: PLAYER,
+    });
+    await w.vm.$nextTick();
+    expect(w.vm.selectedPlayerId).toBe(PLAYER);
+    w.vm.closePlayer();
+    expect(w.emitted('player-changed')).toEqual([[PLAYER], [null]]);
   });
 });

@@ -66,17 +66,21 @@
       <PlayerDetailView
         v-if="selectedPlayerId"
         :playerId="selectedPlayerId"
-        @back="selectedPlayerId = null"
+        @back="closePlayer"
       />
 
-      <!-- Team Roster Page -->
-      <TeamRosterPage v-else @viewPlayer="handleViewPlayer" />
+      <!-- Team Roster Page: kept mounted under a player, so Back returns to
+           the same team (an admin's pick included). -->
+      <TeamRosterPage
+        v-show="!selectedPlayerId"
+        @viewPlayer="handleViewPlayer"
+      />
     </div>
   </div>
 </template>
 
 <script>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { hasAnyRole, TEAM_PAGE_ROLES } from '@/utils/roles';
 import TeamRosterPage from './TeamRosterPage.vue';
@@ -88,9 +92,22 @@ export default {
     TeamRosterPage,
     PlayerDetailView,
   },
-  setup() {
+  props: {
+    // From `/my-club/players/<id>` (SB-2173); follows Back and Forward.
+    playerId: { type: String, default: null },
+  },
+  // `player-changed`: the player opened (an id) or closed (null), for the
+  // address (SB-2173).
+  emits: ['player-changed'],
+  setup(props, { emit }) {
     const authStore = useAuthStore();
-    const selectedPlayerId = ref(null);
+    const selectedPlayerId = ref(props.playerId);
+    watch(
+      () => props.playerId,
+      id => {
+        selectedPlayerId.value = id;
+      }
+    );
 
     // Get user role from profile
     const userRole = computed(() => {
@@ -129,11 +146,18 @@ export default {
     // Handle clicking on a player card
     const handleViewPlayer = player => {
       selectedPlayerId.value = player.id;
+      emit('player-changed', player.id);
+    };
+
+    const closePlayer = () => {
+      selectedPlayerId.value = null;
+      emit('player-changed', null);
     };
 
     return {
       authStore,
       selectedPlayerId,
+      closePlayer,
       userRole,
       canSeeTeamPage,
       canBrowseAnyTeam,
