@@ -227,7 +227,7 @@ const props = defineProps({
 });
 
 const STAT_COLS = [
-  { key: 'mp', label: 'MP', title: 'Matches played' },
+  { key: 'mp', label: 'P', title: 'Played' },
   { key: 'w', label: 'W' },
   { key: 'd', label: 'D' },
   { key: 'l', label: 'L' },

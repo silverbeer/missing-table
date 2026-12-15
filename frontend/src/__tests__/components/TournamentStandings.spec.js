@@ -4,7 +4,7 @@
  * Covers the standings computation (points, GD, PK-shootout wins,
  * regulation-only GF/GA, tiebreak sorting) and the head-to-head cross-table,
  * plus the mobile-responsive column behavior: the GF/GA columns are dropped on
- * phones (`hidden sm:table-cell`) so the essential MP/W/D/L/GD/PTS set fits
+ * phones (`hidden sm:table-cell`) so the essential P/W/D/L/GD/PTS set fits
  * without horizontal scrolling.
  */
 
@@ -92,12 +92,12 @@ describe('TournamentStandings', () => {
       headers.map(h => [h.text(), h.classes().join(' ')])
     );
 
-    // GF and GA are mobile-hidden; MP / GD / PTS always visible.
+    // GF and GA are mobile-hidden; P / GD / PTS always visible.
     expect(byLabel['GF']).toContain('hidden');
     expect(byLabel['GF']).toContain('sm:table-cell');
     expect(byLabel['GA']).toContain('hidden');
     expect(byLabel['PTS']).not.toContain('hidden');
-    expect(byLabel['MP']).not.toContain('hidden');
+    expect(byLabel['P']).not.toContain('hidden');
     expect(byLabel['GD']).not.toContain('hidden');
   });
 

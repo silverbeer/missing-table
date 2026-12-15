@@ -219,7 +219,7 @@ const BracketCell = {
     const awayWinner = computed(() => isWinner(p.match, 'away'));
     const statusLabel = computed(() => {
       if (!p.match) return null;
-      if (p.match.match_status === 'completed') return 'Final';
+      if (p.match.match_status === 'completed') return 'FT';
       if (['live', 'in_progress'].includes(p.match.match_status)) return 'Live';
       if (p.match.match_status === 'cancelled') return 'Cancelled';
       return null;
@@ -328,7 +328,7 @@ const BracketCell = {
                     {
                       class: live
                         ? 'text-brand-600 font-semibold'
-                        : statusLabel.value === 'Final'
+                        : statusLabel.value === 'FT'
                           ? 'text-green-600 font-semibold'
                           : statusLabel.value === 'Cancelled'
                             ? 'text-red-500'

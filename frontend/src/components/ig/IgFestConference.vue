@@ -45,7 +45,7 @@
         <div class="row head">
           <span class="c-rank">#</span>
           <span class="c-name">Conference</span>
-          <span class="c-n">MP</span>
+          <span class="c-n">P</span>
           <span class="c-n">W</span>
           <span class="c-n">D</span>
           <span class="c-n">L</span>

@@ -42,7 +42,7 @@ describe('a match under way', () => {
 
 describe('every other status is unchanged', () => {
   it.each([
-    ['completed', 'Final'],
+    ['completed', 'FT'],
     ['forfeit', 'Forfeit'],
     ['cancelled', 'Cancelled'],
     ['postponed', 'Postponed'],
@@ -59,11 +59,11 @@ describe('every other status is unchanged', () => {
 
   it('ignores the scoring mode on a finished match', () => {
     // scoring_mode stays 'live' after the whistle — it is provenance, not
-    // state. It must not turn "Final" into "Live".
+    // state. It must not turn "FT" into "Live".
     // SB-1801 adds a quiet "· Scored live" note after it; the status itself
-    // is still Final and never pulses.
+    // is still FT and never pulses.
     const w = label({ status: 'completed', scoringMode: 'live' });
-    expect(w.text().startsWith('Final')).toBe(true);
+    expect(w.text().startsWith('FT')).toBe(true);
     expect(w.text()).not.toMatch(/^Live/);
     expect(w.classes()).not.toContain('animate-pulse');
   });
@@ -72,17 +72,17 @@ describe('every other status is unchanged', () => {
 describe('a finished match (SB-1801)', () => {
   it('says it was scored live when it was', () => {
     const w = label({ status: 'completed', scoringMode: 'live' });
-    expect(w.text()).toContain('Final');
+    expect(w.text()).toContain('FT');
     expect(w.find('[data-testid="scored-live"]').text()).toContain(
       'Scored live'
     );
   });
 
-  it('stays plain Final when it was entered by hand or the mode is absent', () => {
+  it('stays plain FT when it was entered by hand or the mode is absent', () => {
     expect(label({ status: 'completed', scoringMode: 'manual' }).text()).toBe(
-      'Final'
+      'FT'
     );
-    expect(label({ status: 'completed' }).text()).toBe('Final');
+    expect(label({ status: 'completed' }).text()).toBe('FT');
   });
 
   it('never names a person or a role', () => {

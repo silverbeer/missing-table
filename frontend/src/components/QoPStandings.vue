@@ -126,7 +126,7 @@
               class="px-4 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
               title="Matches Played"
             >
-              MP
+              P
             </th>
             <th
               class="hidden sm:table-cell px-4 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
