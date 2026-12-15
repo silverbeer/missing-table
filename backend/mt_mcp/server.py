@@ -72,6 +72,18 @@ from mt_tools.power_rating_read import (
     get_power_rating_team,
 )
 from mt_tools.team_dossier import TeamDossierResult, get_team_dossier
+from mt_tools.tournaments import DEFAULT_MATCH_LIMIT as TOURNAMENT_DEFAULT_LIMIT
+from mt_tools.tournaments import MAX_MATCH_LIMIT as TOURNAMENT_MAX_LIMIT
+from mt_tools.tournaments import (
+    TournamentMatchesResult,
+    TournamentsResult,
+    TournamentStandingsResult,
+    TournamentStructureResult,
+    get_tournament,
+    get_tournament_matches,
+    get_tournament_standings,
+    list_tournaments,
+)
 
 logger = structlog.get_logger()
 
@@ -103,6 +115,13 @@ The MT Power Rating (an Elo rating from results): get_power_rating, and
 get_power_rating_team for one team's "why it moved". State coverage.note. Without a
 national list, teams are ranked within their conference only: never compare two
 conferences' ranks. An unranked team is "4 of 6 matches", never rank 0.
+Tournaments (MLS NEXT Fest, the GA Cup, …): list_tournaments for the id, then
+get_tournament for its structure. A tournament runs several competitions side by
+side (Showcase, GA Cup Qualifier, AD Cup, Pro Player Pathway): keep them apart,
+and name the group or bracket inside one ("Showcase, Group 17"), never pool them.
+Results: get_tournament_matches; group tables: get_tournament_standings, which
+says when a competition has none (a knockout, or fixtures). Goal scorers exist
+only for live-scored matches: goals null is "not recorded", never no goals.
 Talk about MT data in British football terms: football (not soccer), match or
 fixture (not game), pitch (not field), kit (not uniform), draw (not tie), nil
 (2-0 is "two-nil"), clean sheet (not shutout), the table (not the standings),
@@ -126,6 +145,10 @@ TOOL_TIERS: dict[str, Tier] = {
     "get_matchup": "read",
     "get_power_rating": "read",
     "get_power_rating_team": "read",
+    "list_tournaments": "read",
+    "get_tournament": "read",
+    "get_tournament_matches": "read",
+    "get_tournament_standings": "read",
     "get_my_team": "my",
     "list_ingest_failures": "admin",
     "resolve_ingest_failure": "admin",
@@ -407,6 +430,108 @@ def register_tools(server: MCPServer, deps: DepsProvider, ingest: IngestProvider
         return await _run(
             lambda: get_power_rating_team(deps(), team_id, age_group, league, season),
             "get_power_rating_team",
+        )
+
+    @server.tool(name="list_tournaments")
+    async def list_tournaments_tool(season: str | None = None) -> TournamentsResult:
+        """Tournaments in MT, newest first: id, name, season, dates, location, age
+        groups and match count (null = MT could not count, not 0). season like
+        "2026-2027" narrows to one; default every season. Use the id with
+        get_tournament, get_tournament_matches and get_tournament_standings."""
+        viewer = Viewer.from_user(_caller().as_user())
+        return await _run(lambda: list_tournaments(deps(), season, viewer=viewer), "list_tournaments")
+
+    @server.tool(name="get_tournament")
+    async def get_tournament_tool(
+        tournament_id: int, age_group: str | None = None, competition: str | None = None
+    ) -> TournamentStructureResult:
+        """How one tournament is organised: per age group, the competitions it runs
+        side by side (a "competition" is a sub-tournament: Showcase, GA Cup Qualifier,
+        AD Cup, Pro Player Pathway, Showcase Consolation, …), each with its "key" (what
+        the other tournament tools take), "format" (groups, knockout,
+        groups_and_knockout, or fixtures: one-off matches with no table), "has_table",
+        its rounds in order with their keys, match and played counts, first and last
+        date, and "leagues": matches by the league both sides share (Homegrown,
+        Academy, "mixed", "unknown" = a side MT has not placed). With age_group (like
+        "U15") each competition also lists its groups and brackets: "key" (the stored
+        group, e.g. "Showcase · Group 17"), "label" ("Group 17"), "kind" (group plays
+        a table, bracket is knockout), "league", teams, matches, played and rounds.
+        Without age_group, "groups" is null and only "group_count" is given: a large
+        tournament has a hundred groups per age group. competition narrows to one."""
+        viewer = Viewer.from_user(_caller().as_user())
+        return await _run(
+            lambda: get_tournament(deps(), tournament_id, age_group, competition, viewer=viewer),
+            "get_tournament",
+        )
+
+    @server.tool(name="get_tournament_matches")
+    async def get_tournament_matches_tool(
+        tournament_id: int,
+        age_group: str,
+        competition: str | None = None,
+        group: str | None = None,
+        round: str | None = None,
+        team_id: int | None = None,
+        on_date: str | None = None,
+        limit: Annotated[int, Field(ge=1, le=TOURNAMENT_MAX_LIMIT)] = TOURNAMENT_DEFAULT_LIMIT,
+        offset: Annotated[int, Field(ge=0)] = 0,
+    ) -> TournamentMatchesResult:
+        """One age group's matches at a tournament, nested as stored: "competitions"
+        (key, label) → "groups" (a group or bracket: key, label, kind, league; key null
+        for a competition's fixtures outside any group) → "matches". Each match: date,
+        kick-off, status, round, home and away (team, club, league), score home side
+        first (null until played: a fixture has no score, never 0-0), penalties,
+        "decided_by" (regulation, shootout or draw) and "winner", and "goals" oldest
+        first with minute, side, team and scorer ("#7 Tom D." at most; null scorer =
+        not entered). goals null = scorers not recorded, never no goals;
+        "goals_unattributed" counts the score's goals with no named scorer. Filters:
+        competition (key or label from get_tournament), group (key or label, e.g.
+        "Group 17"), round (a round key), team_id (from search_teams), on_date
+        (YYYY-MM-DD). Paged: "total" every match the filters select; pass "next_offset"
+        as offset for more."""
+        viewer = Viewer.from_user(_caller().as_user())
+        return await _run(
+            lambda: get_tournament_matches(
+                deps(),
+                tournament_id,
+                age_group,
+                competition,
+                group,
+                round,
+                team_id,
+                on_date,
+                limit,
+                offset,
+                viewer=viewer,
+            ),
+            "get_tournament_matches",
+        )
+
+    @server.tool(name="get_tournament_standings")
+    async def get_tournament_standings_tool(
+        tournament_id: int,
+        age_group: str,
+        competition: str,
+        group: str | None = None,
+        team_id: int | None = None,
+    ) -> TournamentStandingsResult:
+        """Group tables of one competition at one age group (competition key or label
+        from get_tournament, e.g. "showcase", "ga_cup_qualifier"). One table per group:
+        position, team (club, league), played, won, drawn, lost, shootout wins and
+        losses, goals for and against, goal difference, points; ordered as MLS NEXT
+        ranks (points per match, then the tiebreaks). "points_rule" says how a
+        shootout scores here: state it. Each table says "played" of "scheduled"
+        matches: state that too. A team with played 0 has not played yet. Narrow with
+        group (key or label) or team_id (the group that team played in); at most 24
+        tables come back ("table_count" is all of them). applicable false with
+        "reason": the competition has no table (a knockout or fixtures) — use
+        get_tournament_matches. Never merge two competitions' or two groups' tables."""
+        viewer = Viewer.from_user(_caller().as_user())
+        return await _run(
+            lambda: get_tournament_standings(
+                deps(), tournament_id, age_group, competition, group, team_id, viewer=viewer
+            ),
+            "get_tournament_standings",
         )
 
     # --- my tier --------------------------------------------------------------

@@ -35,6 +35,10 @@ READ_AND_MY = {
     "get_matchup",
     "get_power_rating",
     "get_power_rating_team",
+    "list_tournaments",
+    "get_tournament",
+    "get_tournament_matches",
+    "get_tournament_standings",
     "get_my_team",
 }
 

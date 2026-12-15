@@ -574,6 +574,38 @@ class MatchEventDAO(BaseDAO):
             logger.exception("Error fetching card events for matches")
             return {}
 
+    def get_goal_events_for_matches(self, match_ids: list[int]) -> dict[int, list[dict]] | None:
+        """Every live goal of these matches, oldest first per match (SB-2182).
+
+        ``{match_id: [event]}``; a match with no goal recorded is absent. None
+        when the read failed: "could not check" must not read as "no goals".
+        Read in chunks, so a whole age group's results stay under the URL and
+        row limits.
+        """
+        if not match_ids:
+            return {}
+        result: dict[int, list[dict]] = {}
+        try:
+            for start in range(0, len(match_ids), 200):
+                rows = (
+                    self.client.table("match_events")
+                    .select(
+                        "id, match_id, event_type, team_id, player_id, player_name, match_minute, extra_time,"
+                        " assist_player_id, assist_player_name, created_at"
+                    )
+                    .in_("match_id", match_ids[start : start + 200])
+                    .eq("event_type", "goal")
+                    .eq("is_deleted", False)
+                    .order("created_at", desc=False)
+                    .execute()
+                ).data or []
+                for event in rows:
+                    result.setdefault(event["match_id"], []).append(event)
+        except Exception:
+            logger.exception("Error fetching goal events for matches")
+            return None
+        return result
+
     def get_events_count(self, match_id: int) -> int:
         """Get total count of active events for a match.
 
