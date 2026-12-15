@@ -1299,8 +1299,9 @@ scrolled down, the nav is not in the top strip and the button works. It only
 appears at `scrollTop = 0` — where a user opening the first match of a
 tournament always is. **Verify modal changes at the top of the page.**
 
-`App.vue`'s deep-link modal (the `?matchId=` push-notification path) uses the
-same component, so both paths get the same behaviour.
+Since SB-2171 there is one match modal: `App.vue` draws it for the
+`/matches/<id>` route, whether opened from a tournament row, Fixtures, a push
+notification or an old `?matchId=` link (which redirects there). Back closes it.
 
 It also teleports to `<body>`, so no ancestor `transform` / `filter` / `contain`
 can ever turn `position: fixed` into a clipped box; locks body scroll with

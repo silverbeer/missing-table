@@ -223,8 +223,8 @@ def build_match_final_event(match: dict) -> dict | None:
         "level": "info",
         "title": title,
         "body": body,
-        # The SPA opens MatchDetailView from ?matchId= (see App.vue, SB-86).
-        "links": [("Match", f"{base_url}/?matchId={match_id}")],
+        # The match's page in the web app (SB-2171).
+        "links": [("Match", f"{base_url}/matches/{match_id}")],
         "tags": {key: value for key, value in tags.items() if value},
         "dedupe_key": f"{MATCH_FINAL_KIND}:{match_id}:{home_score}-{away_score}",
     }

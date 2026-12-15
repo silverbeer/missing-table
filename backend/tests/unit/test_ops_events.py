@@ -79,7 +79,7 @@ class TestBuildMatchFinalEvent:
             "level": "info",
             "title": "IFA 2\u20131 NEFC",
             "body": "League · U15 · Northeast · 2026-11-09",
-            "links": [("Match", "https://mt.example/?matchId=7")],
+            "links": [("Match", "https://mt.example/matches/7")],
             "tags": {"age_group": "U15", "match_type": "League", "match_source": "match-scraper"},
             "dedupe_key": "mt.match_final:7:2-1",
         }
@@ -370,7 +370,7 @@ class TestThroughSbNotify:
             emit_match_final(fest)
         assert [post["content"] for post in discord] == [
             "\u26bd IFA `2\u20131` NEFC\n"
-            "-# U17 · Showcase · Group 12 · [Match](https://missingtable.com/?matchId=7)\n"
+            "-# U17 · Showcase · Group 12 · [Match](https://missingtable.com/matches/7)\n"
             "\u200b"
         ]
 

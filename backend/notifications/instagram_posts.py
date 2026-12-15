@@ -167,7 +167,7 @@ def _alert(match_id: int, reason: str) -> None:
             "level": "warn",
             "title": f"Instagram post failed for match {match_id}",
             "body": reason,
-            "links": [("Match", f"{ops_events._base_url()}/?matchId={match_id}")],
+            "links": [("Match", f"{ops_events._base_url()}/matches/{match_id}")],
         },
     )
 

@@ -29,7 +29,7 @@ _PAYLOAD = {
     "icon": "/pwa/icon-192.png",
     "badge": "/pwa/icon-192.png",
     "tag": "match-555-goal",
-    "data": {"url": "/?matchId=555", "matchId": 555, "eventType": "goal"},
+    "data": {"url": "/matches/555", "matchId": 555, "eventType": "goal"},
 }
 
 

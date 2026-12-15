@@ -8,6 +8,7 @@ import { createMemoryHistory } from 'vue-router';
 import {
   createAppRouter,
   mountWhenReady,
+  openMatch,
   scrollBehavior,
   tabPath,
   TAB_PATHS,
@@ -58,14 +59,57 @@ describe('a route per tab (SB-2168)', () => {
     }
   );
 
-  it('keeps a push or invite link exactly as given', async () => {
-    const route = await at('/?matchId=501&code=INVITE');
+  it('keeps an invite link exactly as given', async () => {
+    const route = await at('/?code=INVITE');
     expect(route.meta.tab).toBe('table');
-    expect(route.fullPath).toBe('/?matchId=501&code=INVITE');
+    expect(route.fullPath).toBe('/?code=INVITE');
   });
 
   it('an unknown tab id goes home', () => {
     expect(tabPath('nope')).toBe('/');
+  });
+});
+
+describe('match details (SB-2171)', () => {
+  it('/matches/<id> is the match page, needing a login', async () => {
+    const route = await at('/matches/501');
+    expect(route.name).toBe('match');
+    expect(route.params.id).toBe('501');
+    expect(route.meta.requiresAuth).toBe(true);
+  });
+
+  it('a non-numeric id is not a match', async () => {
+    const route = await at('/matches/abc');
+    expect(route.name).toBe('not-found');
+  });
+
+  it.each([
+    ['/?matchId=501', '/matches/501'],
+    ['/?matchId=501&code=INVITE', '/matches/501?code=INVITE'],
+    ['/fixtures?matchId=7', '/matches/7'],
+  ])('an old link %s goes to %s', async (from, to) => {
+    expect((await at(from)).fullPath).toBe(to);
+  });
+
+  it('a ?matchId that is not a number is left alone', async () => {
+    expect((await at('/?matchId=x')).fullPath).toBe('/?matchId=x');
+  });
+
+  it('openMatch puts what the opener knows in the history entry', async () => {
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/fixtures');
+    await openMatch(router, 78, {
+      share: true,
+      motw: { blurb: 'Pathway line.', reasons: ['x'], pick_number: 4, id: 9 },
+      backLabel: 'Back to tournament',
+    });
+    expect(router.currentRoute.value.fullPath).toBe('/matches/78');
+    // (A browser's history also records `back`; memory history does not.)
+    expect(router.options.history.state).toMatchObject({
+      mtShare: true,
+      mtMotw: { blurb: 'Pathway line.', reasons: ['x'], pick_number: 4 },
+      mtBackLabel: 'Back to tournament',
+    });
   });
 });
 

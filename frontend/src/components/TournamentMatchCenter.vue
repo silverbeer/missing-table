@@ -1,22 +1,4 @@
 <template>
-  <!-- Match detail modal: overlays the tournament page when a row or bracket
-       cell is clicked. ModalOverlay owns the close affordances -- pinned
-       button, Escape, backdrop -- plus scroll lock and focus handling. -->
-  <ModalOverlay
-    v-if="selectedMatchId"
-    label="Match details"
-    max-width="max-w-6xl"
-    close-label="Close match details"
-    @close="handleBackFromMatchDetail"
-  >
-    <MatchDetailView
-      :matchId="selectedMatchId"
-      back-label="Back to tournament"
-      :auto-open-share="detailAutoShare"
-      @back="handleBackFromMatchDetail"
-    />
-  </ModalOverlay>
-
   <div
     :class="
       viewMode === 'bracket' || viewMode === 'standings'
@@ -1004,6 +986,7 @@
 <script>
 import { ref, computed, onMounted, onUnmounted, unref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { openMatch } from '../router';
 import { useAuthStore } from '@/stores/auth';
 import { useFilterMemory } from '@/composables/useFilterMemory';
 import { getApiBaseUrl } from '../config/api';
@@ -1011,8 +994,6 @@ import TournamentBracket from './TournamentBracket.vue';
 import TournamentStandings from './TournamentStandings.vue';
 import TournamentConferenceStandings from './TournamentConferenceStandings.vue';
 import TournamentLargeBracket from './TournamentLargeBracket.vue';
-import MatchDetailView from './MatchDetailView.vue';
-import ModalOverlay from './ui/ModalOverlay.vue';
 import TournamentHeroCard from './TournamentHeroCard.vue';
 import TournamentMatchRow from './TournamentMatchRow.vue';
 import TournamentMotdBanner from './TournamentMotdBanner.vue';
@@ -1090,8 +1071,6 @@ export default {
     TournamentStandings,
     TournamentConferenceStandings,
     TournamentLargeBracket,
-    MatchDetailView,
-    ModalOverlay,
     TournamentHeroCard,
     TournamentMatchRow,
     TournamentMotdBanner,
@@ -1148,26 +1127,16 @@ export default {
     const standingsAgeGroupId = ref(null);
     const standingsGroup = ref(null);
 
-    // ── inline match detail (preview) navigation ──
-    // When set, MatchDetailView replaces the tournament page (same pattern
-    // as MatchesView). Back button clears it.
-    const selectedMatchId = ref(null);
-    // Set when the MOTD banner's share opened the match (SB-1930), so the
-    // share modal is already up, as from the MOTW strip.
-    const detailAutoShare = ref(false);
+    // ── match details ──
+    // A page of their own at /matches/:id (SB-2171), drawn by App.vue over
+    // this tournament, so Back returns here. The MOTD banner's share opens
+    // the share sheet straight away (SB-1930), as from the MOTW strip.
     const isSignedIn = computed(() => !!unref(authStore.isAuthenticated));
-    const viewMatch = match => {
-      detailAutoShare.value = false;
-      selectedMatchId.value = match.id;
-    };
-    const shareMatch = match => {
-      detailAutoShare.value = true;
-      selectedMatchId.value = match.id;
-    };
-    const handleBackFromMatchDetail = () => {
-      detailAutoShare.value = false;
-      selectedMatchId.value = null;
-    };
+    const BACK_LABEL = 'Back to tournament';
+    const viewMatch = match =>
+      openMatch(router, match.id, { backLabel: BACK_LABEL });
+    const shareMatch = match =>
+      openMatch(router, match.id, { share: true, backLabel: BACK_LABEL });
 
     // ── helpers ──
 
@@ -2692,12 +2661,9 @@ export default {
       standingsGroups,
       standingsGroup,
       standingsMatches,
-      selectedMatchId,
-      detailAutoShare,
       isSignedIn,
       viewMatch,
       shareMatch,
-      handleBackFromMatchDetail,
       showAgeChip,
     };
   },
