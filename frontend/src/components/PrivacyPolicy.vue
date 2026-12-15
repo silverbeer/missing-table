@@ -16,7 +16,7 @@
       Information you give us when you create an account, such as your name,
       email address and username; optional details you choose to add, such as
       photos and social media handles; content you post, such as live chat
-      messages; team rosters and match information entered by club and team
+      messages; team squads and match information entered by club and team
       managers; and basic technical information needed to run the service and
       keep it secure.
     </p>

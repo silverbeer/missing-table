@@ -32,7 +32,7 @@ describe('LineupManager empty-roster pointer (SB-68)', () => {
 
     const pointer = wrapper.find('[data-testid="lineup-empty-no-roster"]');
     expect(pointer.exists()).toBe(true);
-    expect(pointer.text()).toContain('No roster set');
+    expect(pointer.text()).toContain('No squad set');
     expect(pointer.text()).toContain('U15');
     expect(pointer.text()).toContain('IFA');
     expect(pointer.text()).toContain('Other player');
@@ -46,7 +46,7 @@ describe('LineupManager empty-roster pointer (SB-68)', () => {
 
     const pointer = wrapper.find('[data-testid="lineup-empty-no-roster"]');
     expect(pointer.exists()).toBe(true);
-    expect(pointer.text()).toContain('No roster set');
+    expect(pointer.text()).toContain('No squad set');
     // No "for {age}" sub-phrase when we don't have the age group name.
     expect(pointer.text()).not.toMatch(/for U\d+/);
   });

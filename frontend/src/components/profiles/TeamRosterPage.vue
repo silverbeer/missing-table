@@ -33,7 +33,7 @@
       <h3>Choose a team</h3>
       <p>
         You are signed in as an admin, so you are not tied to a squad. Pick any
-        team above to see its roster and Golden Boot board.
+        team above to see its squad and Golden Boot board.
       </p>
     </div>
 
@@ -61,7 +61,7 @@
     <div v-if="needsTeamChoice"></div>
     <div v-else-if="loading" class="loading-container">
       <div class="loading-spinner"></div>
-      <p>Loading team roster...</p>
+      <p>Loading team squad...</p>
     </div>
 
     <!-- Error state -->
@@ -223,7 +223,7 @@
 
       <!-- Season leaders. Rendered outside the roster-empty branch on purpose:
            these stats come from logged match events, so they can exist for a
-           squad whose roster cards have not been filled in. -->
+           squad whose player cards have not been filled in. -->
       <GoldenBoot
         v-if="resolvedTeamId"
         :team-id="resolvedTeamId"
@@ -450,7 +450,7 @@ export default {
           } else if (response.status === 404) {
             error.value = 'Team not found';
           } else {
-            error.value = 'Failed to load team roster';
+            error.value = 'Failed to load team squad';
           }
           loading.value = false;
           return;
@@ -461,7 +461,7 @@ export default {
           team.value = data.team;
           players.value = data.players || [];
         } else {
-          error.value = 'Failed to load team roster';
+          error.value = 'Failed to load team squad';
         }
       } catch (err) {
         console.error('Error fetching team players:', err);

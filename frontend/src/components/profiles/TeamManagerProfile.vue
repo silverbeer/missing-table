@@ -75,7 +75,7 @@
         <div class="management-grid">
           <div class="management-card" @click="showPlayers = !showPlayers">
             <div class="card-icon">👥</div>
-            <h4>Team Roster</h4>
+            <h4>Team Squad</h4>
             <p>Manage team players and lineup</p>
             <div class="card-stat">{{ playerCount }} players</div>
           </div>
@@ -109,7 +109,7 @@
         class="players-section"
       >
         <div class="section-header">
-          <h3>Team Roster</h3>
+          <h3>Team Squad</h3>
           <button @click="showPlayers = false" class="close-btn">×</button>
         </div>
 
@@ -207,7 +207,7 @@
             <p>You can be assigned to:</p>
             <ul>
               <li>
-                <strong>A specific team</strong> - Manage one team's roster,
+                <strong>A specific team</strong> - Manage one team's squad,
                 fixtures, and statistics
               </li>
               <li>

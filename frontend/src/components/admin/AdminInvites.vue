@@ -142,8 +142,8 @@
             class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
           <p class="mt-1 text-xs text-fg-muted">
-            The player must already be on the roster with this number — when
-            they accept the invite, their account claims that roster spot.
+            The player must already be in the squad with this number — when they
+            accept the invite, their account claims that squad spot.
           </p>
         </div>
         <div v-if="newInvite.inviteType === 'team_player'">
@@ -163,7 +163,7 @@
             </option>
           </select>
           <p class="mt-1 text-xs text-fg-muted">
-            The season whose roster spot the invite claims.
+            The season whose squad spot the invite claims.
           </p>
         </div>
 

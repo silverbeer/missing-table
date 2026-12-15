@@ -24,7 +24,7 @@
         v-else-if="dataLoaded && !homeRoster.length && !awayRoster.length"
         class="text-slate-400 text-sm text-center py-4"
       >
-        No roster available for either team.
+        No squad available for either team.
       </div>
 
       <!-- Content -->

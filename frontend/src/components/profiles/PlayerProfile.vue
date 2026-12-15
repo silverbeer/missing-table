@@ -364,7 +364,7 @@
       <div v-else class="no-stats">
         <p>No individual stats available yet.</p>
         <p class="hint">
-          Stats are tracked when you're on the team roster and participate in
+          Stats are tracked when you're in the team's squad and participate in
           matches.
         </p>
       </div>

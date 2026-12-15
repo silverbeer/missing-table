@@ -17,7 +17,7 @@ describe('LandingPreview features', () => {
       'Scores & schedules',
       'Tournaments',
       'Club rankings',
-      'Rosters & team management',
+      'Squads & team management',
       'Live match notifications',
       'iPhone & Android apps (beta)',
       'Discord, Slack & Telegram',

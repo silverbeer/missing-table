@@ -655,8 +655,8 @@
                       class="m-0 mb-3 text-fg-muted text-sm"
                       data-testid="no-roster-message"
                     >
-                      Neither team has a roster yet. Add players to a team
-                      roster to set lineups.
+                      Neither team has a squad yet. Add players to a team squad
+                      to set lineups.
                     </p>
                     <div class="flex gap-2 mb-3">
                       <button
@@ -687,7 +687,7 @@
                               class="text-slate-300 text-sm text-center py-4"
                               :data-testid="`no-roster-${t.side}`"
                             >
-                              No roster available for {{ t.name }}.
+                              No squad available for {{ t.name }}.
                             </div>
                             <LineupManager
                               v-else

@@ -178,7 +178,7 @@ export function useMatchLineup(matchId, matchData) {
     if (remapped.some(p => p.player_id < 0)) {
       return {
         ok: false,
-        error: 'Could not create roster entries for the entered numbers',
+        error: 'Could not create squad entries for the entered numbers',
       };
     }
     return { ok: true, positions: remapped };

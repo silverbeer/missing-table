@@ -54,7 +54,7 @@
         >
           <option value="all">All Players</option>
           <option value="account">With Account</option>
-          <option value="roster">Roster Only</option>
+          <option value="roster">Squad Only</option>
         </select>
       </div>
     </div>
@@ -184,7 +184,7 @@
                 </button>
               </template>
               <span v-else class="text-fg-muted text-xs italic"
-                >Managed via team roster</span
+                >Managed via team squad</span
               >
             </td>
           </tr>
@@ -334,7 +334,7 @@
         <div class="mt-3">
           <h3 class="text-lg font-medium text-fg mb-1">Add Player</h3>
           <p class="text-sm text-fg-muted mb-4">
-            Creates a roster entry — no account needed. The player can claim it
+            Creates a squad entry — no account needed. The player can claim it
             later via an invite with their shirt number.
           </p>
           <form @submit.prevent="submitAddPlayer">

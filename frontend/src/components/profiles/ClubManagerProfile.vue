@@ -153,7 +153,7 @@
           <div class="capability-content">
             <h4>Manage Players</h4>
             <p>
-              View player rosters, assign players to teams, and manage player
+              View player squads, assign players to teams, and manage player
               information.
             </p>
           </div>
