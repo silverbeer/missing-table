@@ -40,6 +40,7 @@ const STUBS = {
   OfflineIndicator: true,
   UpdateAvailablePrompt: true,
   LeagueTable: true,
+  MatchesView: true,
   LandingPreview: true,
   MatchDetailView: true,
   LoginForm: { template: '<div data-testid="login-form-stub" />' },
@@ -312,5 +313,85 @@ describe('a ranking link', () => {
     await flushPromises();
     expect(activeTab(w)).toBe('Table');
     expect(window.location.pathname).toBe('/');
+  });
+});
+
+// jsdom's PopStateEvent drops its init state; set it as a browser would.
+const popState = state => {
+  const event = new Event('popstate');
+  Object.defineProperty(event, 'state', { value: state });
+  return event;
+};
+
+describe('Back from a team opened in the Table (SB-2154)', () => {
+  let history;
+  beforeEach(() => {
+    vi.resetModules();
+    apiRequest.mockClear();
+    apiRequest.mockImplementation(routeApi);
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+    );
+    window.sessionStorage.clear();
+    history = fakeHistory();
+  });
+
+  afterEach(() => {
+    if (wrapper) wrapper.unmount();
+    wrapper = null;
+    vi.restoreAllMocks();
+    delete window.location.pathname;
+    delete window.location.hash;
+    window.location.search = '';
+  });
+
+  it('pushes an entry for the team, and Back returns to the Table', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/');
+    expect(activeTab(w)).toBe('Table');
+
+    w.findComponent({ name: 'LeagueTable' }).vm.$emit('navigate-to-team', {
+      teamId: 42,
+      ageGroupId: 3,
+    });
+    await flushPromises();
+    expect(activeTab(w)).toBe('Fixtures');
+
+    // The Table's entry is stamped with where it was; one new entry is pushed.
+    const [stamped] = history.replace.mock.calls.at(-1);
+    expect(stamped.mtTeamNav.tab).toBe('table');
+    expect(typeof stamped.mtTeamNav.scrollY).toBe('number');
+    expect(history.push).toHaveBeenCalledTimes(1);
+    expect(history.push.mock.calls[0][0].mtTeamNav.tab).toBe('scores');
+
+    window.dispatchEvent(popState(stamped));
+    await flushPromises();
+    expect(activeTab(w)).toBe('Table');
+
+    // Forward goes back to the team's fixtures.
+    window.dispatchEvent(popState(history.push.mock.calls[0][0]));
+    await flushPromises();
+    expect(activeTab(w)).toBe('Fixtures');
+  });
+
+  it('returns to the Rating tab at /rating when opened from there', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/rating');
+    expect(activeTab(w)).toBe('Rating');
+
+    w.vm.handleNavigateToTeam({ teamId: 42 });
+    await flushPromises();
+    expect(activeTab(w)).toBe('Fixtures');
+    const [stamped, , url] = history.replace.mock.calls.find(
+      ([state]) => state?.mtTeamNav
+    );
+    expect(stamped.mtTeamNav.tab).toBe('ranking');
+    expect(url).toBe('/rating');
+
+    setUrl('/rating');
+    window.dispatchEvent(popState(stamped));
+    await flushPromises();
+    expect(activeTab(w)).toBe('Rating');
+    expect(window.location.pathname).toBe('/rating');
   });
 });

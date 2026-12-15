@@ -362,7 +362,7 @@
 </template>
 
 <script>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
 import {
   OPEN_NOTIFICATION_SETTINGS,
   scrollToNotificationsCard,
@@ -772,7 +772,30 @@ export default {
       }
     };
 
+    // Back from a team's fixtures returns to where it was opened (SB-2154).
+    // There is no router: the entry being left is stamped with its tab and
+    // scroll position, and a new entry is pushed for the team's fixtures.
+    // handlePopState switches back. Same URL either way; the watcher below
+    // still owns /rating.
+    const TEAM_NAV_KEY = 'mtTeamNav';
     const handleNavigateToTeam = filters => {
+      const fromTab = currentTab.value;
+      if (fromTab !== 'scores') {
+        const here = window.location.pathname + window.location.search;
+        window.history.replaceState(
+          {
+            ...(window.history.state || {}),
+            [TEAM_NAV_KEY]: { tab: fromTab, scrollY: window.scrollY },
+          },
+          '',
+          here
+        );
+        window.history.pushState(
+          { [TEAM_NAV_KEY]: { tab: 'scores' } },
+          '',
+          '/'
+        );
+      }
       currentTab.value = 'scores';
       matchesFilters.value = {
         ageGroupId: filters.ageGroupId || null,
@@ -1045,14 +1068,34 @@ export default {
     // opens the Tournaments tab, any other path leaves it. Index vs detail is
     // TournamentMatchCenter's own popstate handler, so the two never fight.
     // Signed out, nothing opens — the tab content is behind the session.
-    const handlePopState = () => {
+    const handlePopState = event => {
+      const teamNav = event?.state?.[TEAM_NAV_KEY];
       if (parseTournamentPath(window.location.pathname)) {
         if (authStore.isAuthenticated.value) currentTab.value = 'match-center';
+      } else if (teamNav?.tab && authStore.isAuthenticated.value) {
+        currentTab.value = teamNav.tab;
+        if (teamNav.scrollY) restoreScroll(teamNav.scrollY);
       } else if (currentTab.value === 'match-center') {
         currentTab.value = 'table';
       }
     };
     onMounted(() => window.addEventListener('popstate', handlePopState));
+
+    // The tab re-renders and refetches, so the page is short at first: retry
+    // each frame, for up to 2s, until the page is tall enough to reach y.
+    const restoreScroll = y => {
+      const until = Date.now() + 2000;
+      const attempt = () => {
+        const reachable =
+          document.documentElement.scrollHeight - window.innerHeight >= y;
+        if (reachable || Date.now() > until) {
+          window.scrollTo(0, y);
+          return;
+        }
+        requestAnimationFrame(attempt);
+      };
+      nextTick(attempt);
+    };
 
     // SB-1921: "Notification settings" links on the match and tournament
     // pages. Close an open match, show Profile, scroll to Notifications.

@@ -509,3 +509,18 @@ Note the word "coverage" now means two different things, and they do not
 overlap: the `coverage` block on `/api/table` is about *one table* mixing
 matches against teams outside it, while this is about *whole competitions*
 sending nothing.
+
+## Team click and browser Back (SB-2154)
+
+Clicking a team in the Table (or in the Rating tab) opens that team's fixtures
+on the Fixtures tab. There is no router, so `App.vue` (`handleNavigateToTeam`)
+writes the history itself:
+
+| Step | History |
+|------|---------|
+| Team clicked | `replaceState` stamps the current entry with `mtTeamNav: { tab, scrollY }`, then `pushState({ mtTeamNav: { tab: 'scores' } }, '/')` |
+| Back | `popstate` sees `mtTeamNav` and switches to that tab; the Table's filters come back from filter memory and the scroll position is restored once the page is tall enough (up to 2 s) |
+| Forward | Back to the team's fixtures |
+
+Tournament paths are handled first, so this never fights the Tournaments
+tab's own history. A router would replace all of this (SB ticket "Adopt vue-router").
