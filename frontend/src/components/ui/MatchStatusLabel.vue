@@ -51,7 +51,7 @@ const props = defineProps({
   matchDate: { type: String, default: null },
   // SB-1958: with the kickoff time and the score, a scheduled/tbd match reads
   // "In Progress" once it kicks off, "Awaiting score" two hours on, and
-  // "Final" as soon as a score is posted — never the scraper's raw "TBD".
+  // "FT" as soon as a score is posted — never the scraper's raw "TBD".
   kickoff: { type: String, default: null },
   homeScore: { type: Number, default: null },
   awayScore: { type: Number, default: null },
@@ -60,7 +60,7 @@ const props = defineProps({
 const now = useMinuteClock();
 
 const STATUSES = {
-  completed: { label: 'Final', tone: 'text-green-600 dark:text-green-400' },
+  completed: { label: 'FT', tone: 'text-green-600 dark:text-green-400' },
   forfeit: { label: 'Forfeit', tone: 'text-fg-muted' },
   // `live` is the value the database stores; `in_progress` is an alias kept
   // for any payload still using it. Before SB-910 only the alias was listed,

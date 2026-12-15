@@ -109,7 +109,7 @@ describe('MatchStatusLabel with kickoff and score', () => {
     ['2026-12-02T14:00:00Z', {}, 'Scheduled'],
     ['2026-12-02T15:30:00Z', {}, 'In Progress'],
     ['2026-12-02T17:30:00Z', {}, 'Awaiting score'],
-    ['2026-12-02T17:30:00Z', { home_score: 3, away_score: 1 }, 'Final'],
+    ['2026-12-02T17:30:00Z', { home_score: 3, away_score: 1 }, 'FT'],
   ])('at %s reads the right label', (now, over, text) => {
     expect(label(now, over).text()).toBe(text);
   });

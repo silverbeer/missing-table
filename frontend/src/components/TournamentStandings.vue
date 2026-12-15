@@ -158,7 +158,7 @@ const props = defineProps({
 // L / GD / PTS set fits without horizontal scrolling — GD still summarizes
 // the goal difference. They reappear at the `sm` breakpoint.
 const STAT_COLS = [
-  { key: 'mp', label: 'MP' },
+  { key: 'mp', label: 'P' },
   { key: 'w', label: 'W' },
   { key: 'd', label: 'D' },
   { key: 'l', label: 'L' },

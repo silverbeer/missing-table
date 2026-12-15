@@ -113,7 +113,7 @@ describe('TournamentMatchRow — results', () => {
 
     expect(text(wrapper)).toContain('2 – 1');
     expect(wrapper.find('[data-testid="match-status-label"]').text()).toBe(
-      'Final'
+      'FT'
     );
   });
 
@@ -371,7 +371,7 @@ describe('TournamentMatchRow — a past match that never got a result (SB-889)',
     );
   });
 
-  it('keeps saying Final for a completed match', () => {
+  it('keeps saying FT for a completed match', () => {
     const wrapper = mountRow({
       match: mkMatch({
         match_date: '2020-06-05',
@@ -382,7 +382,7 @@ describe('TournamentMatchRow — a past match that never got a result (SB-889)',
     });
 
     expect(wrapper.find('[data-testid="match-status-label"]').text()).toBe(
-      'Final'
+      'FT'
     );
   });
 });
