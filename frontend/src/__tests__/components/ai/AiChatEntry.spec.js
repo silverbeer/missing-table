@@ -4,8 +4,9 @@
  * leaves it hidden: the tab is an extra, never a blocker.
  */
 
+import { mountWithRouter } from '../../helpers/mountWithRouter';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 import {
   createAuthenticatedUserStore,
   createUnauthenticatedStore,
@@ -66,7 +67,12 @@ const mountApp = async (pathname = '/') => {
   window.location.pathname = pathname;
   window.location.hash = '';
   const { default: App } = await import('@/App.vue');
-  const wrapper = mount(App, { global: { stubs: STUBS } });
+  const wrapper = (
+    await mountWithRouter(App, {
+      path: window.location.pathname + (window.location.search || ''),
+      global: { stubs: STUBS },
+    })
+  ).wrapper;
   await flushPromises();
   return wrapper;
 };

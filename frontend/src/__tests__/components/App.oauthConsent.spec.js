@@ -3,8 +3,9 @@
  * Signed out, the login modal opens and the link is kept for a Google sign-in's
  * round trip; signed in, the consent page shows instead of the app.
  */
+import { mountWithRouter } from '../helpers/mountWithRouter';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 import { createUnauthenticatedStore } from '../helpers/matchFactories';
 
 let mockAuthStore;
@@ -38,7 +39,12 @@ const mountAppAt = async (pathname, search = '') => {
   window.location.search = search;
   window.location.hash = '';
   const { default: App } = await import('@/App.vue');
-  const wrapper = mount(App, { global: { stubs: CHROME_STUBS } });
+  const wrapper = (
+    await mountWithRouter(App, {
+      path: window.location.pathname + (window.location.search || ''),
+      global: { stubs: CHROME_STUBS },
+    })
+  ).wrapper;
   await flushPromises();
   return wrapper;
 };

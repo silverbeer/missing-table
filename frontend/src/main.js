@@ -3,6 +3,7 @@ import { initFaro } from './faro';
 initFaro();
 
 import { createApp } from 'vue';
+import { createWebHistory } from 'vue-router';
 import App from './App.vue';
 import './style.css';
 // Side-effect import: registers the PWA service worker (no-op in dev).
@@ -13,6 +14,7 @@ import './composables/usePwaUpdate';
 import './composables/useInstallPrompt';
 import { installChunkErrorHandler } from './utils/lazyView';
 import { isRenderPath } from './utils/renderCard';
+import { createAppRouter, mountWhenReady } from './router';
 
 // SB-439: recover from chunk 404s after a deploy instead of painting a blank
 // pane. Covers modulepreload failures; lazyView() covers the loader itself.
@@ -20,7 +22,8 @@ installChunkErrorHandler();
 
 // SB-2006: /render/card is the headless card renderer's page: one share
 // card, no app. Loaded only on that path, so the app bundle is unchanged.
-const mountApp = app => {
+// `withRouter`: the app gets the router (SB-2167); the card renderer does not.
+const mountApp = (app, { withRouter = false } = {}) => {
   // Conditionally load security plugin
   const DISABLE_SECURITY = import.meta.env.VITE_DISABLE_SECURITY === 'true';
 
@@ -33,7 +36,11 @@ const mountApp = app => {
     });
   }
 
-  app.mount('#app');
+  if (withRouter) {
+    mountWhenReady(app, createAppRouter(createWebHistory()), '#app');
+  } else {
+    app.mount('#app');
+  }
 };
 
 if (isRenderPath(window.location.pathname)) {
@@ -41,5 +48,5 @@ if (isRenderPath(window.location.pathname)) {
     mountApp(createApp(m.default))
   );
 } else {
-  mountApp(createApp(App));
+  mountApp(createApp(App), { withRouter: true });
 }
