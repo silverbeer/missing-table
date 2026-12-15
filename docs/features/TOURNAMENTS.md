@@ -80,8 +80,8 @@ entered again.
 
 ## URLs
 
-There is no router, so the two paths are hand-parsed by
-`utils/tournamentRoute.js` (`parseTournamentPath`, `tournamentPath`):
+The router (SB-2168) owns `/tournaments/:id?`; `utils/tournamentRoute.js`
+(`parseTournamentPath`, `tournamentPath`) still says what the path means:
 
 | Path | Opens |
 |------|-------|
@@ -92,14 +92,16 @@ There is no router, so the two paths are hand-parsed by
 | `…&league=homegrown\|academy&stage=<key>` | narrowed to one league and / or one stage (SB-1870) |
 | `…&group=<group>&gstage=<stage key>` | a group that is an option of several stages, as that stage's option (SB-1875) |
 | `/tournaments/<id>?age=&team=<id>` | one team's whole schedule, every day, at that age (SB-1870) |
+| `…&view=bracket\|standings\|conferences` | that view instead of List (SB-2170); one the tournament does not offer opens List |
 
 **The view is in the query** for a large tournament (`readTournamentQuery` /
 `tournamentQueryString` in `utils/tournamentDays.js`). The view it actually
-opened on is written back with `replaceState` — a link to a day or conference
-the tournament does not have falls back quietly and the URL says so. Each
-change of day, age group, conference or group is a `pushState`, so back /
-forward step through them; `popstate` on the same tournament puts that view
-back without reloading the tournament. A small tournament keeps the bare path.
+opened on is written back with `router.replace` — a link to a day or
+conference the tournament does not have falls back quietly and the URL says
+so. Each change of day, age group, conference, group or view mode is a
+`router.push`, so back / forward step through them; a route change on the same
+tournament puts that view back without reloading the tournament. A small
+tournament's path carries only `?view=` (when not List).
 
 **The last view is remembered (SB-1905).** A visitor who changes the age
 group, league, conference, stage, group or team has that view saved in filter
@@ -118,20 +120,23 @@ Each tournament's URL is shareable and survives a hard reload — production
 nginx (`try_files … /index.html`), the service worker's navigation route and
 Vite's dev server all serve `index.html` for it.
 
-**Who does what.** `App.vue` only decides the tab: a tournaments path on load or
-on back/forward opens the Tournaments tab, any other path on back/forward leaves
-it. `TournamentMatchCenter` only decides index vs detail, with its own
-`popstate` listener. Neither does the other's job, so they never fight.
+**Who does what (SB-2170).** The router decides the tab: `/tournaments…` is
+the Tournaments tab. `TournamentMatchCenter` decides index vs detail and the
+view, and writes them through the router, one navigation at a time (a router
+navigation started while another is pending cancels it). It follows every
+route change inside the tab that it did not make itself — Back / Forward, or a
+link to another tournament or day — and ignores its own.
 
 | Action | History |
 |--------|---------|
-| Tab entered from the tab bar | `replaceState('/tournaments')` |
-| Card or switcher chip | `pushState('/tournaments/<id>')` |
-| "All tournaments" after a card | `history.back()` |
-| "All tournaments" after a direct link | `pushState('/tournaments')` |
-| One-tournament season | `replaceState('/tournaments/<id>')` |
-| Season changed | `replaceState('/tournaments')`, then that season's index |
-| Leaving the tab | `replaceState('/')` — reloading another tab must not reopen a tournament |
+| Tab entered from the tab bar | the router's `push('/tournaments')` |
+| Card or switcher chip | `router.push('/tournaments/<id>')` |
+| "All tournaments" after a card | `router.back()` |
+| "All tournaments" after a direct link | `router.push('/tournaments')` |
+| One-tournament season | `router.replace('/tournaments/<id>')` |
+| Season changed | `router.replace('/tournaments')`, then that season's index |
+| List / Bracket / Tables / Conferences | `router.push('…&view=<mode>')` |
+| Leaving the tab | nothing: the next tab has its own address |
 
 **Late answers do nothing.** A list or lookup that resolves after the visitor
 has moved on is dropped: after the tab unmounts (another tab, sign-out, an
@@ -1409,7 +1414,7 @@ light mode is one surface system instead of navy blocks inside a white modal.
 | `__tests__/components/TournamentMatchCenter.spec.js` | Wiring and filters |
 | `__tests__/utils/tournamentRoute.spec.js` | `/tournaments` and `/tournaments/<id>` parsing and building |
 | `__tests__/components/TournamentIndex.spec.js` | Index cards: order, status words, logo vs placeholder, no number for a `null` count, live styling, dates and location, announcement callout |
-| `__tests__/components/TournamentMatchCenterIndex.spec.js` | Index vs detail and history: card push, direct link, another season's link (large still pages), unknown id, back / `popstate`, one-tournament season, empty season, unchanged `document.title`; late answers after unmount and after back during a lookup |
+| `__tests__/components/TournamentMatchCenterIndex.spec.js` | Index vs detail and history: card push, direct link, another season's link (large still pages), unknown id, back / Forward and links within the tab, one-tournament season, empty season, unchanged `document.title`; late answers after unmount and after back during a lookup |
 | `__tests__/components/TournamentDeepLink.spec.js` | App level: signed in lands on the tournament; signed out (on load or by back / forward) shows only the login prompt and makes no `/api/tournaments` request; sign-in (password and Google) returns to it; leaving the tab or signing out resets the URL and stops requests; the return path is cleared by a normal load and a failed Google sign-in |
 | `backend/tests/unit/test_tournament_match_counts.py` | Exact per-tournament counts; a failed or missing count is `None`, a real empty tournament `0` |
 | `__tests__/components/TournamentMatchCenterFestScale.spec.js` | Large tournaments: showcase-only and groups-plus-finals age groups, request parameters, degraded filters, small tournament unchanged |

@@ -17,6 +17,7 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ apiRequest, isAuthenticated: { value: false } }),
 }));
 
+import { routerAtLocation } from '../helpers/routerHistory';
 import TournamentMatchCenter from '@/components/TournamentMatchCenter.vue';
 import { localDateKey } from '@/utils/tournamentStatus';
 
@@ -105,7 +106,10 @@ async function mountSmall({ matches = MATCHES, picks = PICKS } = {}) {
     return Promise.resolve(null);
   });
   const wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: {
+      plugins: [await routerAtLocation()],
+      stubs: { MatchDetailView: true },
+    },
   });
   await flushPromises();
   return wrapper;
@@ -311,7 +315,10 @@ describe('Match of the Day — a paged tournament (SB-1750)', () => {
       return Promise.resolve(null);
     });
     const wrapper = mount(TournamentMatchCenter, {
-      global: { stubs: { MatchDetailView: true } },
+      global: {
+        plugins: [await routerAtLocation()],
+        stubs: { MatchDetailView: true },
+      },
     });
     await flushPromises();
     return wrapper;

@@ -1,11 +1,10 @@
 /**
  * The Tournaments tab's URLs (SB-1767).
  *
- * There is no router. `/tournaments` is the season index and
- * `/tournaments/<id>` is one tournament, so a tournament can be shared and
- * survives a hard reload. App.vue decides which tab a path opens;
- * TournamentMatchCenter decides index vs detail. Both read the path through
- * `parseTournamentPath`, so they cannot disagree about what it means.
+ * `/tournaments` is the season index and `/tournaments/<id>` is one
+ * tournament, so a tournament can be shared and survives a hard reload. The
+ * router opens the tab for either (SB-2168); TournamentMatchCenter reads the
+ * route's path through `parseTournamentPath` to decide index vs detail.
  *
  * Pure: no window, no history — callers pass the pathname in.
  */

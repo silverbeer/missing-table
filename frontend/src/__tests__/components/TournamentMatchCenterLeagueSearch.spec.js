@@ -14,6 +14,7 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ apiRequest, isAuthenticated: { value: false } }),
 }));
 
+import { routerHistory } from '../helpers/routerHistory';
 import TournamentMatchCenter from '@/components/TournamentMatchCenter.vue';
 
 const SEASONS = [
@@ -92,44 +93,6 @@ const requests = pathEnd =>
     .map(([url]) => url)
     .filter(url => parse(url).pathname.endsWith(pathEnd));
 
-function fakeHistory(start) {
-  const entries = [start];
-  let index = 0;
-  const sync = () => {
-    const [pathname, q] = entries[index].split('?');
-    window.location.pathname = pathname;
-    window.location.search = q ? `?${q}` : '';
-  };
-  sync();
-  const push = vi
-    .spyOn(window.history, 'pushState')
-    .mockImplementation((_s, _t, url) => {
-      entries.splice(index + 1);
-      entries.push(url);
-      index += 1;
-      sync();
-    });
-  const replace = vi
-    .spyOn(window.history, 'replaceState')
-    .mockImplementation((_s, _t, url) => {
-      entries[index] = url;
-      sync();
-    });
-  const go = delta => {
-    index = Math.max(0, Math.min(entries.length - 1, index + delta));
-    sync();
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
-  };
-  return {
-    push,
-    replace,
-    back: () => go(-1),
-    forward: () => go(1),
-    path: () => entries[index],
-    entries: () => entries.slice(),
-  };
-}
-
 let wrapper = null;
 let history = null;
 
@@ -188,9 +151,9 @@ async function mountAt(
     }
     return Promise.reject(new Error(`unexpected ${u.pathname}`));
   });
-  history = fakeHistory(path);
+  history = await routerHistory(path);
   wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: { plugins: [history.router], stubs: { MatchDetailView: true } },
   });
   await flushPromises();
   return wrapper;

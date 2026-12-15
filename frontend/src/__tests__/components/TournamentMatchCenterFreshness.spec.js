@@ -40,6 +40,7 @@ vi.mock('@/stores/auth', () => ({
   }),
 }));
 
+import { routerAtLocation } from '../helpers/routerHistory';
 import TournamentMatchCenter from '@/components/TournamentMatchCenter.vue';
 
 const SEASONS = [
@@ -99,7 +100,10 @@ async function mountWith(matches, laterMatches = null) {
     return Promise.resolve(null);
   });
   wrapper = mount(TournamentMatchCenter, {
-    global: { stubs: { MatchDetailView: true } },
+    global: {
+      plugins: [await routerAtLocation()],
+      stubs: { MatchDetailView: true },
+    },
   });
   await flushPromises();
   return wrapper;

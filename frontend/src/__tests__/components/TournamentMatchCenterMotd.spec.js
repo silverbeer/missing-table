@@ -13,6 +13,7 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ apiRequest, isAuthenticated: { value: false } }),
 }));
 
+import { routerAtLocation } from '../helpers/routerHistory';
 import TournamentMatchCenter from '@/components/TournamentMatchCenter.vue';
 import { localDateKey } from '@/utils/tournamentStatus';
 
@@ -71,6 +72,7 @@ async function mountWith(motdResponse) {
   });
   const wrapper = mount(TournamentMatchCenter, {
     global: {
+      plugins: [await routerAtLocation()],
       stubs: { MatchDetailView: true, TournamentConferenceStandings: true },
     },
   });
