@@ -926,6 +926,49 @@ class TournamentDAO(BaseDAO):
 
         return self._read_all(query)
 
+    def get_tournament_match_rows(
+        self, tournament_id: int, *, age_group_id: int | None = None, include_test: bool = False
+    ) -> list[dict]:
+        """Every match of a tournament (or of one age group in it), past the row cap (SB-2182).
+
+        The paged list's row shape (``TOURNAMENT_MATCH_SELECT`` with
+        ``_flatten_clubs``: stage fields, clubs, the shootout flag), plus each
+        side's league (``side_leagues``): at MLS NEXT Fest a club's Homegrown
+        and Academy teams play in different showcase groups, and the league is
+        how a group says which. A failed placement read leaves the leagues
+        None, never a guess. For mt-mcp's tournament tools, which work on a
+        whole age group at once; a database error is raised.
+        """
+        rows = self._tournament_all_rows(tournament_id, age_group_id, include_test)
+        rows = [dict(r) for r in rows]  # the cached rows are shared
+        return self._with_side_leagues({"matches": rows})["matches"]
+
+    @dao_cache(
+        "tournaments:all_rows:{tournament_id}:age{age_group_id}:test{include_test}",
+        ttl=TOURNAMENT_PAGE_CACHE_TTL,
+    )
+    def _tournament_all_rows(self, tournament_id: int, age_group_id: int | None, include_test: bool) -> list[dict]:
+        def build(select: str):
+            def query():
+                q = self.client.table(MATCHES_READ_RELATION).select(select).eq("tournament_id", tournament_id)
+                if not include_test:
+                    q = q.eq("is_test", False)
+                if age_group_id is not None:
+                    q = q.eq("age_group_id", age_group_id)
+                return q
+
+            return query
+
+        try:
+            rows = self._read_all(build(TOURNAMENT_MATCH_SELECT))
+        except APIError as exc:
+            if not _location_not_migrated(exc):
+                raise
+            rows = self._read_all(build(TOURNAMENT_MATCH_SELECT_WITHOUT_LOCATION))
+            for row in rows:
+                row.setdefault("location", None)
+        return self._flatten_clubs(rows)
+
     def get_tournament_brackets(
         self, tournament_id: int, *, age_group_id: int | None = None, include_test: bool = False
     ) -> list[dict]:

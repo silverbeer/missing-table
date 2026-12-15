@@ -163,13 +163,55 @@ off-topic questions — a model-profile finding for evals, not an MCP one.
 
 | Tier | Who | Examples |
 |------|-----|----------|
-| **read** | every role | `search_teams`, `get_upcoming_matches`, `get_recent_results` (built, SB-1526 — played matches from the team's side, head-to-head; see [ai.md](ai.md#recent-results-sb-1526)), `get_live_match` (built, SB-1584 — score, clock, goals and cards; players at most "#7 Tom D."; see [ai.md](ai.md#live-match-sb-1584)), `get_standings` (built, SB-1496 — with its coverage; see [ai.md](ai.md#standings-sb-1496)), `list_divisions` (built, SB-1503 — resolves a division by name for `get_standings`; see [ai.md](ai.md#divisions-sb-1503)), `suggest_motw_candidates` (built, SB-1551 — ranked Match of the Week candidates with fact ids and qualification rules; see [featured-matches.md](../featured-matches.md#suggesting-candidates-sb-1550)), `get_leaderboards` (built, SB-1781 — cross-conference stat boards for a league and age group, with coverage; a stat board, not a ranking; see [leaderboards.md](../leaderboards.md)), `get_team_dossier` (built, SB-1780 — one team at one age group inside its own conference tables: position, key wins, form, playing up, with fact ids; never compared across conferences; see [team-dossier.md](../team-dossier.md)), `get_matchup` (built, SB-1782 — both teams of one match side by side: their dossiers, stat-board badges at each side's season age, stakes, previous meetings and, for a tournament match, each side's tournament form (SB-1997); see [team-dossier.md](../team-dossier.md#matchup-both-sides-of-one-match-sb-1782)), `get_match`, `get_team_stats` (with coverage) |
+| **read** | every role | `search_teams`, `get_upcoming_matches`, `get_recent_results` (built, SB-1526 — played matches from the team's side, head-to-head; see [ai.md](ai.md#recent-results-sb-1526)), `get_live_match` (built, SB-1584 — score, clock, goals and cards; players at most "#7 Tom D."; see [ai.md](ai.md#live-match-sb-1584)), `get_standings` (built, SB-1496 — with its coverage; see [ai.md](ai.md#standings-sb-1496)), `list_divisions` (built, SB-1503 — resolves a division by name for `get_standings`; see [ai.md](ai.md#divisions-sb-1503)), `suggest_motw_candidates` (built, SB-1551 — ranked Match of the Week candidates with fact ids and qualification rules; see [featured-matches.md](../featured-matches.md#suggesting-candidates-sb-1550)), `get_leaderboards` (built, SB-1781 — cross-conference stat boards for a league and age group, with coverage; a stat board, not a ranking; see [leaderboards.md](../leaderboards.md)), `get_team_dossier` (built, SB-1780 — one team at one age group inside its own conference tables: position, key wins, form, playing up, with fact ids; never compared across conferences; see [team-dossier.md](../team-dossier.md)), `get_matchup` (built, SB-1782 — both teams of one match side by side: their dossiers, stat-board badges at each side's season age, stakes, previous meetings and, for a tournament match, each side's tournament form (SB-1997); see [team-dossier.md](../team-dossier.md#matchup-both-sides-of-one-match-sb-1782)), `list_tournaments`, `get_tournament`, `get_tournament_matches`, `get_tournament_standings` (built, SB-2181 — tournaments kept in their own hierarchy; see [Tournament tools](#tournament-tools-sb-2181) below), `get_match`, `get_team_stats` (with coverage) |
 | **my** | fans, players, managers | `get_my_team` (built, SB-1317) — "when do we play" without naming the team; `no_team` when none is set |
 | **self** | `team-player` | `get_my_stats`, `get_my_profile` — own records only |
 | **team-write** | `team-manager` (own team), `club_manager` (club's teams) | roster add/edit, live scoring |
 | **admin** | `admin` | `list_ingest_failures`, `resolve_ingest_failure` (built, SB-1304); team mappings, users, audit next |
 
 ---
+
+### Tournament tools (SB-2181)
+
+MT stores no table per sub-tournament. A `tournaments` row has age groups
+(`tournament_age_groups`); everything below that is on each match:
+`tournament_round` (group_stage, round_of_16, final, showcase, consolation, …)
+and the free-text `tournament_group`, which names the competition and the group
+or bracket inside it ("Showcase · Group 17", "GA Cup Qualifier · Group A",
+"GA Cup Qualifier Bracket C", "AD · Cup Bracket A", "Pro Player Pathway").
+`dao.tournament_filters.match_stage_of` reads those into a stage (the
+competition) and a stage group, the same reading the Tournaments page uses. The
+tools reuse it and keep the hierarchy in every answer:
+
+```
+tournament → age group → competition → group or bracket → round → match
+```
+
+A league is not on the match either: it is each side's conference placement at
+the match's age group. At MLS NEXT Fest a club's Homegrown and Academy teams play
+in different showcase groups, so each group carries the league its sides share
+(`"mixed"` when they differ, null when no side is placed).
+
+| Tool | Answers |
+|------|---------|
+| `list_tournaments(season?)` | id, name, season, dates, location, age groups, match count (null = could not count) |
+| `get_tournament(tournament_id, age_group?, competition?)` | per age group, its competitions with key, format (`groups`, `knockout`, `groups_and_knockout`, `fixtures`), `has_table`, rounds in order, counts, dates and matches by league; with `age_group`, each competition's groups and brackets (key, label, kind, league, teams, played). Fest has ~100 groups per age group, so without one only `group_count` comes back |
+| `get_tournament_matches(tournament_id, age_group, competition?, group?, round?, team_id?, on_date?, limit, offset)` | results nested competition → group → match: home and away (club, league), score home side first (null until played), penalties, `decided_by`, `winner`, and goals with scorers. Paged, `next_offset` |
+| `get_tournament_standings(tournament_id, age_group, competition, group?, team_id?)` | one table per group of a group-stage competition, MLS NEXT order (`dao.standings.calculate_standings`, so the tournament's shootout rule and head-to-head apply), each with played of scheduled. A knockout or fixtures-only competition answers `applicable: false` with a reason. At most 24 tables; narrow with `group` or `team_id` |
+
+What 2026 MLS NEXT Fest (id 9) looks like through them, U15: GA Cup Qualifier
+(groups A–G, then a knockout), Showcase (64 groups of 4), AD Cup (two 16-team
+brackets), AD Cup Showcase, Showcase H2H and Showcase Consolation (fixtures).
+Pro Player Pathway is its own competition at U17 and U19 (fixtures, no table).
+
+**Goal scorers are user data.** They exist only where a manager live-scored the
+match (`match_events`), read for a page in one query
+(`MatchEventDAO.get_goal_events_for_matches`). `goals` null means not recorded,
+never no goals. A goal entered without a scorer (an opponent's, typed as "X")
+has a null scorer, and `goals_unattributed` counts those plus goals the score
+has that nobody entered. Scorers are "#7 Tom D." at most, as in
+`get_live_match`. The rows come from `TournamentDAO.get_tournament_match_rows`
+(every row of one age group, past the 1,000-row cap, cached 60 s).
 
 ## Authorization
 

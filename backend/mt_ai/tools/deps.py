@@ -76,6 +76,9 @@ class LiveMatchSource(Protocol):
 class MatchEventSource(Protocol):
     def get_key_events(self, match_id: int) -> list[dict] | None: ...
 
+    # The tournament tools (SB-2182): one read for a page of matches. None = read failed.
+    def get_goal_events_for_matches(self, match_ids: list[int]) -> dict[int, list[dict]] | None: ...
+
 
 class RosterSource(Protocol):
     def get_player_by_id(self, player_id: int) -> dict | None: ...
@@ -105,6 +108,16 @@ class PowerRatingSource(Protocol):
     def massey_ranks(self, run_id: int) -> dict[int, int]: ...
 
 
+class TournamentSource(Protocol):
+    """Tournaments and their matches (`dao.tournament_dao.TournamentDAO`, SB-2182)."""
+
+    def get_active_tournaments(self, include_test: bool = False, season_id: int | None = None) -> list[dict]: ...
+
+    def get_tournament_match_rows(
+        self, tournament_id: int, *, age_group_id: int | None = None, include_test: bool = False
+    ) -> list[dict]: ...
+
+
 class SeasonSource(Protocol):
     def get_current_season(self) -> dict | None: ...
 
@@ -127,6 +140,8 @@ class ToolDeps:
     motw: MotwSource | None = None
     # get_power_rating / get_power_rating_team only (SB-1808): the stored runs.
     power_rating: PowerRatingSource | None = None
+    # the tournament tools only (SB-2182).
+    tournaments: TournamentSource | None = None
 
 
 def dao_tool_deps() -> ToolDeps:
@@ -141,6 +156,7 @@ def dao_tool_deps() -> ToolDeps:
     from dao.roster_dao import RosterDAO
     from dao.season_dao import SeasonDAO
     from dao.team_dao import TeamDAO
+    from dao.tournament_dao import TournamentDAO
 
     conn = SupabaseConnection()
     matches = MatchDAO(conn)
@@ -155,4 +171,5 @@ def dao_tool_deps() -> ToolDeps:
         roster=RosterDAO(conn),
         motw=MotwDAO(conn),
         power_rating=PowerRatingDAO(conn),
+        tournaments=TournamentDAO(conn),
     )

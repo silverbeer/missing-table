@@ -27,6 +27,10 @@ READ_TOOLS = {
     "get_matchup",
     "get_power_rating",
     "get_power_rating_team",
+    "list_tournaments",
+    "get_tournament",
+    "get_tournament_matches",
+    "get_tournament_standings",
 }
 MY_TOOLS = {"get_my_team"}
 ADMIN_TOOLS = {"list_ingest_failures", "resolve_ingest_failure"}
