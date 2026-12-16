@@ -159,7 +159,7 @@ new R     R + K × G × (S − E)
 K         30 for every competition; 60 during a team's first 8 counted matches
 G         1 for a draw or 1-goal win · 1.5 for 2 goals · 1.75 for 3+ goals (cap)
 start     1500 · pro academy squads 1500 + offset: U16 +50, U17 +125, U19 +200 (SB-2144)
-          new season: see SB-2143 (owner: follow the squad, a third back to 1500)
+          new season: see SB-2143 (owner: follow the squad, 30% carry: 1,800 starts at 1,590; SB-2188)
 ```
 
 **Why the first 8 matches count double.** Every team starts the season at 1,500, knowing nothing.
@@ -667,11 +667,19 @@ in date order, no new list when nothing changed, and *Updated* on the list is th
 
 **SB-2142** adds *Which season*: 2026-27 starts with the 2026 fall segment, nothing from 2025-26;
 spring is added as played; 2027-28 starts from 2026-27, following the squad (U15→U16, U16→U17,
-U17→U19), a third back to 1,500. U15 starts at 1,500 (U14 is not rated; owner 2026-12-14) and the
+U17→U19), keeping 30% of the distance from 1,500 (`ROLLOVER_CARRY`; a 1,800 team starts at 1,590). The page said "a third back" until SB-2188. U15 starts at 1,500 (U14 is not rated; owner 2026-12-14) and the
 U15 list is held until that season's Fest is played. Carry-over and the U15 hold are built in
 SB-2143. *Which matches count* names the rated tournaments: Fest, then GA Cup, spring Flex and
 MLS NEXT Cup once played (each flagged `counts_for_power_rating` when loaded). Unrated events are
 not named.
+
+**SB-2188** settles the open questions of the revised draft from the engine: the goal margin
+applies to the loser too (`margin_multiplier` uses the absolute difference); a match counts at the
+age group it is played at, for both sides, so a Flex match against a pro squad playing up is rated
+there; a Fest match between a Homegrown U15 team and a pro academy is rated nowhere
+(`place_pro_tournament_rows`); strength of schedule averages each opponent's rating before that
+match, repeats counted each time; pro starts are fixed for the season. The Pro Player Pathway
+conferences are in pool and named under *Which matches count*.
 
 ## Validation: the Fest backtest (gate before launch)
 

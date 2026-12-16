@@ -315,8 +315,10 @@ describe('PowerRatingHowItWorks: season and tournaments (SB-2142)', () => {
     const text = screen().get('[data-testid="pr-how-next-season"]').text();
     expect(text).toContain('2027-28, starts from where 2026-27 ends');
     expect(text).toContain("this season's U15 rating starts next season's U16");
-    expect(text).toContain('a third of the way back');
-    expect(text).toMatch(/1,800 team starts next season at\s+1,700/);
+    // 30% carry (ROLLOVER_CARRY, SB-2188): 1500 + 0.3 × 300.
+    expect(text).toMatch(/keeps\s+30% of its distance/);
+    expect(text).toMatch(/1,800 team starts next season at\s+1,590/);
+    expect(text).toMatch(/1,400 team at\s+1,470/);
     expect(text).toMatch(/U15 teams start at\s+1,500/);
     expect(text).toContain("U15 list appears once that season's MLS NEXT Fest");
   });
@@ -340,7 +342,41 @@ describe('PowerRatingHowItWorks: pro academies and the first 8 (SB-2144)', () =>
   it('explains playing up and the Fest U15 squad', () => {
     const text = screen().get('[data-testid="pr-how-pro-academy"]').text();
     expect(text).toContain('one age group up');
+    expect(text).toContain('Pro Player Pathway League');
     expect(text).toContain('count in its U16 rating');
+  });
+
+  it('answers where bridge and Fest matches are rated (SB-2188)', () => {
+    const w = screen();
+    expect(w.get('[data-testid="pr-how-pro-bridge"]').text()).toContain(
+      'has that match rated at U16'
+    );
+    expect(w.get('[data-testid="pr-how-pro-fest"]').text()).toContain(
+      'Homegrown U15 team and a pro academy is not rated'
+    );
+  });
+
+  it('says pro starts are fixed for the season', () => {
+    expect(screen().get('[data-testid="pr-how-pro-start"]').text()).toContain(
+      'fixed for the season'
+    );
+  });
+
+  it('says only Homegrown teams start at 1,500', () => {
+    const text = screen().get('[data-testid="pr-how-summary"]').text();
+    expect(text).toMatch(/Every\s+Homegrown team starts at\s+1,500/);
+  });
+
+  it('applies the goal margin to the loser too', () => {
+    expect(screen().get('[data-testid="pr-how-margin"]').text()).toContain(
+      'costs 1.5 or 1.75 times as much'
+    );
+  });
+
+  it('defines strength of schedule precisely', () => {
+    const text = screen().get('[data-testid="pr-how-badges"]').text();
+    expect(text).toContain('each as it stood before that match');
+    expect(text).toContain('An opponent played twice counts twice');
   });
 
   it('explains why the first 8 matches count double', () => {
