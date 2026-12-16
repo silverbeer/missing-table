@@ -25,6 +25,8 @@ READ_TOOLS = {
     "get_leaderboards",
     "get_team_dossier",
     "get_matchup",
+    "get_match_preview",
+    "get_match_result",
     "get_power_rating",
     "get_power_rating_team",
     "list_tournaments",

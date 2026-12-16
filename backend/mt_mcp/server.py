@@ -62,6 +62,7 @@ from mt_tools.ingest import (
 from mt_tools.leaderboards import DEFAULT_LIMIT as LEADERS_DEFAULT_LIMIT
 from mt_tools.leaderboards import MAX_LIMIT as LEADERS_MAX_LIMIT
 from mt_tools.leaderboards import LeaderboardsResult, get_leaderboards
+from mt_tools.match_report import MatchPreviewResult, MatchResult, get_match_preview, get_match_result
 from mt_tools.matchup import MatchupResult, get_matchup
 from mt_tools.motw_candidates import MotwCandidatesResult, suggest_from_deps
 from mt_tools.my_team import MyTeamResult, resolve_my_team
@@ -111,6 +112,10 @@ Describing one team (a match preview, Match of the Day): get_team_dossier. Cite 
 ids, and never say one team is better than another from a different conference.
 Previewing one match (a Fest scouting report): get_matchup, both dossiers side by side.
 Cite its fact ids, and never compare the two teams across conferences.
+One match on its own: get_match_preview before kick-off (recent form, common
+opponents, head-to-head, lineups), get_match_result after it (score, scorers, and a
+penalty shootout kick by kick). shootout null means no kick was logged: give the
+penalty totals, never invent the kicks.
 The MT Power Rating (an Elo rating from results): get_power_rating, and
 get_power_rating_team for one team's "why it moved". State coverage.note. Without a
 national list, teams are ranked within their conference only: never compare two
@@ -143,6 +148,8 @@ TOOL_TIERS: dict[str, Tier] = {
     "get_leaderboards": "read",
     "get_team_dossier": "read",
     "get_matchup": "read",
+    "get_match_preview": "read",
+    "get_match_result": "read",
     "get_power_rating": "read",
     "get_power_rating_team": "read",
     "list_tournaments": "read",
@@ -376,6 +383,35 @@ def register_tools(server: MCPServer, deps: DepsProvider, ingest: IngestProvider
         conferences: two conferences share no table."""
         viewer = Viewer.from_user(_caller().as_user())
         return await _run(lambda: get_matchup(deps(), match_id, viewer=viewer), "get_matchup")
+
+    @server.tool(name="get_match_preview")
+    async def get_match_preview_tool(match_id: int) -> MatchPreviewResult:
+        """One match before kick-off, as the match screen previews it: "match" gives the
+        kick-off, venue ("location"), competition, age group and any tournament round.
+        "recent_form" has each side's last 5 results ("result" W/D/L for that side);
+        "common_opponents" lists opponents both sides played this season in League or
+        Flex, with each side's results against them; "head_to_head" lists the two
+        sides' past meetings at this birth-year cohort, every season. Scores are home
+        side first; a shootout pair is in home_penalties/away_penalties. [] means
+        checked and none (e.g. the sides have never met); null means it could not be
+        read (see "error"). "lineups" home/away null means no lineup has been set,
+        never an empty side. Players are "#7 Tom D." at most."""
+        viewer = Viewer.from_user(_caller().as_user())
+        return await _run(lambda: get_match_preview(deps(), match_id, viewer=viewer), "get_match_preview")
+
+    @server.tool(name="get_match_result")
+    async def get_match_result_tool(match_id: int) -> MatchResult:
+        """One match after the final whistle: the score (null until played, never 0-0),
+        status, "decided_by" (regulation, shootout, draw) and "winner". "goals" lists
+        scorers and assists oldest first, each with minute, side and "#7 Tom D." at
+        most; goals null means not recorded (the match was not live-scored), never no
+        goals; "goals_unattributed" counts goals with no named scorer. "shootout" is the
+        penalty shootout in the order taken: side, taker, "scored" or "missed", and
+        "saved_by" the keeper when a save was recorded. shootout null means no kick
+        was logged: home_penalties/away_penalties still give the totals; never invent
+        kicks from them. "error" names any part that could not be read."""
+        viewer = Viewer.from_user(_caller().as_user())
+        return await _run(lambda: get_match_result(deps(), match_id, viewer=viewer), "get_match_result")
 
     @server.tool(name="get_power_rating")
     async def get_power_rating_tool(

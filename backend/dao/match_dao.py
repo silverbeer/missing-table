@@ -1025,6 +1025,8 @@ class MatchDAO(BaseDAO):
         match_type_id: int | None = None,
         home_age_group_id: int | None = None,
         away_age_group_id: int | None = None,
+        *,
+        raise_on_error: bool = False,
     ) -> dict:
         """Get match preview data: recent form, common opponents, and head-to-head history.
 
@@ -1043,7 +1045,9 @@ class MatchDAO(BaseDAO):
                 each team at its own age; head-to-head keeps the match's cohort.
 
         Returns:
-            Dict with home_team_recent, away_team_recent, common_opponents, head_to_head
+            Dict with home_team_recent, away_team_recent, common_opponents, head_to_head.
+            A failed read returns them all empty, which looks like "none"; with
+            raise_on_error it raises instead (mt-mcp's get_match_preview, SB-2185).
         """
         select_str = """
             *,
@@ -1242,6 +1246,8 @@ class MatchDAO(BaseDAO):
 
         except Exception:
             logger.exception("Error building match preview")
+            if raise_on_error:
+                raise
             return {
                 "home_team_id": home_team_id,
                 "away_team_id": away_team_id,
