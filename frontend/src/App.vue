@@ -813,8 +813,8 @@ export default {
     // A team's fixtures, opened from the Table, Rating or Leaderboards:
     // `/fixtures?team=…` (SB-2172). Back returns there, scrolled where it was
     // (SB-2154): the router saves the position and scrollBehavior restores
-    // it. Team, club, age and season only, so no filter from the page it came
-    // from hides any of that team's fixtures (SB-849, SB-1116).
+    // it. Team, club, age, season and — from the Table — the competition
+    // (SB-2187); never a conference, which would hide fixtures (SB-1116).
     const handleNavigateToTeam = filters =>
       router.push({ name: 'scores', query: teamFixturesQuery(filters) });
 

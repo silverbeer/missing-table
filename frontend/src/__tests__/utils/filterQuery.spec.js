@@ -77,7 +77,15 @@ describe('Fixtures', () => {
     expect(fixturesQuery({ ageGroupId: 3 })).not.toHaveProperty('league');
   });
 
-  it('a team link carries team, club, age and season only', () => {
+  it('a team link carries the competition it was given (SB-2187)', () => {
+    expect(
+      teamFixturesQuery({ teamId: 42, matchTypeId: 'qualifying' })
+    ).toEqual({ team: '42', type: 'qualifying' });
+    expect(teamFixturesQuery({ teamId: 42, matchTypeId: 5 }).type).toBe('5');
+    expect(teamFixturesQuery({ teamId: 42 })).not.toHaveProperty('type');
+  });
+
+  it('a team link never carries a league or conference', () => {
     expect(
       teamFixturesQuery({
         teamId: 42,

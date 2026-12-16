@@ -752,6 +752,14 @@ export default {
         leagueId: selectedLeagueId.value,
         divisionId: selectedDivisionId.value,
         seasonId: selectedSeasonId.value,
+        // The competition on screen carries to Fixtures (SB-2187): the
+        // combined chip as 'qualifying', one competition as its id.
+        matchTypeId:
+          selectedMatchType.value === 'qualifying'
+            ? 'qualifying'
+            : ((competitions.value || []).find(
+                c => c.name === selectedMatchType.value
+              )?.id ?? null),
       });
     };
 

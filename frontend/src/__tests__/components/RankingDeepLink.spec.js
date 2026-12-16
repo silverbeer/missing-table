@@ -355,11 +355,13 @@ describe('Back from a team opened in the Table (SB-2154)', () => {
     w.findComponent({ name: 'LeagueTable' }).vm.$emit('navigate-to-team', {
       teamId: 42,
       ageGroupId: 3,
+      divisionId: 9,
+      matchTypeId: 'qualifying',
     });
     await flushPromises();
     expect(activeTab(w)).toBe('Fixtures');
-    // Team, age group: never the Table's conference or competition (SB-1116).
-    expect(address()).toBe('/fixtures?team=42&age=3');
+    // The Table's competition carries (SB-2187); its conference never does (SB-1116).
+    expect(address()).toBe('/fixtures?team=42&age=3&type=qualifying');
 
     router.back();
     await flushPromises();

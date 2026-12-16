@@ -254,6 +254,32 @@ describe('LeagueTable competition selection', () => {
     expect(wrapper.find('[data-testid="competition-5"]').exists()).toBe(false);
   });
 
+  describe('a team link carries the competition (SB-2187)', () => {
+    const clickTeam = async wrapper => {
+      wrapper.vm.handleTeamClick({ team_id: 11, club_id: 3 });
+      await flushPromises();
+      return wrapper.emitted('navigate-to-team').at(-1)[0];
+    };
+
+    it('League + Flex opens as qualifying', async () => {
+      const { wrapper } = mountTable();
+      await flushPromises();
+      await wrapper
+        .find('[data-testid="competition-qualifying"]')
+        .trigger('click');
+      await flushPromises();
+      expect((await clickTeam(wrapper)).matchTypeId).toBe('qualifying');
+    });
+
+    it('one competition opens as its match-type id', async () => {
+      const { wrapper } = mountTable();
+      await flushPromises();
+      await wrapper.find('[data-testid="competition-5"]').trigger('click');
+      await flushPromises();
+      expect((await clickTeam(wrapper)).matchTypeId).toBe(5);
+    });
+  });
+
   it('refetches the table when a competition is picked', async () => {
     const { wrapper, calls } = mountTable();
     await flushPromises();
