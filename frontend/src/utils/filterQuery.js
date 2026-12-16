@@ -118,20 +118,26 @@ export function tableQuery({
 
 /**
  * A team's fixtures, from the Table, Leaderboards or Power Rating
- * (SB-2154, SB-2172). Team, club, age group and season only: a conference
- * or competition from the page it came from would hide some of that team's
- * fixtures (SB-849, SB-1116).
+ * (SB-2154, SB-2172). Team, club, age group and season; never a conference,
+ * which would hide some of that team's fixtures (SB-1116).
+ *
+ * `matchTypeId` (SB-2187): the Table's competition, so League + Flex there
+ * opens League + Flex here — the viewer chose it. A match-type id or
+ * 'qualifying'. Fixtures shows All instead when the team has no chip for it,
+ * so it never hides fixtures behind an unlit filter (SB-849).
  */
 export function teamFixturesQuery({
   teamId = null,
   clubId = null,
   ageGroupId = null,
   seasonId = null,
+  matchTypeId = null,
 } = {}) {
   const query = {};
   if (teamId) query.team = String(teamId);
   if (clubId) query.club = String(clubId);
   if (ageGroupId) query.age = String(ageGroupId);
   if (seasonId) query.season = String(seasonId);
+  if (matchTypeId) query.type = String(matchTypeId);
   return query;
 }

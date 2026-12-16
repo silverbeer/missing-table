@@ -514,9 +514,11 @@ sending nothing.
 
 Clicking a team in the Table (or in the Rating tab) opens that team's fixtures
 on the Fixtures tab: `App.vue` (`handleNavigateToTeam`) pushes
-`/fixtures?team=…&club=…&age=…&season=…`. Team, club, age group and season
-only — the Table's conference or competition would hide some of that team's
-fixtures (SB-849, SB-1116).
+`/fixtures?team=…&club=…&age=…&season=…&type=…`. Team, club, age group,
+season and, from the Table, the competition on screen (SB-2187): League + Flex
+opens as `type=qualifying`, one competition as its match-type id. Fixtures shows
+All when the team has no chip for it, so nothing hides behind an unlit filter
+(SB-849). The Table's conference never carries; it would hide fixtures (SB-1116).
 
 | Step | What happens |
 |------|---------|
