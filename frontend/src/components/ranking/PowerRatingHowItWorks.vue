@@ -45,13 +45,13 @@
               <h3>In short</h3>
               <p>
                 Every Homegrown team from U15 to U19, and every pro academy
-                squad from U16 to U19, has one number, its rating. Every team
-                starts at {{ fmt(START) }}. After each match, points pass from
-                one team to the other. How many depends on how surprising the
-                result was: beating a stronger team earns a lot, beating a
-                weaker one earns a little, and a draw against a stronger team
-                earns something too. Over a season, the rating settles where a
-                team's results say it belongs.
+                squad from U16 to U19, has one number, its rating. Every
+                Homegrown team starts at {{ fmt(START) }}. After each match,
+                points pass from one team to the other. How many depends on how
+                surprising the result was: beating a stronger team earns a lot,
+                beating a weaker one earns a little, and a draw against a
+                stronger team earns something too. Over a season, the rating
+                settles where a team's results say it belongs.
               </p>
             </section>
 
@@ -82,9 +82,11 @@
               </table>
               <p>
                 After the match, a team gains if it did better than expected and
-                loses if it did worse. The other team moves by the same amount
-                the other way, so points are swapped between teams, never
-                invented. A win counts as a full point, a draw as half.
+                loses if it did worse. A win counts as a full point, a draw as
+                half. The other team moves by the same amount the other way, so
+                points pass between the two teams. The one exception: in a
+                team's first {{ PROVISIONAL_MATCHES }} rated matches its rating
+                moves faster than its opponent's, as explained below.
               </p>
               <p>
                 The home team gets a {{ HOME_EDGE }}-point head start in the
@@ -130,16 +132,18 @@
                 </li>
                 <li>
                   For a team's first {{ PROVISIONAL_MATCHES }} rated matches a
-                  match is worth {{ K_PROVISIONAL }}. Every team starts the
-                  season at {{ fmt(START) }}, and at {{ K }} a match a strong
-                  team would need most of the season to climb to its level; at
-                  {{ K_PROVISIONAL }} it gets there by mid-season. The price is
-                  that early matches are between teams the rating does not know
-                  yet, so they can move a lot.
+                  match is worth {{ K_PROVISIONAL }}. Every Homegrown team
+                  starts the season at {{ fmt(START) }}, and at {{ K }} a match
+                  a strong team would need most of the season to climb to its
+                  level; at {{ K_PROVISIONAL }} it gets there by mid-season. The
+                  price is that early matches are between teams the rating does
+                  not know yet, so they can move a lot.
                 </li>
                 <li>
                   Winning by more counts for more: a 2-goal win moves 1.5 times
-                  as much as a 1-goal win, and a win by 3 or more 1.75 times.
+                  as much as a 1-goal win, and a win by 3 or more 1.75 times. It
+                  works the same way for the losing side: losing by 2, or by 3
+                  or more, costs 1.5 or 1.75 times as much.
                 </li>
               </ul>
               <p class="safeguard" data-testid="pr-how-safeguard">
@@ -191,8 +195,8 @@ new R = R + K × G × (S − E)</pre
                     <tr class="border-t border-line">
                       <th scope="row">G</th>
                       <td>
-                        1 for a draw or a 1-goal win · 1.5 for 2 goals · 1.75
-                        for 3 goals or more
+                        1 for a draw or a 1-goal margin · 1.5 for 2 goals · 1.75
+                        for 3 goals or more, for the winner and the loser alike
                       </td>
                     </tr>
                   </tbody>
@@ -205,8 +209,9 @@ new R = R + K × G × (S − E)</pre
               <ul>
                 <li>
                   The 2026-27 ratings start with the 2026 fall segment. No
-                  result from last season (2025-26) is used: every team began
-                  this season at {{ fmt(START) }}.
+                  result from last season (2025-26) is used: every Homegrown
+                  team began this season at {{ fmt(START) }}, and pro academy
+                  squads higher (see Pro academies).
                 </li>
                 <li>
                   Spring 2027 results are added as they are played, so the
@@ -216,12 +221,14 @@ new R = R + K × G × (S − E)</pre
                   Next season, 2027-28, starts from where 2026-27 ends. Players
                   move up an age group, so a team's rating moves up with them:
                   this season's U15 rating starts next season's U16, U16 starts
-                  U17, and U17 starts U19. Each is pulled a third of the way
-                  back towards {{ fmt(START) }}, because squads change over the
-                  summer: a {{ fmt(1800) }} team starts next season at
-                  {{ fmt(1700) }}. U15 is a new age group for every squad, so
-                  U15 teams start at {{ fmt(START) }} and the U15 list appears
-                  once that season's MLS NEXT Fest is played.
+                  U17, and U17 starts U19. Each keeps
+                  {{ pct(ROLLOVER_CARRY) }} of its distance from
+                  {{ fmt(START) }}, because squads change over the summer: a
+                  {{ fmt(1800) }} team starts next season at
+                  {{ fmt(carriedOver(1800)) }}, and a {{ fmt(1400) }} team at
+                  {{ fmt(carriedOver(1400)) }}. U15 is a new age group for every
+                  squad, so U15 teams start at {{ fmt(START) }} and the U15 list
+                  appears once that season's MLS NEXT Fest is played.
                 </li>
               </ul>
             </section>
@@ -229,7 +236,10 @@ new R = R + K × G × (S − E)</pre
             <section data-testid="pr-how-counts">
               <h3>Which matches count</h3>
               <ul>
-                <li>Homegrown League and Flex matches.</li>
+                <li>
+                  Homegrown League and Flex matches, including the Pro Player
+                  Pathway conferences, where pro academy squads play each other.
+                </li>
                 <li data-testid="pr-how-tournaments">
                   These national events: <strong>MLS NEXT Fest</strong>
                   (December 2026), and, once they are played, the
@@ -246,9 +256,9 @@ new R = R + K × G × (S − E)</pre
                 </li>
                 <li>Forfeits are not rated: no football was played.</li>
                 <li>
-                  Matches against teams outside the rated Homegrown teams, such
-                  as Academy-division sides or visiting clubs at tournaments,
-                  are not rated.
+                  Matches against teams outside the rated Homegrown and pro
+                  academy teams, such as Academy-division sides or visiting
+                  clubs at tournaments, are not rated.
                 </li>
                 <li>
                   Pro academies (MLS club academies) are rated, so results
@@ -261,11 +271,23 @@ new R = R + K × G × (S − E)</pre
               <h3>Pro academies</h3>
               <ul>
                 <li>
-                  Pro academy squads play Homegrown league one age group up:
-                  their U15 squad plays in the U16 league, U16 in U17 and U18 in
-                  U19. At MLS NEXT Fest their U15 squad plays U15, and those
-                  matches against other pro academies count in its U16 rating,
-                  since it is the same squad.
+                  Pro academy squads (MLS club academies) play in the Pro Player
+                  Pathway League against other pro academies, and in a Flex
+                  conference one age group up against Homegrown teams: their U15
+                  squad plays U16 Flex, U16 plays U17 and U18 plays U19.
+                </li>
+                <li data-testid="pr-how-pro-bridge">
+                  A match counts in the ratings of the age group it is played
+                  at, for both sides: a Homegrown U16 team that plays a pro U15
+                  squad in U16 Flex has that match rated at U16. These Flex
+                  matches are the bridge between the two groups of teams.
+                </li>
+                <li data-testid="pr-how-pro-fest">
+                  At MLS NEXT Fest their U15 squad plays U15. Its matches
+                  against other pro academies count in its U16 rating, since it
+                  is the same squad. A Fest match between a Homegrown U15 team
+                  and a pro academy is not rated: the Homegrown side is rated at
+                  U15, and the pro squad at U16.
                 </li>
                 <li data-testid="pr-how-pro-start">
                   Even playing up, pro academy squads win most of their matches
@@ -275,8 +297,9 @@ new R = R + K × G × (S − E)</pre
                   down as for an upset. So pro academy squads start higher:
                   <strong>{{ fmt(START + PRO_START.U16) }}</strong> at U16,
                   <strong>{{ fmt(START + PRO_START.U17) }}</strong> at U17 and
-                  <strong>{{ fmt(START + PRO_START.U19) }}</strong> at U19,
-                  measured from this season's results.
+                  <strong>{{ fmt(START + PRO_START.U19) }}</strong> at U19.
+                  These starts are measured from this season's results, fixed
+                  for the season, and measured again next season.
                 </li>
                 <li>
                   They are not in the Homegrown list. At U16, U17 and U19 they
@@ -328,7 +351,9 @@ new R = R + K × G × (S − E)</pre
                 </li>
                 <li>
                   <strong>Strength of schedule</strong>, in a team's details, is
-                  the average rating of the opponents it has played.
+                  the average rating of the opponents it has played, each as it
+                  stood before that match. An opponent played twice counts
+                  twice.
                 </li>
               </ul>
             </section>
@@ -372,7 +397,9 @@ import {
   K_PROVISIONAL,
   PROVISIONAL_MATCHES,
   PRO_START,
+  ROLLOVER_CARRY,
   START,
+  carriedOver,
   expectedScore,
   ratingChange,
 } from '@/utils/powerRatingModel';

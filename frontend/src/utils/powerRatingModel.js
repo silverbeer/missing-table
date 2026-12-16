@@ -13,6 +13,12 @@ export const PROVISIONAL_MATCHES = 8;
 // Pro academy squads' start above START, by age group (SB-2144). Mirrors
 // PRO_START_OFFSET in backend mt_tools/power_rating.py.
 export const PRO_START = { U16: 50, U17: 125, U19: 200 };
+// Next season's start keeps this share of a team's distance from START
+// (SB-2188). Mirrors ROLLOVER_CARRY in backend mt_tools/power_rating.py.
+export const ROLLOVER_CARRY = 0.3;
+
+/** Next season's starting rating from this season's final one. */
+export const carriedOver = rating => START + ROLLOVER_CARRY * (rating - START);
 
 /** Share of the points a team is expected to take; a draw counts half. */
 export const expectedScore = (rTeam, rOpp, home = 0) =>
