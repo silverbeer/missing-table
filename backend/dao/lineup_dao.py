@@ -19,7 +19,7 @@ LINEUP_CACHE_PATTERN = "mt:dao:lineup:*"
 class LineupDAO(BaseDAO):
     """Data access object for match lineup operations."""
 
-    def get_lineup(self, match_id: int, team_id: int) -> dict | None:
+    def get_lineup(self, match_id: int, team_id: int, *, raise_on_error: bool = False) -> dict | None:
         """
         Get lineup for a team in a specific match.
 
@@ -28,7 +28,8 @@ class LineupDAO(BaseDAO):
             team_id: Team ID
 
         Returns:
-            Lineup dict with enriched player details or None if not found
+            Lineup dict with enriched player details or None if not found.
+            A failed read is None too, unless raise_on_error (SB-2185).
         """
         try:
             response = (
@@ -75,6 +76,8 @@ class LineupDAO(BaseDAO):
 
         except Exception as e:
             logger.error("lineup_get_error", match_id=match_id, team_id=team_id, error=str(e))
+            if raise_on_error:
+                raise
             return None
 
     @invalidates_cache(LINEUP_CACHE_PATTERN)

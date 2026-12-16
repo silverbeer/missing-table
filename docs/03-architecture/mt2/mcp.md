@@ -163,7 +163,7 @@ off-topic questions — a model-profile finding for evals, not an MCP one.
 
 | Tier | Who | Examples |
 |------|-----|----------|
-| **read** | every role | `search_teams`, `get_upcoming_matches`, `get_recent_results` (built, SB-1526 — played matches from the team's side, head-to-head; see [ai.md](ai.md#recent-results-sb-1526)), `get_live_match` (built, SB-1584 — score, clock, goals and cards; players at most "#7 Tom D."; see [ai.md](ai.md#live-match-sb-1584)), `get_standings` (built, SB-1496 — with its coverage; see [ai.md](ai.md#standings-sb-1496)), `list_divisions` (built, SB-1503 — resolves a division by name for `get_standings`; see [ai.md](ai.md#divisions-sb-1503)), `suggest_motw_candidates` (built, SB-1551 — ranked Match of the Week candidates with fact ids and qualification rules; see [featured-matches.md](../featured-matches.md#suggesting-candidates-sb-1550)), `get_leaderboards` (built, SB-1781 — cross-conference stat boards for a league and age group, with coverage; a stat board, not a ranking; see [leaderboards.md](../leaderboards.md)), `get_team_dossier` (built, SB-1780 — one team at one age group inside its own conference tables: position, key wins, form, playing up, with fact ids; never compared across conferences; see [team-dossier.md](../team-dossier.md)), `get_matchup` (built, SB-1782 — both teams of one match side by side: their dossiers, stat-board badges at each side's season age, stakes, previous meetings and, for a tournament match, each side's tournament form (SB-1997); see [team-dossier.md](../team-dossier.md#matchup-both-sides-of-one-match-sb-1782)), `list_tournaments`, `get_tournament`, `get_tournament_matches`, `get_tournament_standings` (built, SB-2181 — tournaments kept in their own hierarchy; see [Tournament tools](#tournament-tools-sb-2181) below), `get_match`, `get_team_stats` (with coverage) |
+| **read** | every role | `search_teams`, `get_upcoming_matches`, `get_recent_results` (built, SB-1526 — played matches from the team's side, head-to-head; see [ai.md](ai.md#recent-results-sb-1526)), `get_live_match` (built, SB-1584 — score, clock, goals and cards; players at most "#7 Tom D."; see [ai.md](ai.md#live-match-sb-1584)), `get_standings` (built, SB-1496 — with its coverage; see [ai.md](ai.md#standings-sb-1496)), `list_divisions` (built, SB-1503 — resolves a division by name for `get_standings`; see [ai.md](ai.md#divisions-sb-1503)), `suggest_motw_candidates` (built, SB-1551 — ranked Match of the Week candidates with fact ids and qualification rules; see [featured-matches.md](../featured-matches.md#suggesting-candidates-sb-1550)), `get_leaderboards` (built, SB-1781 — cross-conference stat boards for a league and age group, with coverage; a stat board, not a ranking; see [leaderboards.md](../leaderboards.md)), `get_team_dossier` (built, SB-1780 — one team at one age group inside its own conference tables: position, key wins, form, playing up, with fact ids; never compared across conferences; see [team-dossier.md](../team-dossier.md)), `get_matchup` (built, SB-1782 — both teams of one match side by side: their dossiers, stat-board badges at each side's season age, stakes, previous meetings and, for a tournament match, each side's tournament form (SB-1997); see [team-dossier.md](../team-dossier.md#matchup-both-sides-of-one-match-sb-1782)), `list_tournaments`, `get_tournament`, `get_tournament_matches`, `get_tournament_standings` (built, SB-2181 — tournaments kept in their own hierarchy; see [Tournament tools](#tournament-tools-sb-2181) below), `get_match_preview`, `get_match_result` (built, SB-2185 — one match before and after, shootout kick by kick; see [One match](#one-match-preview-and-result-sb-2185) below), `get_team_stats` (with coverage) |
 | **my** | fans, players, managers | `get_my_team` (built, SB-1317) — "when do we play" without naming the team; `no_team` when none is set |
 | **self** | `team-player` | `get_my_stats`, `get_my_profile` — own records only |
 | **team-write** | `team-manager` (own team), `club_manager` (club's teams) | roster add/edit, live scoring |
@@ -212,6 +212,32 @@ has a null scorer, and `goals_unattributed` counts those plus goals the score
 has that nobody entered. Scorers are "#7 Tom D." at most, as in
 `get_live_match`. The rows come from `TournamentDAO.get_tournament_match_rows`
 (every row of one age group, past the 1,000-row cap, cached 60 s).
+
+### One match: preview and result (SB-2185)
+
+Two read tools that answer for one `match_id` what the match screen shows.
+
+| Tool | Answers |
+|------|---------|
+| `get_match_preview` | Before kick-off: kick-off, venue (`location`), competition, age group, tournament round, and the screen's four blocks — `recent_form` (each side's last 5, W/D/L from that side), `common_opponents` (this season, League/Flex), `head_to_head` (same birth-year cohort, every season) and `lineups` |
+| `get_match_result` | After the whistle: score, status, `decided_by`/`winner`, `goals` with scorer and assist, and `shootout` — the penalty shootout in the order taken: side, taker, `scored`/`missed`, and `saved_by` the keeper when a save was recorded |
+
+The preview blocks come from `MatchDAO.get_match_preview` (the same read as
+`GET /api/matches/preview/…`, each side at its own season age, SB-1908) and the
+lineups from `LineupDAO.get_lineup`. Both swallow a failed read into an empty
+answer for the page; the tool passes `raise_on_error=True`, so a failure is a
+null block plus `error`, never "the sides have never met". `[]` is checked and
+none; a side with no lineup set (or a formation with nobody in it) is null.
+The match itself never appears in its own form or head-to-head.
+
+**The shootout is user data.** Kicks are `penalty_kick` events
+(`MatchEventDAO.get_shootout_kicks`, ordered by when they were logged).
+`shootout` null means no kick was logged; the stored totals
+(`home_penalties`/`away_penalties`) still stand, and the tool never rebuilds
+kicks from them. A kick that was not scored is `missed`, as the app records it;
+`saved_by` is set only when the keeper was recorded. `goals` follows the
+tournament tools: null is not recorded. Every player — scorer, assist, taker,
+keeper, lineup — is "#7 Tom D." at most.
 
 ## Authorization
 

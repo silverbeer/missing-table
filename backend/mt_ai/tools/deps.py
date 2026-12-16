@@ -79,9 +79,37 @@ class MatchEventSource(Protocol):
     # The tournament tools (SB-2182): one read for a page of matches. None = read failed.
     def get_goal_events_for_matches(self, match_ids: list[int]) -> dict[int, list[dict]] | None: ...
 
+    # get_match_result (SB-2185): penalty_kick events in the order taken. None = read failed.
+    def get_shootout_kicks(self, match_id: int) -> list[dict] | None: ...
+
 
 class RosterSource(Protocol):
     def get_player_by_id(self, player_id: int) -> dict | None: ...
+
+
+class MatchPreviewSource(Protocol):
+    """The match screen's preview blocks (`MatchDAO.get_match_preview`, SB-2185)."""
+
+    def get_match_preview(
+        self,
+        home_team_id: int,
+        away_team_id: int,
+        season_id: int | None = None,
+        age_group_id: int | None = None,
+        recent_count: int = 5,
+        include_test: bool = False,
+        match_type_id: int | None = None,
+        home_age_group_id: int | None = None,
+        away_age_group_id: int | None = None,
+        *,
+        raise_on_error: bool = False,
+    ) -> dict: ...
+
+
+class LineupSource(Protocol):
+    """One side's lineup for a match (`LineupDAO.get_lineup`, SB-2185). None = none set."""
+
+    def get_lineup(self, match_id: int, team_id: int, *, raise_on_error: bool = False) -> dict | None: ...
 
 
 class MotwSource(Protocol):
@@ -142,6 +170,9 @@ class ToolDeps:
     power_rating: PowerRatingSource | None = None
     # the tournament tools only (SB-2182).
     tournaments: TournamentSource | None = None
+    # get_match_preview only (SB-2185).
+    preview: MatchPreviewSource | None = None
+    lineups: LineupSource | None = None
 
 
 def dao_tool_deps() -> ToolDeps:
@@ -149,6 +180,7 @@ def dao_tool_deps() -> ToolDeps:
     # Imported here: the DAOs pull in Supabase and Redis, which the tool tests never need.
     from dao.club_dao import ClubDAO
     from dao.league_dao import LeagueDAO
+    from dao.lineup_dao import LineupDAO
     from dao.match_dao import MatchDAO, SupabaseConnection
     from dao.match_event_dao import MatchEventDAO
     from dao.motw_dao import MotwDAO
@@ -172,4 +204,6 @@ def dao_tool_deps() -> ToolDeps:
         motw=MotwDAO(conn),
         power_rating=PowerRatingDAO(conn),
         tournaments=TournamentDAO(conn),
+        preview=matches,
+        lineups=LineupDAO(conn),
     )
