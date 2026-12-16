@@ -41,6 +41,11 @@ describe('Fixtures', () => {
     expect(readFixturesQuery({ type: 'all' }).matchTypeId).toBe(null);
   });
 
+  it('round-trips the Power Rating chip as type=rating (SB-2186)', () => {
+    expect(fixturesQuery({ matchTypeId: 'rating' }).type).toBe('rating');
+    expect(readFixturesQuery({ type: 'rating' }).matchTypeId).toBe('rating');
+  });
+
   it('reads a field it does not name as absent', () => {
     const link = readFixturesQuery({});
     expect(link.matchTypeId).toBeUndefined();

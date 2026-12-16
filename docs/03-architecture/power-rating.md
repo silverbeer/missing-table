@@ -229,6 +229,12 @@ Points exchange is equal and opposite, except while one side is still on its pro
 | Pro academy squads | Pro academy squads are true-age U15, U16 and U18, listed **one age group older** in Homegrown league play (owner, 2026-12-14, SB-2138). U17 and U19 tournaments line up with the league, but at Fest the U16-league squad plays **U15**. So a U15 tournament match between two pro academies is rated in the **U16** run, and never at U15. A U15 tournament match between a pro academy and a non-pro team is rated nowhere: the opponent is a true-age U15 team, and one team record spans every age group, so placing it at U16 would credit the wrong squad. Fest 2026: 44 pro-vs-pro U15 matches move to U16; 15 pro-vs-non-pro are counted as `other_age_group`. The map is `PRO_TOURNAMENT_AGE` in `power_rating_service.py` |
 | Order | By `match_date`, then `kickoff_time`, then `id`. Every run replays the season from its first match, so a late or corrected result is placed in date order, never patched in (brief §7) |
 
+**On Fixtures (SB-2186).** The Match Type chips carry a **Power Rating** chip (`type=rating`):
+League + Flex + matches of the flagged tournaments, which `/api/matches` and
+`/api/matches/team/{id}` mark `in_rated_tournament`. It shows the competitions the rating reads,
+not the pool rules (in-pool teams, status, age group), and only appears when a rated tournament
+match is on screen beside League or Flex.
+
 ## Publication: islands, badges, tiers
 
 **National list for an age group** only when both of these hold:

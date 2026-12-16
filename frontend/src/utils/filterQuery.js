@@ -8,7 +8,8 @@
  * names a league (and no team) picks the viewer's club's team in it.
  *
  * Ids are numbers. Fixtures' `division` is a comma list (its chips are
- * multi-select); `type` is a match-type id, `qualifying`, or `all`. The
+ * multi-select); `type` is a match-type id, `qualifying`, `rating` (League +
+ * Flex + rated tournaments, SB-2186), or `all`. The
  * Table's `type` is a competition name or `qualifying`. A value that does
  * not parse reads as absent, never as zero.
  *
@@ -43,14 +44,14 @@ export function readFixturesQuery(query = {}) {
     ageGroupId: positiveInt(query.age),
     seasonId: positiveInt(query.season),
     divisionIds: query.division == null ? null : idList(query.division),
-    // undefined: not named. null: every competition. Else an id or 'qualifying'.
+    // undefined: not named. null: every competition. Else an id, 'qualifying' or 'rating'.
     matchTypeId:
       type === null
         ? undefined
         : type === 'all'
           ? null
-          : type === 'qualifying'
-            ? 'qualifying'
+          : type === 'qualifying' || type === 'rating'
+            ? type
             : (positiveInt(type) ?? undefined),
     viewTab: ['myclub', 'all'].includes(query.view) ? query.view : null,
   };

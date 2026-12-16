@@ -279,6 +279,99 @@ describe('MatchesView', () => {
       );
     });
 
+    describe('Power Rating chip (SB-2186)', () => {
+      // League + Flex + tournaments flagged counts_for_power_rating, which the
+      // API marks in_rated_tournament. A friendly or an unrated showcase is out.
+      const ratingMatches = () => [
+        createMockMatch({ id: 1, match_type_id: 1 }), // League
+        createMockMatch({ id: 2, match_type_id: 5 }), // Flex
+        createMockMatch({
+          id: 3,
+          match_type_id: 2,
+          division_id: null,
+          tournament_id: 9,
+          in_rated_tournament: true,
+        }), // MLS NEXT Fest
+        createMockMatch({
+          id: 4,
+          match_type_id: 2,
+          division_id: null,
+          tournament_id: 8,
+          in_rated_tournament: false,
+        }), // pre-season showcase
+        createMockMatch({ id: 5, match_type_id: 3 }), // Friendly
+      ];
+
+      const allShownIds = wrapper =>
+        [
+          ...wrapper.vm.homegrownMatches,
+          ...wrapper.vm.academyMatches,
+          ...wrapper.vm.otherMatches,
+        ]
+          .map(m => m.id)
+          .sort();
+
+      it('counts League, Flex and rated tournaments, nothing else', async () => {
+        setupMockApiResponses({ matches: ratingMatches() });
+        const wrapper = mountMatchesView();
+        await flushPromises();
+
+        const chip = wrapper.find('[data-testid="match-type-rating"]');
+        expect(chip.exists()).toBe(true);
+        expect(chip.text()).toContain('Power Rating');
+        expect(chip.text()).toContain('3');
+      });
+
+      it('sits right after the League + Flex chip', async () => {
+        setupMockApiResponses({ matches: ratingMatches() });
+        const wrapper = mountMatchesView();
+        await flushPromises();
+
+        const keys = wrapper.vm.matchTypeChips.map(c => c.key);
+        expect(keys.indexOf('rating')).toBe(keys.indexOf('qualifying') + 1);
+      });
+
+      it('filters the list to the rated matches', async () => {
+        setupMockApiResponses({ matches: ratingMatches() });
+        const wrapper = mountMatchesView();
+        await flushPromises();
+
+        await wrapper
+          .find('[data-testid="match-type-rating"]')
+          .trigger('click');
+        await flushPromises();
+
+        expect(wrapper.vm.selectedMatchTypeId).toBe('rating');
+        expect(allShownIds(wrapper)).toEqual([1, 2, 3]);
+      });
+
+      it('is absent when no rated tournament match is on screen', async () => {
+        // It would only restate League + Flex.
+        setupMockApiResponses({
+          matches: ratingMatches().filter(m => m.id !== 3),
+        });
+        const wrapper = mountMatchesView();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="match-type-rating"]').exists()).toBe(
+          false
+        );
+      });
+
+      it('is absent for a tournament-only schedule', async () => {
+        // It would only restate the Tournament chip.
+        setupMockApiResponses({
+          matches: ratingMatches().filter(m => m.id === 3),
+        });
+        const wrapper = mountMatchesView();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="match-type-rating"]').exists()).toBe(
+          false
+        );
+      });
+    });
+
     it('Qualifying counts League and Flex together, not everything', async () => {
       setupMockApiResponses({
         matches: [

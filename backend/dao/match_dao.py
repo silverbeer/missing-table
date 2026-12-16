@@ -223,6 +223,15 @@ def _age_group_or_side(age_group_id: int) -> str:
     return f"age_group_id.eq.{a},home_age_group_id.eq.{a},away_age_group_id.eq.{a}"
 
 
+def _in_rated_tournament(match: dict) -> bool:
+    """True when the match belongs to a tournament that counts in the MT Power Rating (SB-2186).
+
+    Read from the embedded `tournament` row; a match with no tournament, or a
+    select that did not embed one, is False.
+    """
+    return bool((match.get("tournament") or {}).get("counts_for_power_rating"))
+
+
 def _flatten_match(match: dict) -> dict:
     """A match row with its embeds, as the flat dict get_all_matches returns."""
     return {
@@ -264,6 +273,9 @@ def _flatten_match(match: dict) -> dict:
         "updated_by": match.get("updated_by"),
         "source": match.get("source", "manual"),
         "match_id": match.get("match_id"),  # External match identifier
+        # The Fixtures "Power Rating" chip: League + Flex + these (SB-2186).
+        "tournament_id": match.get("tournament_id"),
+        "in_rated_tournament": _in_rated_tournament(match),
         "created_at": match["created_at"],
         "updated_at": match["updated_at"],
     }
@@ -698,7 +710,8 @@ class MatchDAO(BaseDAO):
                 season:seasons(id, name, start_date),
                 age_group:age_groups(id, name),
                 match_type:match_types(id, name),
-                division:divisions(id, name, league_id, leagues!divisions_league_id_fkey(id, name))
+                division:divisions(id, name, league_id, leagues!divisions_league_id_fkey(id, name)),
+                tournament:tournaments(id, counts_for_power_rating)
             """)
 
             # Apply filters
@@ -947,7 +960,8 @@ class MatchDAO(BaseDAO):
                 season:seasons(id, name, start_date),
                 age_group:age_groups(id, name),
                 match_type:match_types(id, name),
-                division:divisions(id, name)
+                division:divisions(id, name),
+                tournament:tournaments(id, counts_for_power_rating)
             """)
 
             if not include_test:
@@ -1003,6 +1017,9 @@ class MatchDAO(BaseDAO):
                     "updated_by": match.get("updated_by"),
                     "source": match.get("source", "manual"),
                     "match_id": match.get("match_id"),  # External match identifier
+                    # The Fixtures "Power Rating" chip: League + Flex + these (SB-2186).
+                    "tournament_id": match.get("tournament_id"),
+                    "in_rated_tournament": _in_rated_tournament(match),
                     "created_at": match.get("created_at"),
                     "updated_at": match.get("updated_at"),
                 }
