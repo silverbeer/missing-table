@@ -741,7 +741,7 @@ export default {
     initialTeamId: { type: Number, default: null },
     initialSeasonId: { type: Number, default: null },
     // undefined: not named. null: every competition. Else an id or
-    // 'qualifying' (SB-2172).
+    // 'qualifying' (SB-2172) or 'rating' (SB-2186).
     initialMatchTypeId: { type: [Number, String], default: undefined },
     // From the address (SB-2172): `division=` (the chips) and `view=`.
     initialDivisionIds: { type: Array, default: null },
@@ -818,16 +818,35 @@ export default {
     // League and Flex today. It is read from the API rather than hardcoded so
     // the next qualifying competition needs one flag in one row, not an edit
     // here, in the CLI and in the standings (SB-849).
+    const qualifyingTypeIds = computed(() =>
+      (matchTypes.value || [])
+        .filter(t => t.counts_for_qualification)
+        .map(t => t.id)
+    );
     const selectedMatchTypeIds = computed(() => {
       const selection = selectedMatchTypeId.value;
       if (selection === null) return null;
-      if (selection === 'qualifying') {
-        return (matchTypes.value || [])
-          .filter(t => t.counts_for_qualification)
-          .map(t => t.id);
+      if (selection === 'qualifying' || selection === 'rating') {
+        return qualifyingTypeIds.value;
       }
       return [selection];
     });
+
+    // 'rating' is what the MT Power Rating reads: the qualifying
+    // competitions plus the tournaments flagged counts_for_power_rating
+    // (MLS NEXT Fest; SB-2141). The API marks those matches
+    // `in_rated_tournament`, so the next rated event needs one flag in one
+    // row, not an edit here (SB-2186).
+    const countsForRating = match =>
+      qualifyingTypeIds.value.includes(match.match_type_id) ||
+      Boolean(match.in_rated_tournament);
+
+    // One predicate for the match list and the season summary.
+    const matchInSelectedType = match => {
+      if (selectedMatchTypeId.value === 'rating') return countsForRating(match);
+      const ids = selectedMatchTypeIds.value;
+      return ids === null || ids.includes(match.match_type_id);
+    };
 
     // Matches for the current team/age/season, before any competition filter —
     // the population the chip counts describe.
@@ -878,6 +897,27 @@ export default {
           value: 'qualifying',
           count: total,
           qualifies: true,
+        });
+      }
+
+      // Power Rating: League + Flex + the rated tournaments. Only when a
+      // rated tournament match is here beside League or Flex — otherwise it
+      // restates the Qualifying (or League, or Tournament) chip.
+      const ratedTournament = rows.filter(
+        m =>
+          m.in_rated_tournament &&
+          !qualifyingTypeIds.value.includes(m.match_type_id)
+      ).length;
+      if (ratedTournament > 0 && qualifying.length > 0) {
+        const lastIndex = chips.map(c => c.qualifies).lastIndexOf(true);
+        chips.splice(lastIndex + 1, 0, {
+          key: 'rating',
+          label: 'Power Rating',
+          title:
+            'The matches the MT Power Rating counts: League, Flex and rated tournaments such as MLS NEXT Fest',
+          value: 'rating',
+          count: rows.filter(countsForRating).length,
+          qualifies: false,
         });
       }
 
@@ -1676,12 +1716,7 @@ export default {
       // Filter by match type if a specific competition is selected.
       // 'qualifying' matches a SET of types, not one — League and Flex
       // together are what count toward the cup.
-      const wantedTypeIds = selectedMatchTypeIds.value;
-      if (wantedTypeIds !== null) {
-        filteredGames = filteredGames.filter(match =>
-          wantedTypeIds.includes(match.match_type_id)
-        );
-      }
+      filteredGames = filteredGames.filter(matchInSelectedType);
 
       // Filter by division if any divisions are selected
       filteredGames = filteredGames.filter(matchInSelectedDivisions);
@@ -1772,12 +1807,7 @@ export default {
       // Apply match type filter if a specific competition is selected.
       // Same set-based rule as the match list, so the season summary and the
       // table below it can never disagree about what is being counted.
-      const summaryTypeIds = selectedMatchTypeIds.value;
-      if (summaryTypeIds !== null) {
-        sortedGames = sortedGames.filter(match =>
-          summaryTypeIds.includes(match.match_type_id)
-        );
-      }
+      sortedGames = sortedGames.filter(matchInSelectedType);
 
       // Apply division filter so season summary is consistent with the displayed match list
       sortedGames = sortedGames.filter(matchInSelectedDivisions);

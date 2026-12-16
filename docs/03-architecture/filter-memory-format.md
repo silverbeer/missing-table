@@ -16,7 +16,7 @@ reload, a shared link and Back all show the same thing:
 | View | Address |
 |------|---------|
 | Table | `/?age=&season=&league=&division=&type=` (`type` = competition name or `qualifying`) |
-| Fixtures | `/fixtures?team=&club=&age=&season=&division=&type=&view=` (`division` = comma list; `type` = match-type id, `qualifying` or `all`) |
+| Fixtures | `/fixtures?team=&club=&age=&season=&division=&type=&view=` (`division` = comma list; `type` = match-type id, `qualifying`, `rating` or `all`) |
 
 **The address wins; memory fills the gaps.** A field the address names is
 taken from it; a field it leaves out comes from memory. A link that names a
@@ -86,6 +86,9 @@ One of:
 
 - `"all"` — every competition (the viewer chose All)
 - `"qualifying"` — every match type flagged `counts_for_qualification` ("League + Flex")
+- `"rating"` — Fixtures only: the qualifying types plus matches of tournaments flagged
+  `counts_for_power_rating` ("Power Rating", SB-2186). The API marks those matches
+  `in_rated_tournament`; the chip shows only when one is on screen beside League or Flex
 - `"<matchTypeId>"` — one match type, its id **as a string** (`"1"`), never its name
 
 Ids, not names: names are display text and are renamed; the combined label
