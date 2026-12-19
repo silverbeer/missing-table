@@ -358,12 +358,15 @@ export default {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
-  padding-bottom: 10px;
-  border-bottom: 2px solid rgb(var(--color-line));
+  padding: 16px 20px;
+  border-bottom: 8px solid var(--club-trim);
+  border-radius: 16px;
+  background: var(--club-fill);
+  color: var(--club-ink);
 }
 
 .profile-header h2 {
-  color: rgb(var(--color-fg));
+  color: inherit;
   margin: 0;
 }
 
@@ -473,8 +476,9 @@ export default {
 
 .edit-btn,
 .save-btn {
-  background-color: #2563eb;
-  color: white;
+  background: var(--club-fill);
+  box-shadow: 0 0 0 1px var(--club-trim);
+  color: var(--club-ink);
   padding: 10px 20px;
   border: none;
   border-radius: 4px;
@@ -484,7 +488,7 @@ export default {
 
 .edit-btn:hover,
 .save-btn:hover {
-  background-color: #1d4ed8;
+  filter: brightness(1.15);
 }
 
 .cancel-btn {

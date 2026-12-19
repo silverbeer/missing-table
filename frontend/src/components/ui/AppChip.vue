@@ -10,7 +10,8 @@ import { computed } from 'vue';
 /**
  * One choice in a short row, such as an age group (SB-2225). Put the row in an
  * element with `role="group"` and an `aria-label`. `block` is the squarer form
- * for two lines of text.
+ * for two lines of text. On a page in a club's colours (useClubKit) the selected
+ * one takes them.
  */
 const props = defineProps({
   selected: { type: Boolean, default: false },
@@ -23,7 +24,7 @@ const classes = computed(() => [
     ? 'flex flex-col justify-center rounded-xl px-4 py-2 text-left'
     : 'min-w-[52px] rounded-full px-4 font-bold',
   props.selected
-    ? 'border-fg bg-fg text-card'
+    ? 'border-[color:var(--club-trim,rgb(var(--color-fg)))] bg-[color:var(--club-fill,rgb(var(--color-fg)))] text-[color:var(--club-ink,rgb(var(--color-card)))]'
     : 'border-line bg-card text-fg hover:border-fg-muted',
 ]);
 </script>

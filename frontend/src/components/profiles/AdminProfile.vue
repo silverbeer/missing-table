@@ -676,7 +676,7 @@ export default {
   margin-bottom: 5px;
 }
 
-:global(.dark .stat-number) {
+.dark .stat-number {
   color: #779edb;
 }
 

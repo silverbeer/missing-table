@@ -108,7 +108,7 @@
     </div>
 
     <!-- Hero Card -->
-    <div class="hero-card" :style="heroCardStyle">
+    <div class="hero-card">
       <div class="hero-photo">
         <img
           v-if="profilePhotoUrl"
@@ -538,21 +538,6 @@ export default {
       );
     });
 
-    // Club colors for dynamic theming
-    const clubColors = computed(() => {
-      const club = authStore.state.profile?.team?.club;
-      return {
-        primary: club?.primary_color || '#1e3a8a',
-        secondary: club?.secondary_color || '#3b82f6',
-      };
-    });
-
-    const heroCardStyle = computed(() => {
-      return {
-        background: `linear-gradient(135deg, ${clubColors.value.primary} 0%, ${clubColors.value.secondary} 100%)`,
-      };
-    });
-
     const playedGames = computed(() => {
       return teamGames.value.filter(game => game.home_score !== null);
     });
@@ -881,8 +866,6 @@ export default {
       primaryPosition,
       fullName,
       currentAgeGroup,
-      clubColors,
-      heroCardStyle,
       hasSocialMedia,
       // Photo carousel
       playerPhotos,
@@ -947,11 +930,12 @@ export default {
 .hero-card {
   display: flex;
   gap: 24px;
-  /* background set dynamically via :style="heroCardStyle" using club colors */
   border-radius: 16px;
   padding: 24px;
   margin-bottom: 24px;
-  color: white;
+  background: var(--club-fill);
+  border-bottom: 8px solid var(--club-trim);
+  color: var(--club-ink);
 }
 
 .hero-photo {
@@ -962,7 +946,7 @@ export default {
   width: 160px;
   height: 160px;
   border-radius: 12px;
-  border: 3px solid rgba(255, 255, 255, 0.3);
+  border: 3px solid color-mix(in srgb, currentColor 30%, transparent);
   object-fit: cover;
 }
 
@@ -970,14 +954,14 @@ export default {
   width: 160px;
   height: 160px;
   border-radius: 12px;
-  border: 3px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.2);
+  border: 3px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 20%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 64px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.8);
+  color: color-mix(in srgb, currentColor 80%, transparent);
 }
 
 .hero-info {
@@ -1013,7 +997,7 @@ export default {
 }
 
 .number-badge {
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, currentColor 20%, transparent);
 }
 
 .position-badge {
@@ -1106,16 +1090,16 @@ export default {
 
 .live-updates-link {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, currentColor 85%, transparent);
   text-decoration: none;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.5);
+  border-bottom: 1px dashed color-mix(in srgb, currentColor 50%, transparent);
   transition:
     color 0.15s,
     border-color 0.15s;
 }
 
 .live-updates-link:hover {
-  color: white;
+  color: inherit;
   border-bottom-color: white;
 }
 
@@ -1129,22 +1113,22 @@ export default {
 }
 
 .action-btn.primary {
-  background: white;
-  color: #1e3a8a;
+  background: var(--club-ink);
+  color: var(--club-fill);
 }
 
 .action-btn.primary:hover {
-  background: #f0f9ff;
+  filter: brightness(0.94);
 }
 
 .action-btn.secondary {
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
 }
 
 .action-btn.secondary:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, currentColor 30%, transparent);
 }
 
 /* Two Column Section */
@@ -1242,7 +1226,8 @@ export default {
 }
 
 .dot.active {
-  background: #3b82f6;
+  background: var(--club-fill);
+  box-shadow: 0 0 0 1px var(--club-trim);
   transform: scale(1.2);
 }
 
@@ -1267,8 +1252,9 @@ export default {
 
 .upload-btn {
   padding: 10px 20px;
-  background: #3b82f6;
-  color: white;
+  background: var(--club-fill);
+  box-shadow: 0 0 0 1px var(--club-trim);
+  color: var(--club-ink);
   border: none;
   border-radius: 8px;
   font-weight: 500;
@@ -1276,7 +1262,7 @@ export default {
 }
 
 .upload-btn:hover {
-  background: #2563eb;
+  filter: brightness(1.15);
 }
 
 .no-games,
@@ -1566,8 +1552,9 @@ export default {
 
 .done-btn {
   padding: 10px 24px;
-  background: #3b82f6;
-  color: white;
+  background: var(--club-fill);
+  box-shadow: 0 0 0 1px var(--club-trim);
+  color: var(--club-ink);
   border: none;
   border-radius: 8px;
   font-weight: 500;
@@ -1575,7 +1562,7 @@ export default {
 }
 
 .done-btn:hover {
-  background: #2563eb;
+  filter: brightness(1.15);
 }
 
 .loading {

@@ -48,7 +48,7 @@
 
   <div class="club-manager-dashboard">
     <!-- Hero Card with Club Info -->
-    <div class="hero-card" :style="heroCardStyle">
+    <div class="hero-card">
       <div class="hero-logo">
         <img
           v-if="club?.logo_url"
@@ -226,19 +226,6 @@ export default {
       );
     });
 
-    const clubColors = computed(() => {
-      return {
-        primary: club.value?.primary_color || '#1e3a8a',
-        secondary: club.value?.secondary_color || '#3b82f6',
-      };
-    });
-
-    const heroCardStyle = computed(() => {
-      return {
-        background: `linear-gradient(135deg, ${clubColors.value.primary} 0%, ${clubColors.value.secondary} 100%)`,
-      };
-    });
-
     const totalMatches = computed(() => {
       return clubTeams.value.reduce(
         (sum, team) => sum + (team.match_count || 0),
@@ -330,8 +317,6 @@ export default {
       club,
       clubTeams,
       displayName,
-      clubColors,
-      heroCardStyle,
       totalMatches,
       totalPlayers,
       formatDate,
@@ -361,7 +346,9 @@ export default {
   border-radius: 16px;
   padding: 28px;
   margin-bottom: 24px;
-  color: white;
+  background: var(--club-fill);
+  border-bottom: 8px solid var(--club-trim);
+  color: var(--club-ink);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
@@ -380,14 +367,14 @@ export default {
   width: 140px;
   height: 140px;
   border-radius: 12px;
-  border: 3px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.2);
+  border: 3px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 20%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 56px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.8);
+  color: color-mix(in srgb, currentColor 80%, transparent);
 }
 
 .hero-info {
@@ -415,7 +402,7 @@ export default {
   border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, currentColor 20%, transparent);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -478,22 +465,22 @@ export default {
 }
 
 .action-btn.primary {
-  background: white;
-  color: #1e3a8a;
+  background: var(--club-ink);
+  color: var(--club-fill);
 }
 
 .action-btn.primary:hover {
-  background: #f0f9ff;
+  filter: brightness(0.94);
 }
 
 .action-btn.secondary {
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
 }
 
 .action-btn.secondary:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, currentColor 30%, transparent);
 }
 
 /* Capabilities Section */
@@ -718,8 +705,9 @@ export default {
 
 .save-btn {
   padding: 10px 20px;
-  background: #3b82f6;
-  color: white;
+  background: var(--club-fill);
+  box-shadow: 0 0 0 1px var(--club-trim);
+  color: var(--club-ink);
   border: none;
   border-radius: 8px;
   font-weight: 500;
@@ -732,7 +720,7 @@ export default {
 }
 
 .save-btn:hover:not(:disabled) {
-  background: #2563eb;
+  filter: brightness(1.15);
 }
 
 .save-btn:disabled {

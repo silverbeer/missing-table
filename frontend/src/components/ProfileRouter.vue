@@ -18,7 +18,7 @@
       </button>
     </div>
 
-    <div v-else class="profile-content">
+    <div v-else class="profile-content" :style="kitStyle">
       <!-- Admin Profile -->
       <AdminProfile v-if="userRole === 'admin'" @logout="handleLogout" />
 
@@ -89,6 +89,7 @@
 <script>
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import { useClubKit } from '@/composables/useClubKit';
 import AdminProfile from './profiles/AdminProfile.vue';
 import ClubManagerProfile from './profiles/ClubManagerProfile.vue';
 import TeamManagerProfile from './profiles/TeamManagerProfile.vue';
@@ -116,6 +117,11 @@ export default {
   setup(props, { emit }) {
     const authStore = useAuthStore();
     const showDebug = ref(false);
+    // A player's and a team manager's club hangs on their team.
+    const { kitStyle } = useClubKit(() => {
+      const profile = authStore.state.profile;
+      return profile?.club || profile?.team?.club || null;
+    });
 
     const userRole = computed(() => {
       return authStore.state.profile?.role || 'team-fan';
@@ -160,6 +166,7 @@ export default {
     return {
       authStore,
       userRole,
+      kitStyle,
       isFanView,
       isDevelopment,
       showDebug,

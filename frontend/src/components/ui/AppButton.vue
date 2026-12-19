@@ -13,7 +13,8 @@
 /**
  * The button (SB-2225). One `primary` per view; `secondary` for everything
  * beside it; `quiet` for a small aside such as "Try again"; `danger` only for
- * what cannot be undone. With `href` it is a link that looks like a button.
+ * what cannot be undone. On a page in a club's colours (useClubKit) `primary`
+ * takes them. With `href` it is a link that looks like a button.
  *
  * `type`, `disabled`, `data-testid` and listeners pass straight through. A form
  * needs `type="submit"`: the default never submits by accident.
@@ -23,7 +24,9 @@ const BASE =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400';
 const VARIANTS = {
   primary:
-    'bg-brand-500 px-4 text-white hover:bg-brand-600 dark:bg-brand-400 dark:hover:bg-brand-500',
+    'border border-[color:var(--club-trim,transparent)] px-4 text-[color:var(--club-ink,white)] ' +
+    'bg-[color:var(--club-fill,theme(colors.brand.500))] hover:bg-[color:var(--club-fill,theme(colors.brand.600))] hover:shadow-md ' +
+    'dark:bg-[color:var(--club-fill,theme(colors.brand.400))] dark:hover:bg-[color:var(--club-fill,theme(colors.brand.500))]',
   secondary: 'border border-line bg-card px-4 text-fg hover:bg-surface-alt',
   quiet: 'px-2 text-fg underline hover:no-underline',
   danger: 'bg-danger-solid px-4 text-white hover:bg-danger-solid/90',
