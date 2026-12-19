@@ -262,7 +262,7 @@ export default {
   border-bottom: 1px solid rgb(var(--color-line));
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   position: relative;
-  z-index: 1000;
+  z-index: var(--z-nav);
 }
 
 .theme-toggle {
@@ -444,7 +444,7 @@ export default {
   border-radius: 6px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   min-width: 150px;
-  z-index: 1001;
+  z-index: 1;
   margin-top: 0.5rem;
 }
 

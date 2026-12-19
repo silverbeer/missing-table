@@ -15,6 +15,15 @@ export default {
           'sans-serif',
         ],
       },
+      // The scale, with what each is for: src/style.css (SB-900).
+      zIndex: {
+        sticky: 'var(--z-sticky)',
+        nav: 'var(--z-nav)',
+        banner: 'var(--z-banner)',
+        overlay: 'var(--z-overlay)',
+        'overlay-top': 'var(--z-overlay-top)',
+        toast: 'var(--z-toast)',
+      },
       colors: {
         // Values: design/colours.json (SB-2227). Brand 500 is MT's navy and
         // accent 400 its amber; accent 600 is the amber for text on white.

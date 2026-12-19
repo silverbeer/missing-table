@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import TournamentFilters from '@/components/TournamentFilters.vue';
 
@@ -268,9 +269,14 @@ describe('TournamentFilters — phone toolbar', () => {
     expect(open.attributes('aria-expanded')).toBe('false');
     await open.trigger('click');
     expect(open.attributes('aria-expanded')).toBe('true');
-    expect(w.find('[role="dialog"]').exists()).toBe(true);
-    await w.find('[data-testid="tournament-filters-done"]').trigger('click');
-    expect(w.find('[role="dialog"]').exists()).toBe(false);
+    // In <body>, out of the sticky bar, so the nav cannot cover it (SB-900).
+    const sheet = () => document.body.querySelector('body > [role="dialog"]');
+    expect(sheet()).not.toBeNull();
+    sheet().querySelector('[data-testid="tournament-filters-done"]').click();
+    await nextTick();
+    expect(sheet()).toBeNull();
+    expect(ageSelect(w).exists()).toBe(true);
+    w.unmount();
   });
 
   it('counts the open day’s matches in the age options in day mode', () => {

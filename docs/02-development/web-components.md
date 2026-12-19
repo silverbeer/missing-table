@@ -4,19 +4,19 @@ Use these before writing a new button, tab or empty state (SB-2225). They live i
 `frontend/src/components/ui/`, work in light and dark, and have 44px touch
 targets.
 
-| Need | Use |
-|------|-----|
-| A button, or a link that looks like one | `AppButton`: `primary` (one per view), `secondary` (default), `quiet`, `danger` |
-| A short row of choices, such as age groups | `AppChip`, inside a `role="group"` with an `aria-label` |
-| Tabs that each have an address | `AppTabs` |
-| A short list to pick from | `AppSelect` with `<option>`s in the slot |
-| A club | `ClubCombobox` |
-| A team | `TeamCombobox` |
-| Another long list to search | `SearchSelect` |
-| A box around one topic | `AppCard` |
-| Nothing to list, loading, or failed | `EmptyState` |
-| A pop-up | `ModalOverlay` |
-| A club crest | `ClubLogo` (in `components/shared/`) |
+| Need                                       | Use                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| A button, or a link that looks like one    | `AppButton`: `primary` (one per view), `secondary` (default), `quiet`, `danger` |
+| A short row of choices, such as age groups | `AppChip`, inside a `role="group"` with an `aria-label`                         |
+| Tabs that each have an address             | `AppTabs`                                                                       |
+| A short list to pick from                  | `AppSelect` with `<option>`s in the slot                                        |
+| A club                                     | `ClubCombobox`                                                                  |
+| A team                                     | `TeamCombobox`                                                                  |
+| Another long list to search                | `SearchSelect`                                                                  |
+| A box around one topic                     | `AppCard`                                                                       |
+| Nothing to list, loading, or failed        | `EmptyState`                                                                    |
+| A pop-up                                   | `ModalOverlay`                                                                  |
+| A club crest                               | `ClubLogo` (in `components/shared/`)                                            |
 
 ```vue
 <AppButton variant="primary" :disabled="saving" @click="save">Save</AppButton>
@@ -31,7 +31,12 @@ There are hundreds of each, so never list them in a plain dropdown. Use these tw
 (SB-2230):
 
 ```vue
-<ClubCombobox v-model="clubId" :clubs="clubs" label="Club" clear-label="All clubs" />
+<ClubCombobox
+  v-model="clubId"
+  :clubs="clubs"
+  label="Club"
+  clear-label="All clubs"
+/>
 <TeamCombobox v-model="teamId" :teams="teams" label="Team" required />
 ```
 
@@ -77,15 +82,34 @@ and `npm run colours -- --list src/App.vue` shows what it counts in a file.
 All of MT's colours are in `frontend/design/colours.json` (SB-2227), light and
 dark, with what each is for. Change it there, then run `npm run colours:build`.
 
-| Where | How it gets the colours |
-|---|---|
-| Web | Tailwind reads the file. `src/colours.css` is generated |
-| Android | copy `frontend/design/MtColours.kt` into `ui/theme` |
-| iOS | copy `frontend/design/MtColours.swift` into `App/Sources/Shared` |
+| Where   | How it gets the colours                                          |
+| ------- | ---------------------------------------------------------------- |
+| Web     | Tailwind reads the file. `src/colours.css` is generated          |
+| Android | copy `frontend/design/MtColours.kt` into `ui/theme`              |
+| iOS     | copy `frontend/design/MtColours.swift` into `App/Sources/Shared` |
 
 `npm run colours`, in CI and pre-commit, fails when a generated file does not
 match. It cannot see the app repos: after a change, copy the files over there. A
 new semantic colour also needs a line in `tailwind.config.js` to get a class.
+
+## What covers what
+
+Never pick a z-index number for a dialog. Use a layer (SB-900), lowest first:
+
+| Layer           | For                                   |
+| --------------- | ------------------------------------- |
+| `z-sticky`      | bars that stay while the page scrolls |
+| `z-nav`         | the header and its menu               |
+| `z-banner`      | install, update and connection bars   |
+| `z-overlay`     | dialogs and sheets                    |
+| `z-overlay-top` | a dialog opened from another dialog   |
+| `z-toast`       | short messages, above everything      |
+
+In CSS: `z-index: var(--z-overlay)`. Inside one component, 1 to 20 is fine; a
+test fails on anything higher. The values are in `src/style.css`.
+
+A layer only works if no parent has a lower one. A dialog inside a sticky bar
+stays under the nav, so put it in `<body>` with `Teleport`. `ModalOverlay` does.
 
 ## Moving an existing screen
 
@@ -98,4 +122,4 @@ There is no big rewrite. When you change a screen for another reason:
 If a screen needs something these cannot do, extend the shared one when a second
 screen would want it too. Otherwise keep it local.
 
-Part of the epic *MT — Design System*.
+Part of the epic _MT — Design System_.

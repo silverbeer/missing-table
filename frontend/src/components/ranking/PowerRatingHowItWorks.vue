@@ -4,13 +4,13 @@
     header. Plain language for parents; every number matches power-rating.md
     "The model", "What counts" and "Publication". The worked example is
     computed from powerRatingModel.js, so it cannot drift from the formula
-    shown above it. z-[1300] like ManagerRolesView: it must sit above any
-    overlay (z-[1200]) it is opened from. Teleported to <body> so no
+    shown above it. z-overlay-top like ManagerRolesView: it must sit above
+    any overlay it is opened from. Teleported to <body> so no
     transformed ancestor can turn `fixed` into a clipped box.
   -->
   <Teleport to="body">
     <div
-      class="fixed inset-0 z-[1300] bg-black/60 overflow-y-auto"
+      class="fixed inset-0 z-overlay-top bg-black/60 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pr-how-title"

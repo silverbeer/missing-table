@@ -1180,7 +1180,7 @@ export default {
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 1000;
+  z-index: var(--z-overlay);
 }
 
 .modal-content {
@@ -1197,7 +1197,7 @@ export default {
 }
 
 .inner-modal {
-  z-index: 1100;
+  z-index: var(--z-overlay-top);
 }
 
 .inner-modal-content {

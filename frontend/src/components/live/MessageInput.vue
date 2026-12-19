@@ -72,7 +72,7 @@ defineExpose({ clear });
   background: #16213e;
   padding: 12px 16px;
   border-top: 1px solid #333;
-  z-index: 100;
+  z-index: var(--z-sticky);
 }
 
 .send-error {

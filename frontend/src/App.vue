@@ -1256,7 +1256,7 @@ export default {
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 1000;
+  z-index: var(--z-overlay);
 }
 
 .modal-content {
@@ -1279,7 +1279,7 @@ export default {
   font-size: 24px;
   cursor: pointer;
   color: rgb(var(--color-fg-muted));
-  z-index: 1001;
+  z-index: 1;
 }
 
 .modal-close:hover {

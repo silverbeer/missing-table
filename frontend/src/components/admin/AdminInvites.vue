@@ -705,7 +705,7 @@
          readable layout, since the table can't fit them all comfortably. -->
     <div
       v-if="selectedInvite"
-      class="fixed inset-0 z-50 bg-black/60 overflow-y-auto"
+      class="fixed inset-0 z-overlay bg-black/60 overflow-y-auto"
       data-testid="invite-detail-modal"
       @click.self="closeInviteDetail"
     >

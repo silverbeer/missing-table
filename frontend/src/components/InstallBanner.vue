@@ -131,7 +131,7 @@ onMounted(() => {
   left: 12px;
   right: 12px;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
-  z-index: 1000;
+  z-index: var(--z-banner);
   max-width: 480px;
   margin: 0 auto;
   display: flex;

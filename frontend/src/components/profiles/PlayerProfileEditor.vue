@@ -782,7 +782,7 @@ export default {
   font-size: 14px;
   font-weight: 500;
   animation: slideIn 0.3s ease;
-  z-index: 1000;
+  z-index: var(--z-toast);
 }
 
 @keyframes slideIn {

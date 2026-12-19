@@ -257,7 +257,7 @@
     <!-- Edit Player Modal -->
     <div
       v-if="showEditModal"
-      class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50"
+      class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-overlay"
       @click="closeModals"
     >
       <div
@@ -319,7 +319,7 @@
     <!-- Add Player Modal (roster entry, no account needed) -->
     <div
       v-if="showAddModal"
-      class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50"
+      class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-overlay"
       @click="closeModals"
     >
       <div
@@ -450,7 +450,7 @@
     <!-- Manage Teams Modal -->
     <div
       v-if="showTeamsModal"
-      class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50"
+      class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-overlay"
       @click="closeModals"
     >
       <div

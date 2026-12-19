@@ -7,7 +7,7 @@
   -->
   <section data-testid="club-day">
     <div
-      class="sticky top-0 z-30 -mx-2 sm:-mx-4 px-2 sm:px-4 pt-1 pb-2 mb-3 bg-card border-b border-line space-y-1.5"
+      class="sticky top-0 z-sticky -mx-2 sm:-mx-4 px-2 sm:px-4 pt-1 pb-2 mb-3 bg-card border-b border-line space-y-1.5"
     >
       <div class="flex flex-wrap items-center gap-2 min-w-0 pt-1">
         <button

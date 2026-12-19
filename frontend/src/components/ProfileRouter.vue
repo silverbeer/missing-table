@@ -269,7 +269,7 @@ export default {
   padding: 20px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
   max-width: 300px;
-  z-index: 1000;
+  z-index: var(--z-banner);
 }
 
 .debug-info h4 {
@@ -319,7 +319,7 @@ export default {
   cursor: pointer;
   font-size: 14px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  z-index: 999;
+  z-index: var(--z-banner);
   transition: all 0.2s ease;
 }
 

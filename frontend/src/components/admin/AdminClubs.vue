@@ -224,7 +224,7 @@
     <!-- Add Club Modal -->
     <div
       v-if="showAddModal"
-      class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50"
+      class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-overlay"
     >
       <div class="bg-card rounded-lg shadow-xl max-w-md w-full mx-4">
         <div class="px-6 py-4 border-b border-line">
@@ -332,7 +332,7 @@
     <!-- Edit Club Modal -->
     <div
       v-if="showEditModal"
-      class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50"
+      class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-overlay"
     >
       <div
         class="bg-card rounded-lg shadow-xl max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto"

@@ -1446,7 +1446,7 @@ export default {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-overlay);
   overflow-y: auto;
   padding: 40px 20px;
 }
