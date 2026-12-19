@@ -78,7 +78,7 @@ class TestAgeGroupFilter:
 def test_cache_key_is_keyed_on_age_group():
     source = inspect.getsource(PlayerStatsDAO)
     before_fn = source.split("def get_team_stats(")[0]
-    decorator = [line for line in before_fn.splitlines() if "@dao_cache" in line][-1]
+    decorator = before_fn[before_fn.rindex("@dao_cache") :]
 
     assert "age_group_id" in decorator, (
         "get_team_stats takes age_group_id but its cache key ignores it, "

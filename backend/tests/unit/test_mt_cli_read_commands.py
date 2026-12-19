@@ -325,12 +325,30 @@ class TestTeamStats:
     def test_defaults_to_current_season_and_league(self, client):
         runner.invoke(mt_cli.app, ["team", "stats", "IFA U15"])
 
-        client.get_team_stats.assert_called_once_with(11, season_id=7, match_type_id=1)
+        client.get_team_stats.assert_called_once_with(11, season_id=7, match_type_id=1, rated_tournaments=False)
 
     def test_all_competitions_sends_no_filter(self, client):
         runner.invoke(mt_cli.app, ["team", "stats", "IFA U15", "--competition", "all"])
 
         assert client.get_team_stats.call_args.kwargs["match_type_id"] is None
+        assert client.get_team_stats.call_args.kwargs["rated_tournaments"] is False
+
+    def test_mls_next_asks_for_the_rated_tournaments_alone(self, client):
+        result = runner.invoke(mt_cli.app, ["team", "stats", "IFA U15", "-c", "mls-next"])
+
+        assert result.exit_code == 0
+        client.get_team_stats.assert_called_once_with(11, season_id=7, match_type_id=None, rated_tournaments=True)
+
+    def test_qualifying_plus_mls_next_adds_them_to_league_and_flex(self, client):
+        client.get_match_types.return_value = [
+            {"id": 1, "name": "League", "counts_for_qualification": True},
+            {"id": 5, "name": "Flex", "counts_for_qualification": True},
+            {"id": 3, "name": "Friendly"},
+        ]
+        result = runner.invoke(mt_cli.app, ["team", "stats", "IFA U15", "-c", "qualifying+mls-next"])
+
+        assert result.exit_code == 0
+        client.get_team_stats.assert_called_once_with(11, season_id=7, match_type_id=[1, 5], rated_tournaments=True)
 
     def test_hides_players_who_never_played(self, client):
         result = runner.invoke(mt_cli.app, ["team", "stats", "IFA U15"])

@@ -31,6 +31,24 @@ STATS_CACHE_PATTERN = "mt:dao:stats:*"
 PLAYED_STATUSES = ("live", "completed", "forfeit")
 
 
+def match_in_competitions(match: dict, match_type_id: int | list[int] | None, rated_tournaments: bool) -> bool:
+    """Does a match belong to the competitions a stats request asked for? (SB-2200)
+
+    The two selectors are a union: match types (League, Flex, ...) plus, when
+    `rated_tournaments` is set, matches of tournaments flagged
+    `counts_for_power_rating` (MLS NEXT Fest, GA Cup, ...). Neither given means
+    every competition.
+    """
+    if match_type_id is None and not rated_tournaments:
+        return True
+    if rated_tournaments and (match.get("tournament") or {}).get("counts_for_power_rating"):
+        return True
+    if match_type_id is None:
+        return False
+    wanted = {match_type_id} if isinstance(match_type_id, int) else set(match_type_id)
+    return match.get("match_type_id") in wanted
+
+
 class PlayerStatsDAO(BaseDAO):
     """Data access object for player statistics operations."""
 
@@ -109,13 +127,14 @@ class PlayerStatsDAO(BaseDAO):
             logger.error("stats_get_or_create_error", player_id=player_id, match_id=match_id, error=str(e))
             return None
 
-    @dao_cache("stats:player:{player_id}:season:{season_id}:test{include_test}:mt{match_type_id}")
+    @dao_cache("stats:player:{player_id}:season:{season_id}:test{include_test}:mt{match_type_id}:rt{rated_tournaments}")
     def get_player_season_stats(
         self,
         player_id: int,
         season_id: int,
         include_test: bool = False,
         match_type_id: int | list[int] | None = None,
+        rated_tournaments: bool = False,
     ) -> dict | None:
         """
         Get aggregated stats for a player across a season.
@@ -131,6 +150,9 @@ class PlayerStatsDAO(BaseDAO):
                 for the same reason include_test is: without it a league-only
                 request would be served an all-competitions total (SB-433). A
                 list totals several competitions, e.g. League + Flex (SB-1599).
+            rated_tournaments: Also include tournaments flagged
+                counts_for_power_rating, added to match_type_id; on its own,
+                only those tournaments (SB-2200). Part of the cache key too.
 
         Returns:
             Aggregated stats dict with games_played, games_started,
@@ -143,7 +165,10 @@ class PlayerStatsDAO(BaseDAO):
                 self.client.table("player_match_stats")
                 .select(f"""
                 *,
-                match:{MATCHES_READ_RELATION}!inner(id, season_id, is_test, match_type_id, match_status)
+                match:{MATCHES_READ_RELATION}!inner(
+                    id, season_id, is_test, match_type_id, match_status,
+                    tournament:tournaments(id, counts_for_power_rating)
+                )
             """)
                 .eq("player_id", player_id)
                 .eq("match.season_id", season_id)
@@ -153,9 +178,7 @@ class PlayerStatsDAO(BaseDAO):
             stats = response.data or []
             if not include_test:
                 stats = [s for s in stats if not (s.get("match") or {}).get("is_test")]
-            if match_type_id is not None:
-                wanted = {match_type_id} if isinstance(match_type_id, int) else set(match_type_id)
-                stats = [s for s in stats if (s.get("match") or {}).get("match_type_id") in wanted]
+            stats = [s for s in stats if match_in_competitions(s.get("match") or {}, match_type_id, rated_tournaments)]
 
             # Only matches that actually happened. A lineup saved for a
             # scheduled match, or a match started and then reverted to
@@ -193,7 +216,9 @@ class PlayerStatsDAO(BaseDAO):
             logger.error("stats_season_error", player_id=player_id, season_id=season_id, error=str(e))
             return None
 
-    @dao_cache("stats:team:{team_id}:season:{season_id}:test{include_test}:mt{match_type_id}:age{age_group_id}")
+    @dao_cache(
+        "stats:team:{team_id}:season:{season_id}:test{include_test}:mt{match_type_id}:rt{rated_tournaments}:age{age_group_id}"
+    )
     def get_team_stats(
         self,
         team_id: int,
@@ -201,6 +226,7 @@ class PlayerStatsDAO(BaseDAO):
         include_test: bool = False,
         match_type_id: int | list[int] | None = None,
         age_group_id: int | None = None,
+        rated_tournaments: bool = False,
     ) -> list[dict]:
         """
         Get aggregated stats for all players on a team for a season.
@@ -218,6 +244,7 @@ class PlayerStatsDAO(BaseDAO):
                 `players.age_group_id` matches — the same rule as the roster
                 (SB-68), so a multi-age team's board lists the same players as
                 its Roster tab. None means every age group (SB-1258).
+            rated_tournaments: See get_player_season_stats (SB-2200).
 
         Returns:
             List of player stats dicts sorted by goals (descending)
@@ -240,7 +267,11 @@ class PlayerStatsDAO(BaseDAO):
             for player in players:
                 # Get season stats for each player
                 stats = self.get_player_season_stats(
-                    player["id"], season_id, include_test=include_test, match_type_id=match_type_id
+                    player["id"],
+                    season_id,
+                    include_test=include_test,
+                    match_type_id=match_type_id,
+                    rated_tournaments=rated_tournaments,
                 )
                 if stats:
                     result.append(

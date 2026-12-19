@@ -350,6 +350,71 @@ describe('GoldenBoot (SB-433)', () => {
       expect(competitionIds()).toEqual(['1']);
       expect(select(wrapper).text()).not.toContain('League + Flex');
     });
+
+    describe('MLS NEXT Tournaments (SB-2200)', () => {
+      const rated = () =>
+        new URL(lastStatsUrl()).searchParams.get('rated_tournaments');
+      const HOMEGROWN = [{ id: 1, league_name: 'Homegrown' }];
+
+      it('asks for the MLS NEXT events alone', async () => {
+        const wrapper = mountForClub(HOMEGROWN);
+        await flushPromises();
+        expect(rated()).toBeNull();
+
+        await select(wrapper).setValue('mls-next');
+        await flushPromises();
+
+        expect(competitionIds()).toEqual([]);
+        expect(rated()).toBe('true');
+      });
+
+      it('adds them to League + Flex', async () => {
+        const wrapper = mountForClub(HOMEGROWN);
+        await flushPromises();
+
+        await select(wrapper).setValue('league-flex-mls-next');
+        await flushPromises();
+
+        expect(competitionIds()).toEqual(['1', '5']);
+        expect(rated()).toBe('true');
+      });
+
+      it('drops the flag again when All is picked', async () => {
+        const wrapper = mountForClub(HOMEGROWN);
+        await flushPromises();
+
+        await select(wrapper).setValue('mls-next');
+        await flushPromises();
+        await select(wrapper).setValue('all');
+        await flushPromises();
+
+        expect(competitionIds()).toEqual([]);
+        expect(rated()).toBeNull();
+      });
+
+      it('is not offered to a club with no Homegrown team', async () => {
+        const wrapper = mountForClub([{ id: 1, league_name: 'Academy' }]);
+        await flushPromises();
+
+        expect(select(wrapper).text()).not.toContain('MLS NEXT');
+      });
+
+      it('says nothing is recorded, not zero, when no event was scored', async () => {
+        const wrapper = mountForClub(HOMEGROWN);
+        await flushPromises();
+        apiRequest.mockResolvedValue({
+          players: [
+            player(1, 9, 'A', 'B', { games_played: 0, games_started: 0 }),
+          ],
+        });
+
+        await select(wrapper).setValue('mls-next');
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Nothing recorded for this squad yet');
+        expect(wrapper.find('table').exists()).toBe(false);
+      });
+    });
   });
 
   describe('beta section (SB-1615)', () => {

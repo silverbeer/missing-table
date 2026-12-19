@@ -7778,6 +7778,10 @@ async def get_team_stats(
         None, description="Restrict to a competition; repeat to combine; omit for all"
     ),
     age_group_id: int | None = Query(None, description="Restrict to players in one age group; omit for all"),
+    rated_tournaments: bool = Query(
+        False,
+        description="Add tournaments flagged counts_for_power_rating to match_type_id; alone, only those tournaments",
+    ),
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """
@@ -7795,6 +7799,10 @@ async def get_team_stats(
 
     age_group_id narrows a multi-age team (e.g. a Homegrown squad mapped to
     U13-U15) to one age group's players, matching the roster filter (SB-1258).
+
+    rated_tournaments adds the MLS NEXT events (tournaments flagged
+    counts_for_power_rating: Fest, GA Cup, ...) to the match types asked for.
+    Without match_type_id it returns those tournaments only (SB-2200).
     """
     try:
         # Verify team exists
@@ -7815,6 +7823,7 @@ async def get_team_stats(
             include_test=viewer_sees_test_content(current_user),
             match_type_id=match_types,
             age_group_id=age_group_id,
+            rated_tournaments=rated_tournaments,
         )
 
         return {
@@ -7823,6 +7832,7 @@ async def get_team_stats(
             "season_id": season_id,
             "match_type_id": match_types,
             "age_group_id": age_group_id,
+            "rated_tournaments": rated_tournaments,
             "players": stats,
         }
 

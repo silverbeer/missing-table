@@ -1149,12 +1149,15 @@ class MissingTableClient:
         season_id: int | None = None,
         match_type_id: int | list[int] | None = None,
         age_group_id: int | None = None,
+        rated_tournaments: bool = False,
     ) -> dict[str, Any]:
         """Get team stats.
 
         match_type_id narrows to a competition, or a list to total several
         (SB-433, SB-1599); age_group_id to one
         age group's players (SB-1258). Omit either for all.
+        rated_tournaments adds the MLS NEXT events to match_type_id, or
+        returns only those when match_type_id is omitted (SB-2200).
         """
         params = {}
         if season_id is not None:
@@ -1163,6 +1166,8 @@ class MissingTableClient:
             params["match_type_id"] = match_type_id
         if age_group_id is not None:
             params["age_group_id"] = age_group_id
+        if rated_tournaments:
+            params["rated_tournaments"] = True
         response = self._request("GET", f"/api/teams/{team_id}/stats", params=params or None)
         return response.json()
 

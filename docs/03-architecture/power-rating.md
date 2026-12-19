@@ -235,6 +235,9 @@ League + Flex + matches of the flagged tournaments, which `/api/matches` and
 not the pool rules (in-pool teams, status, age group), and only appears when a rated tournament
 match is on screen beside League or Flex.
 
+**On the Golden Boot (SB-2200).** The same flag decides what **MLS NEXT Tournaments** covers for a
+Homegrown club. Flagging a tournament therefore changes both the rating and that filter.
+
 ## Publication: islands, badges, tiers
 
 **National list for an age group** only when both of these hold:

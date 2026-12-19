@@ -30,6 +30,15 @@
           <option v-if="leagueFlexIds" :value="LEAGUE_FLEX">
             League + Flex
           </option>
+          <option v-if="clubIsHomegrown" :value="MLS_NEXT">
+            MLS NEXT Tournaments
+          </option>
+          <option
+            v-if="clubIsHomegrown && leagueFlexIds"
+            :value="LEAGUE_FLEX_MLS_NEXT"
+          >
+            League + Flex + MLS NEXT Tournaments
+          </option>
           <option value="all">All</option>
         </select>
       </div>
@@ -144,6 +153,12 @@ const ALL_COMPETITIONS = 'all';
 // child league of Homegrown, so for them one without the other is half a season.
 const LEAGUE_FLEX = 'league-flex';
 
+// MLS NEXT events (Fest, GA Cup, the spring Flex event, MLS NEXT Cup). Which
+// tournaments those are is the API's call: the ones flagged
+// counts_for_power_rating, so a pre-season showcase stays out (SB-2200).
+const MLS_NEXT = 'mls-next';
+const LEAGUE_FLEX_MLS_NEXT = 'league-flex-mls-next';
+
 // A team names its home league directly, and each mapping names its division's
 // league, so a team registered in Homegrown is found either way.
 const playsHomegrown = team =>
@@ -180,6 +195,7 @@ export default {
     // and the model agreeing.
     const selectedMatchTypeId = ref(ALL_COMPETITIONS);
     const filtersReady = ref(false);
+    const clubIsHomegrown = ref(false);
 
     const statColumns = STAT_COLUMNS;
 
@@ -275,7 +291,7 @@ export default {
     };
 
     const loadFilters = async () => {
-      const [seasonList, typeList, clubIsHomegrown] = await Promise.all([
+      const [seasonList, typeList, isHomegrown] = await Promise.all([
         authStore.apiRequest(`${getApiBaseUrl()}/api/seasons`, {
           method: 'GET',
         }),
@@ -287,6 +303,7 @@ export default {
 
       seasons.value = seasonList || [];
       matchTypes.value = typeList || [];
+      clubIsHomegrown.value = isHomegrown;
 
       const currentSeason =
         seasons.value.find(s => s.is_current) || seasons.value[0];
@@ -298,7 +315,7 @@ export default {
       // No league type configured is not an error — fall back to every
       // competition rather than rendering an empty board.
       selectedMatchTypeId.value =
-        clubIsHomegrown && leagueFlexIds.value
+        isHomegrown && leagueFlexIds.value
           ? LEAGUE_FLEX
           : (league?.id ?? ALL_COMPETITIONS);
 
@@ -317,12 +334,16 @@ export default {
         const params = new URLSearchParams({
           season_id: String(selectedSeasonId.value),
         });
-        if (selectedMatchTypeId.value === LEAGUE_FLEX) {
+        const selection = selectedMatchTypeId.value;
+        if ([LEAGUE_FLEX, LEAGUE_FLEX_MLS_NEXT].includes(selection)) {
           leagueFlexIds.value.forEach(id =>
             params.append('match_type_id', String(id))
           );
-        } else if (selectedMatchTypeId.value !== ALL_COMPETITIONS) {
-          params.set('match_type_id', String(selectedMatchTypeId.value));
+        } else if (![ALL_COMPETITIONS, MLS_NEXT].includes(selection)) {
+          params.set('match_type_id', String(selection));
+        }
+        if ([MLS_NEXT, LEAGUE_FLEX_MLS_NEXT].includes(selection)) {
+          params.set('rated_tournaments', 'true');
         }
 
         const response = await authStore.apiRequest(
@@ -374,7 +395,10 @@ export default {
       selectedSeasonId,
       selectedMatchTypeId,
       leagueFlexIds,
+      clubIsHomegrown,
       LEAGUE_FLEX,
+      MLS_NEXT,
+      LEAGUE_FLEX_MLS_NEXT,
       sortKey,
       statColumns,
       playerName,

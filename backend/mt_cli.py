@@ -109,6 +109,12 @@ def main(
 # 'qualifying' is the union of the types flagged counts_for_qualification.
 QUALIFYING = "qualifying"
 
+# `mt team stats` only (SB-2200): the tournaments flagged counts_for_power_rating
+# (Fest, GA Cup, MLS NEXT Cup, ...), alone or added to the qualifying types.
+# Mirrors the two MLS NEXT options in GoldenBoot.vue.
+MLS_NEXT = "mls-next"
+QUALIFYING_MLS_NEXT = f"{QUALIFYING}+{MLS_NEXT}"
+
 VALID_ROUNDS = {
     "group_stage",
     "crossover",
@@ -1709,6 +1715,19 @@ def resolve_match_types(client, name: str | None = None) -> list[dict] | None:
     return [matches[0]]
 
 
+def resolve_stats_scope(client, name: str | None = None) -> tuple[int | list[int] | None, bool, str]:
+    """What `mt team stats -c` covers: (match_type_id, rated_tournaments, label)."""
+    choice = (name or "").lower()
+    if choice == MLS_NEXT:
+        return None, True, "MLS NEXT Tournaments"
+    if choice == QUALIFYING_MLS_NEXT:
+        types = resolve_match_types(client, QUALIFYING) or []
+        label = " + ".join([*(t.get("name") or "?" for t in types), "MLS NEXT Tournaments"])
+        return [t["id"] for t in types], True, label
+    match_type = resolve_match_type(client, name) or {}
+    return match_type.get("id"), False, match_type.get("name", "All competitions")
+
+
 def match_type_id_of(match: dict) -> int | None:
     """The match's competition id, from either shape the API returns."""
     return match.get("match_type_id") or (match.get("match_type") or {}).get("id")
@@ -1772,7 +1791,10 @@ def team_stats(
     team: str = typer.Argument(..., help="Team name or id"),
     season: str = typer.Option(None, "--season", "-s", help="Season name (default: current)"),
     competition: str = typer.Option(
-        None, "--competition", "-c", help="League (default), Friendly, Tournament, or 'all'"
+        None,
+        "--competition",
+        "-c",
+        help=f"League (default), Friendly, Tournament, '{MLS_NEXT}', '{QUALIFYING_MLS_NEXT}', or 'all'",
     ),
     sort: str = typer.Option("g", "--sort", help="Column to sort by: apps, starts, g, a, yc, rc"),
     everyone: bool = typer.Option(False, "--everyone", help="Include players who have not played"),
@@ -1782,7 +1804,7 @@ def team_stats(
 
     team_row = _api(resolve_team, client, team)
     season_row = _api(resolve_season, client, season)
-    match_type = _api(resolve_match_type, client, competition)
+    match_type_id, rated_tournaments, scope = _api(resolve_stats_scope, client, competition)
 
     if not season_row:
         _fail("No season configured")
@@ -1791,14 +1813,14 @@ def team_stats(
         client.get_team_stats,
         team_row["id"],
         season_id=season_row["id"],
-        match_type_id=(match_type or {}).get("id"),
+        match_type_id=match_type_id,
+        rated_tournaments=rated_tournaments,
     )
     players = payload.get("players") if isinstance(payload, dict) else payload
     players = players or []
     if not everyone:
         players = [p for p in players if took_part(p)]
 
-    scope = (match_type or {}).get("name", "All competitions")
     title = f"Golden Boot — {team_row.get('name', team)} · {season_row.get('name', '?')} · {scope}"
 
     if not players:
@@ -2997,6 +3019,7 @@ def competitions():
     if any(t.get("shootout_points") for t in types):
         console.print("[dim]Shootout pts: a match level after regulation goes to penalties; winner 2, loser 1.[/dim]")
     console.print(f"[dim]Also accepted by -c: '{QUALIFYING}' (every qualifying competition) and 'all'.[/dim]")
+    console.print(f"[dim]`mt team stats` also accepts '{MLS_NEXT}' and '{QUALIFYING_MLS_NEXT}'.[/dim]")
 
 
 _KICK_RESULTS = {"scored": True, "goal": True, "y": True, "missed": False, "saved": False, "miss": False, "n": False}
