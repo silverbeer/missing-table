@@ -132,6 +132,26 @@ describe('LiveAdminControls subs (SB-2119)', () => {
     expect(w.find('[data-testid="subs-panel"]').exists()).toBe(false);
   });
 
+  it('Switch trades two positions and makes no sub (SB-2208)', async () => {
+    const w = mountControls({ matchPeriod: 'Halftime' });
+    await w.find('[data-testid="open-switch"]').trigger('click');
+    await flushPromises();
+    expect(w.find('.subs-title').text()).toBe('Switch positions');
+    await w.find('[data-testid="slot-RCB"]').trigger('click');
+    await w.find('[data-testid="slot-RWB"]').trigger('click');
+    await w.find('[data-testid="confirm-subs"]').trigger('click');
+    await flushPromises();
+    expect(w.props('postSubstitution')).not.toHaveBeenCalled();
+    expect(w.props('postPositionChange').mock.calls).toEqual([
+      [IFA, 32, 'RCB'],
+      [IFA, 34, 'RWB'],
+    ]);
+    expect(w.find('[data-testid="subs-panel"]').exists()).toBe(false);
+
+    await w.find('[data-testid="open-subs"]').trigger('click');
+    expect(w.find('.subs-title').text()).toBe('Subs');
+  });
+
   it('offers only players on the pitch as the assist', async () => {
     const pitchEvents = [
       {
