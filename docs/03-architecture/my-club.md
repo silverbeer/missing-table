@@ -60,6 +60,12 @@ Otherwise it shows the cards, also at `/my-club/pitch`.
 
 ## Club colours
 
-Shirts, header and podium use the club's two colours, the darker as the shirt.
-Clubs still on the seeded grey get colours read from their crest, then MT's own
-if the crest cannot be read.
+My Club and My Profile wear the club's two colours, the darker behind the text
+and the lighter as an edge (SB-2231). Clubs still on the seeded grey get colours
+read from their crest. With no readable crest, or no club, they are MT's own.
+
+`useClubKit(club)` in `frontend/src/composables/` decides them. It gives the page
+`--club-fill`, `--club-ink` and `--club-trim`; primary buttons and selected chips
+use those where they exist. The ink is whichever of white and near-black reads
+better on the fill. A club's colour is never used for text on a card, where it
+may not be readable.

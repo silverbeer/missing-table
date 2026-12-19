@@ -102,7 +102,7 @@
 
   <div class="fan-dashboard">
     <!-- Hero Card with Club/League Info -->
-    <div class="hero-card" :style="heroCardStyle">
+    <div class="hero-card">
       <div class="hero-logo">
         <img
           v-if="club?.logo_url"
@@ -283,7 +283,6 @@
     <div
       v-if="club && groupedTeams.length > 0"
       class="club-teams-section"
-      :style="clubTeamsStyle"
       data-testid="club-teams"
     >
       <h3>{{ club.name }} Teams</h3>
@@ -323,7 +322,6 @@
               <button
                 type="button"
                 class="squad-btn"
-                :style="tableLinkStyle"
                 data-testid="squad-table"
                 @click="
                   goToTableWithFilters(
@@ -338,7 +336,6 @@
               <button
                 type="button"
                 class="squad-btn"
-                :style="matchesLinkStyle"
                 data-testid="squad-matches"
                 @click="
                   goToMatchesWithFilters(
@@ -538,27 +535,6 @@ export default {
       return upcomingMatches.value.length;
     });
 
-    const clubColors = computed(() => {
-      return {
-        primary: club.value?.primary_color || '#1e3a8a',
-        secondary: club.value?.secondary_color || '#3b82f6',
-      };
-    });
-
-    const heroCardStyle = computed(() => {
-      return {
-        background: `linear-gradient(135deg, ${clubColors.value.primary} 0%, ${clubColors.value.secondary} 100%)`,
-      };
-    });
-
-    // Club-themed styles for the teams section
-    const clubTeamsStyle = computed(() => {
-      return {
-        '--club-primary': clubColors.value.primary,
-        '--club-secondary': clubColors.value.secondary,
-      };
-    });
-
     // SB-1675: one squad's Table / Matches open at a time, under its line.
     const picked = ref(null);
     const lineKey = (league, division) => `${league.id}-${division.id}`;
@@ -570,20 +546,6 @@ export default {
         ? null
         : { key: lineKey(league, division), ageGroup };
     };
-
-    const tableLinkStyle = computed(() => {
-      return {
-        background: `${clubColors.value.secondary}20`,
-        color: clubColors.value.primary,
-      };
-    });
-
-    const matchesLinkStyle = computed(() => {
-      return {
-        background: `${clubColors.value.primary}20`,
-        color: clubColors.value.primary,
-      };
-    });
 
     // Group teams by League > Division > Age Groups
     const groupedTeams = computed(() => {
@@ -894,14 +856,10 @@ export default {
       toggleSquad,
       saveSquads,
       upcomingMatchCount,
-      heroCardStyle,
-      clubTeamsStyle,
       picked,
       lineKey,
       isPicked,
       pickSquad,
-      tableLinkStyle,
-      matchesLinkStyle,
       formatDate,
       formatMatchDate,
       openEditProfile,
@@ -927,7 +885,9 @@ export default {
   gap: 30px;
   padding: 30px;
   border-radius: 16px;
-  color: white;
+  background: var(--club-fill);
+  border-bottom: 8px solid var(--club-trim);
+  color: var(--club-ink);
   margin-bottom: 30px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
@@ -947,7 +907,7 @@ export default {
 .league-logo-placeholder {
   width: 120px;
   height: 120px;
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, currentColor 20%, transparent);
   border-radius: 12px;
   display: flex;
   align-items: center;
@@ -957,7 +917,7 @@ export default {
 .club-logo-placeholder span {
   font-size: 48px;
   font-weight: bold;
-  color: white;
+  color: inherit;
 }
 
 .league-logo-placeholder span {
@@ -982,7 +942,7 @@ export default {
 }
 
 .role-badge {
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, currentColor 20%, transparent);
   padding: 4px 12px;
   border-radius: 20px;
   font-size: 12px;
@@ -1048,8 +1008,8 @@ export default {
 }
 
 .action-btn.primary {
-  background: white;
-  color: #1e3a8a;
+  background: var(--club-ink);
+  color: var(--club-fill);
 }
 
 .action-btn.primary:hover {
@@ -1058,13 +1018,13 @@ export default {
 }
 
 .action-btn.secondary {
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
 }
 
 .action-btn.secondary:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, currentColor 30%, transparent);
 }
 
 /* My Team (SB-1543) */
@@ -1187,8 +1147,9 @@ export default {
 }
 
 .action-btn.my-team-pick-btn {
-  background: #3b82f6;
-  color: white;
+  background: var(--club-fill);
+  box-shadow: 0 0 0 1px var(--club-trim);
+  color: var(--club-ink);
 }
 
 .team-error {
@@ -1264,12 +1225,12 @@ export default {
 }
 
 .age-chip:hover {
-  border-color: var(--club-primary);
+  border-color: var(--club-fill);
 }
 
 .age-chip.active {
-  background: var(--club-primary);
-  border-color: var(--club-primary);
+  background: var(--club-fill);
+  border-color: var(--club-trim);
   color: #fff;
 }
 
@@ -1481,16 +1442,17 @@ export default {
 
 .save-btn {
   padding: 10px 20px;
-  background: #3b82f6;
+  background: var(--club-fill);
+  box-shadow: 0 0 0 1px var(--club-trim);
   border: none;
   border-radius: 8px;
-  color: white;
+  color: var(--club-ink);
   cursor: pointer;
   font-weight: 500;
 }
 
 .save-btn:hover:not(:disabled) {
-  background: #2563eb;
+  filter: brightness(1.15);
 }
 
 .save-btn:disabled {

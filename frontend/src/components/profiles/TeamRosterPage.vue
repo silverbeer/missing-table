@@ -1,5 +1,5 @@
 <template>
-  <div class="my-club">
+  <div class="my-club" :style="kitStyle">
     <!-- SB-792: an admin belongs to no club, so they choose a team; asking
          beats guessing. It stays, to switch clubs without leaving. -->
     <div v-if="isAdmin" class="admin-team-picker">
@@ -105,7 +105,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
 import { hasAnyRole } from '@/utils/roles';
-import { brandedKit, defaultKit, kitFromCrest } from '@/utils/clubKit';
+import { useClubKit } from '@/composables/useClubKit';
 import { chooseTeam } from '@/utils/myClub';
 import ClubHeader from '@/components/myclub/ClubHeader.vue';
 import SquadTab from '@/components/myclub/SquadTab.vue';
@@ -335,17 +335,7 @@ const ownPlayerId = computed(
 
 // --- Colours ----------------------------------------------------------------
 
-const kit = ref(defaultKit());
-watch(
-  () => data.value?.club,
-  async club => {
-    if (!club) return;
-    kit.value = brandedKit(club) || defaultKit();
-    if (brandedKit(club)) return;
-    const fromCrest = await kitFromCrest(club.logo_url);
-    if (fromCrest && data.value?.club === club) kit.value = fromCrest;
-  }
-);
+const { kit, kitStyle } = useClubKit(() => data.value?.club);
 </script>
 
 <style scoped>

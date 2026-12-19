@@ -16,7 +16,7 @@ import { useAuthStore } from '@/stores/auth';
 export default {
   name: 'LiveUpdatesTeaser',
   props: {
-    // 'hero' = white text on dark hero card  |  'light' = blue link on light bg
+    // 'hero' = on a hero card, in its text colour  |  'light' = blue link on light bg
     variant: { type: String, default: 'light' },
   },
   setup() {
@@ -49,14 +49,14 @@ export default {
     border-color 0.15s;
 }
 
-/* On a dark hero card */
+/* On a hero card, in its club's ink */
 .live-updates-teaser.hero {
-  color: rgba(255, 255, 255, 0.85);
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.5);
+  color: inherit;
+  opacity: 0.85;
+  border-bottom: 1px dashed currentColor;
 }
 .live-updates-teaser.hero:hover {
-  color: white;
-  border-bottom-color: white;
+  opacity: 1;
 }
 
 /* On a light background */
