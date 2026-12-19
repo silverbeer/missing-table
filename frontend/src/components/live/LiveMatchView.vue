@@ -92,6 +92,7 @@
         @post-goal="handlePostGoal"
         @post-card="handlePostCard"
         @reopen-match="handleReopenMatch"
+        @open-stats="openStats"
       />
 
       <!-- Activity Stream -->
@@ -129,6 +130,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import { useRouter } from 'vue-router';
 import { useLiveMatch } from '../../composables/useLiveMatch';
 import LiveScoreboard from './LiveScoreboard.vue';
 import LiveAdminControls from './LiveAdminControls.vue';
@@ -316,6 +318,16 @@ async function handleUpdateClock(action) {
   ) {
     finalSheetOpen.value = true;
   }
+}
+
+// The stats editor is on the match page (SB-2204).
+const router = useRouter();
+function openStats() {
+  router.push({
+    name: 'match',
+    params: { id: props.matchId },
+    hash: '#match-stats',
+  });
 }
 
 async function handleReopenMatch() {

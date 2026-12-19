@@ -180,11 +180,12 @@ def load_environment():
 load_environment()
 
 # Configure structured logging with JSON output for Loki
+import match_checks
 import sending_off
 from clock_correction import retime_events
 from filter_memory import FilterMemoryUpdate, View, read_filter_memory
 from logging_config import get_logger, setup_logging
-from match_minutes import compute_minutes_played
+from match_minutes import compute_minutes_played, minutes_lost_to_reds
 from user_preferences import UnknownAgeGroupError, merge_preferences, read_preferences
 
 setup_logging(service_name="backend")
@@ -5292,6 +5293,35 @@ async def get_match_events(
 # === Match Lineup Endpoints ===
 
 
+def _suspension_risk(match: dict, team_id: int, current_user: dict[str, Any]) -> dict:
+    """Who in the team was sent off in its previous match (SB-2116)."""
+    empty = {"previous_match": None, "players": []}
+    age_group_id = match.get("age_group_id")
+    day = str(match.get("match_date") or "")[:10]
+    if not age_group_id or not day:
+        return empty
+    candidates = match_dao.get_team_matches_through(team_id, age_group_id, day)
+    prev = sending_off.previous_match(candidates, match)
+    if not prev:
+        return empty
+
+    opponent_id = prev["away_team_id"] if prev["home_team_id"] == team_id else prev["home_team_id"]
+    full = match_dao.get_match_by_id(prev["id"], include_test=viewer_sees_test_content(current_user)) or {}
+    opponent = full.get("away_team_name") if full.get("home_team_id") == team_id else full.get("home_team_name")
+    previous = {
+        "id": prev["id"],
+        "match_date": prev.get("match_date"),
+        "opponent": opponent,
+        "opponent_id": opponent_id,
+    }
+
+    players = []
+    for p in sending_off.red_carded_players(match_event_dao.get_events(prev["id"], limit=1000), team_id):
+        player = roster_dao.get_player_by_id(p["player_id"]) or {}
+        players.append({**p, "jersey_number": player.get("jersey_number")})
+    return {"previous_match": previous, "players": players}
+
+
 @app.get("/api/matches/{match_id}/suspension-risk/{team_id}")
 async def get_suspension_risk(
     match_id: int,
@@ -5317,36 +5347,90 @@ async def get_suspension_risk(
         if team_id not in (match.get("home_team_id"), match.get("away_team_id")):
             raise HTTPException(status_code=400, detail="Team must be one of the match participants")
 
-        empty = {"previous_match": None, "players": []}
-        age_group_id = match.get("age_group_id")
-        day = str(match.get("match_date") or "")[:10]
-        if not age_group_id or not day:
-            return empty
-        candidates = match_dao.get_team_matches_through(team_id, age_group_id, day)
-        prev = sending_off.previous_match(candidates, match)
-        if not prev:
-            return empty
-
-        opponent_id = prev["away_team_id"] if prev["home_team_id"] == team_id else prev["home_team_id"]
-        full = match_dao.get_match_by_id(prev["id"], include_test=viewer_sees_test_content(current_user)) or {}
-        opponent = full.get("away_team_name") if full.get("home_team_id") == team_id else full.get("home_team_name")
-        previous = {
-            "id": prev["id"],
-            "match_date": prev.get("match_date"),
-            "opponent": opponent,
-            "opponent_id": opponent_id,
-        }
-
-        players = []
-        for p in sending_off.red_carded_players(match_event_dao.get_events(prev["id"], limit=1000), team_id):
-            player = roster_dao.get_player_by_id(p["player_id"]) or {}
-            players.append({**p, "jersey_number": player.get("jersey_number")})
-        return {"previous_match": previous, "players": players}
+        return _suspension_risk(match, team_id, current_user)
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Error getting suspension risk: {e!s}", exc_info=True)
         raise HTTPException(status_code=500, detail="Could not check suspensions") from e
+
+
+def _kickoff_facts(
+    match: dict, team_id: int, team_name: str, current_user: dict[str, Any]
+) -> match_checks.KickoffFacts:
+    lineup = lineup_dao.get_lineup(match["id"], team_id, raise_on_error=True)
+    return match_checks.KickoffFacts(
+        team_id=team_id,
+        team_name=team_name,
+        size=match_checks.team_size(match.get("sport_type")),
+        has_squad=bool(roster_dao.get_team_roster(team_id, match["season_id"], match.get("age_group_id"))),
+        lineup=lineup.get("positions") if lineup else None,
+        suspension_risk=_suspension_risk(match, team_id, current_user) if lineup else {},
+    )
+
+
+def _full_time_facts(match: dict, team_id: int, team_name: str, events: list[dict]) -> match_checks.FullTimeFacts:
+    half = match.get("half_duration") or 45
+    squad = roster_dao.get_team_roster(team_id, match["season_id"], match.get("age_group_id"))
+    stats = player_stats_dao.get_team_match_stats(match["id"], team_id)
+    if squad and not stats:
+        # It lists every player on the team, so none means the read failed.
+        raise RuntimeError("Could not read the team's match stats")
+    return match_checks.FullTimeFacts(
+        team_id=team_id,
+        team_name=team_name,
+        size=match_checks.team_size(match.get("sport_type")),
+        match_minutes=2 * half,
+        squad=squad,
+        minutes={s["player_id"]: s.get("minutes_played") or 0 for s in stats},
+        lost_to_reds=minutes_lost_to_reds(
+            [s["player_id"] for s in stats if s.get("started")],
+            [e for e in events if e.get("team_id") == team_id],
+            half,
+        ),
+    )
+
+
+@app.get("/api/matches/{match_id}/checks")
+async def get_match_checks(
+    match_id: int,
+    current_user: dict[str, Any] = Depends(require_match_management_permission),
+):
+    """Warnings for the scorer before kick-off and at full time (SB-2204).
+
+    Returns ``{stage: "kickoff" | "full_time" | null, warnings: [{code,
+    team_id, team_name, message, players}]}``. Nothing wrong, or nothing
+    recorded to check, is ``warnings: []``. The rules are in match_checks.py;
+    none of them blocks the match. A team manager sees their own team only.
+    """
+    try:
+        match = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
+        if not match:
+            raise HTTPException(status_code=404, detail="Match not found")
+        if not auth_manager.can_edit_match(current_user, match["home_team_id"], match["away_team_id"]):
+            raise HTTPException(status_code=403, detail="You don't have permission to manage this match")
+
+        teams = [(match[f"{side}_team_id"], match.get(f"{side}_team_name") or "") for side in ("home", "away")]
+        if current_user.get("role") == "team-manager":
+            teams = [t for t in teams if t[0] == current_user.get("team_id")]
+
+        stage = match_checks.stage(match)
+        warnings: list[dict] = []
+        if stage == match_checks.KICKOFF:
+            warnings = match_checks.run(
+                match_checks.KICKOFF_RULES, [_kickoff_facts(match, *t, current_user) for t in teams]
+            )
+        elif stage == match_checks.FULL_TIME:
+            events = match_event_dao.get_events(match_id, limit=1000)
+            warnings = match_checks.run(
+                match_checks.FULL_TIME_RULES, [_full_time_facts(match, *t, events) for t in teams]
+            )
+        return {"stage": stage, "warnings": warnings}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error checking match: {e!s}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Could not check this match") from e
 
 
 @app.get("/api/matches/{match_id}/lineup/{team_id}")

@@ -118,6 +118,30 @@ Rules live in `backend/sending_off.py` (pure, unit-tested in `tests/unit/test_se
   rules), so clients ask "eligible to play?" when the lineup is set rather than MT deciding. Nobody to flag
   is `players: []`, never 404.
 
+## Match checks: kick-off and full time (SB-2204)
+
+`GET /api/matches/{match_id}/checks` returns `{stage, warnings: [{code, team_id, team_name, message, players}]}`
+for whoever scores the match (a team manager sees their own team only). Checks warn; they never block.
+
+| Stage | Code | Raised when |
+|-------|------|-------------|
+| `kickoff` | `no_lineup` | the team has a squad but no saved lineup |
+| `kickoff` | `short_lineup` | fewer than 11 starters (5 at futsal) |
+| `kickoff` | `no_keeper` | nobody is at GK |
+| `kickoff` | `sent_off_last_match` | a starter had a red in the last match (same source as `suspension-risk`) |
+| `full_time` | `no_minutes` | squad players have no minutes; an unused sub is listed too |
+| `full_time` | `minutes_total` | team minutes are not team size x match length, less time lost to reds |
+
+- **Rules live in `backend/match_checks.py`**: one pure function each, listed in `KICKOFF_RULES` or
+  `FULL_TIME_RULES`. To add a check, write the rule and list it. Clients show the `message` as sent and need no
+  change.
+- **Absent is not wrong.** A team with no squad, or with no minutes at all, gets no warning. A finished match
+  that was never live scored is not checked (`stage: null`). A failed read is a 500, never an empty list.
+- **Web** shows them in the Start Match dialog ("Start anyway"), under the clock at full time, and above
+  **Match Stats** on the match page, where they are re-checked after a save (`components/live/MatchChecks.vue`).
+- The eligibility question when a lineup is saved stays: its "Not eligible" takes the player out, and
+  `short_lineup` then catches the gap.
+
 ## Live position changes (SB-1351)
 
 `POST /api/matches/{match_id}/live/position`
