@@ -10,6 +10,8 @@ Homegrown (``parent_league_id``), so a Flex registration is a Homegrown team's,
 never a league of its own here.
 """
 
+from collections import Counter
+
 from dao.side_age_groups import effective_side_age_groups
 
 
@@ -191,3 +193,42 @@ def _squad_entry(player_id, user_id, number, name, positions, account) -> dict:
         "positions": positions or [],
         **{f: (account or {}).get(f) for f in _PROFILE_FIELDS},
     }
+
+
+def usual_lineup(lineups: list[dict], squad_ids: set[int]) -> dict | None:
+    """The lineup a team starts most often, from its saved lineups (SB-2223).
+
+    Only lineups in the formation used most are counted, so a position means
+    the same thing in each. Every player gets one position: the pairs with the
+    most starts are placed first. A player who has left the squad is skipped.
+    None when no lineup has been saved, which is not an empty team.
+    """
+    saved = [row for row in lineups if row.get("positions")]
+    if not saved:
+        return None
+    used = Counter(row["formation_name"] for row in saved)
+    # Level: the one used last.
+    latest = {row["formation_name"]: row["match"]["match_date"] for row in sorted(saved, key=_match_date)}
+    formation = max(used, key=lambda name: (used[name], latest[name]))
+
+    starts: Counter = Counter()
+    last: dict[tuple, str] = {}
+    for row in sorted((r for r in saved if r["formation_name"] == formation), key=_match_date):
+        for slot in row["positions"]:
+            key = (slot.get("position"), slot.get("player_id"))
+            if key[0] and key[1] in squad_ids:
+                starts[key] += 1
+                last[key] = row["match"]["match_date"]
+
+    placed: dict[str, dict] = {}
+    taken: set[int] = set()
+    for position, player_id in sorted(starts, key=lambda k: (starts[k], last[k], -k[1]), reverse=True):
+        if position in placed or player_id in taken:
+            continue
+        placed[position] = {"position": position, "player_id": player_id, "starts": starts[position, player_id]}
+        taken.add(player_id)
+    return {"formation": formation, "matches": used[formation], "positions": list(placed.values())}
+
+
+def _match_date(row: dict) -> str:
+    return row["match"]["match_date"]

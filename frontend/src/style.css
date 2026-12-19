@@ -17,6 +17,8 @@
     --color-success: 22 101 52;
     --color-warning: 146 64 14;
     --color-danger: 185 28 28;
+    /* Grass, behind white lines and words. */
+    --color-pitch: 34 110 62;
   }
   .dark {
     --color-surface: 10 14 26;
@@ -35,6 +37,7 @@
     --color-success: 74 222 128;
     --color-warning: 251 191 36;
     --color-danger: 248 113 113;
+    --color-pitch: 22 74 44;
     /* Render native widgets (select popups, date/time pickers, scrollbars)
        in dark — fixes white form controls that CSS can't reach (SB-160). */
     color-scheme: dark;

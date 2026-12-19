@@ -39,6 +39,7 @@ App's rewrites and restore a stripped `?reset_token=` (SB-2167).
 | `/matches/<id>` | One match's details, drawn over the tab it was opened from (SB-2171) |
 | `/add-fixture` | Add fixture |
 | `/my-club` `?team=&age=` | My Club, Squad tab (SB-2222) |
+| `/my-club/pitch` `?team=&age=` | My Club, the squad on a pitch (SB-2223) |
 | `/my-club/golden-boot` `?team=&age=` | My Club, Golden Boot tab (SB-2222) |
 | `/my-club/players/<user id>` | A player's page; the id is the player's user UUID (SB-2173) |
 | `/admin/<section>` | An Admin section; one this role cannot see opens the first it can (SB-2173) |

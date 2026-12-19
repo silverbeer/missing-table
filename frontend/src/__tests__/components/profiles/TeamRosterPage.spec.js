@@ -83,7 +83,15 @@ beforeEach(() => {
     team_id: null,
     club_id: 1,
   });
-  answers = { club: CLUB, squad: SQUAD, matches: [], current: [], teams: [] };
+  answers = {
+    club: CLUB,
+    squad: SQUAD,
+    matches: [],
+    current: [],
+    teams: [],
+    lineup: null,
+    stats: [],
+  };
   apiRequest.mockReset();
   apiRequest.mockImplementation(async url => {
     const give = v => {
@@ -94,6 +102,8 @@ beforeEach(() => {
       return { success: true, teams: give(answers.current) };
     if (url.includes('/my-club')) return give(answers.club);
     if (url.includes('/squad')) return { squad: give(answers.squad) };
+    if (url.includes('/usual-lineup')) return { lineup: give(answers.lineup) };
+    if (url.includes('/stats')) return { players: give(answers.stats) };
     if (url.includes('/api/matches/team/')) return give(answers.matches);
     if (url.endsWith('/api/teams')) return give(answers.teams);
     throw new Error(`unexpected ${url}`);
@@ -211,10 +221,109 @@ describe('the squad', () => {
     const w = await open();
     expect(w.find('[data-testid="squad-count"]').text()).toBe('2 players');
     const cards = w.findAll('[data-testid="squad-card"]');
-    expect(cards.map(c => c.find('h4').text())).toEqual(['Sam O', 'GabeYou']);
-    expect(cards[0].find('button').exists()).toBe(false);
-    await cards[1].find('button').trigger('click');
+    expect(cards.map(c => c.find('h4').text())).toEqual(['Sam O', 'Gabe You']);
+    for (const card of cards) {
+      await card.find('[data-testid="squad-flip"]').trigger('click');
+    }
+    const profileOf = card => card.find('[data-testid="squad-open"]');
+    expect(profileOf(cards[0]).exists()).toBe(false);
+    await profileOf(cards[1]).trigger('click');
     expect(w.emitted('viewPlayer')).toEqual([[{ id: 'u1' }]]);
+  });
+
+  describe('card backs (SB-2223)', () => {
+    const row = (player_id, games_played, games_started, total_goals) => ({
+      player_id,
+      games_played,
+      games_started,
+      total_goals,
+      total_assists: 0,
+    });
+    const turn = async (w, i = 0) => {
+      await w.findAll('[data-testid="squad-flip"]')[i].trigger('click');
+      await flushPromises();
+      return w.findAll('[data-testid="squad-back"]')[i];
+    };
+
+    it('asks for stats once, on the first card turned', async () => {
+      answers.stats = [row(1, 12, 9, 3), row(2, 10, 0, 0)];
+      const w = await open();
+      expect(asked('/stats')).toEqual([]);
+
+      const back = await turn(w);
+      await turn(w, 1);
+      expect(asked('/stats')).toEqual([
+        'http://test/api/teams/19/stats?season_id=7&age_group_id=3',
+      ]);
+      // Nobody has an assist, so assists are not being recorded: never 0.
+      expect(back.findAll('dd').map(d => d.text())).toEqual([
+        '12',
+        '9',
+        '3',
+        '—',
+      ]);
+      expect(back.attributes('inert')).toBeUndefined();
+    });
+
+    it('says so when nothing is recorded, and shows no zeros', async () => {
+      answers.stats = [row(1, 0, 0, 0)];
+      const back = await turn(await open());
+      expect(back.text()).toContain('No stats recorded yet');
+      expect(back.text()).not.toMatch(/\b0\b/);
+    });
+
+    it('says a failed read failed, and asks again next time', async () => {
+      answers.stats = fail;
+      const w = await open();
+      expect((await turn(w)).text()).toContain("couldn't load");
+      answers.stats = [row(2, 4, 4, 1)];
+      expect((await turn(w, 1)).find('dd').text()).toBe('4');
+    });
+  });
+
+  describe('pitch (SB-2223)', () => {
+    const CODES = ['GK', 'LB', 'LCB', 'RCB', 'RB', 'CDM'];
+    const lineup = {
+      formation: '4-3-3',
+      matches: 17,
+      positions: CODES.map((position, i) => ({
+        position,
+        player_id: i + 1,
+        starts: 17 - i,
+      })),
+    };
+    beforeEach(() => {
+      answers.squad = CODES.map((_, i) => entry(i + 1, i + 1, `P${i + 1}`));
+    });
+
+    it('offers the pitch, which has its own address', async () => {
+      answers.lineup = lineup;
+      const w = await open();
+      await w.find('[data-testid="show-pitch"]').trigger('click');
+      expect(w.emitted('navigate')[0][0]).toMatchObject({ view: 'pitch' });
+
+      await w.setProps({ view: 'pitch' });
+      expect(w.find('[data-testid="squad-card"]').exists()).toBe(false);
+      const slots = w.findAll('[data-testid="pitch-slot"]');
+      expect(slots).toHaveLength(11);
+      expect(slots[0].text()).toContain('17 starts');
+      expect(slots.at(-1).text()).toContain('Nobody yet');
+      expect(w.find('figcaption').text()).toContain('17 saved lineups');
+    });
+
+    it.each([
+      ['nobody saved a lineup', null],
+      ['the lineups could not be read', fail],
+      [
+        'fewer than half the positions are known',
+        { ...lineup, positions: lineup.positions.slice(0, 5) },
+      ],
+    ])('shows cards, and no pitch button, when %s', async (_, answer) => {
+      answers.lineup = answer;
+      const w = await open({ view: 'pitch' });
+      expect(w.find('[data-testid="show-pitch"]').exists()).toBe(false);
+      expect(w.findAll('[data-testid="squad-card"]')).toHaveLength(6);
+    });
   });
 
   it('says nobody has added a squad, never "0 players"', async () => {

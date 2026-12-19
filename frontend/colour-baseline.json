@@ -84,7 +84,7 @@
   "src/components/matches/MatchTableRow.vue": 33,
   "src/components/myclub/BootPodium.vue": 5,
   "src/components/myclub/ClubHeader.vue": 9,
-  "src/components/myclub/SquadCard.vue": 2,
+  "src/components/myclub/SquadCard.vue": 1,
   "src/components/notifications/ChannelAccessPanel.vue": 6,
   "src/components/notifications/ChannelForm.vue": 7,
   "src/components/notifications/ChannelManager.vue": 31,

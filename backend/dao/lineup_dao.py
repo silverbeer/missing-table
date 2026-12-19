@@ -8,7 +8,8 @@ Handles all database operations for match lineups/formations:
 
 import structlog
 
-from dao.base_dao import BaseDAO, invalidates_cache
+from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, invalidates_cache
+from dao.player_stats_dao import PLAYED_STATUSES
 
 logger = structlog.get_logger()
 
@@ -79,6 +80,27 @@ class LineupDAO(BaseDAO):
             if raise_on_error:
                 raise
             return None
+
+    def get_played_lineups(self, team_id: int, season_id: int, age_group_id: int | None = None) -> list[dict]:
+        """A team's saved lineups from matches played this season (SB-2223).
+
+        Real matches only. A failed read raises: an empty list means no lineup
+        was saved.
+        """
+        query = (
+            self.client.table("match_lineups")
+            .select(f"""
+                formation_name, positions,
+                match:{MATCHES_READ_RELATION}!inner(match_date, season_id, age_group_id, match_status, is_test)
+            """)
+            .eq("team_id", team_id)
+            .eq("match.season_id", season_id)
+            .eq("match.is_test", False)
+            .in_("match.match_status", list(PLAYED_STATUSES))
+        )
+        if age_group_id is not None:
+            query = query.eq("match.age_group_id", age_group_id)
+        return query.execute().data or []
 
     @invalidates_cache(LINEUP_CACHE_PATTERN)
     def save_lineup(

@@ -56,7 +56,7 @@
 
       <AppTabs
         :tabs="TABS"
-        :model-value="view"
+        :model-value="view === 'pitch' ? 'squad' : view"
         :accent="kit.trim"
         label="My Club"
         @update:model-value="go({ view: $event })"
@@ -77,6 +77,11 @@
         :failed="squadFailed"
         :kit="kit"
         :viewer-id="viewerId"
+        :lineup="lineup"
+        :pitch="view === 'pitch'"
+        :season="season"
+        @show="go({ view: $event })"
+        @need-stats="loadSeason"
         @retry="loadTeam"
         @view-player="$emit('viewPlayer', $event)"
       />
@@ -248,6 +253,10 @@ const pickAnyTeam = teamId => teamId && go({ teamId, ageGroupId: null });
 const squad = ref(undefined);
 const squadFailed = ref(false);
 const matches = ref(null);
+const lineup = ref(null);
+// The season's stats rows, for the backs of the cards (SquadCard `season`).
+const season = ref(undefined);
+let seasonAsked = false;
 const matchesFailed = ref(false);
 
 let teamRequest = 0;
@@ -255,13 +264,16 @@ const loadTeam = async () => {
   const request = ++teamRequest;
   squad.value = undefined;
   squadFailed.value = false;
+  lineup.value = null;
+  season.value = undefined;
+  seasonAsked = false;
   matches.value = null;
   matchesFailed.value = false;
   if (!team.value) return;
 
   const id = team.value.id;
   const age = ageGroup.value ? `age_group_id=${ageGroup.value.id}` : '';
-  const season = data.value.season ? `season_id=${data.value.season.id}` : '';
+  const inSeason = data.value.season ? `season_id=${data.value.season.id}` : '';
   const current = () => request === teamRequest;
 
   // Apart, so one failing never blanks the other.
@@ -274,7 +286,7 @@ const loadTeam = async () => {
         console.error('Error loading the squad:', err);
         if (current()) squadFailed.value = true;
       }),
-    get(`/api/matches/team/${id}?${[season, age].filter(Boolean).join('&')}`)
+    get(`/api/matches/team/${id}?${[inSeason, age].filter(Boolean).join('&')}`)
       .then(r => {
         if (current()) matches.value = Array.isArray(r) ? r : [];
       })
@@ -282,7 +294,32 @@ const loadTeam = async () => {
         console.error('Error loading fixtures for My Club:', err);
         if (current()) matchesFailed.value = true;
       }),
+    // An extra: without it the squad is simply shown as cards.
+    get(`/api/teams/${id}/usual-lineup?${age}`)
+      .then(r => {
+        if (current()) lineup.value = r.lineup;
+      })
+      .catch(err => console.error('Error loading the usual lineup:', err)),
   ]);
+};
+
+// On the first card turned, not with the page: it is the slowest read here.
+const loadSeason = async () => {
+  if (seasonAsked || !data.value?.season) return;
+  seasonAsked = true;
+  const request = teamRequest;
+  const query = [`season_id=${data.value.season.id}`];
+  if (ageGroup.value) query.push(`age_group_id=${ageGroup.value.id}`);
+  let rows = null;
+  try {
+    rows = await get(`/api/teams/${team.value.id}/stats?${query.join('&')}`);
+  } catch (err) {
+    console.error('Error loading season stats for My Club:', err);
+  }
+  if (request !== teamRequest) return;
+  season.value = Array.isArray(rows) ? rows : (rows?.players ?? null);
+  // A failed read is asked for again by the next card turned.
+  if (!season.value) seasonAsked = false;
 };
 watch(
   () => [team.value?.id, ageGroup.value?.id, data.value?.season?.id],

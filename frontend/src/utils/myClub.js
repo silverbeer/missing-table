@@ -3,6 +3,7 @@
  * age group to open, how a squad is grouped, what the header says about form
  * and the next match. Pure functions.
  */
+import { FORMATIONS, FUTSAL_FORMATIONS } from '@/config/formations';
 import { groupForPosition, parsePositions } from '@/constants/positions';
 
 const largest = (items, size) =>
@@ -70,6 +71,46 @@ export function squadByLine(squad) {
     });
   }
   return named;
+}
+
+const CARD_STATS = [
+  ['Apps', 'games_played'],
+  ['Starts', 'games_started'],
+  ['Goals', 'total_goals'],
+  ['Assists', 'total_assists'],
+];
+
+/**
+ * One player's season for the back of their card, from the team's stats rows;
+ * null when there is nothing to say. A number nobody on the team has is not
+ * being recorded, so it is null and never 0.
+ */
+export function cardStats(rows, playerId) {
+  const row = (rows || []).find(r => r.player_id === playerId);
+  if (!row) return null;
+  const stats = CARD_STATS.map(([label, field]) => ({
+    label,
+    value: rows.some(r => r[field] > 0) ? (row[field] ?? null) : null,
+  }));
+  return stats.some(s => s.value != null) ? stats : null;
+}
+
+/**
+ * The usual lineup on a pitch: every position of the formation, with its
+ * player from the squad or null. Null when fewer than half are known, because
+ * a nearly empty pitch is not a lineup.
+ */
+export function pitchSlots(lineup, squad) {
+  const formation =
+    FORMATIONS[lineup?.formation] || FUTSAL_FORMATIONS[lineup?.formation];
+  if (!formation) return null;
+  const slots = formation.positions.map(slot => {
+    const start = lineup.positions.find(p => p.position === slot.position);
+    const player = start && squad?.find(p => p.player_id === start.player_id);
+    return { ...slot, player: player || null, starts: player && start.starts };
+  });
+  const known = slots.filter(s => s.player).length;
+  return known * 2 >= slots.length ? slots : null;
 }
 
 const dayOf = date =>

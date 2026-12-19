@@ -51,8 +51,9 @@ export const routes = [
     redirect: to => ({ path: '/rating', query: to.query, hash: to.hash }),
   },
   tabRoute('add-match'),
-  // /my-club is the squad, /my-club/golden-boot the Golden Boot (SB-2222).
-  tabRoute('my-club', '/my-club/:view(golden-boot)?'),
+  // /my-club is the squad, /my-club/pitch the squad on a pitch (SB-2223),
+  // /my-club/golden-boot the Golden Boot (SB-2222).
+  tabRoute('my-club', '/my-club/:view(golden-boot|pitch)?'),
   // One player's page on the My Club tab (SB-2173), by the player's user
   // id (a UUID). Its own name, so the My Club tab button goes back to the
   // roster.
