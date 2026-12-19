@@ -550,11 +550,11 @@ async function confirm() {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  z-index: 200;
+  z-index: var(--z-overlay);
 }
 
 .subs-overlay.picker {
-  z-index: 210;
+  z-index: var(--z-overlay-top);
 }
 
 .subs-sheet {

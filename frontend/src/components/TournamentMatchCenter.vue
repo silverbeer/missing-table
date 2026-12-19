@@ -222,7 +222,7 @@
               !matchesLoading &&
               !clubView
             "
-            class="sticky top-0 z-30 -mx-2 sm:-mx-4 px-2 sm:px-4 pt-1 pb-2 mb-3 bg-card border-b border-line shadow-[0_6px_12px_-10px_rgba(0,0,0,0.35)] space-y-1.5"
+            class="sticky top-0 z-sticky -mx-2 sm:-mx-4 px-2 sm:px-4 pt-1 pb-2 mb-3 bg-card border-b border-line shadow-[0_6px_12px_-10px_rgba(0,0,0,0.35)] space-y-1.5"
             data-testid="tournament-sticky-bar"
           >
             <div

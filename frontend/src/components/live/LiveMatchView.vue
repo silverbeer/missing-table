@@ -448,7 +448,7 @@ async function handleLoadMore() {
   background: #16213e;
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: var(--z-sticky);
 }
 
 .back-button {

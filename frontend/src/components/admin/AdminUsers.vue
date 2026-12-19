@@ -179,7 +179,7 @@
              unusable. -->
         <div
           v-if="editing"
-          class="fixed inset-0 z-50 flex sm:items-center sm:justify-center bg-black/50"
+          class="fixed inset-0 z-overlay flex sm:items-center sm:justify-center bg-black/50"
           data-testid="user-editor"
           @click.self="closeEditor"
         >
@@ -358,7 +358,7 @@
     <!-- Delete confirmation -->
     <div
       v-if="deleting"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      class="fixed inset-0 z-overlay flex items-center justify-center bg-black/50 p-4"
       data-testid="delete-dialog"
     >
       <div class="bg-card border border-line rounded-xl w-full max-w-md p-5">

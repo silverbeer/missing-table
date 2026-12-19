@@ -50,7 +50,7 @@ onBeforeUnmount(() => {
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1100;
+  z-index: var(--z-toast);
   background: #1f2937;
   color: white;
   font-size: 13px;

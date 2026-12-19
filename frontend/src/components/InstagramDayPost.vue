@@ -18,7 +18,7 @@
 
     <div
       v-if="sheetOpen"
-      class="fixed inset-0 z-[1020] flex items-end sm:items-center justify-center bg-black/60 p-3"
+      class="fixed inset-0 z-overlay flex items-end sm:items-center justify-center bg-black/60 p-3"
       @click.self="closeSheet"
     >
       <div

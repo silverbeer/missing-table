@@ -6,7 +6,7 @@
   -->
   <div
     v-if="open"
-    class="fixed inset-0 z-[1020] flex items-center justify-center bg-black/60 p-3"
+    class="fixed inset-0 z-overlay flex items-center justify-center bg-black/60 p-3"
     data-testid="bracket-share-modal"
     @click.self="$emit('close')"
   >

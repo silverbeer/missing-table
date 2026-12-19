@@ -214,7 +214,7 @@ const post = async () => {
 .ig-final-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1020;
+  z-index: var(--z-overlay);
   display: flex;
   align-items: flex-end;
   justify-content: center;

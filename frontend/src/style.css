@@ -5,6 +5,17 @@
 @tailwind components;
 @tailwind utilities;
 
+/* What covers what (SB-900), lowest first. Tailwind has them as `z-sticky`,
+   `z-overlay`, ... Inside one component use 1 to 20. */
+:root {
+  --z-sticky: 30; /* bars that stay while the page scrolls */
+  --z-nav: 40; /* the header and its menu */
+  --z-banner: 50; /* install, update and "no connection" bars */
+  --z-overlay: 100; /* dialogs and sheets: above the whole page */
+  --z-overlay-top: 110; /* opened from another dialog */
+  --z-toast: 120; /* short messages, above everything */
+}
+
 @layer base {
   .dark {
     /* Render native widgets (select popups, date/time pickers, scrollbars)

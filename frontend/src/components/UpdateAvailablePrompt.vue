@@ -68,7 +68,7 @@ function onReload() {
   left: 12px;
   right: 12px;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
-  z-index: 1050;
+  z-index: var(--z-banner);
   background: #1e40af;
   color: white;
   border-radius: 12px;

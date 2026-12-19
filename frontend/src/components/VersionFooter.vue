@@ -4,7 +4,7 @@
     <Teleport to="body">
       <div
         v-if="status === 'error' && !errorDismissed"
-        class="fixed top-0 inset-x-0 z-50 bg-red-900 text-white text-sm px-4 py-2 flex items-center justify-between gap-4"
+        class="fixed top-0 inset-x-0 z-banner bg-red-900 text-white text-sm px-4 py-2 flex items-center justify-between gap-4"
         data-testid="api-error-banner"
       >
         <span

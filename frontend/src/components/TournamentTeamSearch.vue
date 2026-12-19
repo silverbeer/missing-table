@@ -43,7 +43,7 @@
         :aria-label="overlayOpen ? 'Find a club or team' : undefined"
         :class="[
           overlayOpen
-            ? 'fixed inset-0 z-[1010] flex flex-col bg-card px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            ? 'fixed inset-0 z-overlay flex flex-col bg-card px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]'
             : 'hidden',
           'sm:block sm:static sm:inset-auto sm:z-auto sm:bg-transparent sm:p-0',
         ]"
@@ -116,7 +116,7 @@
           v-if="showDropdown"
           :class="[
             overlayOpen ? 'mt-3 flex-1 min-h-0 overflow-y-auto' : '',
-            'sm:absolute sm:right-0 sm:top-full sm:mt-1 sm:w-96 sm:max-w-[calc(100vw-2rem)] sm:max-h-96 sm:overflow-y-auto sm:rounded-xl sm:border sm:border-line sm:bg-card sm:shadow-xl sm:z-50',
+            'sm:absolute sm:right-0 sm:top-full sm:mt-1 sm:w-96 sm:max-w-[calc(100vw-2rem)] sm:max-h-96 sm:overflow-y-auto sm:rounded-xl sm:border sm:border-line sm:bg-card sm:shadow-xl sm:z-20',
           ]"
           data-testid="team-search-dropdown"
         >

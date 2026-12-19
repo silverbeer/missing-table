@@ -19,7 +19,7 @@
 
     <div
       v-if="sheetOpen"
-      class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50"
+      class="fixed inset-0 z-overlay flex items-end sm:items-center justify-center bg-black/50"
       data-testid="conf-day-sheet"
       @click.self="closeSheet"
     >

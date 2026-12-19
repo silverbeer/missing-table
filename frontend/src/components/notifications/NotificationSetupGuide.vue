@@ -296,7 +296,7 @@ watch(guideOpen, open => {
 .setup-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: var(--z-overlay-top);
   background: rgba(15, 23, 42, 0.55);
   display: flex;
   align-items: flex-end;

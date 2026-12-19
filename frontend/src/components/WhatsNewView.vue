@@ -1,6 +1,6 @@
 <template>
   <div
-    class="fixed inset-0 z-50 bg-black/60 overflow-y-auto"
+    class="fixed inset-0 z-overlay bg-black/60 overflow-y-auto"
     data-testid="whats-new-overlay"
     @click.self="$emit('close')"
   >

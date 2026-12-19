@@ -804,7 +804,7 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 200;
+  z-index: var(--z-overlay);
   padding: 16px;
 }
 

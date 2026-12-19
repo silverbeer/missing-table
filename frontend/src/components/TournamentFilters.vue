@@ -55,202 +55,208 @@
       </div>
     </div>
 
-    <!-- Sheet backdrop (phone only) -->
-    <div
-      v-if="sheetOpen"
-      class="fixed inset-0 z-40 bg-black/40 sm:hidden"
-      aria-hidden="true"
-      data-testid="tournament-filters-backdrop"
-      @click="closeSheet"
-    ></div>
-
-    <div
-      id="tournament-filter-panel"
-      :role="sheetOpen ? 'dialog' : undefined"
-      :aria-modal="sheetOpen ? 'true' : undefined"
-      :aria-label="sheetOpen ? 'Filters' : undefined"
-      :class="[
-        sheetOpen
-          ? 'fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-card border-t border-line shadow-2xl px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]'
-          : 'hidden',
-        'sm:block sm:static sm:z-auto sm:max-h-none sm:overflow-visible sm:rounded-none sm:bg-transparent sm:border-0 sm:shadow-none sm:p-0',
-      ]"
-      @keydown.esc="closeSheet"
-    >
-      <div v-if="sheetOpen" class="sm:hidden">
-        <div
-          class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line"
-          aria-hidden="true"
-        ></div>
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-base font-bold text-fg">Filters</h2>
-          <button
-            type="button"
-            class="h-11 px-4 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-            data-testid="tournament-filters-done"
-            @click="closeSheet"
-          >
-            Done
-          </button>
-        </div>
-      </div>
+    <!-- In <body> while the sheet is open: the sticky bar this sits in is below
+         the nav, and would keep the sheet there too (SB-900). -->
+    <Teleport to="body" :disabled="!sheetOpen">
+      <!-- Sheet backdrop (phone only) -->
+      <div
+        v-if="sheetOpen"
+        class="fixed inset-0 z-overlay bg-black/40 sm:hidden"
+        aria-hidden="true"
+        data-testid="tournament-filters-backdrop"
+        @click="closeSheet"
+      ></div>
 
       <div
-        class="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3"
-        data-testid="tournament-filters"
+        id="tournament-filter-panel"
+        :role="sheetOpen ? 'dialog' : undefined"
+        :aria-modal="sheetOpen ? 'true' : undefined"
+        :aria-label="sheetOpen ? 'Filters' : undefined"
+        :class="[
+          sheetOpen
+            ? 'fixed inset-x-0 bottom-0 z-overlay max-h-[85vh] overflow-y-auto rounded-t-2xl bg-card border-t border-line shadow-2xl px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]'
+            : 'hidden',
+          'sm:block sm:static sm:z-auto sm:max-h-none sm:overflow-visible sm:rounded-none sm:bg-transparent sm:border-0 sm:shadow-none sm:p-0',
+        ]"
+        @keydown.esc="closeSheet"
       >
-        <div v-if="ageGroups.length > 0" class="sm:w-36">
-          <label for="tournament-age-group" :class="labelClass"
-            >Age Group</label
-          >
-          <select
-            id="tournament-age-group"
-            ref="firstControl"
-            :value="selectedAgeGroupId"
-            :disabled="disabled"
-            data-testid="tournament-age-group-select"
-            :class="selectClass"
-            @change="onAgeGroupChange"
-          >
-            <option v-for="ag in ageGroups" :key="ag.id" :value="ag.id">
-              {{ optionLabel(ag.name, ageCount(ag)) }}
-            </option>
-          </select>
+        <div v-if="sheetOpen" class="sm:hidden">
+          <div
+            class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line"
+            aria-hidden="true"
+          ></div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-fg">Filters</h2>
+            <button
+              type="button"
+              class="h-11 px-4 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+              data-testid="tournament-filters-done"
+              @click="closeSheet"
+            >
+              Done
+            </button>
+          </div>
         </div>
 
-        <!-- Hidden when this age has no groups ([]) and when the groups are not
+        <div
+          class="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3"
+          data-testid="tournament-filters"
+        >
+          <div v-if="ageGroups.length > 0" class="sm:w-36">
+            <label for="tournament-age-group" :class="labelClass"
+              >Age Group</label
+            >
+            <select
+              id="tournament-age-group"
+              ref="firstControl"
+              :value="selectedAgeGroupId"
+              :disabled="disabled"
+              data-testid="tournament-age-group-select"
+              :class="selectClass"
+              @change="onAgeGroupChange"
+            >
+              <option v-for="ag in ageGroups" :key="ag.id" :value="ag.id">
+                {{ optionLabel(ag.name, ageCount(ag)) }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Hidden when this age has no groups ([]) and when the groups are not
              known (null). Neither case renders an empty control or a zero.
              Narrowed to the chosen conference / league side and stage. -->
-        <div v-if="hasGroups" class="sm:w-44">
-          <label for="tournament-group" :class="labelClass">Group</label>
-          <select
-            id="tournament-group"
-            :value="selectedGroupId"
-            :disabled="disabled"
-            data-testid="tournament-group-select"
-            :class="selectClass"
-            @change="onGroupChange"
-          >
-            <option value="">All groups</option>
-            <option
-              v-for="g in visibleGroups"
-              :key="groupOptionId(g)"
-              :value="optionValue(g)"
+          <div v-if="hasGroups" class="sm:w-44">
+            <label for="tournament-group" :class="labelClass">Group</label>
+            <select
+              id="tournament-group"
+              :value="selectedGroupId"
+              :disabled="disabled"
+              data-testid="tournament-group-select"
+              :class="selectClass"
+              @change="onGroupChange"
             >
-              {{ optionLabel(groupText(g), g.matches) }}
-            </option>
-          </select>
+              <option value="">All groups</option>
+              <option
+                v-for="g in visibleGroups"
+                :key="groupOptionId(g)"
+                :value="optionValue(g)"
+              >
+                {{ optionLabel(groupText(g), g.matches) }}
+              </option>
+            </select>
+          </div>
         </div>
-      </div>
 
-      <!-- Stage (SB-1870): the stages the server lists, with counts. Matches
+        <!-- Stage (SB-1870): the stages the server lists, with counts. Matches
            with no stage yet are only under All stages — said in a note,
            never offered as a stage of their own. -->
-      <div
-        v-if="hasStages"
-        class="mt-3"
-        role="group"
-        aria-labelledby="tournament-stage-label"
-        data-testid="tournament-stage-filter"
-      >
-        <span id="tournament-stage-label" :class="labelClass">Stage</span>
-        <div class="flex flex-wrap gap-1.5">
-          <button
-            v-for="opt in stageOptions"
-            :key="opt.key ?? 'all'"
-            type="button"
-            :disabled="disabled"
-            :aria-pressed="opt.key === selectedStage ? 'true' : 'false'"
-            data-testid="stage-chip"
-            :data-stage="opt.key ?? ''"
-            :class="[
-              'inline-flex items-center gap-1.5 h-11 sm:h-9 px-3.5 rounded-full border text-sm font-medium transition-colors',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60',
-              opt.key === selectedStage
-                ? 'bg-brand-600 border-brand-600 text-white'
-                : 'bg-card border-line text-fg hover:border-brand-400',
-            ]"
-            @click="emit('update:stage', opt.key)"
-          >
-            <span>{{ opt.label }}</span>
-            <span
-              v-if="opt.count != null"
-              :class="[
-                'text-xs tabular-nums',
-                opt.key === selectedStage ? 'text-brand-100' : 'text-fg-muted',
-              ]"
-              >{{ opt.count }}</span
-            >
-          </button>
-        </div>
-        <p
-          v-if="unstagedCount > 0"
-          class="mt-1.5 text-xs text-fg-muted"
-          data-testid="tournament-unstaged-note"
+        <div
+          v-if="hasStages"
+          class="mt-3"
+          role="group"
+          aria-labelledby="tournament-stage-label"
+          data-testid="tournament-stage-filter"
         >
-          {{ unstagedNote }}
-        </p>
-      </div>
+          <span id="tournament-stage-label" :class="labelClass">Stage</span>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="opt in stageOptions"
+              :key="opt.key ?? 'all'"
+              type="button"
+              :disabled="disabled"
+              :aria-pressed="opt.key === selectedStage ? 'true' : 'false'"
+              data-testid="stage-chip"
+              :data-stage="opt.key ?? ''"
+              :class="[
+                'inline-flex items-center gap-1.5 h-11 sm:h-9 px-3.5 rounded-full border text-sm font-medium transition-colors',
+                'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60',
+                opt.key === selectedStage
+                  ? 'bg-brand-600 border-brand-600 text-white'
+                  : 'bg-card border-line text-fg hover:border-brand-400',
+              ]"
+              @click="emit('update:stage', opt.key)"
+            >
+              <span>{{ opt.label }}</span>
+              <span
+                v-if="opt.count != null"
+                :class="[
+                  'text-xs tabular-nums',
+                  opt.key === selectedStage
+                    ? 'text-brand-100'
+                    : 'text-fg-muted',
+                ]"
+                >{{ opt.count }}</span
+              >
+            </button>
+          </div>
+          <p
+            v-if="unstagedCount > 0"
+            class="mt-1.5 text-xs text-fg-muted"
+            data-testid="tournament-unstaged-note"
+          >
+            {{ unstagedNote }}
+          </p>
+        </div>
 
-      <!-- Conference last (SB-1880): Age Group, Group and Stage pick the
+        <!-- Conference last (SB-1880): Age Group, Group and Stage pick the
            matches; Conference is a "teams in my conference" search on top.
            Hidden when the conferences are not known (null) or there are
            none ([]): an empty control promises a choice that is not there. -->
-      <div
-        v-if="hasConferences"
-        class="mt-3 sm:w-60"
-        data-testid="tournament-conference-filter"
-      >
-        <label for="tournament-conference" :class="labelClass"
-          >Conference</label
+        <div
+          v-if="hasConferences"
+          class="mt-3 sm:w-60"
+          data-testid="tournament-conference-filter"
         >
-        <select
-          id="tournament-conference"
-          :value="selectedConferenceId ?? ''"
-          :disabled="disabled"
-          aria-describedby="tournament-conference-hint"
-          data-testid="tournament-conference-select"
-          :class="selectClass"
-          @change="onConferenceChange"
-        >
-          <option value="">All conferences</option>
-          <optgroup
-            v-for="league in conferenceLeagues"
-            :key="league.name"
-            :label="league.name"
+          <label for="tournament-conference" :class="labelClass"
+            >Conference</label
           >
-            <option v-for="c in league.items" :key="c.id" :value="c.id">
-              {{ conferenceLabel(c) }}
-            </option>
-          </optgroup>
-        </select>
-        <p
-          id="tournament-conference-hint"
-          class="mt-1 text-xs text-fg-muted"
-          data-testid="tournament-conference-hint"
-        >
-          Search matches for teams in your conference.
-        </p>
-      </div>
+          <select
+            id="tournament-conference"
+            :value="selectedConferenceId ?? ''"
+            :disabled="disabled"
+            aria-describedby="tournament-conference-hint"
+            data-testid="tournament-conference-select"
+            :class="selectClass"
+            @change="onConferenceChange"
+          >
+            <option value="">All conferences</option>
+            <optgroup
+              v-for="league in conferenceLeagues"
+              :key="league.name"
+              :label="league.name"
+            >
+              <option v-for="c in league.items" :key="c.id" :value="c.id">
+                {{ conferenceLabel(c) }}
+              </option>
+            </optgroup>
+          </select>
+          <p
+            id="tournament-conference-hint"
+            class="mt-1 text-xs text-fg-muted"
+            data-testid="tournament-conference-hint"
+          >
+            Search matches for teams in your conference.
+          </p>
+        </div>
 
-      <!-- Teams the feed could not place in a conference only show under All
+        <!-- Teams the feed could not place in a conference only show under All
            conferences (and so under no single league). Said when it matters;
            never as "0", and not at all when the count is unknown. -->
-      <p
-        v-if="showUnplaced"
-        class="mt-1 text-xs text-fg-muted"
-        data-testid="tournament-unplaced-note"
-      >
-        {{ unplaced.count }} of {{ unplaced.total }}
-        {{ unplaced.total === 1 ? 'team has' : 'teams have' }} no known
-        conference;
-        {{
-          selectedConferenceId != null
-            ? 'they appear under All conferences.'
-            : 'they appear only under All.'
-        }}
-      </p>
-    </div>
+        <p
+          v-if="showUnplaced"
+          class="mt-1 text-xs text-fg-muted"
+          data-testid="tournament-unplaced-note"
+        >
+          {{ unplaced.count }} of {{ unplaced.total }}
+          {{ unplaced.total === 1 ? 'team has' : 'teams have' }} no known
+          conference;
+          {{
+            selectedConferenceId != null
+              ? 'they appear under All conferences.'
+              : 'they appear only under All.'
+          }}
+        </p>
+      </div>
+    </Teleport>
   </div>
 </template>
 
