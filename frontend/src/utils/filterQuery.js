@@ -13,7 +13,7 @@
  * Table's `type` is a competition name or `qualifying`. A value that does
  * not parse reads as absent, never as zero.
  *
- * My Club is `/my-club[/golden-boot]?team=&age=` (SB-2222).
+ * My Club is `/my-club[/golden-boot|/pitch]?team=&age=` (SB-2222, SB-2223).
  *
  * Pure: the views never see this. App.vue reads a query into their initial
  * filters and writes their `filters-changed` back.
@@ -152,7 +152,7 @@ export const readMyClubRoute = route => ({
 });
 
 export const myClubLocation = ({ view, teamId, ageGroupId }) => ({
-  path: view === 'golden-boot' ? '/my-club/golden-boot' : '/my-club',
+  path: view && view !== 'squad' ? `/my-club/${view}` : '/my-club',
   query: {
     ...(teamId ? { team: String(teamId) } : {}),
     ...(ageGroupId ? { age: String(ageGroupId) } : {}),

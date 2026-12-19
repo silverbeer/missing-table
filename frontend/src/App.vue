@@ -934,7 +934,7 @@ export default {
         else router.replace(myClubLocation(myClubLink.value));
       }
     };
-    // /my-club[/golden-boot]?team=&age= (SB-2222). Held under a player's page
+    // /my-club[/golden-boot|/pitch]?team=&age= (SB-2222). Held under a player's page
     // as well as a match, so Back finds the same team. No remount: the page
     // follows its props.
     let lastMyClub = readMyClubRoute({});

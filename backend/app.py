@@ -7412,6 +7412,34 @@ async def get_team_squad(
         raise HTTPException(status_code=500, detail="Failed to load the squad") from e
 
 
+@app.get("/api/teams/{team_id}/usual-lineup")
+async def get_usual_lineup(
+    team_id: int,
+    age_group_id: int | None = Query(None, description="Only matches and players in this age group"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """Who starts most often in each position this season, for My Club (SB-2223).
+
+    Own club only, admins any, like the squad it draws on. `lineup` is null when
+    nobody has saved a lineup for a match that was played.
+    """
+    team = team_dao.get_team_by_id(team_id)
+    if not team:
+        raise HTTPException(status_code=404, detail="Team not found")
+    _ensure_own_club(current_user, team.get("club_id"))
+    try:
+        season = season_dao.get_current_season()
+        if not season:
+            return {"team_id": team_id, "age_group_id": age_group_id, "lineup": None}
+        squad_ids = {p["id"] for p in roster_dao.get_squad_rows(team_id, season["id"], age_group_id)}
+        rows = lineup_dao.get_played_lineups(team_id, season["id"], age_group_id)
+        lineup = my_club.usual_lineup(rows, squad_ids)
+        return {"team_id": team_id, "age_group_id": age_group_id, "lineup": lineup}
+    except Exception as e:
+        logger.error(f"Error loading the usual lineup for team {team_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to load the usual lineup") from e
+
+
 @app.get("/api/teams/{team_id}/players")
 async def get_team_players(
     team_id: int,

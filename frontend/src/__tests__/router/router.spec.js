@@ -133,6 +133,14 @@ describe('deep links inside tabs (SB-2173)', () => {
     expect(route.params.section).toBe('teams');
   });
 
+  it('/my-club/pitch is the squad on a pitch (SB-2223)', async () => {
+    const route = await at('/my-club/pitch?team=19&age=3');
+    expect(route.meta.tab).toBe('my-club');
+    const shown = readMyClubRoute(route);
+    expect(shown).toEqual({ view: 'pitch', teamId: 19, ageGroupId: 3 });
+    expect(myClubLocation(shown).path).toBe('/my-club/pitch');
+  });
+
   it('/my-club/golden-boot is a view of the My Club tab', async () => {
     const route = await at('/my-club/golden-boot?team=19&age=3');
     expect(route.name).toBe('my-club');

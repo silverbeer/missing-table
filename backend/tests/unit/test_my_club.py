@@ -134,11 +134,69 @@ class TestSquad:
         assert [(p["number"], p["name"]) for p in squad] == [(4, "A"), (None, None)]
 
 
+def _lineup(date, slots, formation="4-3-3"):
+    return {
+        "formation_name": formation,
+        "positions": [{"position": p, "player_id": i} for p, i in slots],
+        "match": {"match_date": date},
+    }
+
+
+@pytest.mark.unit
+class TestUsualLineup:
+    def test_the_player_with_the_most_starts_in_each_position(self):
+        lineup = my_club.usual_lineup(
+            [
+                _lineup("2026-09-01", [("GK", 1), ("ST", 9)]),
+                _lineup("2026-09-08", [("GK", 1), ("ST", 10)]),
+                _lineup("2026-09-15", [("GK", 2), ("ST", 10)]),
+            ],
+            {1, 2, 9, 10},
+        )
+        assert (lineup["formation"], lineup["matches"]) == ("4-3-3", 3)
+        assert {p["position"]: (p["player_id"], p["starts"]) for p in lineup["positions"]} == {
+            "GK": (1, 2),
+            "ST": (10, 2),
+        }
+
+    def test_a_player_is_placed_once_where_they_start_most(self):
+        rows = [_lineup(f"2026-09-0{d}", [("LB", 5), ("CB", 6)]) for d in (1, 2, 3)]
+        rows += [_lineup(f"2026-09-1{d}", [("LB", 7), ("CB", 5)]) for d in (1, 2, 3, 4)]
+        lineup = my_club.usual_lineup(rows, {5, 6, 7})
+        assert {p["position"]: p["player_id"] for p in lineup["positions"]} == {"CB": 5, "LB": 7}
+
+    def test_level_goes_to_the_latest_start(self):
+        rows = [_lineup("2026-09-08", [("GK", 2)]), _lineup("2026-09-01", [("GK", 1)])]
+        assert my_club.usual_lineup(rows, {1, 2})["positions"][0]["player_id"] == 2
+
+    def test_only_the_usual_formation_counts(self):
+        rows = [
+            _lineup("2026-09-01", [("GK", 1)]),
+            _lineup("2026-09-02", [("GK", 1)]),
+            _lineup("2026-09-03", [("GK", 2)], "4-4-2"),
+        ]
+        lineup = my_club.usual_lineup(rows, {1, 2})
+        assert (lineup["formation"], lineup["matches"]) == ("4-3-3", 2)
+        assert [p["player_id"] for p in lineup["positions"]] == [1]
+
+    def test_a_player_who_left_is_skipped(self):
+        rows = [
+            _lineup("2026-09-01", [("GK", 99)]),
+            _lineup("2026-09-02", [("GK", 99)]),
+            _lineup("2026-09-03", [("GK", 1)]),
+        ]
+        assert my_club.usual_lineup(rows, {1})["positions"] == [{"position": "GK", "player_id": 1, "starts": 1}]
+
+    @pytest.mark.parametrize("rows", [[], [_lineup("2026-09-01", [])]])
+    def test_nothing_saved_is_none(self, rows):
+        assert my_club.usual_lineup(rows, {1}) is None
+
+
 TEAM = {"id": 19, "name": "IFA", "club_id": 1}
 
 
 @contextmanager
-def _client(role, club_id=None, roster=(), roster_error=None):
+def _client(role, club_id=None, roster=(), roster_error=None, lineups=()):
     from app import app
     from auth import get_current_user_required
 
@@ -153,7 +211,9 @@ def _client(role, club_id=None, roster=(), roster_error=None):
         patch("app.player_dao", autospec=True) as player_dao,
         patch("app.roster_dao", autospec=True) as roster_dao,
         patch("app.season_dao", autospec=True) as season_dao,
+        patch("app.lineup_dao", autospec=True) as lineup_dao,
     ):
+        lineup_dao.get_played_lineups.return_value = list(lineups)
         team_dao.get_team_by_id.return_value = TEAM
         team_dao.get_my_club_rows.return_value = {
             "teams": [_team(19, "IFA", 1, [_mapping(2, 1, "Northeast")])],
@@ -176,7 +236,7 @@ def _client(role, club_id=None, roster=(), roster_error=None):
 
 @pytest.mark.unit
 class TestMyClubRoutes:
-    @pytest.mark.parametrize("path", ["/api/teams/19/squad", "/api/clubs/1/my-club"])
+    @pytest.mark.parametrize("path", ["/api/teams/19/squad", "/api/teams/19/usual-lineup", "/api/clubs/1/my-club"])
     @pytest.mark.parametrize(
         ("role", "club_id", "status"),
         [
@@ -196,6 +256,17 @@ class TestMyClubRoutes:
             response = client.get("/api/teams/19/squad?age_group_id=2")
         assert response.status_code == 200
         assert response.json()["squad"] is None
+
+    def test_the_usual_lineup_names_only_the_squad(self):
+        rows = [_lineup("2026-09-01", [("GK", 1), ("ST", 99)])]
+        with _client("club-fan", 1, roster=[_row(1, 1, "Sam", "O")], lineups=rows) as client:
+            lineup = client.get("/api/teams/19/usual-lineup?age_group_id=2").json()["lineup"]
+        assert lineup["positions"] == [{"position": "GK", "player_id": 1, "starts": 1}]
+
+    def test_no_saved_lineup_is_null_with_200(self):
+        with _client("club-fan", 1) as client:
+            response = client.get("/api/teams/19/usual-lineup")
+        assert (response.status_code, response.json()["lineup"]) == (200, None)
 
     def test_a_failed_read_is_an_error_not_an_empty_squad(self):
         with _client("club-fan", 1, roster_error=RuntimeError("db down")) as client:

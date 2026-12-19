@@ -36,6 +36,28 @@ there is a squad. With one team and one age group there is no picker.
 Who may see what across clubs is still to be designed (SB-2224). Until then
 `/api/teams/{id}/roster` and `/stats` answer for any team.
 
+### Card backs
+
+Tapping a card turns it to that player's apps, starts, goals and assists: this
+season, every match. The numbers come from `/api/teams/{id}/stats`, read when the
+first card is turned because it is the slowest read on the page. A number nobody
+on the team has is not being recorded, so it shows as a dash and never as 0.
+
+### The pitch
+
+`GET /api/teams/{id}/usual-lineup?age_group_id=` (own club only) gives the player
+with the most starts in each position, from lineups saved for matches that were
+played this season.
+
+- Only lineups in the most used formation count, so a position means the same
+  thing in each.
+- A player is placed once, where they have started most. Level goes to the latest
+  start. Players who have left the squad are skipped.
+- `lineup: null` means nobody saved one.
+
+The page offers the pitch only when at least half the positions are known.
+Otherwise it shows the cards, also at `/my-club/pitch`.
+
 ## Club colours
 
 Shirts, header and podium use the club's two colours, the darker as the shirt.

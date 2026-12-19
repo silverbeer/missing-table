@@ -29,20 +29,44 @@
     </EmptyState>
 
     <template v-else>
-      <p class="squad-count" data-testid="squad-count">{{ countLabel }}</p>
-      <section v-for="line in lines" :key="line.key" class="squad-line">
-        <h3 v-if="line.title">{{ line.title }}</h3>
-        <div class="squad-grid">
-          <SquadCard
-            v-for="p in line.players"
-            :key="p.player_id ?? p.user_id"
-            :player="p"
-            :kit="kit"
-            :is-you="!!p.user_id && p.user_id === viewerId"
-            @open="$emit('view-player', { id: $event })"
-          />
+      <div class="squad-top">
+        <p class="squad-count" data-testid="squad-count">{{ countLabel }}</p>
+        <div v-if="slots" class="squad-views" role="group" aria-label="Show as">
+          <AppChip :selected="!onPitch" @click="$emit('show', 'squad')"
+            >Cards</AppChip
+          >
+          <AppChip
+            :selected="onPitch"
+            data-testid="show-pitch"
+            @click="$emit('show', 'pitch')"
+            >Pitch</AppChip
+          >
         </div>
-      </section>
+      </div>
+      <SquadPitch
+        v-if="onPitch"
+        :slots="slots"
+        :formation="lineup.formation"
+        :matches="lineup.matches"
+        :kit="kit"
+      />
+      <template v-else>
+        <section v-for="line in lines" :key="line.key" class="squad-line">
+          <h3 v-if="line.title">{{ line.title }}</h3>
+          <div class="squad-grid">
+            <SquadCard
+              v-for="p in line.players"
+              :key="p.player_id ?? p.user_id"
+              :player="p"
+              :kit="kit"
+              :is-you="!!p.user_id && p.user_id === viewerId"
+              :season="season"
+              @open="$emit('view-player', { id: $event })"
+              @need-stats="$emit('need-stats')"
+            />
+          </div>
+        </section>
+      </template>
     </template>
   </div>
 </template>
@@ -50,10 +74,12 @@
 <script setup>
 import { computed } from 'vue';
 import { useManagerRolesPage } from '@/composables/useManagerRolesPage';
-import { squadByLine } from '@/utils/myClub';
+import { pitchSlots, squadByLine } from '@/utils/myClub';
 import AppButton from '@/components/ui/AppButton.vue';
+import AppChip from '@/components/ui/AppChip.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import SquadCard from './SquadCard.vue';
+import SquadPitch from './SquadPitch.vue';
 
 const props = defineProps({
   // undefined while loading, null when nobody has added one.
@@ -61,19 +87,41 @@ const props = defineProps({
   failed: { type: Boolean, default: false },
   kit: { type: Object, required: true },
   viewerId: { type: String, default: null },
+  // GET /api/teams/{id}/usual-lineup, or null: no lineup saved, or not loaded.
+  lineup: { type: Object, default: null },
+  // Show the pitch. Cards are shown when there is no lineup to draw.
+  pitch: { type: Boolean, default: false },
+  // See SquadCard `season`.
+  season: { type: Array, default: undefined },
 });
-defineEmits(['retry', 'view-player']);
+defineEmits(['retry', 'view-player', 'show', 'need-stats']);
 
 const roles = useManagerRolesPage();
 const lines = computed(() => squadByLine(props.squad));
+const slots = computed(() => pitchSlots(props.lineup, props.squad));
+const onPitch = computed(() => props.pitch && !!slots.value);
 const countLabel = computed(() =>
   props.squad.length === 1 ? '1 player' : `${props.squad.length} players`
 );
 </script>
 
 <style scoped>
+.squad-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.squad-views {
+  display: flex;
+  gap: 8px;
+}
+
 .squad-count {
-  margin: 0 0 16px;
+  margin: 0;
   font-size: 15px;
   color: rgb(var(--color-fg-muted));
 }
