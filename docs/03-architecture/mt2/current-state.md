@@ -290,13 +290,10 @@ team-manager scoring tool, sideloaded; there is no iOS app.
   or `package.json`.
 - **One LLM call in CI**: `api-coverage-review.yml` asks Claude for suggested client
   methods and tests on API PRs (non-blocking).
-- **Two retired AI experiments hold the most useful lessons:**
-  - `match-scraper-agent` ran a **PydanticAI agent on Claude Haiku** behind a metering
-    proxy. Planning was moved to deterministic code (2026-03-12) and the LLM loop was
-    replaced by a rules engine (PR #42, 2026-03-20). Its README and deploy scripts
-    still describe the LLM.
-  - The CrewAI "MT Testing Crew" (eight agents) was retired in July 2026 — see
-    [the retrospective](../../04-testing/crewai-experiment-retrospective.md).
+- **One retired AI experiment holds the most useful lessons:** `match-scraper-agent`
+  ran a **PydanticAI agent on Claude Haiku** behind a metering proxy. Planning was
+  moved to deterministic code (2026-03-12) and the LLM loop was replaced by a rules
+  engine (PR #42, 2026-03-20). Its README and deploy scripts still describe the LLM.
 - [ai-agents.md](../ai-agents.md) is a 2025 proposal for scraper agents; it was never
   built and the paths it names do not exist.
 

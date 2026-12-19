@@ -13,7 +13,7 @@ milestone it depends on is merged.
 | # | Piece | Unlocked by | Angle worth telling |
 |---|-------|-------------|---------------------|
 | 1 | **MT 2.0 announcement** | this architecture set | What MT is for (players, parents, fans), and what 2.0 adds |
-| 2 | **Why our first two AI agents were retired** | already true | PydanticAI scrape planner → rules engine; CrewAI test crew → one coding agent. "Deterministic first" as the lesson that shaped MT AI |
+| 2 | **Why our first AI agent was retired** | already true | PydanticAI scrape planner → rules engine. "Deterministic first" as the lesson that shaped MT AI |
 | 3 | **Building MT AI** | `/api/ai/chat` walking skeleton | Tools over DAOs; multi-age team resolution as the real problem |
 | 4 | **An AI agent with Google ADK** | skeleton + callbacks | Runner, sessions rebuilt from our own tables, callbacks as the cost/audit seam |
 | 5 | **Making MT AI model-independent** | second model profile passes evals | Model profiles, `FallbackModel`, and letting evals pick the model |

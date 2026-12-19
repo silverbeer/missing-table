@@ -438,8 +438,6 @@ def test_match_filtering(test_client):
     assert response.status_code == 200
 ```
 
-The earlier CrewAI-based agent system was retired — see [docs/04-testing/crewai-experiment-retrospective.md](../../docs/04-testing/crewai-experiment-retrospective.md) for what it was and what we learned.
-
 ---
 
 ## ✍️ Writing Tests
