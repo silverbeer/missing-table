@@ -63,6 +63,7 @@ Welcome to the Missing Table documentation! This guide will help you get started
 - **[MT 2.0](03-architecture/mt2/README.md)** - Verified current state, mobile, MT AI and mt-mcp target architecture
 - **[Backend Structure](03-architecture/backend-structure.md)** - FastAPI, DAO, database
 - **[Frontend Structure](03-architecture/frontend-structure.md)** - Vue.js, components, routing
+- **[My Club](03-architecture/my-club.md)** - Teams by league, squad, who may read it, club colours
 - **[Authentication](03-architecture/authentication.md)** - Auth flow, JWT, roles
 - **[Database Schema](03-architecture/database-schema.md)** - Tables, relationships
 - **[AI Agents](03-architecture/ai-agents.md)** - Autonomous agent architecture

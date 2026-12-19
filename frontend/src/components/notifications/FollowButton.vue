@@ -64,6 +64,7 @@
       v-if="following && !alertsLive"
       type="button"
       class="follow-hint"
+      :class="`follow-hint--${variant}`"
       data-testid="follow-alerts-hint"
       @click="openGuide"
     >
@@ -184,6 +185,22 @@ onMounted(() => {
 .follow-hint:focus-visible {
   background: rgba(245, 158, 11, 0.28);
   outline: none;
+}
+
+/* On a club-coloured header the amber text vanished (SB-2222). */
+.follow-hint--dark,
+.follow-hint--dark:hover,
+.follow-hint--dark:focus-visible {
+  min-height: 32px;
+  padding: 3px 12px;
+  background: #ffffff;
+  color: #92400e;
+  font-size: 13px;
+}
+
+.follow-hint--dark:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
 
 .follow-hint-dot {

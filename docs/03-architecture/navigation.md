@@ -38,7 +38,8 @@ App's rewrites and restore a stripped `?reset_token=` (SB-2167).
 | `/rating/power` `?age=&team=` | Rating, Power Rating; `team` opens that team's "why" panel (SB-2173) |
 | `/matches/<id>` | One match's details, drawn over the tab it was opened from (SB-2171) |
 | `/add-fixture` | Add fixture |
-| `/my-club` | My Club roster |
+| `/my-club` `?team=&age=` | My Club, Squad tab (SB-2222) |
+| `/my-club/golden-boot` `?team=&age=` | My Club, Golden Boot tab (SB-2222) |
 | `/my-club/players/<user id>` | A player's page; the id is the player's user UUID (SB-2173) |
 | `/admin/<section>` | An Admin section; one this role cannot see opens the first it can (SB-2173) |
 | `/chat` | Ask (MT AI), when enabled |

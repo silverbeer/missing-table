@@ -2,6 +2,7 @@
  * The router (SB-2167, SB-2168): a route per tab, old links still work, and
  * the app mounts only after the first navigation.
  */
+import { myClubLocation, readMyClubRoute } from '@/utils/filterQuery';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createApp, h } from 'vue';
 import { createMemoryHistory } from 'vue-router';
@@ -130,6 +131,26 @@ describe('deep links inside tabs (SB-2173)', () => {
     const route = await at('/admin/teams');
     expect(route.meta.tab).toBe('admin');
     expect(route.params.section).toBe('teams');
+  });
+
+  it('/my-club/golden-boot is a view of the My Club tab', async () => {
+    const route = await at('/my-club/golden-boot?team=19&age=3');
+    expect(route.name).toBe('my-club');
+    expect(readMyClubRoute(route)).toEqual({
+      view: 'golden-boot',
+      teamId: 19,
+      ageGroupId: 3,
+    });
+    expect(readMyClubRoute(await at('/my-club?team=x&age='))).toEqual({
+      view: 'squad',
+      teamId: null,
+      ageGroupId: null,
+    });
+    expect((await at('/my-club/other')).name).toBe('not-found');
+    expect(myClubLocation({ view: 'golden-boot', teamId: 19 })).toEqual({
+      path: '/my-club/golden-boot',
+      query: { team: '19' },
+    });
   });
 
   it('/my-club/players/<id> is a player on the My Club tab', async () => {

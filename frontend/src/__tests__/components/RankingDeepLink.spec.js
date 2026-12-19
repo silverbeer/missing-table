@@ -833,6 +833,39 @@ describe('deep links inside tabs (SB-2173)', () => {
     expect(w.vm.playerId).toBe(null);
   });
 
+  it('My Club: a tab is a history entry, a team is not (SB-2222)', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/my-club?team=19&age=3');
+    expect(w.vm.myClubLink).toEqual({
+      view: 'squad',
+      teamId: 19,
+      ageGroupId: 3,
+    });
+
+    w.vm.onMyClubNavigate({ view: 'squad', teamId: 123, ageGroupId: 3 });
+    await flushPromises();
+    expect(address()).toBe('/my-club?team=123&age=3');
+
+    w.vm.onMyClubNavigate({ view: 'golden-boot', teamId: 123, ageGroupId: 3 });
+    await flushPromises();
+    expect(address()).toBe('/my-club/golden-boot?team=123&age=3');
+
+    router.back();
+    await flushPromises();
+    expect(address()).toBe('/my-club?team=123&age=3');
+  });
+
+  it('a player’s page keeps the team underneath (SB-2222)', async () => {
+    mockAuthStore = makeStore({ signedIn: true });
+    const w = await mountApp('/my-club?team=123&age=3');
+    w.vm.onPlayerChanged('5b1c6a2e-0d3f-4c8e-9a71-2f4e6b8d0c13');
+    await flushPromises();
+    expect(w.vm.myClubLink.teamId).toBe(123);
+    w.vm.onPlayerChanged(null);
+    await flushPromises();
+    expect(address()).toBe('/my-club?team=123&age=3');
+  });
+
   it('/live/<id> picks that match; the picker pushes one', async () => {
     mockAuthStore = makeStore({ signedIn: true });
     const w = await mountApp('/live/12');

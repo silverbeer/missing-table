@@ -271,18 +271,13 @@ describe('GoldenBoot (SB-433)', () => {
   describe('League + Flex (SB-1599)', () => {
     const WITH_FLEX = [...MATCH_TYPES, { id: 5, name: 'Flex' }];
 
-    const mountForClub = (clubTeams, types = WITH_FLEX) => {
+    const mountForTeam = (homegrown, types = WITH_FLEX) => {
       apiRequest.mockImplementation(url => {
         if (url.includes('/api/seasons')) return Promise.resolve(SEASONS);
         if (url.includes('/api/match-types')) return Promise.resolve(types);
-        if (url.includes('/api/clubs/')) {
-          return clubTeams instanceof Error
-            ? Promise.reject(clubTeams)
-            : Promise.resolve(clubTeams);
-        }
         return Promise.resolve({ players: SQUAD });
       });
-      return mount(GoldenBoot, { props: { teamId: 42, clubId: 9 } });
+      return mount(GoldenBoot, { props: { teamId: 42, homegrown } });
     };
 
     const competitionIds = () =>
@@ -290,61 +285,26 @@ describe('GoldenBoot (SB-433)', () => {
 
     const select = wrapper => wrapper.findAll('.gb-filter')[1];
 
-    it('defaults to League + Flex when any club team is in Homegrown', async () => {
-      const wrapper = mountForClub([
-        { id: 1, league_name: 'Academy' },
-        { id: 2, league_name: 'Homegrown' },
-      ]);
+    it('defaults to League + Flex for a Homegrown team', async () => {
+      const wrapper = mountForTeam(true);
       await flushPromises();
 
       expect(competitionIds()).toEqual(['1', '5']);
       expect(select(wrapper).element.value).toBe('league-flex');
     });
 
-    it('sees Homegrown through a division mapping as well', async () => {
-      mountForClub([
-        {
-          id: 1,
-          league_name: null,
-          team_mappings: [{ divisions: { leagues: { name: 'Homegrown' } } }],
-        },
-      ]);
-      await flushPromises();
-
-      expect(competitionIds()).toEqual(['1', '5']);
-    });
-
-    it('keeps League as the default for a club with no Homegrown team, but offers the option', async () => {
-      const wrapper = mountForClub([{ id: 1, league_name: 'Academy' }]);
+    it('keeps League as the default for an Academy team, but offers the option', async () => {
+      const wrapper = mountForTeam(false);
       await flushPromises();
 
       expect(competitionIds()).toEqual(['1']);
-      expect(select(wrapper).text()).toContain('League + Flex');
-    });
-
-    it('totals both types when League + Flex is picked by hand', async () => {
-      const wrapper = mountForClub([{ id: 1, league_name: 'Academy' }]);
-      await flushPromises();
-
       await select(wrapper).setValue('league-flex');
       await flushPromises();
-
       expect(competitionIds()).toEqual(['1', '5']);
-    });
-
-    it('falls back to League when the club lookup fails, without an error', async () => {
-      const wrapper = mountForClub(new Error('404'));
-      await flushPromises();
-
-      expect(competitionIds()).toEqual(['1']);
-      expect(wrapper.text()).not.toContain('Could not load');
     });
 
     it('neither offers nor defaults to it when no Flex type exists', async () => {
-      const wrapper = mountForClub(
-        [{ id: 1, league_name: 'Homegrown' }],
-        MATCH_TYPES
-      );
+      const wrapper = mountForTeam(true, MATCH_TYPES);
       await flushPromises();
 
       expect(competitionIds()).toEqual(['1']);
@@ -354,10 +314,9 @@ describe('GoldenBoot (SB-433)', () => {
     describe('MLS NEXT Tournaments (SB-2200)', () => {
       const rated = () =>
         new URL(lastStatsUrl()).searchParams.get('rated_tournaments');
-      const HOMEGROWN = [{ id: 1, league_name: 'Homegrown' }];
 
       it('asks for the MLS NEXT events alone', async () => {
-        const wrapper = mountForClub(HOMEGROWN);
+        const wrapper = mountForTeam(true);
         await flushPromises();
         expect(rated()).toBeNull();
 
@@ -369,7 +328,7 @@ describe('GoldenBoot (SB-433)', () => {
       });
 
       it('adds them to League + Flex', async () => {
-        const wrapper = mountForClub(HOMEGROWN);
+        const wrapper = mountForTeam(true);
         await flushPromises();
 
         await select(wrapper).setValue('league-flex-mls-next');
@@ -380,7 +339,7 @@ describe('GoldenBoot (SB-433)', () => {
       });
 
       it('drops the flag again when All is picked', async () => {
-        const wrapper = mountForClub(HOMEGROWN);
+        const wrapper = mountForTeam(true);
         await flushPromises();
 
         await select(wrapper).setValue('mls-next');
@@ -392,15 +351,15 @@ describe('GoldenBoot (SB-433)', () => {
         expect(rated()).toBeNull();
       });
 
-      it('is not offered to a club with no Homegrown team', async () => {
-        const wrapper = mountForClub([{ id: 1, league_name: 'Academy' }]);
+      it('is not offered to an Academy team', async () => {
+        const wrapper = mountForTeam(false);
         await flushPromises();
 
         expect(select(wrapper).text()).not.toContain('MLS NEXT');
       });
 
       it('says nothing is recorded, not zero, when no event was scored', async () => {
-        const wrapper = mountForClub(HOMEGROWN);
+        const wrapper = mountForTeam(true);
         await flushPromises();
         apiRequest.mockResolvedValue({
           players: [
@@ -414,6 +373,56 @@ describe('GoldenBoot (SB-433)', () => {
         expect(wrapper.text()).toContain('Nothing recorded for this squad yet');
         expect(wrapper.find('table').exists()).toBe(false);
       });
+    });
+  });
+
+  describe('podium and own row (SB-2222)', () => {
+    const KIT = { base: '#15235E', trim: '#FFC400', ink: '#FFFFFF' };
+    const withKit = async (stats, props = {}) => {
+      const wrapper = mountBoot(stats);
+      await wrapper.setProps({ kit: KIT, ...props });
+      await flushPromises();
+      return wrapper;
+    };
+    const names = w => w.findAll('.podium-name').map(n => n.text());
+
+    it('stands the top three up, best first, for the stat picked', async () => {
+      const wrapper = await withKit(SQUAD);
+      expect(names(wrapper)).toEqual([
+        'Gabe Drake',
+        'Marcus Chen',
+        'Diego Alvarez',
+      ]);
+
+      const assists = wrapper
+        .findAll('.gb-sort-chip')
+        .find(c => c.text() === 'Assists');
+      await assists.trigger('click');
+      expect(names(wrapper)[0]).toBe('Marcus Chen');
+    });
+
+    it('never stands anyone up for zero, or for cards', async () => {
+      const one = [SQUAD[0], SQUAD[4], SQUAD[5]];
+      const wrapper = await withKit(one);
+      expect(names(wrapper)).toEqual(['Gabe Drake']);
+
+      await wrapper
+        .find('[aria-label="Sort by yellow cards"]')
+        .trigger('click');
+      expect(wrapper.find('[data-testid="podium"]').exists()).toBe(false);
+    });
+
+    it('marks the viewer’s own row', async () => {
+      const wrapper = await withKit(SQUAD, { ownPlayerId: 2 });
+      expect(wrapper.find('.gb-row-you').text()).toContain('Marcus Chen');
+      expect(wrapper.findAll('.gb-you')).toHaveLength(1);
+    });
+
+    it('asks for one age group', async () => {
+      await withKit(SQUAD, { ageGroupId: 3 });
+      expect(new URL(lastStatsUrl()).searchParams.get('age_group_id')).toBe(
+        '3'
+      );
     });
   });
 
