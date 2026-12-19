@@ -5,17 +5,17 @@
 namespace: missing-table
 
 # Version information - updated by CI workflow
-version: "1.205.1" # version-tag
-buildId: "2352" # build-id
-commitSha: "185e1177f1d5bfc9ed11f17fbeeb82f0dd5bf540" # commit-sha  #pragma: allowlist secret
-buildDate: "2026-12-19T23:18:31Z" # build-date
+version: "1.206.0" # version-tag
+buildId: "2354" # build-id
+commitSha: "1d51c8a414ecd17a3b1e4969fa8c6a675c9392e0" # commit-sha  #pragma: allowlist secret
+buildDate: "2026-12-19T23:29:50Z" # build-date
 
 backend:
   replicaCount: 1
 
   image:
     repository: ghcr.io/silverbeer/missing-table-backend
-    tag: "185e117" # backend-tag
+    tag: "1d51c8a" # backend-tag
     pullPolicy: IfNotPresent
 
   env:
@@ -69,7 +69,7 @@ frontend:
 
   image:
     repository: ghcr.io/silverbeer/missing-table-frontend
-    tag: "185e117" # frontend-tag
+    tag: "1d51c8a" # frontend-tag
     pullPolicy: IfNotPresent
 
   # Production image uses nginx, not npm - override default command
