@@ -1,5 +1,5 @@
 <template>
-  <section
+  <AppCard
     v-if="loaded"
     id="team-channels"
     class="team-channels-card"
@@ -41,46 +41,46 @@
         <div class="channel-action">
           <!-- MT cannot tell whether someone used the link, so this is never
                "Joined": only that the link is theirs to open. -->
-          <a
+          <AppButton
             v-if="channel.state === 'member' && channel.invite_url"
             :href="channel.invite_url"
             target="_blank"
             rel="noopener noreferrer"
-            class="action-btn primary"
+            variant="primary"
             data-testid="open-link"
           >
             Open in {{ channel.platform_label }}
-          </a>
-          <button
+          </AppButton>
+          <AppButton
             v-else-if="channel.state === 'can_join'"
-            class="action-btn primary"
+            variant="primary"
             :disabled="busyId === channel.id"
             data-testid="join-btn"
             @click="act(channel, 'join')"
           >
             Join
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             v-else-if="channel.state === 'can_request'"
-            class="action-btn primary"
+            variant="primary"
             :disabled="busyId === channel.id"
             data-testid="request-btn"
             @click="act(channel, 'request')"
           >
             Request invite
-          </button>
+          </AppButton>
           <template v-else-if="channel.state === 'requested'">
             <span class="status-text" data-testid="pending">
               Request pending
             </span>
-            <button
-              class="link-btn"
+            <AppButton
+              variant="quiet"
               :disabled="busyId === channel.id"
               data-testid="withdraw-btn"
               @click="withdraw(channel)"
             >
               Withdraw
-            </button>
+            </AppButton>
           </template>
           <span v-else class="status-text" data-testid="ask-manager">
             Ask a manager about this channel
@@ -123,9 +123,9 @@
 
     <!-- SB-1605: the team manager's way in. The server says who may manage. -->
     <div v-if="canSetUp" class="manage-block">
-      <button
+      <AppButton
         v-if="!managing"
-        class="action-btn"
+        variant="secondary"
         data-testid="manage-btn"
         @click="managing = true"
       >
@@ -137,7 +137,7 @@
         >
           {{ pendingCount }} {{ pendingCount === 1 ? 'request' : 'requests' }}
         </span>
-      </button>
+      </AppButton>
       <template v-else>
         <label v-if="squads.length > 1" class="squad-picker">
           Squad
@@ -159,22 +159,25 @@
           :heading="`${squadName} chat channels`"
           @changed="load"
         />
-        <button
-          class="link-btn mt-3"
+        <AppButton
+          variant="quiet"
+          class="mt-3"
           data-testid="manage-done"
           @click="managing = false"
         >
           Done
-        </button>
+        </AppButton>
       </template>
     </div>
-  </section>
+  </AppCard>
 </template>
 
 <script>
 import { computed, ref, watch, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppCard from '@/components/ui/AppCard.vue';
 import ChannelManager from '@/components/notifications/ChannelManager.vue';
 import ChannelAccessPanel from '@/components/notifications/ChannelAccessPanel.vue';
 
@@ -193,7 +196,7 @@ import ChannelAccessPanel from '@/components/notifications/ChannelAccessPanel.vu
  */
 export default {
   name: 'TeamChannelsCard',
-  components: { ChannelManager, ChannelAccessPanel },
+  components: { AppButton, AppCard, ChannelManager, ChannelAccessPanel },
   props: {
     teamId: { type: Number, default: null },
     ageGroupId: { type: Number, default: null },
@@ -391,10 +394,6 @@ export default {
 }
 
 .team-channels-card {
-  background: rgb(var(--color-card));
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 12px;
-  padding: 20px;
   margin-top: 24px;
 }
 
@@ -469,42 +468,6 @@ export default {
   gap: 10px;
 }
 
-.action-btn {
-  display: inline-block;
-  padding: 7px 14px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  border: none;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.action-btn.primary {
-  background: #0284c7;
-  color: #fff;
-}
-
-.action-btn.primary:hover:not(:disabled) {
-  background: #0369a1;
-}
-
-.action-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.link-btn {
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: 13px;
-  color: rgb(var(--color-fg-muted));
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .status-text {
   font-size: 13px;
   color: rgb(var(--color-fg-muted));
@@ -523,7 +486,6 @@ export default {
 /* Phones (SB-1675) */
 @media (max-width: 640px) {
   .team-channels-card {
-    padding: 16px;
     margin-top: 12px;
   }
 }

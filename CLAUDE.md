@@ -471,7 +471,7 @@ Secrets are managed via Kubernetes Secrets - NEVER committed to git.
 - Routing: vue-router; every tab, match, filter set and sub-view has an address, and old links redirect forever. Routes and rules: [docs/03-architecture/navigation.md](docs/03-architecture/navigation.md)
 - Key components: `LeagueTable.vue`, `ScoresSchedule.vue`, `AdminPanel.vue`
 - State: `stores/`
-- Styling: Tailwind CSS
+- Styling: Tailwind CSS with colour tokens. Reuse `components/ui/` (`AppButton`, `AppTabs`, `AppSelect`, `EmptyState`, ...) before styling a new control: [docs/02-development/web-components.md](docs/02-development/web-components.md)
 
 ### Database Tables
 `teams`, `matches`, `seasons`, `age_groups`, `divisions`, `match_types`, `team_match_types`, `user_profiles`, `match_of_the_week`, `tournament_match_of_the_day`, `division_age_groups`, `notification_channels`, `notification_deliveries`, `channel_members`

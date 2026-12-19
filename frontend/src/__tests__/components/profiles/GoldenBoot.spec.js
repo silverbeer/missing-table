@@ -247,7 +247,7 @@ describe('GoldenBoot (SB-433)', () => {
     expect(url).toContain('match_type_id=1'); // League
 
     await wrapper.vm.$nextTick();
-    const selects = wrapper.findAll('.gb-filter');
+    const selects = wrapper.findAll('.gb-filters select');
     expect(selects[0].element.value).toBe('7');
     expect(selects[1].element.value).toBe('1');
   });
@@ -256,7 +256,7 @@ describe('GoldenBoot (SB-433)', () => {
     const wrapper = mountBoot();
     await flushPromises();
 
-    const competition = wrapper.findAll('.gb-filter')[1];
+    const competition = wrapper.findAll('.gb-filters select')[1];
     await competition.findAll('option')[2].setSelected(); // Tournament
     await flushPromises();
     expect(lastStatsUrl()).toContain('match_type_id=3');
@@ -283,7 +283,7 @@ describe('GoldenBoot (SB-433)', () => {
     const competitionIds = () =>
       new URL(lastStatsUrl()).searchParams.getAll('match_type_id');
 
-    const select = wrapper => wrapper.findAll('.gb-filter')[1];
+    const select = wrapper => wrapper.findAll('.gb-filters select')[1];
 
     it('defaults to League + Flex for a Homegrown team', async () => {
       const wrapper = mountForTeam(true);
@@ -395,7 +395,7 @@ describe('GoldenBoot (SB-433)', () => {
       ]);
 
       const assists = wrapper
-        .findAll('.gb-sort-chip')
+        .findAll('.gb-sorts button')
         .find(c => c.text() === 'Assists');
       await assists.trigger('click');
       expect(names(wrapper)[0]).toBe('Marcus Chen');
@@ -458,7 +458,10 @@ describe('GoldenBoot (SB-433)', () => {
     const wrapper = mountBoot();
     await flushPromises();
 
-    await wrapper.findAll('.gb-filter')[0].findAll('option')[0].setSelected();
+    await wrapper
+      .findAll('.gb-filters select')[0]
+      .findAll('option')[0]
+      .setSelected();
     await flushPromises();
 
     expect(lastStatsUrl()).toContain('season_id=6');

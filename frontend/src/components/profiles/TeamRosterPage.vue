@@ -4,47 +4,40 @@
          beats guessing. It stays, to switch clubs without leaving. -->
     <div v-if="isAdmin" class="admin-team-picker">
       <label for="admin-team-select">Viewing team</label>
-      <select
+      <AppSelect
         id="admin-team-select"
-        :value="team?.id ?? ''"
+        class="flex-[0_1_420px]"
+        :model-value="team?.id ?? ''"
         data-testid="admin-team-select"
-        @change="pickAnyTeam(Number($event.target.value))"
+        @update:model-value="pickAnyTeam"
       >
         <option value="" disabled>Choose a team…</option>
         <option v-for="t in allTeams" :key="t.id" :value="t.id">
           {{ adminLabel(t) }}
         </option>
-      </select>
+      </AppSelect>
     </div>
 
-    <div
+    <EmptyState
       v-if="needsTeamChoice"
-      class="my-club-state"
+      title="Choose a team"
       data-testid="admin-choose-team"
     >
-      <h3>Choose a team</h3>
-      <p>
-        You are signed in as an admin, so you are not tied to a club. Pick any
-        team above to see its squad and Golden Boot board.
-      </p>
-    </div>
-    <div v-else-if="error" class="my-club-state" role="alert">
-      <p>{{ error }}</p>
-      <button
-        v-if="canRetry"
-        type="button"
-        class="my-club-retry"
-        @click="loadClub"
-      >
-        Try again
-      </button>
-    </div>
-    <div v-else-if="!data" class="my-club-state" role="status">
-      <p>Loading your club...</p>
-    </div>
-    <div v-else-if="!team" class="my-club-state">
-      <p>This club has no teams yet.</p>
-    </div>
+      You are signed in as an admin, so you are not tied to a club. Pick any
+      team above to see its squad and Golden Boot board.
+    </EmptyState>
+    <EmptyState v-else-if="error" role="alert">
+      {{ error }}
+      <template v-if="canRetry" #actions>
+        <AppButton data-testid="my-club-retry" @click="loadClub"
+          >Try again</AppButton
+        >
+      </template>
+    </EmptyState>
+    <EmptyState v-else-if="!data" role="status">
+      Loading your club...
+    </EmptyState>
+    <EmptyState v-else-if="!team">This club has no teams yet.</EmptyState>
 
     <template v-else>
       <TeamPicker
@@ -64,20 +57,13 @@
         @open-match="$emit('open-match', $event)"
       />
 
-      <nav class="my-club-tabs" aria-label="My Club">
-        <button
-          v-for="t in TABS"
-          :key="t.view"
-          type="button"
-          :class="{ active: view === t.view }"
-          :style="view === t.view ? { borderColor: kit.trim } : null"
-          :aria-current="view === t.view ? 'page' : undefined"
-          :data-testid="`tab-${t.view}`"
-          @click="go({ view: t.view })"
-        >
-          {{ t.label }}
-        </button>
-      </nav>
+      <AppTabs
+        :tabs="TABS"
+        :model-value="view"
+        :accent="kit.trim"
+        label="My Club"
+        @update:model-value="go({ view: $event })"
+      />
 
       <GoldenBoot
         v-if="view === 'golden-boot'"
@@ -121,6 +107,10 @@ import { brandedKit, defaultKit, kitFromCrest } from '@/utils/clubKit';
 import { chooseTeam } from '@/utils/myClub';
 import ClubHeader from '@/components/myclub/ClubHeader.vue';
 import SquadTab from '@/components/myclub/SquadTab.vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppSelect from '@/components/ui/AppSelect.vue';
+import AppTabs from '@/components/ui/AppTabs.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
 import TeamPicker from '@/components/myclub/TeamPicker.vue';
 import TeamChannelsCard from '@/components/notifications/TeamChannelsCard.vue';
 import GoldenBoot from './GoldenBoot.vue';
@@ -128,8 +118,8 @@ import GoldenBoot from './GoldenBoot.vue';
 defineOptions({ name: 'TeamRosterPage' });
 
 const TABS = [
-  { view: 'squad', label: 'Squad' },
-  { view: 'golden-boot', label: 'Golden Boot' },
+  { id: 'squad', label: 'Squad' },
+  { id: 'golden-boot', label: 'Golden Boot' },
 ];
 
 const props = defineProps({
@@ -344,74 +334,5 @@ watch(
   font-size: 14px;
   font-weight: 600;
   color: rgb(var(--color-fg-muted));
-}
-
-.admin-team-picker select {
-  flex: 0 1 420px;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 10px;
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  font-size: 15px;
-}
-
-.my-club-state {
-  padding: 48px 24px;
-  border-radius: 16px;
-  background: rgb(var(--color-surface-alt));
-  color: rgb(var(--color-fg-muted));
-  text-align: center;
-}
-
-.my-club-state h3 {
-  margin: 0 0 8px;
-  font-size: 18px;
-  font-weight: 700;
-  color: rgb(var(--color-fg));
-}
-
-.my-club-state p {
-  max-width: 420px;
-  margin: 0 auto;
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.my-club-retry {
-  min-height: 44px;
-  margin-top: 12px;
-  padding: 0 18px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 999px;
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.my-club-tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 2px solid rgb(var(--color-line));
-}
-
-.my-club-tabs button {
-  min-height: 48px;
-  margin-bottom: -2px;
-  padding: 0 18px;
-  border: 0;
-  border-bottom: 4px solid transparent;
-  background: none;
-  color: rgb(var(--color-fg-muted));
-  font-size: 17px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.my-club-tabs button.active {
-  color: rgb(var(--color-fg));
 }
 </style>
