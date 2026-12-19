@@ -152,7 +152,7 @@ from dao.power_rating_dao import PowerRatingDAO
 from dao.qop_rankings_dao import QoPRankingsDAO
 from dao.roster_dao import RosterDAO
 from dao.season_dao import SeasonDAO
-from dao.team_dao import TeamDAO
+from dao.team_dao import TeamDAO, with_club
 from dao.tournament_announcement import MAX_TEXT_LENGTH as ANNOUNCEMENT_MAX_TEXT_LENGTH
 from dao.tournament_announcement import announcement_error
 from dao.tournament_dao import VALID_ROUNDS, TournamentDAO, tournament_visible
@@ -2868,6 +2868,10 @@ async def get_teams(
             teams = team_dao.get_club_teams(club_id)
         else:
             teams = team_dao.get_all_teams()
+
+        # The club's name and crest, so a team picker can search by one and show
+        # the other (SB-2230). New dicts: the DAO's lists are cached.
+        teams = with_club(teams, club_dao.get_all_clubs(include_team_counts=False))
 
         # Enrich teams with additional data if requested
         if include_parent or include_game_count:

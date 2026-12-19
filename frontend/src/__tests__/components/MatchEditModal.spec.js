@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import MatchEditModal from '@/components/MatchEditModal.vue';
+import { openPicker, pickedText } from '../helpers/picker';
 import {
   createMockAuthStore,
   createMockMatch,
@@ -310,32 +311,27 @@ describe('MatchEditModal', () => {
         },
       });
 
+    const optionNames = async wrapper =>
+      (await openPicker(wrapper, 'home-team-select')).map(row =>
+        row.get('[data-testid="team-combobox-name"]').text()
+      );
+
     it('keeps the match its own teams when the filter returns nothing', async () => {
       // No team in the database carries a Flex registration, so the filtered
-      // endpoint answers []. A <select required> whose value has no matching
-      // <option> reports itself empty, the browser blocks the submit, and
-      // Update Match silently does nothing.
+      // endpoint answers []. A required field that cannot show the team it
+      // holds looks empty, and Update Match does nothing.
       mockAuthStore.apiRequest = vi.fn(() => Promise.resolve([]));
       const wrapper = mountFlex();
       await flushPromises();
 
-      const ids = wrapper
-        .find('[data-testid="home-team-select"]')
-        .findAll('option')
-        .map(o => Number(o.attributes('value')));
-
-      expect(ids).toContain(901);
-      expect(ids).toContain(902);
-    });
-
-    it('names those teams from the match rather than showing a bare id', async () => {
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve([]));
-      const wrapper = mountFlex();
-      await flushPromises();
-
-      const text = wrapper.find('[data-testid="home-team-select"]').text();
-      expect(text).toContain('New England Revolution');
-      expect(text).toContain('IFA');
+      expect(pickedText(wrapper, 'home-team-select')).toBe(
+        'New England Revolution'
+      );
+      expect(pickedText(wrapper, 'away-team-select')).toBe('IFA');
+      expect(await optionNames(wrapper)).toEqual([
+        'IFA',
+        'New England Revolution',
+      ]);
     });
 
     it('does not duplicate a team the endpoint already returned', async () => {
@@ -345,12 +341,10 @@ describe('MatchEditModal', () => {
       const wrapper = mountFlex();
       await flushPromises();
 
-      const ids = wrapper
-        .find('[data-testid="home-team-select"]')
-        .findAll('option')
-        .map(o => Number(o.attributes('value')));
-
-      expect(ids.filter(id => id === 901)).toHaveLength(1);
+      expect(await optionNames(wrapper)).toEqual([
+        'IFA',
+        'New England Revolution',
+      ]);
     });
 
     it('still holds the match teams when the request fails outright', async () => {
@@ -358,13 +352,9 @@ describe('MatchEditModal', () => {
       const wrapper = mountFlex();
       await flushPromises();
 
-      const ids = wrapper
-        .find('[data-testid="home-team-select"]')
-        .findAll('option')
-        .map(o => Number(o.attributes('value')));
-
-      expect(ids).toContain(901);
-      expect(ids).toContain(902);
+      expect(await optionNames(wrapper)).toEqual(
+        expect.arrayContaining(['IFA', 'New England Revolution'])
+      );
     });
   });
 

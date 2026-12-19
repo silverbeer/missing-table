@@ -231,57 +231,12 @@
           />.
         </p>
       </div>
-
-      <!-- Role Selection (after successful signup) -->
-      <div v-if="showRoleSelection" class="role-selection">
-        <h3>Select Your Role</h3>
-        <div class="role-options">
-          <label class="role-option">
-            <input v-model="selectedRole" type="radio" value="team-fan" />
-            <span>Team Fan</span>
-            <small>View fixtures and league tables</small>
-          </label>
-          <label class="role-option">
-            <input v-model="selectedRole" type="radio" value="team-player" />
-            <span>Team Player</span>
-            <small>View your team's information</small>
-          </label>
-          <label class="role-option">
-            <input v-model="selectedRole" type="radio" value="team-manager" />
-            <span>Team Manager</span>
-            <small>Manage your team and matches</small>
-          </label>
-        </div>
-
-        <div
-          v-if="
-            selectedRole === 'team-manager' || selectedRole === 'team-player'
-          "
-          class="team-selection"
-        >
-          <label for="teamSelect">Select Your Team:</label>
-          <select id="teamSelect" v-model="selectedTeamId" required>
-            <option value="">Choose a team...</option>
-            <option v-for="team in teams" :key="team.id" :value="team.id">
-              {{ team.name }} ({{ team.city }})
-            </option>
-          </select>
-        </div>
-
-        <button
-          @click="completeProfile"
-          :disabled="!selectedRole"
-          class="submit-btn"
-        >
-          Complete Profile
-        </button>
-      </div>
     </div>
   </div>
 </template>
 
 <script>
-import { ref, reactive, computed, onMounted, nextTick, watch } from 'vue';
+import { ref, reactive, computed, onMounted, nextTick } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '@/constants/password';
 import { useTheme } from '@/composables/useTheme';
@@ -301,10 +256,6 @@ export default {
     const logoSrc = computed(() => (isDark.value ? logoFullDark : logoFull));
     const isSignup = ref(false);
     const showInviteSignup = ref(false);
-    const showRoleSelection = ref(false);
-    const selectedRole = ref('team-fan');
-    const selectedTeamId = ref('');
-    const teams = ref([]);
     const inviteInfo = ref(null);
     const usernameInput = ref(null);
 
@@ -320,14 +271,12 @@ export default {
       showInviteSignup.value = true;
       isSignup.value = true;
       authStore.clearError();
-      showRoleSelection.value = false;
     };
 
     const showLoginForm = () => {
       showInviteSignup.value = false;
       isSignup.value = false;
       authStore.clearError();
-      showRoleSelection.value = false;
     };
 
     const validateInviteCode = async () => {
@@ -382,26 +331,6 @@ export default {
       };
       return `✓ Valid ${config.label} invite for ${config.entity}`;
     };
-
-    const fetchTeams = async () => {
-      // Only fetch if not already loaded
-      if (teams.value.length > 0) return;
-
-      try {
-        const response = await fetch(`${getApiBaseUrl()}/api/teams`);
-        const data = await response.json();
-        teams.value = data;
-      } catch (error) {
-        console.error('Error fetching teams:', error);
-      }
-    };
-
-    // Lazy-load teams only when a team-related role is selected
-    watch(selectedRole, newRole => {
-      if (newRole === 'team-manager' || newRole === 'team-player') {
-        fetchTeams();
-      }
-    });
 
     const handleGoogleLogin = async () => {
       authStore.clearError();
@@ -473,22 +402,6 @@ export default {
       }
     };
 
-    const completeProfile = async () => {
-      try {
-        const updates = { role: selectedRole.value };
-        if (selectedTeamId.value) {
-          updates.team_id = selectedTeamId.value;
-        }
-
-        const result = await authStore.updateProfile(updates);
-        if (result.success) {
-          emit('login-success');
-        }
-      } catch (error) {
-        authStore.setError('Failed to update profile');
-      }
-    };
-
     onMounted(() => {
       // Check for invite code in URL query parameter
       const urlParams = new URLSearchParams(window.location.search);
@@ -537,10 +450,6 @@ export default {
       showInviteSignup,
       form,
       usernameInput,
-      showRoleSelection,
-      selectedRole,
-      selectedTeamId,
-      teams,
       inviteInfo,
       showInviteForm,
       showLoginForm,
@@ -549,7 +458,6 @@ export default {
       handleSubmit,
       handleGoogleLogin,
       handleGoogleSignUp,
-      completeProfile,
       supportSubjectForInvite,
       supportBodyForInvite,
       supportSubjectForError,
@@ -708,69 +616,6 @@ export default {
 
 .link-btn:hover {
   color: #1a3793;
-}
-
-.role-selection {
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid rgb(var(--color-line));
-}
-
-.role-selection h3 {
-  margin-bottom: 1rem;
-  color: rgb(var(--color-fg));
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.role-options {
-  margin-bottom: 1rem;
-}
-
-.role-option {
-  display: block;
-  padding: 0.75rem;
-  margin-bottom: 0.5rem;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 6px;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.role-option:hover {
-  background-color: rgb(var(--color-surface-alt));
-  border-color: #1e40af;
-}
-
-.role-option input[type='radio'] {
-  margin-right: 0.5rem;
-  accent-color: #1e40af;
-}
-
-.role-option span {
-  font-weight: 600;
-  display: block;
-  color: rgb(var(--color-fg));
-  font-size: 0.9rem;
-}
-
-.role-option small {
-  color: rgb(var(--color-fg-muted));
-  font-size: 0.8rem;
-}
-
-.team-selection {
-  margin: 1rem 0;
-}
-
-.team-selection label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: rgb(var(--color-fg));
 }
 
 .invite-info {

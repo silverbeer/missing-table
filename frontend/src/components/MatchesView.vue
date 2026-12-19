@@ -71,7 +71,6 @@
                 <TeamCombobox
                   v-model="selectedTeamId"
                   :teams="filteredTeamsByLeague"
-                  :allow-create="false"
                   :label-formatter="getTeamDisplayWithContext"
                   placeholder="Search teams…"
                 />

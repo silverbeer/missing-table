@@ -13,6 +13,7 @@ import { mount, shallowMount, flushPromises } from '@vue/test-utils';
 import AdminInvites from '@/components/admin/AdminInvites.vue';
 import AdminInviteRequests from '@/components/admin/AdminInviteRequests.vue';
 import AdminPanel from '@/components/AdminPanel.vue';
+import { openPicker } from '../helpers/picker';
 import {
   invitePrefillFromRequest,
   requesterSummary,
@@ -201,9 +202,8 @@ describe('AdminInvites with a request prefill', () => {
     await wrapper
       .find('[data-testid="invite-type-select"]')
       .setValue('club_fan');
-    await wrapper
-      .findAll('[data-testid="invite-club-select"] option')[1]
-      .setSelected();
+    const [club] = await openPicker(wrapper, 'invite-club-select');
+    await club.trigger('mousedown');
     await wrapper.find('[data-testid="create-invite-form"]').trigger('submit');
     await flushPromises();
 
@@ -230,9 +230,8 @@ describe('AdminInvites with a request prefill', () => {
     await wrapper
       .find('[data-testid="invite-type-select"]')
       .setValue('club_fan');
-    await wrapper
-      .findAll('[data-testid="invite-club-select"] option')[1]
-      .setSelected();
+    const [club] = await openPicker(wrapper, 'invite-club-select');
+    await club.trigger('mousedown');
     await wrapper.find('[data-testid="create-invite-form"]').trigger('submit');
     await flushPromises();
 

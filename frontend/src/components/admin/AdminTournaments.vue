@@ -570,7 +570,7 @@
             <!-- Add mode: both sides named directly. A tournament often has
                  no "our team" — an admin loading a bracket may track neither
                  side (SB-819). -->
-            <div v-else class="grid grid-cols-2 gap-4 mb-4">
+            <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <div>
                 <label class="block text-sm font-medium text-fg mb-1"
                   >Home Team *</label
@@ -581,6 +581,7 @@
                   :teams="teamOptions"
                   :age-group-id="mForm.age_group_id"
                   include-other-age-groups
+                  allow-create
                   required
                   placeholder="Search teams…"
                 />
@@ -595,6 +596,7 @@
                   :teams="teamOptions"
                   :age-group-id="mForm.age_group_id"
                   include-other-age-groups
+                  allow-create
                   required
                   placeholder="Search teams…"
                 />

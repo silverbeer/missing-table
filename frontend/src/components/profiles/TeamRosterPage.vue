@@ -4,18 +4,15 @@
          beats guessing. It stays, to switch clubs without leaving. -->
     <div v-if="isAdmin" class="admin-team-picker">
       <label for="admin-team-select">Viewing team</label>
-      <AppSelect
-        id="admin-team-select"
+      <TeamCombobox
+        input-id="admin-team-select"
         class="flex-[0_1_420px]"
-        :model-value="team?.id ?? ''"
+        :model-value="team?.id ?? null"
+        :teams="allTeams"
+        placeholder="Search for a team or club…"
         data-testid="admin-team-select"
-        @update:model-value="pickAnyTeam"
-      >
-        <option value="" disabled>Choose a team…</option>
-        <option v-for="t in allTeams" :key="t.id" :value="t.id">
-          {{ adminLabel(t) }}
-        </option>
-      </AppSelect>
+        @change="pickAnyTeam"
+      />
     </div>
 
     <EmptyState
@@ -108,7 +105,7 @@ import { chooseTeam } from '@/utils/myClub';
 import ClubHeader from '@/components/myclub/ClubHeader.vue';
 import SquadTab from '@/components/myclub/SquadTab.vue';
 import AppButton from '@/components/ui/AppButton.vue';
-import AppSelect from '@/components/ui/AppSelect.vue';
+import TeamCombobox from '@/components/ui/TeamCombobox.vue';
 import AppTabs from '@/components/ui/AppTabs.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import TeamPicker from '@/components/myclub/TeamPicker.vue';
@@ -245,7 +242,7 @@ const go = change =>
   });
 // The age group stays when the new team has it (chooseTeam falls back).
 const pick = choice => go(choice);
-const pickAnyTeam = teamId => go({ teamId, ageGroupId: null });
+const pickAnyTeam = teamId => teamId && go({ teamId, ageGroupId: null });
 
 // undefined = loading, null = nobody has added one
 const squad = ref(undefined);

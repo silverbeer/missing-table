@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import MatchForm from '@/components/MatchForm.vue';
+import { openPicker, pickOption } from '../helpers/picker';
 import {
   createMockAuthStore,
   createMockSeasons,
@@ -403,23 +404,30 @@ describe('MatchForm', () => {
       );
     });
 
-    it('populates team dropdowns with fetched data', async () => {
+    it('offers the fetched teams on both sides', async () => {
       const wrapper = mountMatchForm();
       await flushPromises();
 
-      const homeTeamSelect = wrapper.find('[data-testid="home-team-select"]');
-      const awayTeamSelect = wrapper.find('[data-testid="away-team-select"]');
-
-      expect(homeTeamSelect.text()).toContain('Blue Stars U14');
-      expect(awayTeamSelect.text()).toContain('Red Hawks U14');
+      for (const side of ['home-team-select', 'away-team-select']) {
+        const rows = await openPicker(wrapper, side);
+        expect(rows.map(r => r.text())).toEqual(
+          expect.arrayContaining([
+            expect.stringContaining('Blue Stars U14'),
+            expect.stringContaining('Red Hawks U14'),
+          ])
+        );
+      }
     });
 
-    it('includes "Select Team" placeholder option', async () => {
+    it('will not submit without both teams', async () => {
       const wrapper = mountMatchForm();
       await flushPromises();
 
-      const homeTeamSelect = wrapper.find('[data-testid="home-team-select"]');
-      expect(homeTeamSelect.text()).toContain('Select Team');
+      const home = wrapper.get('[data-testid="home-team-select"] input');
+      expect(home.attributes('required')).toBeDefined();
+      await pickOption(wrapper, 'home-team-select', 'Blue Stars U14');
+      expect(home.element.value).toBe('Blue Stars U14');
+      expect(home.element.validity.valid).toBe(true);
     });
   });
 
@@ -456,14 +464,13 @@ describe('MatchForm', () => {
       });
     });
 
-    const awayGroups = wrapper =>
-      wrapper
-        .find('[data-testid="away-team-select"]')
-        .findAll('optgroup')
-        .map(g => ({
-          label: g.attributes('label'),
-          teams: g.findAll('option').map(o => o.text()),
-        }));
+    const awayRows = async wrapper =>
+      (await openPicker(wrapper, 'away-team-select')).map(row => ({
+        name: row.get('[data-testid="team-combobox-name"]').text(),
+        playingUp: row
+          .find('[data-testid="team-combobox-other-age-group"]')
+          .exists(),
+      }));
 
     it('offers teams from other age groups for a Friendly', async () => {
       const wrapper = mountMatchForm();
@@ -471,9 +478,10 @@ describe('MatchForm', () => {
       wrapper.vm.selectedMatchType = 3;
       await flushPromises();
 
-      expect(awayGroups(wrapper)).toEqual([
-        { label: 'U14 teams', teams: ['Blue Stars U14', 'Red Hawks U14'] },
-        { label: 'Other age groups (playing up)', teams: ['Pro Academy'] },
+      expect(await awayRows(wrapper)).toEqual([
+        { name: 'Blue Stars U14', playingUp: false },
+        { name: 'Red Hawks U14', playingUp: false },
+        { name: 'Pro Academy', playingUp: true },
       ]);
     });
 
@@ -483,7 +491,7 @@ describe('MatchForm', () => {
       wrapper.vm.selectedMatchType = 2;
       await flushPromises();
 
-      expect(wrapper.find('[data-testid="away-team-select"]').text()).toContain(
+      expect((await awayRows(wrapper)).map(r => r.name)).toContain(
         'Pro Academy'
       );
     });
@@ -492,9 +500,9 @@ describe('MatchForm', () => {
       const wrapper = mountMatchForm();
       await flushPromises();
 
-      const away = wrapper.find('[data-testid="away-team-select"]');
-      expect(away.findAll('optgroup')).toHaveLength(0);
-      expect(away.text()).not.toContain('Pro Academy');
+      const rows = await awayRows(wrapper);
+      expect(rows).toHaveLength(registered.length);
+      expect(rows.some(r => r.playingUp)).toBe(false);
       expect(global.fetch).not.toHaveBeenCalledWith(
         expect.stringContaining('for_match_edit'),
         expect.anything()
@@ -585,8 +593,8 @@ describe('MatchForm', () => {
       await flushPromises();
 
       // Set same team for both
-      await wrapper.find('[data-testid="home-team-select"]').setValue(1);
-      await wrapper.find('[data-testid="away-team-select"]').setValue(1);
+      await pickOption(wrapper, 'home-team-select', 'Blue Stars U14');
+      await pickOption(wrapper, 'away-team-select', 'Blue Stars U14');
       await wrapper.find('[data-testid="date-input"]').setValue('2025-01-15');
 
       await wrapper.find('form').trigger('submit');
@@ -601,8 +609,8 @@ describe('MatchForm', () => {
       await flushPromises();
 
       // Set up valid teams first
-      await wrapper.find('[data-testid="home-team-select"]').setValue(1);
-      await wrapper.find('[data-testid="away-team-select"]').setValue(2);
+      await pickOption(wrapper, 'home-team-select', 'Blue Stars U14');
+      await pickOption(wrapper, 'away-team-select', 'Red Hawks U14');
       await wrapper.find('[data-testid="date-input"]').setValue('2025-01-15');
 
       // Clear division selection AFTER other setup

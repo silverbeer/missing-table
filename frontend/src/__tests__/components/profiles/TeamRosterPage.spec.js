@@ -5,6 +5,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import TeamRosterPage from '@/components/profiles/TeamRosterPage.vue';
+import { openPicker, pickOption } from '../../helpers/picker';
 
 const apiRequest = vi.fn();
 const profile = {};
@@ -144,13 +145,9 @@ describe('who lands where', () => {
     expect(w.find('[data-testid="admin-choose-team"]').exists()).toBe(true);
     expect(asked('/squad')).toEqual([]);
 
-    const select = w.find('[data-testid="admin-team-select"]');
-    expect(select.findAll('option').map(o => o.text())).toEqual([
-      'Choose a team…',
-      'IFA',
-      'NYCFC',
-    ]);
-    await select.setValue('19');
+    const rows = await openPicker(w, 'admin-team-select');
+    expect(rows.map(r => r.text())).toEqual(['IFA', 'NYCFC']);
+    await pickOption(w, 'admin-team-select', 'IFA');
     expect(w.emitted('navigate')[0][0]).toMatchObject({
       teamId: 19,
       ageGroupId: null,

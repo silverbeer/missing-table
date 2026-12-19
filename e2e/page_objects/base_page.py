@@ -238,6 +238,12 @@ class BasePage:
         elif label:
             locator.select_option(label=label)
 
+    def pick_from_combobox(self, selector: str, text: str) -> None:
+        """Search a club or team picker and choose the row with this name."""
+        picker = self.page.locator(selector)
+        picker.get_by_role("combobox").fill(text)
+        picker.get_by_role("option").filter(has=self.page.get_by_text(text, exact=True)).first.click()
+
     def check(self, selector: str) -> None:
         """Check a checkbox."""
         locator = self.page.locator(selector)

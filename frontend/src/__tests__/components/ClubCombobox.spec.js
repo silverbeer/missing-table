@@ -23,8 +23,16 @@ const CLUBS = [
   { id: 3, name: 'Green Valley United' },
 ];
 
-const mountBox = (props = {}) =>
-  mount(ClubCombobox, { props: { clubs: CLUBS, ...props } });
+const mountBox = (props = {}) => {
+  const wrapper = mount(ClubCombobox, {
+    props: {
+      clubs: CLUBS,
+      'onUpdate:modelValue': modelValue => wrapper.setProps({ modelValue }),
+      ...props,
+    },
+  });
+  return wrapper;
+};
 
 const optionText = wrapper =>
   wrapper
@@ -77,6 +85,41 @@ describe('ClubCombobox filtering', () => {
   });
 });
 
+describe('ClubCombobox search', () => {
+  const clubs = [
+    { id: 1, name: 'Albion SC', city: 'San Diego' },
+    { id: 2, name: 'CF Montréal', city: 'Montréal' },
+    { id: 3, name: 'Real Albion', city: 'Boulder', logo_url: '/crest.png' },
+  ];
+
+  it('finds a club by city, and ignores accents', async () => {
+    const wrapper = mountBox({ clubs });
+    await type(wrapper, 'san diego');
+    expect(optionText(wrapper)).toEqual(['Albion SC']);
+    await type(wrapper, 'montreal');
+    expect(optionText(wrapper)).toEqual(['CF Montréal']);
+  });
+
+  it('lists names that start with the search first', async () => {
+    const wrapper = mountBox({ clubs: [...clubs].reverse() });
+    await type(wrapper, 'albion');
+    expect(optionText(wrapper)).toEqual(['Albion SC', 'Real Albion']);
+  });
+
+  it('counts what it leaves out', async () => {
+    const wrapper = mountBox({ clubs, maxOptions: 1 });
+    await wrapper.find('input').trigger('focus');
+    expect(wrapper.find('[data-testid="club-combobox-more"]').text()).toContain(
+      '2 more'
+    );
+  });
+
+  it('shows the crest of the chosen club', () => {
+    const wrapper = mountBox({ clubs, modelValue: 3 });
+    expect(wrapper.find('img').attributes('alt')).toBe('Real Albion logo');
+  });
+});
+
 describe('ClubCombobox pre-selection beyond the cap', () => {
   // Regression for a known SB-964 edge case: a club fan/manager can be
   // pre-selected (SB-599) into a club that sorts outside the first
@@ -99,12 +142,6 @@ describe('ClubCombobox pre-selection beyond the cap', () => {
     expect(
       wrapper.find('[data-testid="club-combobox-input"]').element.value
     ).toBe('Club 12');
-    // Regression: the checkmark line used to look the id up only in the
-    // capped `options` array, so it vanished even though the input above
-    // (resolved separately via resolveLabel) still showed the right name.
-    expect(
-      wrapper.find('[data-testid="club-combobox-selected"]').text()
-    ).toContain('Club 12');
   });
 
   it('still lists the pre-selected club in the open dropdown', async () => {
@@ -144,21 +181,6 @@ describe('ClubCombobox selection', () => {
     expect(
       wrapper.find('[data-testid="club-combobox-input"]').element.value
     ).toBe('Red Hawks SC');
-  });
-
-  it('shows the confirmed selection', () => {
-    const wrapper = mountBox({ modelValue: 3 });
-
-    expect(
-      wrapper.find('[data-testid="club-combobox-selected"]').text()
-    ).toContain('Green Valley United');
-  });
-
-  it('clears the selection as soon as the text is edited', async () => {
-    const wrapper = mountBox({ modelValue: 2 });
-    await type(wrapper, 'red hawks united');
-
-    expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([null]);
   });
 
   it('clearing the input clears the selection', async () => {

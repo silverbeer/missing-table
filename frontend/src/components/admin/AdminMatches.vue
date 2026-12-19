@@ -287,20 +287,17 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-4 mb-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <div>
                 <label class="block text-sm font-medium text-fg mb-2"
                   >Home Team</label
                 >
-                <select
+                <TeamCombobox
                   v-model="editFormData.home_team_id"
+                  :teams="teams"
+                  label="Home team"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-                >
-                  <option v-for="team in teams" :key="team.id" :value="team.id">
-                    {{ team.name }}
-                  </option>
-                </select>
+                />
                 <!-- Age group this side fielded, for a side playing up
                      (SB-1444). Blank = the match's age group. -->
                 <select
@@ -327,15 +324,12 @@
                 <label class="block text-sm font-medium text-fg mb-2"
                   >Away Team</label
                 >
-                <select
+                <TeamCombobox
                   v-model="editFormData.away_team_id"
+                  :teams="teams"
+                  label="Away team"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-                >
-                  <option v-for="team in teams" :key="team.id" :value="team.id">
-                    {{ team.name }}
-                  </option>
-                </select>
+                />
                 <!-- Age group this side fielded, for a side playing up
                      (SB-1444). Blank = the match's age group. -->
                 <select
@@ -468,10 +462,12 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../../config/api';
+import TeamCombobox from '@/components/ui/TeamCombobox.vue';
 import { allowsPlayingUp } from '../../utils/playingUp';
 
 export default {
   name: 'AdminMatches',
+  components: { TeamCombobox },
   setup() {
     const authStore = useAuthStore();
     const matches = ref([]);

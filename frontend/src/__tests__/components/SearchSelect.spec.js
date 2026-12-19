@@ -9,8 +9,8 @@
  * Covers:
  * - Rendering the parent-supplied, already-filtered options (no filtering
  *   logic of its own)
- * - Selecting an option emits its id and shows the confirmed selection
- * - Typing after a selection clears it
+ * - Typing never changes the choice; leaving puts its name back (SB-2230)
+ * - The "none" row, the empty and "more" notes, disabled and required
  * - Keyboard: arrows move, Enter selects, Escape closes
  * - Custom #option/#selected slots render instead of the plain label
  */
@@ -27,9 +27,27 @@ const OPTIONS = [
   { id: 3, name: 'Gamma' },
 ];
 
+// Mounted as a form would: the choice comes back in as the new value.
+const withModel = (component, props) => {
+  const wrapper = mount(component, {
+    props: {
+      ...props,
+      'onUpdate:modelValue': modelValue => wrapper.setProps({ modelValue }),
+    },
+  });
+  return wrapper;
+};
+
+const inputText = wrapper =>
+  wrapper.find('[data-testid="search-select-input"]').element.value;
+const optionLabels = wrapper =>
+  wrapper.findAll('[data-testid="search-select-option"]').map(r => r.text());
+
 const mountBox = (props = {}) =>
-  mount(SearchSelect, {
-    props: { options: OPTIONS, testidPrefix: 'search-select', ...props },
+  withModel(SearchSelect, {
+    options: OPTIONS,
+    testidPrefix: 'search-select',
+    ...props,
   });
 
 const type = async (wrapper, text) => {
@@ -69,19 +87,58 @@ describe('SearchSelect selection', () => {
     ).toBe('Beta');
   });
 
-  it('shows the confirmed selection', () => {
-    const wrapper = mountBox({ modelValue: 3 });
-
-    expect(
-      wrapper.find('[data-testid="search-select-selected"]').text()
-    ).toContain('Gamma');
+  it('shows the selected option', () => {
+    expect(inputText(mountBox({ modelValue: 3 }))).toBe('Gamma');
+    expect(inputText(mountBox({ modelValue: '3' }))).toBe('Gamma');
   });
 
-  it('clears a prior selection as soon as the text is edited', async () => {
+  it('keeps the choice, and its name, when someone types and leaves', async () => {
     const wrapper = mountBox({ modelValue: 1 });
-    await type(wrapper, 'Alphabet');
+    const input = await type(wrapper, 'Alphabet');
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
 
-    expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([null]);
+    await input.trigger('blur');
+
+    expect(inputText(wrapper)).toBe('Alpha');
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('clears the choice when the field is emptied', async () => {
+    const wrapper = mountBox({ modelValue: 1 });
+    await type(wrapper, '');
+
+    expect(wrapper.emitted('update:modelValue')).toEqual([[null]]);
+    expect(wrapper.emitted('change')).toEqual([[null]]);
+  });
+
+  it('drops text that was never chosen, so it cannot look chosen', async () => {
+    const wrapper = mountBox({ required: true });
+    const input = await type(wrapper, 'Alph');
+    await input.trigger('blur');
+
+    expect(inputText(wrapper)).toBe('');
+    expect(input.element.validity.valueMissing).toBe(true);
+  });
+
+  it('says change only when the choice really changed', async () => {
+    const wrapper = mountBox({ modelValue: 1 });
+    const pick = async i => {
+      await wrapper.find('input').trigger('focus');
+      await wrapper
+        .findAll('[data-testid="search-select-option"]')
+        [i].trigger('mousedown');
+      await wrapper.find('input').trigger('blur');
+    };
+    await pick(0);
+    expect(wrapper.emitted('change')).toBeUndefined();
+    await pick(1);
+    expect(wrapper.emitted('change')).toEqual([[2]]);
+  });
+
+  it('follows a form that resets', async () => {
+    const wrapper = mountBox({ modelValue: 1 });
+    await wrapper.setProps({ modelValue: '' });
+    expect(inputText(wrapper)).toBe('');
   });
 
   it('emits the typed text via update:query', async () => {
@@ -128,130 +185,126 @@ describe('SearchSelect keyboard', () => {
   });
 });
 
-describe('SearchSelect resolveLabel', () => {
-  // Regression for a known SB-964 edge case: a parent's `options` array can
-  // be capped (ClubCombobox/TeamCombobox both slice to maxOptions), so a
-  // pre-selected id from outside that cap isn't always findable in it.
-  // `resolveLabel` lets the parent resolve the label from its full,
-  // unfiltered list instead.
-  it('prefers resolveLabel over searching the (possibly capped) options array', () => {
-    const wrapper = mount(SearchSelect, {
-      props: {
-        options: [{ id: 1, name: 'Alpha' }], // does not contain id 99
-        testidPrefix: 'search-select',
-        modelValue: 99,
-        resolveLabel: id => (id === 99 ? 'Outside The Cap' : undefined),
-      },
-    });
+describe('SearchSelect list', () => {
+  it('opens on the whole list, at the current choice', async () => {
+    const wrapper = mountBox({ modelValue: 2 });
+    await wrapper.find('input').trigger('focus');
 
-    expect(
-      wrapper.find('[data-testid="search-select-input"]').element.value
-    ).toBe('Outside The Cap');
+    expect(optionLabels(wrapper)).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(wrapper.emitted('update:query')).toBeUndefined();
+    expect(wrapper.find('[aria-selected="true"]').text()).toBe('Beta');
   });
 
-  it('falls back to searching options when resolveLabel finds nothing', () => {
-    const wrapper = mount(SearchSelect, {
-      props: {
-        options: OPTIONS,
-        testidPrefix: 'search-select',
-        modelValue: 2,
-        resolveLabel: () => undefined,
-      },
-    });
+  it('moves the highlight when the mouse moves, not when rows scroll under it', async () => {
+    const wrapper = mountBox({ modelValue: 2 });
+    await wrapper.find('input').trigger('focus');
+    const active = () => wrapper.find('[aria-selected="true"]').text();
+    const last = wrapper.findAll('[role="option"]')[2];
 
-    expect(
-      wrapper.find('[data-testid="search-select-input"]').element.value
-    ).toBe('Beta');
+    await last.trigger('mouseenter');
+    expect(active()).toBe('Beta');
+    await last.trigger('mousemove');
+    expect(active()).toBe('Gamma');
   });
 
-  it('does not clobber a keystroke made right after a resolveLabel pre-fill', async () => {
-    // The bug this guards against: resolving the label by folding the
-    // selected item into `options` (rather than via this separate prop)
-    // caused the label-resolution watch to refire on every keystroke
-    // (since `options` also drives filtering) and overwrite the very first
-    // character the user typed.
-    const wrapper = mount(SearchSelect, {
-      props: {
-        options: [{ id: 1, name: 'Alpha' }],
-        testidPrefix: 'search-select',
-        modelValue: 99,
-        resolveLabel: id => (id === 99 ? 'Outside The Cap' : undefined),
-      },
-    });
-    const input = wrapper.find('[data-testid="search-select-input"]');
-    expect(input.element.value).toBe('Outside The Cap');
+  it('offers a "none" row until something is typed', async () => {
+    const wrapper = mountBox({ modelValue: 2, clearLabel: 'All clubs' });
+    const input = wrapper.find('input');
+    await input.trigger('focus');
+    await wrapper
+      .find('[data-testid="search-select-clear"]')
+      .trigger('mousedown');
 
-    await input.setValue('x');
+    expect(wrapper.emitted('update:modelValue')).toEqual([[null]]);
+    expect(input.attributes('placeholder')).toBe('All clubs');
 
-    expect(input.element.value).toBe('x');
+    await type(wrapper, 'a');
+    expect(wrapper.find('[data-testid="search-select-clear"]').exists()).toBe(
+      false
+    );
   });
 
-  it('re-resolves query.value when options change even though resolveLabel still resolves (SB-964 stale label)', async () => {
-    // Regression: the options-change watch used to bail out as soon as
-    // resolveLabel resolved *anything*, on the assumption a resolvable label
-    // meant nothing to do. But resolveLabel can resolve a different, freshly
-    // correct label for the same still-valid id (e.g. TeamCombobox's
-    // labelFormatter after an age-group filter change) — that label must
-    // still get written to query.value.
-    let label = 'Old Label';
-    const wrapper = mount(SearchSelect, {
-      props: {
-        options: [{ id: 1, name: 'Alpha' }],
-        testidPrefix: 'search-select',
-        modelValue: 1,
-        resolveLabel: () => label,
-      },
+  it('says when nothing matches, and when there is nothing at all', async () => {
+    const wrapper = mountBox({ options: [], emptyText: 'No clubs yet.' });
+    await wrapper.find('input').trigger('focus');
+    const note = () => wrapper.find('[data-testid="search-select-empty"]');
+    expect(note().text()).toBe('No clubs yet.');
+
+    await type(wrapper, 'zzz');
+    expect(note().text()).toBe('No match for “zzz”');
+  });
+
+  it('says how many matches are not shown', async () => {
+    const wrapper = mountBox({ hiddenCount: 212 });
+    await wrapper.find('input').trigger('focus');
+    expect(wrapper.find('[data-testid="search-select-more"]').text()).toContain(
+      '212 more'
+    );
+  });
+
+  it('lets a second Escape reach the pop-up around it', async () => {
+    const wrapper = mountBox();
+    let reached = 0;
+    const host = document.createElement('div');
+    host.addEventListener('keydown', () => reached++);
+    host.append(wrapper.element);
+    const input = wrapper.find('input');
+    await input.trigger('focus');
+
+    await input.trigger('keydown', { key: 'Escape' });
+    expect(reached).toBe(0);
+    await input.trigger('keydown', { key: 'Escape' });
+    expect(reached).toBe(1);
+  });
+
+  it('passes id, label and disabled to the input', async () => {
+    const wrapper = mountBox({
+      inputId: 'club-picker',
+      label: 'Club',
+      disabled: true,
     });
-
-    expect(
-      wrapper.find('[data-testid="search-select-input"]').element.value
-    ).toBe('Old Label');
-
-    label = 'New Label';
-    await wrapper.setProps({ options: [{ id: 1, name: 'Alpha' }] });
-
-    expect(
-      wrapper.find('[data-testid="search-select-input"]').element.value
-    ).toBe('New Label');
+    const input = wrapper.find('#club-picker');
+    expect(input.attributes('aria-label')).toBe('Club');
+    expect(input.attributes('disabled')).toBeDefined();
   });
 });
 
 describe('SearchSelect resolveOption', () => {
-  // Regression for the sibling of the resolveLabel edge case above: the
-  // "✓ selected" confirmation line used to look the id up only in the
-  // (possibly capped) `options` array, so it could disappear for a
-  // pre-selected item that resolveLabel still correctly displays in the
-  // input itself.
-  it('prefers resolveOption over searching the (possibly capped) options array', () => {
-    const wrapper = mount(SearchSelect, {
-      props: {
-        options: [{ id: 1, name: 'Alpha' }], // does not contain id 99
-        testidPrefix: 'search-select',
-        modelValue: 99,
-        resolveLabel: id => (id === 99 ? 'Outside The Cap' : undefined),
-        resolveOption: id =>
-          id === 99 ? { id: 99, name: 'Outside The Cap' } : null,
-      },
-    });
+  // The parent's `options` are searched and capped, so the chosen option is not
+  // always among them (SB-964).
+  const elsewhere = {
+    options: [{ id: 1, name: 'Alpha' }],
+    modelValue: 99,
+    resolveOption: id => (id === 99 ? { id: 99, name: 'Past the cap' } : null),
+  };
 
-    expect(
-      wrapper.find('[data-testid="search-select-selected"]').text()
-    ).toContain('Outside The Cap');
+  it('names a choice that is not in the options', () => {
+    expect(inputText(mountBox(elsewhere))).toBe('Past the cap');
   });
 
-  it('falls back to searching options when resolveOption finds nothing', () => {
-    const wrapper = mount(SearchSelect, {
-      props: {
-        options: OPTIONS,
-        testidPrefix: 'search-select',
-        modelValue: 2,
-        resolveOption: () => null,
-      },
-    });
+  it('falls back to the options when it finds nothing', () => {
+    const wrapper = mountBox({ modelValue: 2, resolveOption: () => null });
+    expect(inputText(wrapper)).toBe('Beta');
+  });
 
-    expect(
-      wrapper.find('[data-testid="search-select-selected"]').text()
-    ).toContain('Beta');
+  it('leaves what is being typed alone when the options change', async () => {
+    const wrapper = mountBox(elsewhere);
+    await type(wrapper, 'x');
+    await wrapper.setProps({ options: [] });
+    expect(inputText(wrapper)).toBe('x');
+  });
+
+  it('updates the name when new options come with a new one', async () => {
+    let name = 'Old name';
+    const wrapper = mountBox({
+      modelValue: 1,
+      resolveOption: () => ({ id: 1, name }),
+    });
+    expect(inputText(wrapper)).toBe('Old name');
+
+    name = 'New name';
+    await wrapper.setProps({ options: [...OPTIONS] });
+    expect(inputText(wrapper)).toBe('New name');
   });
 });
 
@@ -282,19 +335,23 @@ describe('SearchSelect dark mode', () => {
 });
 
 describe('SearchSelect slots', () => {
-  it('renders custom #option and #selected slot content in place of the label', async () => {
+  it('renders custom #option and #leading content', async () => {
     const wrapper = mount(SearchSelect, {
-      props: { options: OPTIONS, testidPrefix: 'search-select', modelValue: 1 },
+      props: {
+        options: OPTIONS,
+        testidPrefix: 'search-select',
+        modelValue: 1,
+        hasLeading: o => o.id === 1,
+      },
       slots: {
         option: props => h('span', `Row: ${props.option.name}`),
-        selected: props => h('span', `Picked: ${props.option.name}`),
+        leading: props => h('i', `Crest: ${props.option.name}`),
       },
     });
-    await type(wrapper, 'a');
+    expect(wrapper.text()).toContain('Crest: Alpha');
 
-    expect(
-      wrapper.find('[data-testid="search-select-selected"]').text()
-    ).toContain('Picked: Alpha');
+    await type(wrapper, 'a');
     expect(wrapper.text()).toContain('Row: Alpha');
+    expect(wrapper.text()).not.toContain('Crest: Alpha');
   });
 });

@@ -156,12 +156,12 @@ class AdminInvitesSection(Component):
     def select_club(self, club_name: str) -> None:
         """Select a club from the dropdown."""
         logger.info(f"Selecting club: {club_name}")
-        self.select_option(self.CLUB_SELECT, label=club_name)
+        self.pick_from_combobox(self.CLUB_SELECT, club_name)
 
     def select_team(self, team_name: str) -> None:
         """Select a team from the dropdown."""
         logger.info(f"Selecting team: {team_name}")
-        self.select_option(self.TEAM_SELECT, label=team_name)
+        self.pick_from_combobox(self.TEAM_SELECT, team_name)
 
     def select_age_group(self, age_group: str) -> None:
         """Select an age group from the dropdown."""

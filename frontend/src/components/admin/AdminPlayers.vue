@@ -22,29 +22,25 @@
           @input="debouncedSearch"
         />
       </div>
-      <div class="w-48">
-        <select
+      <div class="w-full sm:w-64">
+        <ClubCombobox
           v-model="selectedClubId"
-          class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-          @change="fetchPlayers"
-        >
-          <option :value="null">All Clubs</option>
-          <option v-for="club in clubs" :key="club.id" :value="club.id">
-            {{ club.name }}
-          </option>
-        </select>
+          :clubs="clubs"
+          label="Filter by club"
+          clear-label="All clubs"
+          data-testid="players-club-filter"
+          @change="onClubFilter"
+        />
       </div>
-      <div class="w-48">
-        <select
+      <div class="w-full sm:w-64">
+        <TeamCombobox
           v-model="selectedTeamId"
-          class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+          :teams="filteredTeams"
+          label="Filter by team"
+          clear-label="All teams"
+          data-testid="players-team-filter"
           @change="fetchPlayers"
-        >
-          <option :value="null">All Teams</option>
-          <option v-for="team in filteredTeams" :key="team.id" :value="team.id">
-            {{ team.name }}
-          </option>
-        </select>
+        />
       </div>
       <div class="w-44">
         <select
@@ -327,7 +323,7 @@
       @click="closeModals"
     >
       <div
-        class="relative top-20 mx-auto p-5 border border-line w-[480px] shadow-lg rounded-md bg-card"
+        class="relative top-20 mx-auto p-5 border border-line w-full max-w-[480px] shadow-lg rounded-md bg-card"
         @click.stop
         data-testid="admin-add-player-modal"
       >
@@ -338,19 +334,15 @@
             later via an invite with their shirt number.
           </p>
           <form @submit.prevent="submitAddPlayer">
-            <div class="grid grid-cols-2 gap-4 mb-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <div>
                 <label class="block text-sm text-fg-muted mb-1">Team</label>
-                <select
+                <TeamCombobox
                   v-model="addPlayerForm.team_id"
+                  :teams="teams"
+                  label="Team"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-                >
-                  <option :value="null" disabled>Select team</option>
-                  <option v-for="team in teams" :key="team.id" :value="team.id">
-                    {{ team.name }}
-                  </option>
-                </select>
+                />
               </div>
               <div>
                 <label class="block text-sm text-fg-muted mb-1">Season</label>
@@ -511,7 +503,7 @@
               Add Team Assignment
             </h4>
             <form @submit.prevent="addTeamAssignment">
-              <div class="grid grid-cols-2 gap-4 mb-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                 <div>
                   <label class="block text-sm text-fg-muted mb-1">Season</label>
                   <select
@@ -531,20 +523,12 @@
                 </div>
                 <div>
                   <label class="block text-sm text-fg-muted mb-1">Team</label>
-                  <select
+                  <TeamCombobox
                     v-model="assignmentForm.team_id"
+                    :teams="teams"
+                    label="Team"
                     required
-                    class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  >
-                    <option :value="null" disabled>Select team</option>
-                    <option
-                      v-for="team in teams"
-                      :key="team.id"
-                      :value="team.id"
-                    >
-                      {{ team.name }}
-                    </option>
-                  </select>
+                  />
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-4 mb-4">
@@ -621,13 +605,17 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../../config/api';
+import ClubCombobox from '@/components/ui/ClubCombobox.vue';
+import TeamCombobox from '@/components/ui/TeamCombobox.vue';
 import PositionPicker from '@/components/shared/PositionPicker.vue';
 import { parsePositions } from '@/constants/positions';
 
 export default {
   name: 'AdminPlayers',
   components: {
+    ClubCombobox,
     PositionPicker,
+    TeamCombobox,
   },
   setup() {
     const authStore = useAuthStore();
@@ -728,6 +716,14 @@ export default {
       } finally {
         loading.value = false;
       }
+    };
+
+    // A team from another club would filter the list to nobody, unseen.
+    const onClubFilter = () => {
+      if (!filteredTeams.value.some(t => t.id === selectedTeamId.value)) {
+        selectedTeamId.value = null;
+      }
+      fetchPlayers();
     };
 
     const fetchClubs = async () => {
@@ -1002,6 +998,7 @@ export default {
       assignmentForm,
       addPlayerForm,
       filteredTeams,
+      onClubFilter,
       visiblePlayers,
 
       // Methods
