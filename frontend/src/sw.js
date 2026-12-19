@@ -1,4 +1,3 @@
-/* eslint-env serviceworker */
 /**
  * Missing Table service worker.
  *
@@ -119,7 +118,7 @@ self.addEventListener('message', event => {
 // ---------------------------------------------------------------------------
 
 self.addEventListener('push', event => {
-  let data = {};
+  let data;
   try {
     data = event.data ? event.data.json() : {};
   } catch {

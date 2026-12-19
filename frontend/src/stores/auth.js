@@ -769,7 +769,8 @@ export const useAuthStore = () => {
     } catch (err) {
       if (err.name === 'AbortError') {
         throw new Error(
-          'Request timed out. Check your connection and try again.'
+          'Request timed out. Check your connection and try again.',
+          { cause: err }
         );
       }
       throw err;

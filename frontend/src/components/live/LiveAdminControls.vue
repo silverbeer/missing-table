@@ -1498,7 +1498,7 @@ function submitGoal() {
 
   // Determine player info to send
   let playerId = null;
-  let playerName = null;
+  let playerName;
 
   if (selectedPlayerId.value && selectedPlayerId.value !== 'other') {
     // Player selected from roster

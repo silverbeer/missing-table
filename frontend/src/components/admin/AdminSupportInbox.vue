@@ -83,7 +83,7 @@ const onSearch = mtN => {
 const onReply = async body => {
   try {
     await sendReply(body);
-  } catch (_e) {
+  } catch {
     // Error already set on composable; nothing to do here.
   }
 };
