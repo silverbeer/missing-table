@@ -181,6 +181,7 @@ load_environment()
 
 # Configure structured logging with JSON output for Loki
 import match_checks
+import my_club
 import sending_off
 from clock_correction import retime_events
 from filter_memory import FilterMemoryUpdate, View, read_filter_memory
@@ -7326,6 +7327,87 @@ async def check_match(
 # === Team Roster & Player Profile Endpoints ===
 
 
+def _viewer_club_ids(current_user: dict[str, Any]) -> set[int]:
+    """The clubs a viewer belongs to, from every source that can name one.
+
+    Club managers and fans carry a club_id, team members a team_id. Players
+    added through the squad manager have neither, only player_team_history.
+    """
+    club_ids = set()
+    if current_user.get("club_id"):
+        club_ids.add(current_user["club_id"])
+    if current_user.get("team_id"):
+        user_team = team_dao.get_team_by_id(current_user["team_id"])
+        if user_team and user_team.get("club_id"):
+            club_ids.add(user_team["club_id"])
+    if not club_ids:
+        for entry in player_dao.get_all_current_player_teams(current_user["user_id"]):
+            club = (entry.get("team") or {}).get("club") or {}
+            if club.get("id"):
+                club_ids.add(club["id"])
+    return club_ids
+
+
+def _ensure_own_club(current_user: dict[str, Any], club_id: int | None) -> None:
+    """403 unless the viewer belongs to this club. Admins browse any club (SB-793)."""
+    if current_user.get("role") == "admin":
+        return
+    if club_id is None or club_id not in _viewer_club_ids(current_user):
+        raise HTTPException(status_code=403, detail="You can only view teams in your own club")
+
+
+@app.get("/api/clubs/{club_id}/my-club")
+async def get_my_club(club_id: int, current_user: dict[str, Any] = Depends(get_current_user_required)):
+    """My Club's header and team picker (SB-2222): the club's teams by league and age group.
+
+    Own club only, admins any. `squad_size` counts this season's squad, so the
+    page can open where there is one. Rules: `my_club.team_options`.
+    """
+    _ensure_own_club(current_user, club_id)
+    try:
+        club = team_dao.get_my_club(club_id)
+        if not club:
+            raise HTTPException(status_code=404, detail="Club not found")
+        season = season_dao.get_current_season()
+        rows = team_dao.get_my_club_rows(club_id, season["id"] if season else None)
+        return {
+            "club": club,
+            "season": {"id": season["id"], "name": season["name"]} if season else None,
+            "teams": my_club.team_options(**rows),
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error loading My Club for club {club_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to load the club") from e
+
+
+@app.get("/api/teams/{team_id}/squad")
+async def get_team_squad(
+    team_id: int,
+    age_group_id: int | None = Query(None, description="Only players in this age group"),
+    current_user: dict[str, Any] = Depends(get_current_user_required),
+):
+    """This season's squad for My Club (SB-2222): everyone, not only players with an account.
+
+    Own club only, admins any: it names minors. First name and last initial,
+    unless a player with an account chose a display name. `squad` is null when
+    nobody has added one, which is not the same as a squad with no players.
+    """
+    team = team_dao.get_team_by_id(team_id)
+    if not team:
+        raise HTTPException(status_code=404, detail="Team not found")
+    _ensure_own_club(current_user, team.get("club_id"))
+    try:
+        season = season_dao.get_current_season()
+        roster = roster_dao.get_squad_rows(team_id, season["id"], age_group_id) if season else []
+        accounts = player_dao.get_team_players(team_id, age_group_id)
+        return {"team_id": team_id, "age_group_id": age_group_id, "squad": my_club.squad(roster, accounts) or None}
+    except Exception as e:
+        logger.error(f"Error loading squad for team {team_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to load the squad") from e
+
+
 @app.get("/api/teams/{team_id}/players")
 async def get_team_players(
     team_id: int,
@@ -7363,31 +7445,9 @@ async def get_team_players(
         # refused. They browse any squad by design (SB-793).
         is_admin = current_user.get("role") == "admin"
 
-        # Get user's club_id from their profile's team_id, club_id, or player_team_history
-        user_club_ids = set()
-
-        # Check user's direct club_id (for club managers/fans)
-        if current_user.get("club_id"):
-            user_club_ids.add(current_user["club_id"])
-
-        # Check user's team's club_id (for team players/managers/fans)
-        if current_user.get("team_id"):
-            user_team = team_dao.get_team_by_id(current_user["team_id"])
-            if user_team and user_team.get("club_id"):
-                user_club_ids.add(user_team["club_id"])
-
-        # Also check player_team_history for current team assignments.
-        # Players added via roster manager have entries here but not in user_profiles.team_id.
-        # Skipped for admins — the result is never consulted, and this is an
+        # Skipped for admins: the result is never consulted, and it can cost an
         # extra query on every roster they open.
-        if not user_club_ids and not is_admin:
-            current_teams = player_dao.get_all_current_player_teams(current_user["user_id"])
-            for ct in current_teams:
-                team_data = ct.get("team")
-                if team_data:
-                    club = team_data.get("club")
-                    if club and club.get("id"):
-                        user_club_ids.add(club["id"])
+        user_club_ids = set() if is_admin else _viewer_club_ids(current_user)
 
         # Authorization: user must belong to a team in the same club
         if not is_admin and requested_club_id not in user_club_ids:

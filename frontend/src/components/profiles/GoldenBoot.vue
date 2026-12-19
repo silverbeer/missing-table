@@ -30,11 +30,11 @@
           <option v-if="leagueFlexIds" :value="LEAGUE_FLEX">
             League + Flex
           </option>
-          <option v-if="clubIsHomegrown" :value="MLS_NEXT">
+          <option v-if="homegrown" :value="MLS_NEXT">
             MLS NEXT Tournaments
           </option>
           <option
-            v-if="clubIsHomegrown && leagueFlexIds"
+            v-if="homegrown && leagueFlexIds"
             :value="LEAGUE_FLEX_MLS_NEXT"
           >
             League + Flex + MLS NEXT Tournaments
@@ -59,50 +59,79 @@
       </p>
     </div>
 
-    <table v-else class="gb-table">
-      <thead>
-        <tr>
-          <th scope="col" class="gb-rank-col">#</th>
-          <th scope="col" class="gb-player-col">Player</th>
-          <th
-            v-for="col in statColumns"
-            :key="col.key"
-            scope="col"
-            class="gb-stat-col"
-            :class="{ 'gb-col-active': sortKey === col.key }"
-            :aria-sort="sortKey === col.key ? 'descending' : 'none'"
-          >
-            <button
-              type="button"
-              class="gb-sort-button"
-              :aria-label="`Sort by ${col.label}`"
-              @click="sortBy(col.key)"
+    <template v-else>
+      <div class="gb-sorts" role="group" aria-label="Podium">
+        <button
+          v-for="col in podiumColumns"
+          :key="col.key"
+          type="button"
+          class="gb-sort-chip"
+          :class="{ active: sortKey === col.key }"
+          :aria-pressed="sortKey === col.key"
+          @click="sortBy(col.key)"
+        >
+          {{ col.title }}
+        </button>
+      </div>
+      <BootPodium
+        v-if="kit && leaders.length"
+        :leaders="leaders"
+        :label="leadersLabel"
+        :kit="kit"
+      />
+      <div class="gb-scroll">
+        <table class="gb-table">
+          <thead>
+            <tr>
+              <th scope="col" class="gb-rank-col">#</th>
+              <th scope="col" class="gb-player-col">Player</th>
+              <th
+                v-for="col in statColumns"
+                :key="col.key"
+                scope="col"
+                class="gb-stat-col"
+                :class="{ 'gb-col-active': sortKey === col.key }"
+                :aria-sort="sortKey === col.key ? 'descending' : 'none'"
+              >
+                <button
+                  type="button"
+                  class="gb-sort-button"
+                  :aria-label="`Sort by ${col.label}`"
+                  @click="sortBy(col.key)"
+                >
+                  {{ col.short }}
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(row, index) in rows"
+              :key="row.player_id"
+              class="gb-row"
+              :class="{ 'gb-row-you': isYou(row) }"
             >
-              {{ col.short }}
-            </button>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(row, index) in rows" :key="row.player_id" class="gb-row">
-          <td class="gb-rank-col" :class="medalClass(index)">
-            {{ index + 1 }}
-          </td>
-          <td class="gb-player-col">
-            <span class="gb-jersey">#{{ row.jersey_number }}</span>
-            <span class="gb-name">{{ playerName(row) }}</span>
-          </td>
-          <td
-            v-for="col in statColumns"
-            :key="col.key"
-            class="gb-stat-col"
-            :class="{ 'gb-col-active': sortKey === col.key }"
-          >
-            {{ row[col.field] }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
+              <td class="gb-rank-col" :class="medalClass(index)">
+                {{ index + 1 }}
+              </td>
+              <td class="gb-player-col">
+                <span class="gb-jersey">#{{ row.jersey_number }}</span>
+                <span class="gb-name">{{ playerName(row) }}</span>
+                <span v-if="isYou(row)" class="gb-you">You</span>
+              </td>
+              <td
+                v-for="col in statColumns"
+                :key="col.key"
+                class="gb-stat-col"
+                :class="{ 'gb-col-active': sortKey === col.key }"
+              >
+                {{ row[col.field] }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
 
     <p
       v-if="!loading && !error && !nothingLogged"
@@ -126,16 +155,36 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
 import SupportEmailLink from '@/components/SupportEmailLink.vue';
+import BootPodium from '@/components/myclub/BootPodium.vue';
 
 // Minutes are deliberately absent. They are recorded, but a substitution nobody
 // logged silently understates a player, and a column that is quietly wrong is
 // worse than a column that is missing. Everything here is either counted from
-// an event (G, A, YC, RC) or from an appearance record (Apps, Starts).
+// an event (G, A, YC, RC) or from an appearance record (Apps, Starts). A
+// column with a `title` is one worth standing on a podium for.
 const STAT_COLUMNS = [
-  { key: 'gp', short: 'Apps', label: 'appearances', field: 'games_played' },
+  {
+    key: 'gp',
+    short: 'Apps',
+    label: 'appearances',
+    field: 'games_played',
+    title: 'Apps',
+  },
   { key: 'gs', short: 'Starts', label: 'starts', field: 'games_started' },
-  { key: 'goals', short: 'G', label: 'goals', field: 'total_goals' },
-  { key: 'assists', short: 'A', label: 'assists', field: 'total_assists' },
+  {
+    key: 'goals',
+    short: 'G',
+    label: 'goals',
+    field: 'total_goals',
+    title: 'Goals',
+  },
+  {
+    key: 'assists',
+    short: 'A',
+    label: 'assists',
+    field: 'total_assists',
+    title: 'Assists',
+  },
   {
     key: 'yc',
     short: 'YC',
@@ -159,25 +208,24 @@ const LEAGUE_FLEX = 'league-flex';
 const MLS_NEXT = 'mls-next';
 const LEAGUE_FLEX_MLS_NEXT = 'league-flex-mls-next';
 
-// A team names its home league directly, and each mapping names its division's
-// league, so a team registered in Homegrown is found either way.
-const playsHomegrown = team =>
-  team?.league_name === 'Homegrown' ||
-  (team?.team_mappings || []).some(
-    m => m?.divisions?.leagues?.name === 'Homegrown'
-  );
-
 const FIELD_BY_KEY = Object.fromEntries(
   STAT_COLUMNS.map(c => [c.key, c.field])
 );
 
 export default {
   name: 'GoldenBoot',
-  components: { SupportEmailLink },
+  components: { BootPodium, SupportEmailLink },
   props: {
     teamId: { type: [Number, String], required: true },
-    // The default competition depends on the whole club, not this squad.
-    clubId: { type: [Number, String], default: null },
+    ageGroupId: { type: [Number, String], default: null },
+    // A Homegrown team opens on League + Flex and has the MLS NEXT events. Per
+    // team, not per club: one club can have Homegrown and Academy teams
+    // (SB-2222).
+    homegrown: { type: Boolean, default: false },
+    // The viewer's own row, if they are in this squad.
+    ownPlayerId: { type: Number, default: null },
+    // Club colours for the podium (utils/clubKit.js); none, no podium.
+    kit: { type: Object, default: null },
   },
   setup(props) {
     const authStore = useAuthStore();
@@ -195,7 +243,6 @@ export default {
     // and the model agreeing.
     const selectedMatchTypeId = ref(ALL_COMPETITIONS);
     const filtersReady = ref(false);
-    const clubIsHomegrown = ref(false);
 
     const statColumns = STAT_COLUMNS;
 
@@ -271,39 +318,20 @@ export default {
 
     // Defaults: current season, league games only. A leaderboard that silently
     // folds friendlies and tournaments into one total is not comparable with the
-    // league table beside it, so "All" has to be asked for. A club with a team
-    // in Homegrown opens on League + Flex instead (SB-1599).
-    //
-    // A failed club lookup only costs that default, so it must not fail the
-    // board: the club endpoint also answers 404 for a club with no teams.
-    const fetchClubIsHomegrown = async () => {
-      if (!props.clubId) return false;
-      try {
-        const teams = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/clubs/${props.clubId}/teams`,
-          { method: 'GET' }
-        );
-        return Array.isArray(teams) && teams.some(playsHomegrown);
-      } catch (err) {
-        console.error('Error loading club teams for Golden Boot:', err);
-        return false;
-      }
-    };
-
+    // league table beside it, so "All" has to be asked for. A Homegrown team
+    // opens on League + Flex instead (SB-1599).
     const loadFilters = async () => {
-      const [seasonList, typeList, isHomegrown] = await Promise.all([
+      const [seasonList, typeList] = await Promise.all([
         authStore.apiRequest(`${getApiBaseUrl()}/api/seasons`, {
           method: 'GET',
         }),
         authStore.apiRequest(`${getApiBaseUrl()}/api/match-types`, {
           method: 'GET',
         }),
-        fetchClubIsHomegrown(),
       ]);
 
       seasons.value = seasonList || [];
       matchTypes.value = typeList || [];
-      clubIsHomegrown.value = isHomegrown;
 
       const currentSeason =
         seasons.value.find(s => s.is_current) || seasons.value[0];
@@ -315,7 +343,7 @@ export default {
       // No league type configured is not an error — fall back to every
       // competition rather than rendering an empty board.
       selectedMatchTypeId.value =
-        isHomegrown && leagueFlexIds.value
+        props.homegrown && leagueFlexIds.value
           ? LEAGUE_FLEX
           : (league?.id ?? ALL_COMPETITIONS);
 
@@ -323,10 +351,37 @@ export default {
       return !!currentSeason;
     };
 
+    const isYou = row =>
+      props.ownPlayerId != null && row.player_id === props.ownPlayerId;
+
+    // Nobody stands on the podium for zero.
+    const podiumColumns = ['goals', 'assists', 'gp'].map(key =>
+      STAT_COLUMNS.find(c => c.key === key)
+    );
+    const podiumColumn = computed(() =>
+      podiumColumns.find(c => c.key === sortKey.value)
+    );
+    const leaders = computed(() => {
+      const field = podiumColumn.value?.field;
+      if (!field) return [];
+      return rows.value
+        .slice(0, 3)
+        .filter(row => row[field] > 0)
+        .map(row => ({
+          player_id: row.player_id,
+          jersey_number: row.jersey_number,
+          name: playerName(row),
+          value: row[field],
+        }));
+    });
+    const leadersLabel = computed(() => podiumColumn.value?.title || '');
+
+    let statsRequest = 0;
     const fetchStats = async () => {
       if (!props.teamId || !filtersReady.value || !selectedSeasonId.value) {
         return;
       }
+      const request = ++statsRequest;
       loading.value = true;
       error.value = null;
 
@@ -334,6 +389,9 @@ export default {
         const params = new URLSearchParams({
           season_id: String(selectedSeasonId.value),
         });
+        if (props.ageGroupId) {
+          params.set('age_group_id', String(props.ageGroupId));
+        }
         const selection = selectedMatchTypeId.value;
         if ([LEAGUE_FLEX, LEAGUE_FLEX_MLS_NEXT].includes(selection)) {
           leagueFlexIds.value.forEach(id =>
@@ -350,14 +408,16 @@ export default {
           `${getApiBaseUrl()}/api/teams/${props.teamId}/stats?${params}`,
           { method: 'GET' }
         );
+        if (request !== statsRequest) return;
         stats.value = Array.isArray(response)
           ? response
           : response?.players || [];
       } catch (err) {
+        if (request !== statsRequest) return;
         console.error('Error loading team stats:', err);
         error.value = 'Could not load season stats';
       } finally {
-        loading.value = false;
+        if (request === statsRequest) loading.value = false;
       }
     };
 
@@ -381,7 +441,7 @@ export default {
     };
 
     onMounted(init);
-    watch(() => props.teamId, fetchStats);
+    watch(() => [props.teamId, props.ageGroupId], fetchStats);
     watch([selectedSeasonId, selectedMatchTypeId], fetchStats);
 
     return {
@@ -395,7 +455,6 @@ export default {
       selectedSeasonId,
       selectedMatchTypeId,
       leagueFlexIds,
-      clubIsHomegrown,
       LEAGUE_FLEX,
       MLS_NEXT,
       LEAGUE_FLEX_MLS_NEXT,
@@ -404,6 +463,10 @@ export default {
       playerName,
       medalClass,
       sortBy,
+      isYou,
+      podiumColumns,
+      leaders,
+      leadersLabel,
     };
   },
 };
@@ -411,7 +474,50 @@ export default {
 
 <style scoped>
 .golden-boot {
-  margin-top: 24px;
+  margin: 0;
+}
+
+.gb-sorts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.gb-sort-chip {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgb(var(--color-line));
+  border-radius: 999px;
+  background: rgb(var(--color-card));
+  color: rgb(var(--color-fg));
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gb-sort-chip.active {
+  border-color: rgb(var(--color-fg));
+  background: rgb(var(--color-fg));
+  color: rgb(var(--color-card));
+}
+
+.gb-scroll {
+  overflow-x: auto;
+}
+
+.gb-row-you td {
+  box-shadow: inset 0 0 0 999px rgb(242 201 76 / 0.18);
+}
+
+.gb-you {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(var(--color-fg));
+  color: rgb(var(--color-card));
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .gb-header {
@@ -433,9 +539,11 @@ export default {
 .gb-filters {
   display: flex;
   gap: 8px;
+  max-width: 100%;
 }
 
 .gb-filter {
+  min-width: 0;
   font-size: 0.8rem;
   color: rgb(var(--color-fg));
   background: rgb(var(--color-card));

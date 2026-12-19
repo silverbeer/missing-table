@@ -780,6 +780,73 @@ class TeamDAO(BaseDAO):
 
         return result
 
+    def get_my_club(self, club_id: int) -> dict | None:
+        """The club header for My Club (SB-2222). Raises on a failed read."""
+        rows = (
+            self.client.table("clubs")
+            .select("id, name, logo_url, primary_color, secondary_color")
+            .eq("id", club_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        return rows[0] if rows else None
+
+    def get_my_club_rows(self, club_id: int, season_id: int | None) -> dict[str, list[dict]]:
+        """Everything My Club's team picker is built from (SB-2222).
+
+        Raises on a failed read: an empty picker would say the club has no
+        teams. Rows only; ``my_club.team_options`` holds the rules.
+        """
+        teams = (
+            self.client.table("teams")
+            .select("id, name, league_id, team_mappings(age_group_id, divisions(id, name, league_id))")
+            .eq("club_id", club_id)
+            .execute()
+            .data
+            or []
+        )
+        leagues = (
+            self.client.table("leagues").select("id, name, parent_league_id, display_order, is_active").execute().data
+            or []
+        )
+        age_groups = self.client.table("age_groups").select("id, name").execute().data or []
+
+        team_ids = [t["id"] for t in teams]
+        matches: list[dict] = []
+        squad_rows: list[dict] = []
+        if team_ids and season_id is not None:
+            # One read per team keeps each far under PostgREST's
+            # 1,000-row page, which would drop rows without an error.
+            columns = "home_team_id, away_team_id, age_group_id, home_age_group_id, away_age_group_id"
+            for team_id in team_ids:
+                matches += (
+                    self.client.table("matches")
+                    .select(columns)
+                    .eq("season_id", season_id)
+                    .or_(f"home_team_id.eq.{team_id},away_team_id.eq.{team_id}")
+                    .execute()
+                    .data
+                    or []
+                )
+            squad_rows = (
+                self.client.table("players")
+                .select("team_id, age_group_id")
+                .in_("team_id", team_ids)
+                .eq("season_id", season_id)
+                .eq("is_active", True)
+                .execute()
+                .data
+                or []
+            )
+        return {
+            "teams": teams,
+            "leagues": leagues,
+            "age_groups": age_groups,
+            "matches": matches,
+            "squad_rows": squad_rows,
+        }
+
     @dao_cache("teams:club_basic:{club_id}")
     def get_club_teams_basic(self, club_id: int) -> list[dict]:
         """Get teams for a club without match/player counts."""

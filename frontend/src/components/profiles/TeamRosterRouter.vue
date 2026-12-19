@@ -73,7 +73,12 @@
            the same team (an admin's pick included). -->
       <TeamRosterPage
         v-show="!selectedPlayerId"
+        :view="view"
+        :team-id="teamId"
+        :age-group-id="ageGroupId"
         @viewPlayer="handleViewPlayer"
+        @navigate="$emit('navigate', $event)"
+        @open-match="$emit('open-match', $event)"
       />
     </div>
   </div>
@@ -95,10 +100,15 @@ export default {
   props: {
     // From `/my-club/players/<id>` (SB-2173); follows Back and Forward.
     playerId: { type: String, default: null },
+    // What My Club shows, from its address (SB-2222).
+    view: { type: String, default: 'squad' },
+    teamId: { type: Number, default: null },
+    ageGroupId: { type: Number, default: null },
   },
   // `player-changed`: the player opened (an id) or closed (null), for the
   // address (SB-2173).
-  emits: ['player-changed'],
+  // `navigate`: show another view, team or age group.
+  emits: ['player-changed', 'navigate', 'open-match'],
   setup(props, { emit }) {
     const authStore = useAuthStore();
     const selectedPlayerId = ref(props.playerId);

@@ -314,6 +314,13 @@
           <div v-if="currentTab === 'my-club'" class="p-4">
             <TeamRosterRouter
               :player-id="playerId"
+              :view="myClubLink.view"
+              :team-id="myClubLink.teamId"
+              :age-group-id="myClubLink.ageGroupId"
+              @navigate="onMyClubNavigate"
+              @open-match="
+                id => openMatch(router, id, { backLabel: 'My Club' })
+              "
               @player-changed="onPlayerChanged"
             />
           </div>
@@ -399,12 +406,14 @@
 <script>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { tabPath } from './router';
+import { openMatch, tabPath } from './router';
 import {
   fixturesQuery,
+  myClubLocation,
   namesFixtures,
   namesTable,
   readFixturesQuery,
+  readMyClubRoute,
   readTableQuery,
   tableQuery,
   teamFixturesQuery,
@@ -922,8 +931,22 @@ export default {
         if (playerId.value !== id) router.push(`/my-club/players/${id}`);
       } else if (playerId.value) {
         if (router.options.history.state?.back) router.back();
-        else router.replace(tabPath('my-club'));
+        else router.replace(myClubLocation(myClubLink.value));
       }
+    };
+    // /my-club[/golden-boot]?team=&age= (SB-2222). Held under a player's page
+    // as well as a match, so Back finds the same team. No remount: the page
+    // follows its props.
+    let lastMyClub = readMyClubRoute({});
+    const myClubLink = computed(() => {
+      if (route.name === 'my-club') lastMyClub = readMyClubRoute(route);
+      return lastMyClub;
+    });
+    // Another tab is a screen (pushed); a team or age group is a filter.
+    const onMyClubNavigate = to => {
+      if (route.name !== 'my-club') return;
+      const method = to.view === myClubLink.value.view ? 'replace' : 'push';
+      router[method](myClubLocation(to));
     };
 
     // Watch for tab changes and record page views. The address is the
@@ -1177,6 +1200,10 @@ export default {
       isPrivacyPage,
       isOAuthConsentPage,
       openMatchId,
+      openMatch,
+      router,
+      myClubLink,
+      onMyClubNavigate,
       matchState,
       closeMatch,
       showWhatsNew,

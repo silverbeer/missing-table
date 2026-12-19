@@ -77,6 +77,23 @@ class RosterDAO(BaseDAO):
             )
             return []
 
+    def get_squad_rows(self, team_id: int, season_id: int, age_group_id: int | None = None) -> list[dict]:
+        """Active squad rows for My Club (SB-2222), without account details.
+
+        Unlike ``get_team_roster`` a failed read raises: an empty list here
+        tells the page that nobody has added a squad.
+        """
+        query = (
+            self.client.table("players")
+            .select("id, jersey_number, first_name, last_name, positions, user_profile_id")
+            .eq("team_id", team_id)
+            .eq("season_id", season_id)
+            .eq("is_active", True)
+        )
+        if age_group_id is not None:
+            query = query.eq("age_group_id", age_group_id)
+        return query.execute().data or []
+
     def get_player_by_id(self, player_id: int) -> dict | None:
         """
         Get a single roster entry by ID.

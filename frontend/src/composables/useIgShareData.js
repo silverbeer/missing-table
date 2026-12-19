@@ -62,7 +62,7 @@ const MIN_ACCENT_CONTRAST = 2.5;
 // not be. 30 days separates them with room either way.
 const PRESEASON_WINDOW_DAYS = 30;
 
-const isPlaceholderClubColor = hex =>
+export const isPlaceholderClubColor = hex =>
   PLACEHOLDER_CLUB_COLORS.has(String(hex).trim().toLowerCase());
 
 const parseHex = hex => {
@@ -82,7 +82,7 @@ const parseHex = hex => {
 };
 
 // WCAG relative luminance.
-const relativeLuminance = hex => {
+export const relativeLuminance = hex => {
   const rgb = parseHex(hex);
   if (!rgb) return 0;
   const [r, g, b] = rgb.map(v => {
@@ -92,7 +92,7 @@ const relativeLuminance = hex => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-const contrastRatio = (a, b) => {
+export const contrastRatio = (a, b) => {
   const la = relativeLuminance(a);
   const lb = relativeLuminance(b);
   const [hi, lo] = la > lb ? [la, lb] : [lb, la];
