@@ -1,26 +1,32 @@
 <template>
   <div>
-    <p v-if="failed" class="squad-note" role="alert">
+    <EmptyState v-if="failed" role="alert">
       The squad couldn't load.
-      <button type="button" class="squad-retry" @click="$emit('retry')">
-        Try again
-      </button>
-    </p>
-    <p v-else-if="squad === undefined" class="squad-note" role="status">
+      <template #actions>
+        <AppButton data-testid="squad-retry" @click="$emit('retry')"
+          >Try again</AppButton
+        >
+      </template>
+    </EmptyState>
+    <EmptyState v-else-if="squad === undefined" role="status">
       Loading squad...
-    </p>
+    </EmptyState>
 
     <!-- Nobody has added one. Not the same as a squad with no players. -->
-    <div v-else-if="!lines.length" class="squad-empty" data-testid="no-squad">
-      <h3>No squad added yet</h3>
-      <p>
-        Fixtures and results come in by themselves. Players appear here once a
-        manager adds the squad.
-      </p>
-      <button type="button" class="squad-cta" @click="roles.open()">
-        How to run this team
-      </button>
-    </div>
+    <EmptyState
+      v-else-if="!lines.length"
+      invite
+      title="No squad added yet"
+      data-testid="no-squad"
+    >
+      Fixtures and results come in by themselves. Players appear here once a
+      manager adds the squad.
+      <template #actions>
+        <AppButton variant="primary" @click="roles.open()"
+          >How to run this team</AppButton
+        >
+      </template>
+    </EmptyState>
 
     <template v-else>
       <p class="squad-count" data-testid="squad-count">{{ countLabel }}</p>
@@ -45,6 +51,8 @@
 import { computed } from 'vue';
 import { useManagerRolesPage } from '@/composables/useManagerRolesPage';
 import { squadByLine } from '@/utils/myClub';
+import AppButton from '@/components/ui/AppButton.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
 import SquadCard from './SquadCard.vue';
 
 const props = defineProps({
@@ -64,22 +72,10 @@ const countLabel = computed(() =>
 </script>
 
 <style scoped>
-.squad-count,
-.squad-note {
+.squad-count {
   margin: 0 0 16px;
   font-size: 15px;
   color: rgb(var(--color-fg-muted));
-}
-
-.squad-retry {
-  min-height: 44px;
-  padding: 0 8px;
-  border: 0;
-  background: none;
-  color: rgb(var(--color-fg));
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .squad-line {
@@ -97,41 +93,6 @@ const countLabel = computed(() =>
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 14px;
-}
-
-.squad-empty {
-  padding: 36px 24px;
-  border: 2px dashed rgb(var(--color-line));
-  border-radius: 20px;
-  background: rgb(var(--color-card));
-  text-align: center;
-}
-
-.squad-empty h3 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 800;
-  color: rgb(var(--color-fg));
-}
-
-.squad-empty p {
-  max-width: 460px;
-  margin: 10px auto 20px;
-  font-size: 15px;
-  line-height: 1.5;
-  color: rgb(var(--color-fg-muted));
-}
-
-.squad-cta {
-  min-height: 48px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: 999px;
-  background: rgb(var(--color-fg));
-  color: rgb(var(--color-card));
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 @media (max-width: 480px) {

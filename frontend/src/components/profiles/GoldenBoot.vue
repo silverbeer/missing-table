@@ -10,20 +10,16 @@
            was there first, so the control would read "All" while the model — and
            the request — said League. -->
       <div v-if="filtersReady" class="gb-filters">
-        <select
+        <AppSelect
           v-model="selectedSeasonId"
-          class="gb-filter"
+          class="shrink-0"
           aria-label="Season"
         >
           <option v-for="s in seasons" :key="s.id" :value="s.id">
             {{ s.name }}
           </option>
-        </select>
-        <select
-          v-model="selectedMatchTypeId"
-          class="gb-filter"
-          aria-label="Competition"
-        >
+        </AppSelect>
+        <AppSelect v-model="selectedMatchTypeId" aria-label="Competition">
           <option v-for="t in matchTypes" :key="t.id" :value="t.id">
             {{ t.name }}
           </option>
@@ -40,38 +36,36 @@
             League + Flex + MLS NEXT Tournaments
           </option>
           <option value="all">All</option>
-        </select>
+        </AppSelect>
       </div>
     </header>
 
-    <div v-if="loading" class="gb-state">Loading season stats...</div>
+    <EmptyState v-if="loading" role="status">
+      Loading season stats...
+    </EmptyState>
 
-    <div v-else-if="error" class="gb-state gb-state-error">{{ error }}</div>
+    <EmptyState v-else-if="error" role="alert">{{ error }}</EmptyState>
 
     <!-- Absent is not zero (CLAUDE.md: "Most Teams Have No User Data"). An empty
          table would read as "nobody scored"; this says nothing has been logged. -->
-    <div v-else-if="nothingLogged" class="gb-state gb-state-empty">
-      <p class="gb-empty-title">Nothing recorded for this squad yet</p>
-      <p class="gb-empty-hint">
-        Appearances, goals and assists appear here once matches are scored in
-        the app. Results from the league feed do not include who played or who
-        scored.
-      </p>
-    </div>
+    <EmptyState
+      v-else-if="nothingLogged"
+      title="Nothing recorded for this squad yet"
+    >
+      Appearances, goals and assists appear here once matches are scored in the
+      app. Results from the league feed do not include who played or who scored.
+    </EmptyState>
 
     <template v-else>
       <div class="gb-sorts" role="group" aria-label="Podium">
-        <button
+        <AppChip
           v-for="col in podiumColumns"
           :key="col.key"
-          type="button"
-          class="gb-sort-chip"
-          :class="{ active: sortKey === col.key }"
-          :aria-pressed="sortKey === col.key"
+          :selected="sortKey === col.key"
           @click="sortBy(col.key)"
         >
           {{ col.title }}
-        </button>
+        </AppChip>
       </div>
       <BootPodium
         v-if="kit && leaders.length"
@@ -155,6 +149,9 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
 import SupportEmailLink from '@/components/SupportEmailLink.vue';
+import AppChip from '@/components/ui/AppChip.vue';
+import AppSelect from '@/components/ui/AppSelect.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
 import BootPodium from '@/components/myclub/BootPodium.vue';
 
 // Minutes are deliberately absent. They are recorded, but a substitution nobody
@@ -214,7 +211,13 @@ const FIELD_BY_KEY = Object.fromEntries(
 
 export default {
   name: 'GoldenBoot',
-  components: { BootPodium, SupportEmailLink },
+  components: {
+    AppChip,
+    AppSelect,
+    BootPodium,
+    EmptyState,
+    SupportEmailLink,
+  },
   props: {
     teamId: { type: [Number, String], required: true },
     ageGroupId: { type: [Number, String], default: null },
@@ -484,24 +487,6 @@ export default {
   margin-bottom: 12px;
 }
 
-.gb-sort-chip {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 999px;
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.gb-sort-chip.active {
-  border-color: rgb(var(--color-fg));
-  background: rgb(var(--color-fg));
-  color: rgb(var(--color-card));
-}
-
 .gb-scroll {
   overflow-x: auto;
 }
@@ -540,50 +525,6 @@ export default {
   display: flex;
   gap: 8px;
   max-width: 100%;
-}
-
-.gb-filter {
-  min-width: 0;
-  font-size: 0.8rem;
-  color: rgb(var(--color-fg));
-  background: rgb(var(--color-card));
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 6px;
-  padding: 3px 6px;
-  cursor: pointer;
-}
-
-.gb-filter:hover {
-  border-color: rgb(var(--color-fg-muted));
-}
-
-.gb-state {
-  padding: 16px;
-  font-size: 0.9rem;
-  color: rgb(var(--color-fg-muted));
-  background: rgb(var(--color-surface-alt));
-  border-radius: 8px;
-}
-
-.gb-state-error {
-  color: #b91c1c;
-  background: rgb(185 28 28 / 0.1);
-}
-
-:global(.dark) .gb-state-error {
-  color: #fca5a5;
-}
-
-.gb-empty-title {
-  margin: 0 0 4px;
-  font-weight: 600;
-  color: rgb(var(--color-fg));
-}
-
-.gb-empty-hint {
-  margin: 0;
-  font-size: 0.82rem;
-  line-height: 1.4;
 }
 
 .gb-table {
@@ -696,7 +637,7 @@ export default {
   box-shadow: inset 0 -2px 0 0 #b91c1c;
 }
 
-:global(.dark) .gb-table thead th.gb-col-active {
+:global(.dark .gb-table thead th.gb-col-active) {
   color: #f87171;
   box-shadow: inset 0 -2px 0 0 #f87171;
 }

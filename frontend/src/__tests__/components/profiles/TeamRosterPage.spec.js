@@ -236,7 +236,7 @@ describe('the squad', () => {
     expect(w.find('[data-testid="no-squad"]').exists()).toBe(false);
     expect(w.find('h2').exists()).toBe(true);
     answers.squad = SQUAD;
-    await w.find('.squad-retry').trigger('click');
+    await w.find('[data-testid="squad-retry"]').trigger('click');
     await flushPromises();
     expect(w.find('[data-testid="squad-count"]').exists()).toBe(true);
   });
@@ -271,7 +271,7 @@ describe('the squad', () => {
     const w = await open();
     expect(w.text()).toContain("Your club couldn't load");
     answers.club = CLUB;
-    await w.find('.my-club-retry').trigger('click');
+    await w.find('[data-testid="my-club-retry"]').trigger('click');
     await flushPromises();
     expect(w.find('h2').text()).toBe('IFA U15');
   });

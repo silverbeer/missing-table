@@ -6,19 +6,17 @@
       role="group"
       aria-label="Team"
     >
-      <button
+      <AppChip
         v-for="t in teams"
         :key="t.id"
-        type="button"
-        class="team-choice"
-        :class="{ chosen: t.id === team?.id }"
-        :aria-pressed="t.id === team?.id"
+        block
+        :selected="t.id === team?.id"
         data-testid="team-choice"
         @click="$emit('pick', { teamId: t.id })"
       >
         <span v-if="t.league" class="choice-league">{{ t.league }}</span>
         <span class="choice-name">{{ t.name }}{{ isOwn(t) }}</span>
-      </button>
+      </AppChip>
     </div>
     <div
       v-if="ages.length > 1"
@@ -26,24 +24,22 @@
       role="group"
       aria-label="Age group"
     >
-      <button
+      <AppChip
         v-for="a in ages"
         :key="a.id"
-        type="button"
-        class="age-choice"
-        :class="{ chosen: a.id === ageGroup?.id }"
-        :aria-pressed="a.id === ageGroup?.id"
+        :selected="a.id === ageGroup?.id"
         data-testid="age-choice"
         @click="$emit('pick', { teamId: team.id, ageGroupId: a.id })"
       >
         {{ a.name }}
-      </button>
+      </AppChip>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue';
+import AppChip from '@/components/ui/AppChip.vue';
 
 const props = defineProps({
   teams: { type: Array, required: true },
@@ -71,24 +67,6 @@ const isOwn = t => (props.ownTeamIds.includes(t.id) ? ' (your team)' : '');
   gap: 8px;
 }
 
-.team-choice,
-.age-choice {
-  min-height: 44px;
-  border: 1px solid rgb(var(--color-line));
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  cursor: pointer;
-}
-
-.team-choice {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 7px 16px;
-  border-radius: 12px;
-  text-align: left;
-}
-
 .choice-league {
   font-size: 15px;
   font-weight: 800;
@@ -97,25 +75,5 @@ const isOwn = t => (props.ownTeamIds.includes(t.id) ? ' (your team)' : '');
 .choice-name {
   font-size: 13px;
   font-weight: 500;
-}
-
-.age-choice {
-  min-width: 52px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.team-choice:hover,
-.age-choice:hover {
-  border-color: rgb(var(--color-fg-muted));
-}
-
-.chosen,
-.chosen:hover {
-  border-color: rgb(var(--color-fg));
-  background: rgb(var(--color-fg));
-  color: rgb(var(--color-card));
 }
 </style>
