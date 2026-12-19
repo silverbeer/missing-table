@@ -52,8 +52,9 @@
       <span v-if="stageLabel" class="motd-stage" data-testid="motd-stage">{{
         stageLabel
       }}</span>
-      <span class="motd-teaser" data-testid="motd-teaser">{{ teaser }}</span
-      ><span class="motd-teaser-short">{{ shortTeaser }}</span>
+      <span class="motd-teaser" data-testid="motd-teaser">{{
+        teaser
+      }}</span><span class="motd-teaser-short">{{ shortTeaser }}</span>
       <span
         class="motd-chevron"
         :class="{ 'motd-chevron--open': expanded }"

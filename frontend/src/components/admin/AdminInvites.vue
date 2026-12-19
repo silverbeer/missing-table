@@ -329,8 +329,7 @@
           </div>
           <pre
             class="text-sm text-fg whitespace-pre-wrap font-sans bg-surface-alt p-3 rounded border border-line"
-            >{{ generatedInviteMessage }}</pre
-          >
+            >{{ generatedInviteMessage }}</pre>
         </div>
 
         <!-- Copy Link Only Button -->

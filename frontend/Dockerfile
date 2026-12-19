@@ -1,5 +1,6 @@
 # Build stage
-FROM node:20-slim AS builder
+# The same major version as .nvmrc
+FROM node:26-slim AS builder
 
 WORKDIR /app
 

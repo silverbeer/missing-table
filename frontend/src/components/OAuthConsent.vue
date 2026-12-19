@@ -22,8 +22,7 @@
         Connect {{ clientName }} to MissingTable
       </h1>
       <p class="text-sm text-fg-muted mb-5">
-        Signed in as <strong>{{ username }}</strong
-        >.
+        Signed in as <strong>{{ username }}</strong>.
         <button
           type="button"
           class="underline"
@@ -45,8 +44,7 @@
       </p>
 
       <p v-if="redirectHost" class="mb-5 text-sm text-fg-muted">
-        You'll return to <strong>{{ redirectHost }}</strong
-        >.
+        You'll return to <strong>{{ redirectHost }}</strong>.
       </p>
 
       <div class="flex gap-3">

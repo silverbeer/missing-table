@@ -50,8 +50,8 @@
       <template v-else-if="step === 'check-email'">
         <h2>Check Your Email</h2>
         <p class="form-hint">
-          If an account exists for <strong>{{ identifier }}</strong
-          >, a password reset link has been sent. The link expires in 1 hour.
+          If an account exists for <strong>{{ identifier }}</strong>, a password
+          reset link has been sent. The link expires in 1 hour.
         </p>
         <p class="form-hint">
           Didn't receive it? Check your spam folder. If your account has no

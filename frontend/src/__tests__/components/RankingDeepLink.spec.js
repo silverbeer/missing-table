@@ -26,6 +26,7 @@ vi.mock('@/faro', () => ({
 }));
 vi.mock('@/composables/usePwaUpdate', () => ({ usePwaUpdate: () => ({}) }));
 vi.mock('@/composables/useNotificationSetup', () => ({
+  openSetupGuide: vi.fn(),
   useNotificationSetup: () => ({
     ensureFollowsLoaded: vi.fn(),
     shouldPromptUnprompted: { value: false },
@@ -127,13 +128,13 @@ let wrapper = null;
 let router = null;
 const address = () => router.currentRoute.value.fullPath;
 
-const mountApp = async (url, hash = '') => {
+const mountApp = async (url, hash = '', stubs = {}) => {
   setUrl(url);
   window.location.hash = hash;
   const { default: App } = await import('@/App.vue');
   ({ wrapper, router } = await mountWithRouter(App, {
     path: window.location.pathname + (window.location.search || ''),
-    global: { stubs: STUBS },
+    global: { stubs: { ...STUBS, ...stubs } },
   }));
   await flushPromises();
   return wrapper;
@@ -310,9 +311,11 @@ describe('a ranking link', () => {
     const tab = name =>
       w.findAll('nav[aria-label="Tabs"] button').find(b => b.text() === name);
     await tab('Rating').trigger('click');
-    await flushPromises();
+    // The screen writes the filters it opened on into the address.
+    await vi.waitFor(() =>
+      expect(address()).toBe('/rating?age=U15&league=Homegrown')
+    );
     expect(activeTab(w)).toBe('Rating');
-    expect(address()).toBe('/rating');
 
     await tab('Table').trigger('click');
     await flushPromises();
@@ -383,9 +386,11 @@ describe('Back from a team opened in the Table (SB-2154)', () => {
     expect(activeTab(w)).toBe('Fixtures');
 
     router.back();
-    await flushPromises();
+    // The screen writes the filters it opened on into the address.
+    await vi.waitFor(() =>
+      expect(address()).toBe('/rating?age=U15&league=Homegrown')
+    );
     expect(activeTab(w)).toBe('Rating');
-    expect(address()).toBe('/rating');
   });
 });
 
@@ -769,7 +774,10 @@ describe('deep links inside tabs (SB-2173)', () => {
 
   it('reads /rating/power?age=&team= into the Rating tab', async () => {
     mockAuthStore = makeStore({ signedIn: true });
-    const w = await mountApp('/rating/power?age=U17&team=4');
+    // Stubbed: the screen clears a team its data does not list.
+    const w = await mountApp('/rating/power?age=U17&team=4', '', {
+      RankingView: true,
+    });
     expect(activeTab(w)).toBe('Rating');
     expect(w.vm.rankingLink).toEqual({
       ageGroup: 'U17',
