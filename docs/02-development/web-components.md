@@ -68,9 +68,24 @@ and `npm run colours -- --list src/App.vue` shows what it counts in a file.
   zero. If you rename a file, move its line in the baseline by hand.
 - The exceptions, with reasons, are at the top of
   `frontend/scripts/check-colours.mjs`: the Instagram cards, clubs' own colours,
-  the colours a player can choose, Google's logo and the browser toolbar.
+  the colours a player can choose and Google's logo.
 - Allowed everywhere: white text on a filled background, and translucent black
   for shadows and scrims.
+
+### Changing a colour
+
+All of MT's colours are in `frontend/design/colours.json` (SB-2227), light and
+dark, with what each is for. Change it there, then run `npm run colours:build`.
+
+| Where | How it gets the colours |
+|---|---|
+| Web | Tailwind reads the file. `src/colours.css` is generated |
+| Android | copy `frontend/design/MtColours.kt` into `ui/theme` |
+| iOS | copy `frontend/design/MtColours.swift` into `App/Sources/Shared` |
+
+`npm run colours`, in CI and pre-commit, fails when a generated file does not
+match. It cannot see the app repos: after a change, copy the files over there. A
+new semantic colour also needs a line in `tailwind.config.js` to get a class.
 
 ## Moving an existing screen
 

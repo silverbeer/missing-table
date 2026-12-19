@@ -1,9 +1,10 @@
 import { ref } from 'vue';
+import { brand, semantic } from '../../design/colours.json';
 
 // Shared singleton (matches the auth-store pattern): one source of truth for
 // the active theme across every component that calls useTheme().
 const STORAGE_KEY = 'mt-theme';
-const THEME_COLOR = { light: '#1e40af', dark: '#0a0e1a' };
+const THEME_COLOR = { light: brand[500], dark: semantic.surface.dark };
 
 const isDark = ref(false);
 let initialized = false;

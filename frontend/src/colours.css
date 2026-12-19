@@ -1,0 +1,29 @@
+/* Generated from missing-table's frontend/design/colours.json. Do not edit: change that file and run `npm run colours:build`.
+   Space-separated, so Tailwind's opacity modifiers work. */
+:root {
+  --color-surface: 248 250 252;
+  --color-surface-alt: 241 245 249;
+  --color-card: 255 255 255;
+  --color-fg: 15 23 42;
+  --color-fg-muted: 100 116 139;
+  --color-line: 226 232 240;
+  --color-success: 22 101 52;
+  --color-warning: 146 64 14;
+  --color-danger: 185 28 28;
+  --color-danger-solid: 185 28 28;
+  --color-pitch: 34 110 62;
+}
+
+.dark {
+  --color-surface: 10 14 26;
+  --color-surface-alt: 26 35 56;
+  --color-card: 19 26 46;
+  --color-fg: 232 238 247;
+  --color-fg-muted: 148 163 184;
+  --color-line: 42 58 87;
+  --color-success: 74 222 128;
+  --color-warning: 251 191 36;
+  --color-danger: 248 113 113;
+  --color-danger-solid: 185 28 28;
+  --color-pitch: 22 74 44;
+}

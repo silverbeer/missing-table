@@ -20,7 +20,6 @@ const BASELINE = join(ROOT, 'colour-baseline.json');
 
 /** Files whose colours are meant to be literal, each with the reason. */
 export const EXCEPTIONS = [
-  [/^src\/style\.css$/, 'defines the tokens'],
   [
     /^src\/components\/(ig\/|Ig\w+\.vue$|Instagram\w+\.vue$|\w+StoryPost\.vue$|Conference\w+Post\.vue$)/,
     'Instagram cards are pictures: one fixed look, no dark mode',
@@ -34,7 +33,6 @@ export const EXCEPTIONS = [
     /^src\/components\/profiles\/ColorPalette\.vue$/,
     'the colours a player can choose from',
   ],
-  [/^src\/composables\/useTheme\.js$/, "the browser's own toolbar colour"],
 ];
 
 /** Colours that are right anywhere: Google's logo, on the sign-in button. */
