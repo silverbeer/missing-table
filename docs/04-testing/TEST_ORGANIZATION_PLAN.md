@@ -172,7 +172,6 @@ backend/tests/
 |--------------|--------------|-------|--------|----------|-------|
 | `test_club_filtering_bug_ai.py` | `integration/api/test_clubs_filtering.py` | API Team | MERGE | P2 | Latest AI-generated test (✅ KEEP) |
 | `test_club_filtering_bug.py` | DELETE | N/A | DELETE | P2 | Superseded by AI-generated version |
-| `test_crew_generated_club_filtering.py` | DELETE | N/A | DELETE | P3 | Early AI experiment, superseded |
 
 ### Fixtures & Helpers (Target: `backend/tests/fixtures/` & `helpers/`)
 
@@ -214,7 +213,6 @@ backend/tests/
    ```bash
    rm backend/tests/test_version.py  # Duplicate
    rm backend/tests/test_club_filtering_bug.py  # Superseded
-   rm backend/tests/test_crew_generated_club_filtering.py  # Early experiment
    ```
 
 ### Refactoring Actions (P2)

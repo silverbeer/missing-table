@@ -188,21 +188,6 @@ When reviewing code that accesses `divisions_by_age_group`:
 2. **Test Real Data**: Type bugs only appear with real API data, not mocks
 3. **Fix All Occurrences**: Found 4 places with same pattern, fixed all
 
-### AI Agent Lessons (CrewAI Experiment)
-
-**What We Tried:**
-- 4-agent workflow: Architect → Mocker → Forge → Flash
-- Bug-driven test generation
-
-**What Happened:**
-- Agents hit max iterations (got stuck in reasoning loops)
-- No tests generated before timeout
-
-**Lesson Learned:**
-- Phase 2 agents need simpler, more focused tasks
-- Manual test creation was faster and more comprehensive
-- AI agents better for code generation than complex reasoning
-
 ---
 
 ## Related Files
@@ -214,7 +199,6 @@ When reviewing code that accesses `divisions_by_age_group`:
 - `backend/tests/test_club_filtering_bug.py` (test template)
 - `backend/tests/test_teams_api_league_filtering.py` (working tests)
 - `debug_club_filtering.py` (debug utility)
-- `crew_testing/bug_test_workflow.py` (AI workflow experiment)
 
 **Documentation:**
 - `docs/bug-fixes/club-filtering-type-coercion-bug.md` (this file)
@@ -233,5 +217,3 @@ When reviewing code that accesses `divisions_by_age_group`:
 **Last Updated:** 2025-11-10
 **Fixed By:** Claude Code (main assistant)
 **Verified By:** Tom Drake (manual browser testing)
-
-**Note:** CrewAI agents (Architect, Mocker, Forge, Flash) were tested on this bug but hit max iterations without completing. The actual bug analysis, fix, and test creation were done by Claude Code, not the crew agents.

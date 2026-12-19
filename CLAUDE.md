@@ -503,7 +503,7 @@ Backend-centered auth resolves k8s networking issues. All Supabase credentials s
 - **mt-mcp** (`/mcp` in the backend pod) is the one tool layer for MT AI and mt-admin Claude skills. Listing is filtered by role; every call re-checks with `auth.py`; MT AI never gets write/admin tools. Design: `mt2/mcp.md`, epic *MT — MCP Server (mt-mcp)*.
 
 ### QE Plugin (Test Coverage & Generation)
-Testing automation is handled by the [qe plugin](https://github.com/silverbeer/qe-plugin) (`/qe`, `/generate-tests`, `@qe-engineer`), configured via `.claude/qe.yml`. It replaced the retired CrewAI experiment — see [docs/04-testing/crewai-experiment-retrospective.md](docs/04-testing/crewai-experiment-retrospective.md) for lessons learned.
+Testing automation is handled by the [qe plugin](https://github.com/silverbeer/qe-plugin) (`/qe`, `/generate-tests`, `@qe-engineer`), configured via `.claude/qe.yml`.
 
 ---
 

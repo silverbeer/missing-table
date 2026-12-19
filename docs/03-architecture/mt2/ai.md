@@ -18,12 +18,11 @@ Cost is in [ai-cost.md](ai-cost.md); quality and evaluation in [ai-quality.md](a
    a backend deploy with no client release.
 2. **The model never touches the database.** It calls deterministic, typed MT tools.
    Tools are ordinary Python functions with ordinary tests.
-3. **Deterministic first.** Two MT AI experiments were retired because an LLM was
+3. **Deterministic first.** An earlier MT AI experiment was retired because an LLM was
    doing work that code does better: `match-scraper-agent` moved scrape planning from
-   PydanticAI + Claude Haiku to a rules engine (March 2026), and the CrewAI test crew
-   was retired (July 2026). The model's job is language — understanding the question
-   and phrasing the answer. Resolving a team, picking a season and computing standings
-   are code.
+   PydanticAI + Claude Haiku to a rules engine (March 2026). The model's job is
+   language — understanding the question and phrasing the answer. Resolving a team,
+   picking a season and computing standings are code.
 4. **Absent is not zero.** MT's data rules apply to answers too (root `CLAUDE.md`,
    "Most Teams Have No User Data"): a team with no logged goals has *untracked* scorers,
    not zero goals, and a cross-team statistic states its coverage.
@@ -873,7 +872,6 @@ def build_model(profile: str) -> BaseLlm: ...   # FallbackModel over the list
 - **[AI quality](ai-quality.md)** — feedback and evaluations
 - **[A2A](a2a.md)** — why not yet
 - **[Current state](current-state.md)** · **[MT 2.0 overview](README.md)**
-- **[CrewAI retrospective](../../04-testing/crewai-experiment-retrospective.md)** — the previous agent experiment
 
 ---
 
