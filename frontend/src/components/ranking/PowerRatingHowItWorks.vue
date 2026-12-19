@@ -104,20 +104,19 @@
               </p>
               <ul>
                 <li data-testid="pr-how-example-win">
-                  It wins 2–0: <strong>{{ winDelta }}</strong
-                  >. It was expected to win, so the gain is modest.
+                  It wins 2–0: <strong>{{ winDelta }}</strong>. It was expected
+                  to win, so the gain is modest.
                 </li>
                 <li data-testid="pr-how-example-loss">
-                  It loses 0–1: <strong>{{ lossDelta }}</strong
-                  >. Losing when you were expected to win costs more.
+                  It loses 0–1: <strong>{{ lossDelta }}</strong>. Losing when
+                  you were expected to win costs more.
                 </li>
               </ul>
               <p data-testid="pr-how-example-upset">
                 At a tournament, a {{ fmt(UPSET.team) }} team beats a
                 {{ fmt(UPSET.opponent) }} team 1–0. It was expected to take only
                 {{ pct(upsetExpected) }} of the points, so the win is worth
-                <strong>{{ upsetDelta }}</strong
-                >. Upsets move ratings the most.
+                <strong>{{ upsetDelta }}</strong>. Upsets move ratings the most.
               </p>
             </section>
 
@@ -158,8 +157,7 @@
                   data-testid="pr-how-formula"
                 >
 E = 1 / (1 + 10^(−(R_team − R_opp + H)/400))
-new R = R + K × G × (S − E)</pre
-                >
+new R = R + K × G × (S − E)</pre>
                 <table class="how-table" data-testid="pr-how-table">
                   <tbody>
                     <tr>

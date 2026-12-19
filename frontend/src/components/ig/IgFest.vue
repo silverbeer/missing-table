@@ -308,8 +308,8 @@
         </div>
         <div v-if="isResult" class="score-pk">
           <div class="anton sun-score" data-testid="ig-fest-score">
-            <span>{{ homeScore }}</span
-            ><span class="sun-score-dash">–</span><span>{{ awayScore }}</span>
+            <span>{{ homeScore }}</span><span class="sun-score-dash">–</span
+            ><span>{{ awayScore }}</span>
           </div>
           <div v-if="shootoutLabel" class="anton pk-line" data-testid="ig-pk">
             {{ shootoutLabel }}

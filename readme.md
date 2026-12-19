@@ -84,7 +84,7 @@ Before you begin, ensure you have the following installed:
 
 - **Python 3.13+** - Modern Python version
 - **uv** - Modern Python package manager ([Install uv](https://docs.astral.sh/uv/getting-started/installation/))
-- **Node.js 16+** and **npm** - For the frontend
+- **Node.js 26** and **npm** - For the frontend (the version in `frontend/.nvmrc`)
 - **Supabase CLI** - For local development (`brew install supabase/tap/supabase`)
 - **Docker** - Required for Supabase CLI
 
@@ -149,11 +149,10 @@ We've built **world-class documentation** to help you succeed:
 
 ## ⚠️ Development Notes
 
-### Node.js Version Warnings
-When running `npm install`, you may see warnings about Node.js engine versions. These are safe to ignore as the package.json has been updated to support Node.js 18+ and npm 9+.
+### Node.js version
 
-### Security Vulnerabilities
-The npm audit may report security vulnerabilities in development dependencies. These are primarily in the Vue CLI build tools and do not affect production runtime security.
+`frontend/.nvmrc` names the Node.js version. CI reads it, and `frontend/Dockerfile`
+uses the same one, so change both together.
 
 ## 📁 Project Structure
 

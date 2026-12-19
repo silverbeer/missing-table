@@ -31,7 +31,7 @@ export default defineConfig({
     reporters: [
       'default',
       ['json', { outputFile: './test-results.json' }],
-      ['html', { outputFile: './html-report/index.html' }],
+      ['html', { outputDir: './html-report' }],
     ],
 
     // Coverage configuration (optional, for 'npm run test:coverage')

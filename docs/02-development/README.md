@@ -203,9 +203,22 @@ npm run build --report
 
 ### Required Tools
 - **Python 3.13+** with uv package manager
-- **Node.js 16+** with npm
+- **Node.js 26** with npm (the version in `frontend/.nvmrc`)
 - **Docker** for Supabase
 - **Supabase CLI** for database management
+
+### Frontend toolchain
+
+- **Node.js**: `frontend/.nvmrc` names the version. CI reads that file;
+  `frontend/Dockerfile` repeats it, so change both together.
+- **Vite 8** builds the app and the service worker. It supports Chrome and Edge 111,
+  Firefox 114 and **Safari 16.4** (March 2023) or newer.
+- **Vitest 5** runs the tests. Limit its processes with `--maxWorkers=4`;
+  `--minWorkers` no longer exists. The HTML report is `frontend/html-report/`, with its
+  data in `html-report/ui/`.
+- happy-dom has no `alert`, `confirm` or `prompt`, and its `localStorage` is read-only.
+  `src/__tests__/setup.js` supplies them.
+- ESLint (SB-2233) and Tailwind (SB-2234) are still one or more major versions behind.
 
 ### Recommended Tools
 - **VS Code** with extensions:

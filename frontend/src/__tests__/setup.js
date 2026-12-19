@@ -35,7 +35,12 @@ const localStorageMock = {
 };
 
 // Make it available globally (like in a real browser)
-global.localStorage = localStorageMock;
+// happy-dom's own is read-only, so it has to be redefined, not assigned.
+Object.defineProperty(globalThis, 'localStorage', {
+  value: localStorageMock,
+  configurable: true,
+  writable: true,
+});
 
 // =============================================================================
 // MOCK: window.location
@@ -51,6 +56,15 @@ Object.defineProperty(window, 'location', {
   },
   writable: true,
 });
+
+// =============================================================================
+// MOCK: browser dialogs
+// =============================================================================
+// happy-dom has none. Plain functions, so a test can vi.spyOn them.
+
+window.alert = () => {};
+window.confirm = () => false;
+window.prompt = () => null;
 
 // =============================================================================
 // MOCK: fetch API

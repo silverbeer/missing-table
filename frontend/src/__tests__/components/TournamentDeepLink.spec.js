@@ -28,6 +28,7 @@ vi.mock('@/faro', () => ({
 }));
 vi.mock('@/composables/usePwaUpdate', () => ({ usePwaUpdate: () => ({}) }));
 vi.mock('@/composables/useNotificationSetup', () => ({
+  openSetupGuide: vi.fn(),
   useNotificationSetup: () => ({
     ensureFollowsLoaded: vi.fn(),
     shouldPromptUnprompted: { value: false },

@@ -81,9 +81,9 @@
             </li>
           </ol>
           <p class="setup-foot">
-            Instructions for <strong>{{ install?.browserLabel }}</strong
-            >. Once it’s installed, open Missing Table from the home-screen icon
-            and come back here to finish.
+            Instructions for <strong>{{ install?.browserLabel }}</strong>. Once
+            it’s installed, open Missing Table from the home-screen icon and
+            come back here to finish.
           </p>
         </section>
 
