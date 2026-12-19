@@ -14,6 +14,7 @@ import {
   changesOf,
   current,
   isSecondYellow,
+  keepOn,
   net,
   pitchTimeline,
   replay,
@@ -243,6 +244,89 @@ describe('OnPitch', () => {
 
 // The scorer's case behind SB-2119: in a 3-5-2, #32 at RWB and #34 at RCB.
 // #35 comes on for #32, then RWB and RCB swap.
+describe('keepOn: the player who made way stays on (SB-2201)', () => {
+  const start = { GK: 1, LB: 2, RCB: 34, RWB: 32, ST: 9 };
+  const bench = [35, 36, 37];
+  const byNumber = o => Object.values(o).sort((a, b) => a - b);
+
+  it('one sub for the player who really goes off, and the moves', () => {
+    const staged = stageSub([], start, 'RCB', 35);
+    const next = keepOn(staged, start, 35, 'RWB');
+    expect(net(start, next)).toEqual([
+      Sub(32, 35),
+      Move(35, 'RCB'),
+      Move(34, 'RWB'),
+    ]);
+  });
+
+  it('takes over the slot of another staged substitute, who then stays off', () => {
+    let staged = stageSub([], start, 'RWB', 36);
+    staged = stageSub(staged, start, 'RCB', 35);
+    const next = keepOn(staged, start, 35, 'RWB');
+    expect(current(start, next)).toEqual({ ...start, RCB: 35, RWB: 34 });
+    expect(next.filter(c => c.kind === 'sub')).toEqual([Sub(32, 35)]);
+  });
+
+  it('does nothing for an empty slot, the same slot, or no staged sub', () => {
+    const staged = stageSub([], start, 'RCB', 35);
+    expect(keepOn(staged, start, 35, 'CB')).toBe(staged);
+    expect(keepOn(staged, start, 35, 'RCB')).toBe(staged);
+    expect(keepOn([], start, 35, 'RWB')).toEqual([]);
+  });
+
+  // Every order of three actions on this pitch: what is posted always rebuilds
+  // the pitch shown, with the same number of players and nobody twice.
+  it('what is posted always lands on the pitch shown', () => {
+    const codes = Object.keys(start);
+    const steps = staged => {
+      const on = new Set(Object.values(current(start, staged)));
+      const out = [];
+      for (const a of codes) {
+        for (const id of bench) {
+          if (!on.has(id)) out.push(stageSub(staged, start, a, id));
+        }
+        for (const b of codes) {
+          if (a !== b) out.push(stageSwap(staged, start, a, b));
+        }
+      }
+      for (const id of bench) {
+        for (const b of codes) {
+          const next = keepOn(staged, start, id, b);
+          if (next !== staged) out.push(next);
+        }
+      }
+      return out;
+    };
+    let level = [[]];
+    let kept = 0;
+    for (let depth = 0; depth < 3; depth++) {
+      level = level.flatMap(steps);
+      for (const staged of level) {
+        const shown = current(start, staged);
+        const ids = byNumber(shown);
+        if (
+          ids.length !== codes.length ||
+          new Set(ids).size !== ids.length ||
+          JSON.stringify(current(start, net(start, staged))) !==
+            JSON.stringify(shown)
+        ) {
+          throw new Error(`broken by ${JSON.stringify(staged)}`);
+        }
+        kept += 1;
+      }
+    }
+    expect(kept).toBeGreaterThan(1000);
+  });
+
+  it('a staged move into a slot already empty moves the gap', () => {
+    const short = { LB: 2, RCB: 34 };
+    expect(replay(short, [Move(34, 'GK')], { GK: 1 })).toEqual({
+      slots: { LB: 2, GK: 34 },
+      vacated: { RCB: 1 },
+    });
+  });
+});
+
 describe('OnPitch on the web (SB-2119)', () => {
   const lineup = {
     formation_name: '3-5-2',

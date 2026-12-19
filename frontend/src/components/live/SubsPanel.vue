@@ -35,7 +35,7 @@
           data-testid="short-handed"
         >
           {{ Object.keys(shown).length }} on the pitch — sent off:
-          {{ vacatedCodes.map(c => tag(team.vacated[c])).join(', ') }}
+          {{ vacatedCodes.map(c => tag(gaps[c])).join(', ') }}
         </p>
 
         <ul class="slot-list">
@@ -47,14 +47,14 @@
             >
               <span class="slot-code">{{ code }}</span>
               <span class="slot-player">Sent off</span>
-              <span class="slot-mark">{{ tag(team.vacated[code]) }}</span>
+              <span class="slot-mark">{{ tag(gaps[code]) }}</span>
             </div>
             <button
               v-else
               type="button"
               :class="['slot', { changed: marks.changed.has(code) }]"
               :data-testid="`slot-${code}`"
-              @click="pickSlot = code"
+              @click="openSlot(code)"
             >
               <span class="slot-code">{{ code }}</span>
               <span class="slot-player">{{ tag(shown[code]) }}</span>
@@ -88,26 +88,58 @@
         {{ error }}
       </p>
 
-      <div class="subs-actions">
-        <button
-          type="button"
-          class="cancel-button"
-          :disabled="saving"
-          @click="cancel"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="submit-button"
-          data-testid="confirm-subs"
-          :disabled="pending === 0 || saving"
-          @click="confirm"
-        >
-          {{
-            saving ? 'Saving...' : pending ? `Confirm (${pending})` : 'Confirm'
-          }}
-        </button>
+      <div class="subs-footer">
+        <!-- The sub is already staged; this only matters when the player who
+             made way stays on somewhere else (SB-2201). -->
+        <div v-if="displaced" class="stays-on" data-testid="stays-on">
+          <p class="stays-on-title">
+            {{ tag(displaced.inId) }} on at {{ displaced.at }}.
+            <strong>{{ tag(displaced.outId) }} goes off</strong>, or stays on
+            at:
+          </p>
+          <div class="stays-on-grid">
+            <button
+              v-for="code in displaced.codes"
+              :key="code"
+              type="button"
+              class="pick-option swap"
+              :data-testid="`stay-${code}`"
+              :aria-label="`${tag(displaced.outId)} stays on at ${code}, ${tag(shown[code])} goes off`"
+              @click="
+                setStaged(keepOn(teamStaged, team.pitch, displaced.inId, code))
+              "
+            >
+              <strong>{{ code }}</strong>
+              <span>{{ jersey(shown[code]) }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="subs-actions">
+          <button
+            type="button"
+            class="cancel-button"
+            :disabled="saving"
+            @click="cancel"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="submit-button"
+            data-testid="confirm-subs"
+            :disabled="pending === 0 || saving"
+            @click="confirm"
+          >
+            {{
+              saving
+                ? 'Saving...'
+                : pending
+                  ? `Confirm (${pending})`
+                  : 'Confirm'
+            }}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -138,7 +170,7 @@
             type="button"
             class="pick-option"
             :data-testid="`bench-${p.id}`"
-            @click="set(stageSub(teamStaged, team.pitch, pickSlot, p.id))"
+            @click="bringOn(p.id)"
           >
             {{ tag(p.id) }}
           </button>
@@ -146,18 +178,18 @@
         </div>
 
         <template v-if="swapCodes.length">
-          <h4 class="picker-title">Or swap {{ tag(here) }}'s position with</h4>
+          <h4 class="picker-title">Or move {{ tag(here) }} to</h4>
           <div class="swap-grid">
             <button
               v-for="code in swapCodes"
               :key="code"
               type="button"
-              class="pick-option swap"
+              :class="['pick-option swap', { empty: !(code in shown) }]"
               :data-testid="`swap-${code}`"
               @click="set(stageSwap(teamStaged, team.pitch, pickSlot, code))"
             >
               <strong>{{ code }}</strong>
-              <span>{{ jersey(shown[code]) }}</span>
+              <span>{{ code in shown ? jersey(shown[code]) : 'empty' }}</span>
             </button>
           </div>
         </template>
@@ -174,14 +206,19 @@
 /**
  * Live substitutions and position changes (SB-2119), as the Android scorer's
  * sub mode does them (SubModeScreen.kt). Shows who is on the pitch now and
- * never rewrites the starting XI: tap a position, pick who comes on or who
- * to swap with, repeat, Confirm. Confirm posts OnPitch.net per team — the
- * subs first, then the moves that put everyone where they ended up.
+ * never rewrites the starting XI: tap a position, pick who comes on or where
+ * its player moves to, repeat, Confirm. Confirm posts OnPitch.net per team —
+ * the subs first, then the moves that put everyone where they ended up.
+ *
+ * After a sub is picked the player who made way can be kept on in another
+ * position, and then that position's player goes off instead (SB-2201).
  */
 import { ref, computed } from 'vue';
 import {
   current,
+  keepOn,
   net,
+  replay,
   stageSub,
   stageSwap,
   stagedSubFor,
@@ -232,6 +269,8 @@ const stagedByTeam = ref({});
 // What each team's staging was before each change, for Undo.
 const historyByTeam = ref({});
 const pickSlot = ref(null);
+// The staged substitute whose "goes off, or stays on at" question is open.
+const askAbout = ref(null);
 const saving = ref(false);
 const error = ref('');
 
@@ -251,10 +290,16 @@ const pending = computed(() =>
 const shown = computed(() =>
   team.value?.pitch ? current(team.value.pitch, teamStaged.value) : {}
 );
+// Slots a sending-off emptied, following any staged move into one: the gap
+// goes to where that player came from (SB-2201).
+const gaps = computed(() =>
+  team.value?.pitch
+    ? replay(team.value.pitch, teamStaged.value, team.value.vacated || {})
+        .vacated
+    : {}
+);
 const vacatedCodes = computed(() =>
-  Object.keys(team.value?.vacated || {}).filter(
-    c => shown.value[c] === undefined
-  )
+  Object.keys(gaps.value).filter(c => shown.value[c] === undefined)
 );
 
 // Every slot to draw, sent-off ones included, in formation order.
@@ -305,11 +350,31 @@ const bench = computed(() => {
     p => !on.has(p.id) && !gone.has(p.id)
   );
 });
+// Where the tapped player can move: a teammate's slot (they swap), or one a
+// sending-off emptied — someone has to go in goal.
 const swapCodes = computed(() =>
-  slotCodes.value.filter(
-    c => c !== pickSlot.value && shown.value[c] !== undefined
-  )
+  slotCodes.value.filter(c => c !== pickSlot.value)
 );
+
+// The open question: who came on where, who made way, and where he could stay
+// on. Empty slots are not offered: nobody would go off, and the team would be
+// a player up.
+const displaced = computed(() => {
+  const sub =
+    askAbout.value === null
+      ? null
+      : stagedSubFor(teamStaged.value, askAbout.value);
+  if (!sub) return null;
+  const at = Object.keys(shown.value).find(c => shown.value[c] === sub.inId);
+  if (!at || Object.values(shown.value).includes(sub.outId)) return null;
+  return {
+    ...sub,
+    at,
+    codes: slotCodes.value.filter(
+      c => c !== at && shown.value[c] !== undefined
+    ),
+  };
+});
 
 const byId = computed(
   () => new Map((team.value?.roster || []).map(p => [p.id, p]))
@@ -361,6 +426,16 @@ function undoLast() {
   error.value = '';
 }
 
+function openSlot(code) {
+  pickSlot.value = code;
+  if (pickedSub.value) askAbout.value = pickedSub.value.inId;
+}
+
+function bringOn(inId) {
+  set(stageSub(teamStaged.value, team.value.pitch, pickSlot.value, inId));
+  askAbout.value = inId;
+}
+
 function set(next) {
   setStaged(next);
   pickSlot.value = null;
@@ -369,6 +444,7 @@ function set(next) {
 function selectTeam(id) {
   teamId.value = id;
   pickSlot.value = null;
+  askAbout.value = null;
 }
 
 function cancel() {
@@ -590,10 +666,39 @@ button.slot {
   font-weight: 600;
 }
 
+/* Pinned, so the question and Confirm never need a scroll. */
+.subs-footer {
+  position: sticky;
+  bottom: -16px;
+  margin: 12px -16px -16px;
+  padding: 12px 16px 16px;
+  background: #1e1e3f;
+  border-top: 1px solid #444;
+}
+
+.stays-on {
+  margin-bottom: 12px;
+}
+
+.stays-on-title {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.stays-on-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.stays-on-grid .pick-option {
+  min-height: 48px;
+  padding: 4px;
+}
+
 .subs-actions {
   display: flex;
   gap: 12px;
-  margin-top: 16px;
 }
 
 .cancel-button,
@@ -660,6 +765,10 @@ button.slot {
   flex-direction: column;
   align-items: center;
   min-height: 56px;
+}
+
+.pick-option.empty {
+  border-color: #c62828;
 }
 
 .pick-option.undo {
