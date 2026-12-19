@@ -157,7 +157,8 @@ does, with the same rules:
   `OnPitch.kt` in missing-table-android (`replay`, `current`, `changesOf`,
   `stageSub`, `unstageSub`, `stageSwap`, `net`, `assistCandidates`), and
   `onPitch.spec.js` ports `OnPitchTest.kt` case for case. Change one and
-  change the other.
+  change the other. Ahead of Android until SB-2202: `keepOn` and `replay`'s
+  `gaps`.
 - **Current XI.** The saved lineup, in formation slot order, with the
   team's events replayed oldest-first: `pitch_events` from
   `GET /api/matches/{id}/live`, plus any cards in `recent_events` it lacks;
@@ -165,8 +166,14 @@ does, with the same rules:
   yellow empties the slot for the rest of the match.
 - **Subs panel** (`components/live/SubsPanel.vue`, the **Subs** button beside
   + Goal / + Card, also at halftime): tap a slot, then a bench player (not on
-  the pitch, not sent off) or a teammate to swap with. Sent-off slots are
-  drawn red and can't be tapped. Confirm posts `net(...)` per team — subs
+  the pitch, not sent off) or a position to move to: a teammate's (they
+  swap) or one a sending-off emptied. Sent-off slots are drawn red and can't
+  be tapped. Once a sub is picked, the panel asks whether the player who made
+  way goes off (the default, nothing to tap) or **stays on at** another
+  position, in which case that position's player goes off instead (SB-2201).
+  Gabe on at RCB, Lucas to RWB, Declan off is: RCB, Gabe, RWB. It is recorded
+  as one sub (Gabe for Declan) and two moves, so Lucas never reads as having
+  gone off. Confirm posts `net(...)` per team — subs
   first, then the moves — to `/live/substitution` and `/live/position`, one
   at a time, the minute derived from the clock. The first refusal stops it
   and its `detail` (a 409 for a sent-off player) is shown; if anything was

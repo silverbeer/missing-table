@@ -8,6 +8,9 @@
  *  (d) a sent-off slot is drawn "Sent off", is not tappable, and the team
  *      says how many are on the pitch; a sent-off player is not on the bench
  *  (e) Cancel posts nothing; swapping back nets to nothing
+ *  (f) the player who made way can stay on elsewhere: that slot's player goes
+ *      off instead, still as one sub (SB-2201)
+ *  (g) a player can move into a slot a sending-off emptied (SB-2201)
  */
 import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
@@ -136,7 +139,107 @@ describe('SubsPanel (SB-2119)', () => {
     expect(picker.find('[data-testid="bench-32"]').exists()).toBe(false);
     expect(picker.find('[data-testid="bench-35"]').exists()).toBe(true);
     // Nobody to swap into an empty slot.
-    expect(picker.find('[data-testid="swap-RWB"]').exists()).toBe(false);
+  });
+
+  describe('the player who made way stays on (SB-2201)', () => {
+    const tap = (w, id) => w.find(`[data-testid="${id}"]`).trigger('click');
+
+    it('Sam on at RCB, Leo to RWB, Declan off: one sub and two moves', async () => {
+      const w = mountPanel();
+      await tap(w, 'slot-RCB');
+      await tap(w, 'bench-35');
+      expect(w.find('[data-testid="stays-on"]').text()).toContain(
+        '#34 Leo B goes off'
+      );
+
+      await tap(w, 'stay-RWB');
+      expect(
+        w.findAll('[data-testid="staged"] li').map(li => li.text())
+      ).toEqual([
+        '#35 Sam T ON for #32 Declan M',
+        '#35 Sam T → RCB',
+        '#34 Leo B → RWB',
+      ]);
+      // Now Declan is the one going off, and he could stay on too.
+      expect(w.find('[data-testid="stays-on"]').text()).toContain(
+        '#32 Declan M goes off'
+      );
+
+      await tap(w, 'confirm-subs');
+      await flushPromises();
+      expect(w.props('postSubstitution').mock.calls).toEqual([[IFA, 32, 35]]);
+      expect(w.props('postPositionChange').mock.calls).toEqual([
+        [IFA, 35, 'RCB'],
+        [IFA, 34, 'RWB'],
+      ]);
+    });
+
+    it('a plain sub needs no answer', async () => {
+      const w = mountPanel();
+      await tap(w, 'slot-RCB');
+      await tap(w, 'bench-35');
+      await tap(w, 'confirm-subs');
+      await flushPromises();
+      expect(w.props('postSubstitution').mock.calls).toEqual([[IFA, 34, 35]]);
+      expect(w.props('postPositionChange')).not.toHaveBeenCalled();
+    });
+
+    it('undo goes back to the plain sub', async () => {
+      const w = mountPanel();
+      await tap(w, 'slot-RCB');
+      await tap(w, 'bench-35');
+      await tap(w, 'stay-RWB');
+      await tap(w, 'undo-last');
+      expect(w.find('[data-testid="staged"]').text()).toBe(
+        '#35 Sam T ON for #34 Leo B'
+      );
+    });
+
+    it('asks nothing before a sub, and never offers an empty slot', async () => {
+      const w = mountPanel({
+        teams: [
+          team({
+            pitch: { GK: 1, RCB: 34 },
+            vacated: { RWB: 32 },
+            sentOff: new Set([32]),
+          }),
+        ],
+      });
+      expect(w.find('[data-testid="stays-on"]').exists()).toBe(false);
+      await tap(w, 'slot-RCB');
+      await tap(w, 'bench-35');
+      expect(w.find('[data-testid="stay-GK"]').exists()).toBe(true);
+      expect(w.find('[data-testid="stay-RWB"]').exists()).toBe(false);
+    });
+  });
+
+  it('keeper sent off: a keeper comes on, then goes in goal, still one short', async () => {
+    const w = mountPanel({
+      teams: [
+        team({
+          pitch: { RCB: 34, RWB: 32 },
+          vacated: { GK: 1 },
+          sentOff: new Set([1]),
+        }),
+      ],
+    });
+    const tap = id => w.find(`[data-testid="${id}"]`).trigger('click');
+    await tap('slot-RCB');
+    await tap('bench-17');
+    await tap('slot-RCB');
+    expect(w.find('[data-testid="swap-GK"]').text()).toContain('empty');
+    await tap('swap-GK');
+
+    expect(w.find('[data-testid="slot-GK"]').text()).toContain('#17');
+    // The gap is now where he came from.
+    expect(w.find('[data-testid="slot-RCB"]').classes()).toContain('sent-off');
+    expect(w.find('[data-testid="short-handed"]').text()).toContain(
+      '2 on the pitch — sent off: #1 Keeper'
+    );
+    await tap('confirm-subs');
+    await flushPromises();
+    expect(w.props('postSubstitution').mock.calls).toEqual([[IFA, 34, 17]]);
+    expect(w.props('postPositionChange').mock.calls).toEqual([[IFA, 17, 'GK']]);
   });
 
   it('a swap and a swap back leave nothing to confirm', async () => {

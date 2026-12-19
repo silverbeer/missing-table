@@ -60,11 +60,12 @@ export const current = (starting, changes) => replay(starting, changes).slots;
 /**
  * current(), plus the slots left empty by a sending-off (position code ->
  * the player sent off from it). A teammate moving into the empty slot moves
- * the gap to where he came from.
+ * the gap to where he came from. `gaps` are slots already empty at the start
+ * (same shape as `vacated`), for staging on a pitch that is a player short.
  */
-export function replay(starting, changes) {
+export function replay(starting, changes, gaps = {}) {
   const slots = { ...starting };
-  const vacated = {};
+  const vacated = { ...gaps };
   const gone = new Set();
   for (const change of changes || []) {
     if (change.kind === 'sub') {
@@ -182,6 +183,52 @@ export function stageSwap(staged, pitch, a, b) {
   const id = current(pitch, staged)[a];
   if (id === undefined) return staged;
   return [...staged, Move(id, b)];
+}
+
+/**
+ * The player `inId` came on for stays on after all, at `to`; whoever is at
+ * `to` goes off instead (SB-2201). Gabe on at RCB for Lucas, then Lucas to
+ * RWB: Declan (RWB) is the one replaced. One sub and the moves around it, so
+ * Lucas is never recorded as going off. Nothing changes when `to` is empty
+ * (the team would gain a player) or when the replaced player is already back
+ * on elsewhere.
+ */
+export function keepOn(staged, pitch, inId, to) {
+  const shown = current(pitch, staged);
+  const kept = stagedSubFor(staged, inId)?.outId;
+  const leaving = shown[to];
+  if (kept == null || leaving === undefined || leaving === inId) return staged;
+  if (Object.values(shown).includes(kept)) return staged;
+  return stageTarget(pitch, staged, { ...shown, [to]: kept });
+}
+
+/**
+ * The staged changes that turn `pitch` into `target`: one sub per player who
+ * ends up on and was not before, then the moves. Pairs already staged are
+ * kept when they still hold.
+ */
+function stageTarget(pitch, staged, target) {
+  const before = new Set(Object.values(pitch));
+  const after = new Set(Object.values(target));
+  const outs = new Set([...before].filter(id => !after.has(id)));
+  const ins = new Set([...after].filter(id => !before.has(id)));
+  const subs = [];
+  const pair = (outId, inId) => {
+    subs.push(Sub(outId, inId));
+    outs.delete(outId);
+    ins.delete(inId);
+  };
+  for (const c of staged) {
+    if (c.kind === 'sub' && outs.has(c.outId) && ins.has(c.inId)) {
+      pair(c.outId, c.inId);
+    }
+  }
+  for (const inId of [...ins]) pair([...outs][0], inId);
+  const afterSubs = current(pitch, subs);
+  const moves = Object.entries(target)
+    .filter(([pos, id]) => afterSubs[pos] !== id)
+    .map(([pos, id]) => Move(id, pos));
+  return [...subs, ...moves];
 }
 
 /**
