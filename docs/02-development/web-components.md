@@ -56,7 +56,21 @@ Use the tokens: `bg-card`, `bg-surface-alt`, `text-fg`, `text-fg-muted`,
 `border-line`, and `brand` / `accent` for MT's own colours. They switch with dark
 mode by themselves. A hard-coded colour does not.
 
-Exceptions: a club's own colours (`utils/clubKit.js`), and the Instagram cards.
+For status, use `success`, `warning` and `danger`: `text-danger` for the words,
+and `bg-danger/10` behind them. A filled red button is `AppButton` `danger`.
+
+CI and pre-commit fail when a file gains a hard-coded colour or a Tailwind
+palette class such as `bg-gray-100` (SB-2226). `npm run colours` runs the check,
+and `npm run colours -- --list src/App.vue` shows what it counts in a file.
+
+- The old ones are counted per file in `frontend/colour-baseline.json`. When a
+  commit removes some, pre-commit lowers that file's count. A new file starts at
+  zero. If you rename a file, move its line in the baseline by hand.
+- The exceptions, with reasons, are at the top of
+  `frontend/scripts/check-colours.mjs`: the Instagram cards, clubs' own colours,
+  the colours a player can choose, Google's logo and the browser toolbar.
+- Allowed everywhere: white text on a filled background, and translucent black
+  for shadows and scrims.
 
 ## Moving an existing screen
 
