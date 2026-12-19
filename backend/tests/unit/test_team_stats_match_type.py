@@ -131,7 +131,7 @@ class TestCacheKeysIncludeMatchType:
         source = inspect.getsource(PlayerStatsDAO)
         # The decorator sits directly above the function it caches.
         before_fn = source.split(f"def {fn_name}(")[0]
-        decorator = [line for line in before_fn.splitlines() if "@dao_cache" in line][-1]
+        decorator = before_fn[before_fn.rindex("@dao_cache") :]
 
         assert "match_type_id" in decorator, (
             f"{fn_name} takes match_type_id but its cache key ignores it, "

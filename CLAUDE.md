@@ -261,6 +261,7 @@ with a local one.
 mt competitions                        # what -c accepts, and which qualify
 mt team stats "IFA U15"                # the Golden Boot board
 mt team stats "IFA U15" -c all         # every competition (default: League)
+mt team stats "IFA U15" -c mls-next    # Fest, GA Cup, ... only; or qualifying+mls-next (SB-2200)
 mt team matches "IFA U15"              # every competition (default), with status
 mt team matches "IFA U15" -c Flex      # one competition
 mt team matches "IFA U15" -c qualifying  # League + Flex — whatever is flagged
