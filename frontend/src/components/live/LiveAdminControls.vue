@@ -169,6 +169,14 @@
       </button>
     </div>
 
+    <!-- Who is missing from the stats (SB-2204) -->
+    <MatchChecks
+      v-if="matchPeriod === 'Full Time' && matchState.match_id"
+      :match-id="matchState.match_id"
+      fix-label="Correct match stats"
+      @fix="emit('open-stats')"
+    />
+
     <!-- Goal & Card Buttons - only when clock is running (1st or 2nd half);
          Subs and Switch at halftime too (SB-2119, SB-2208) -->
     <div
@@ -356,6 +364,13 @@
       <div class="modal-content">
         <h3 class="modal-title">Start Match</h3>
 
+        <!-- Warns, never blocks (SB-2204) -->
+        <MatchChecks
+          v-if="matchState.match_id"
+          :match-id="matchState.match_id"
+          @loaded="startWarnings = $event.length"
+        />
+
         <div class="form-group">
           <label>Half Duration (minutes)</label>
           <div class="duration-presets">
@@ -400,8 +415,9 @@
             @click="startMatch"
             :disabled="selectedDuration < 20 || selectedDuration > 60"
             class="submit-button"
+            data-testid="confirm-start-match"
           >
-            Start Match
+            {{ startWarnings ? 'Start anyway' : 'Start Match' }}
           </button>
         </div>
       </div>
@@ -740,6 +756,7 @@
 import { ref, computed, watch, onUnmounted } from 'vue';
 import LineupManager from './LineupManager.vue';
 import FormationField from './FormationField.vue';
+import MatchChecks from './MatchChecks.vue';
 import SubsPanel from './SubsPanel.vue';
 import ShootoutPanel from './ShootoutPanel.vue';
 import { getFormations } from '../../config/formations';
@@ -849,6 +866,7 @@ const emit = defineEmits([
   'post-goal',
   'post-card',
   'reopen-match',
+  'open-stats',
 ]);
 
 // Goal modal state
@@ -875,6 +893,7 @@ const cardMessage = ref('');
 
 // Start match modal state
 const showStartModal = ref(false);
+const startWarnings = ref(0);
 
 // End match / reopen confirmation modal state
 const showEndMatchModal = ref(false);
@@ -1294,6 +1313,7 @@ const selectedDuration = ref(defaultDuration.value);
 // Update selected duration when modal opens (in case age group wasn't loaded initially)
 watch(showStartModal, newVal => {
   if (newVal) {
+    startWarnings.value = 0;
     selectedDuration.value = defaultDuration.value;
   }
 });

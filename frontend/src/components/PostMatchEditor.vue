@@ -1,5 +1,12 @@
 <template>
-  <div class="mt-3" data-testid="post-match-section">
+  <div ref="root" class="mt-3" data-testid="post-match-section">
+    <MatchChecks
+      ref="checks"
+      :match-id="matchId"
+      fix-label="Correct match stats"
+      @fix="openTeam"
+    />
+
     <!-- Toggle button -->
     <button
       @click="toggleSection"
@@ -104,14 +111,17 @@
 </template>
 
 <script>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { useRoute } from 'vue-router';
 import { usePostMatchStats } from '../composables/usePostMatchStats';
 import { useMatchLineup } from '../composables/useMatchLineup';
+import MatchChecks from './live/MatchChecks.vue';
 import TeamStatsPanel from './post-match/TeamStatsPanel.vue';
 
 export default {
   name: 'PostMatchEditor',
   components: {
+    MatchChecks,
     TeamStatsPanel,
   },
   props: {
@@ -182,6 +192,24 @@ export default {
     }
 
     // Event handlers
+    // Missing players and minutes (SB-2204): re-checked after a correction.
+    const root = ref(null);
+    const checks = ref(null);
+    const recheck = () => checks.value?.load();
+
+    function openTeam(teamId) {
+      activeTab.value = teamId === props.match.away_team_id ? 'away' : 'home';
+      if (!showSection.value) toggleSection();
+    }
+
+    // The live scorer links here with #match-stats.
+    const route = useRoute();
+    onMounted(() => {
+      if (route?.hash !== '#match-stats') return;
+      if (!showSection.value) toggleSection();
+      root.value?.scrollIntoView?.({ block: 'start' });
+    });
+
     async function handleAddGoal(goalData) {
       const result = await addGoal(goalData);
       if (result.success) {
@@ -215,6 +243,7 @@ export default {
     async function handleAddCard(cardData) {
       const result = await addCard(cardData);
       if (result.success) {
+        recheck();
         emit('events-changed');
         await fetchAllStats();
       }
@@ -223,16 +252,21 @@ export default {
     async function handleRemoveCard(eventId) {
       const result = await removeCard(eventId);
       if (result.success) {
+        recheck();
         emit('events-changed');
         await fetchAllStats();
       }
     }
 
     async function handleSaveStats(teamId, entries) {
-      await savePlayerStats(teamId, entries);
+      const result = await savePlayerStats(teamId, entries);
+      if (result.success) recheck();
     }
 
     return {
+      root,
+      checks,
+      openTeam,
       showSection,
       activeTab,
       dataLoaded,

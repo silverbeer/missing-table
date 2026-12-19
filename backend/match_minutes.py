@@ -30,7 +30,22 @@ def compute_minutes_played(
         {player_id: minutes} for each starter and each player brought on —
         including a player brought on at the final whistle, who appeared for 0.
     """
+    return _replay(starter_ids, events, half_duration)[0]
+
+
+def minutes_lost_to_reds(starter_ids: Iterable[int], events: Iterable[dict], half_duration: int) -> int:
+    """Player-minutes one team played short, from its own starters and events.
+
+    Only a red to a player on the pitch costs any: one shown to the bench
+    leaves the team at full strength.
+    """
+    return _replay(starter_ids, events, half_duration)[1]
+
+
+def _replay(starter_ids: Iterable[int], events: Iterable[dict], half_duration: int) -> tuple[dict[int, int], int]:
+    """({player_id: minutes}, minutes lost to sendings-off)."""
     full_time = 2 * half_duration
+    lost = 0
     on_since: dict[int, int] = dict.fromkeys(starter_ids, 0)
     minutes: dict[int, int] = dict.fromkeys(on_since, 0)
 
@@ -54,9 +69,11 @@ def compute_minutes_played(
                 on_since[player_in] = minute
                 minutes.setdefault(player_in, 0)
         elif event.get("event_type") == "red_card":
+            if event.get("player_id") in on_since:
+                lost += full_time - minute
             take_off(event.get("player_id"), minute)
 
     for player_id in list(on_since):
         take_off(player_id, full_time)
 
-    return minutes
+    return minutes, lost
