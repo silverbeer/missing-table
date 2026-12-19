@@ -274,6 +274,60 @@ describe('SubsPanel (SB-2119)', () => {
     expect(w.props('postSubstitution')).not.toHaveBeenCalled();
   });
 
+  describe('switch mode (SB-2208)', () => {
+    const tap = (w, id) => w.find(`[data-testid="${id}"]`).trigger('click');
+    const hint = w => w.find('[data-testid="switch-hint"]').text();
+
+    it('two taps trade positions, and nobody goes off', async () => {
+      const w = mountPanel({ mode: 'switch' });
+      expect(hint(w)).toBe('Tap two players to switch them.');
+      await tap(w, 'slot-RCB');
+      expect(w.find('[data-testid="slot-picker"]').exists()).toBe(false);
+      expect(hint(w)).toContain('#34 Leo B (RCB)');
+      await tap(w, 'slot-RWB');
+      expect(w.find('[data-testid="slot-RWB"]').text()).toContain('#34 Leo B');
+      expect(w.find('[data-testid="stays-on"]').exists()).toBe(false);
+
+      await tap(w, 'confirm-subs');
+      await flushPromises();
+      expect(w.props('postSubstitution')).not.toHaveBeenCalled();
+      expect(w.props('postPositionChange').mock.calls).toEqual([
+        [IFA, 32, 'RCB'],
+        [IFA, 34, 'RWB'],
+      ]);
+    });
+
+    it('tapping the same player again lets go', async () => {
+      const w = mountPanel({ mode: 'switch' });
+      await tap(w, 'slot-RCB');
+      await tap(w, 'slot-RCB');
+      expect(hint(w)).toBe('Tap two players to switch them.');
+      expect(w.find('[data-testid="staged"]').exists()).toBe(false);
+    });
+
+    it('a slot a sending-off emptied can only be tapped second', async () => {
+      const w = mountPanel({
+        mode: 'switch',
+        teams: [
+          team({
+            pitch: { RCB: 34, RWB: 32 },
+            vacated: { GK: 1 },
+            sentOff: new Set([1]),
+          }),
+        ],
+      });
+      await tap(w, 'slot-GK');
+      expect(hint(w)).toBe('Tap two players to switch them.');
+      await tap(w, 'slot-RCB');
+      await tap(w, 'slot-GK');
+      await tap(w, 'confirm-subs');
+      await flushPromises();
+      expect(w.props('postPositionChange').mock.calls).toEqual([
+        [IFA, 34, 'GK'],
+      ]);
+    });
+  });
+
   it('asks for a lineup when the team has none', () => {
     const w = mountPanel({ teams: [team({ pitch: null })] });
     expect(w.text()).toContain('No lineup saved for IFA');

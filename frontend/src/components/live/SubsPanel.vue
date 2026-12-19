@@ -1,7 +1,9 @@
 <template>
   <div class="subs-overlay" data-testid="subs-panel" @click.self="cancel">
     <div class="subs-sheet">
-      <h3 class="subs-title">Subs</h3>
+      <h3 class="subs-title">
+        {{ switching ? 'Switch positions' : 'Subs' }}
+      </h3>
 
       <div class="team-tabs">
         <button
@@ -21,11 +23,23 @@
       <div v-else-if="loadError" class="subs-error">{{ loadError }}</div>
       <p v-else-if="team && !team.pitch" class="subs-hint no-lineup">
         No lineup saved for {{ team.name }}. Set the starting XI in Lineup first
-        — subs are tracked against it.
+        — {{ switching ? 'positions' : 'subs' }} are tracked against it.
       </p>
 
       <template v-else-if="team">
-        <p class="subs-hint">
+        <p
+          v-if="switching"
+          class="subs-hint switch-hint"
+          data-testid="switch-hint"
+          aria-live="polite"
+        >
+          <template v-if="firstPick"
+            >{{ tag(shown[firstPick]) }} ({{ firstPick }}) — now tap who to
+            switch with.</template
+          >
+          <template v-else>Tap two players to switch them.</template>
+        </p>
+        <p v-else class="subs-hint">
           Tap a player to sub them off or move them to another position.
         </p>
         <!-- A sending-off (SB-2117): the team plays short, and says so. -->
@@ -38,10 +52,10 @@
           {{ vacatedCodes.map(c => tag(gaps[c])).join(', ') }}
         </p>
 
-        <ul class="slot-list">
+        <ul :class="['slot-list', { 'two-up': switching }]">
           <li v-for="code in slotCodes" :key="code">
             <div
-              v-if="shown[code] === undefined"
+              v-if="shown[code] === undefined && !firstPick"
               class="slot sent-off"
               :data-testid="`slot-${code}`"
             >
@@ -52,12 +66,22 @@
             <button
               v-else
               type="button"
-              :class="['slot', { changed: marks.changed.has(code) }]"
+              :class="[
+                'slot',
+                {
+                  changed: marks.changed.has(code),
+                  picked: firstPick === code,
+                  'sent-off': shown[code] === undefined,
+                },
+              ]"
               :data-testid="`slot-${code}`"
-              @click="openSlot(code)"
+              :aria-pressed="switching ? firstPick === code : undefined"
+              @click="switching ? switchSlot(code) : openSlot(code)"
             >
               <span class="slot-code">{{ code }}</span>
-              <span class="slot-player">{{ tag(shown[code]) }}</span>
+              <span class="slot-player">{{
+                shown[code] === undefined ? 'empty' : tag(shown[code])
+              }}</span>
               <span v-if="marks.cameOnFor[code] !== undefined" class="slot-mark"
                 >off {{ tag(marks.cameOnFor[code]) }}</span
               >
@@ -212,6 +236,9 @@
  *
  * After a sub is picked the player who made way can be kept on in another
  * position, and then that position's player goes off instead (SB-2201).
+ *
+ * In `switch` mode (SB-2208) nobody comes on or goes off: tap two players
+ * and they trade positions.
  */
 import { ref, computed } from 'vue';
 import {
@@ -226,6 +253,11 @@ import {
 } from '@/utils/onPitch';
 
 const props = defineProps({
+  // 'subs', or 'switch' to only trade positions.
+  mode: {
+    type: String,
+    default: 'subs',
+  },
   // [{ id, name, order, pitch, vacated, roster, sentOff }]: `pitch` is the
   // current XI (position code -> player id), null with no lineup saved;
   // `vacated` the slots a sending-off emptied; `order` the formation's
@@ -271,6 +303,9 @@ const historyByTeam = ref({});
 const pickSlot = ref(null);
 // The staged substitute whose "goes off, or stays on at" question is open.
 const askAbout = ref(null);
+// Switch mode: the slot tapped first.
+const firstPick = ref(null);
+const switching = computed(() => props.mode === 'switch');
 const saving = ref(false);
 const error = ref('');
 
@@ -418,12 +453,27 @@ function undoLast() {
   const id = team.value.id;
   const history = historyByTeam.value[id] || [];
   if (!history.length) return;
+  firstPick.value = null;
   stagedByTeam.value = {
     ...stagedByTeam.value,
     [id]: history[history.length - 1],
   };
   historyByTeam.value = { ...historyByTeam.value, [id]: history.slice(0, -1) };
   error.value = '';
+}
+
+// Two taps trade positions; tapping the same slot again lets go of it. The
+// second may be a slot a sending-off emptied, the first never is.
+function switchSlot(code) {
+  const first = firstPick.value;
+  if (first === null) {
+    firstPick.value = code;
+    return;
+  }
+  firstPick.value = null;
+  if (first !== code) {
+    setStaged(stageSwap(teamStaged.value, team.value.pitch, first, code));
+  }
 }
 
 function openSlot(code) {
@@ -445,6 +495,7 @@ function selectTeam(id) {
   teamId.value = id;
   pickSlot.value = null;
   askAbout.value = null;
+  firstPick.value = null;
 }
 
 function cancel() {
@@ -589,6 +640,40 @@ async function confirm() {
   margin-top: 6px;
 }
 
+/* Switching takes two taps: the whole pitch fits without a scroll. */
+.slot-list.two-up {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.slot-list.two-up li {
+  min-width: 0;
+}
+
+.slot-list.two-up li + li {
+  margin-top: 0;
+}
+
+.slot-list.two-up .slot {
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 6px 10px;
+}
+
+.slot-list.two-up .slot-code {
+  width: 40px;
+}
+
+.slot-list.two-up .slot-mark {
+  flex-basis: 100%;
+}
+
+.switch-hint {
+  color: white;
+  font-size: 15px;
+}
+
 .slot {
   display: flex;
   align-items: center;
@@ -611,6 +696,11 @@ button.slot {
 .slot.changed {
   background: rgba(33, 150, 243, 0.25);
   border: 2px solid #2196f3;
+}
+
+.slot.picked {
+  background: #ffc107;
+  color: black;
 }
 
 .slot.sent-off {

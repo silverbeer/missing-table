@@ -178,6 +178,10 @@ does, with the same rules:
   at a time, the minute derived from the clock. The first refusal stops it
   and its `detail` (a 409 for a sent-off player) is shown; if anything was
   already recorded, the staged changes are dropped.
+- **Switch** (SB-2208), the button beside **Subs**, opens the same panel in
+  `switch` mode for position changes alone: tap two players and they trade
+  positions. It posts only `/live/position`, so nobody goes off and minutes
+  don't change.
 - **The kickoff XI shows first.** Once `kickoff_time` is set the Lineup panel
   shows the saved lineup read-only ("Kickoff XI — use Subs for changes during
   the match"). **Edit kickoff XI** opens the editor with Android's Starting XI

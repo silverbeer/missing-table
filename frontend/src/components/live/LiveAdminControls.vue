@@ -170,7 +170,7 @@
     </div>
 
     <!-- Goal & Card Buttons - only when clock is running (1st or 2nd half);
-         Subs at halftime too (SB-2119) -->
+         Subs and Switch at halftime too (SB-2119, SB-2208) -->
     <div
       v-if="
         matchPeriod === '1st Half' ||
@@ -188,11 +188,19 @@
         </button>
       </template>
       <button
-        @click="openSubs"
+        @click="openSubs('subs')"
         class="control-button subs"
         data-testid="open-subs"
       >
         Subs
+      </button>
+      <button
+        @click="openSubs('switch')"
+        class="control-button switch"
+        data-testid="open-switch"
+        title="Two players switch positions; nobody goes off"
+      >
+        Switch
       </button>
     </div>
 
@@ -211,6 +219,7 @@
 
     <SubsPanel
       v-if="showSubsPanel"
+      :mode="subsMode"
       :teams="subTeams"
       :loading="lineupsLoading"
       :load-error="lineupLoadError"
@@ -1122,6 +1131,7 @@ const kickoffAssignments = computed(() =>
 // Who is on the pitch now: the kickoff XI with the match's subs, moves and
 // sendings-off replayed oldest-first, exactly as the Android scorer does.
 const showSubsPanel = ref(false);
+const subsMode = ref('subs');
 
 function lineupFor(teamId) {
   return teamId === props.matchState.home_team_id
@@ -1168,7 +1178,8 @@ const subTeams = computed(() =>
   })
 );
 
-function openSubs() {
+function openSubs(mode) {
+  subsMode.value = mode;
   showSubsPanel.value = true;
   if (!lineupsLoaded.value || !rostersLoaded.value) loadLineupsAndRosters();
 }
@@ -1633,6 +1644,21 @@ function submitGoal() {
 
 .control-button.subs:hover {
   background: #00796b;
+}
+
+.control-button.switch {
+  background: #5e35b1;
+  color: white;
+}
+
+.control-button.switch:hover {
+  background: #512da8;
+}
+
+/* Four across on a phone. */
+.goal-controls .control-button {
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .kickoff-xi {
