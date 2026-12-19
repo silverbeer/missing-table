@@ -1,0 +1,83 @@
+{
+  "brand": {
+    "50": "#eef3fb",
+    "100": "#d4e0f5",
+    "200": "#aac3ea",
+    "300": "#779edb",
+    "400": "#4a72c9",
+    "500": "#1e40af",
+    "600": "#1a3793",
+    "700": "#152c75",
+    "800": "#112357",
+    "900": "#0c1838"
+  },
+  "accent": {
+    "50": "#fef6e7",
+    "100": "#fde8bf",
+    "200": "#fbd187",
+    "300": "#f9b84e",
+    "400": "#f59e0b",
+    "500": "#d97f06",
+    "600": "#b45309",
+    "700": "#8f3f0a",
+    "800": "#6b2f0a",
+    "900": "#45200a"
+  },
+  "semantic": {
+    "surface": {
+      "use": "The page",
+      "light": "#f8fafc",
+      "dark": "#0a0e1a"
+    },
+    "surface-alt": {
+      "use": "Striped rows and unselected chips. Must be visible on the page and on a card (SB-1008)",
+      "light": "#f1f5f9",
+      "dark": "#1a2338"
+    },
+    "card": {
+      "use": "Cards, menus and form fields",
+      "light": "#ffffff",
+      "dark": "#131a2e"
+    },
+    "fg": {
+      "use": "Text",
+      "light": "#0f172a",
+      "dark": "#e8eef7"
+    },
+    "fg-muted": {
+      "use": "Quieter text",
+      "light": "#64748b",
+      "dark": "#94a3b8"
+    },
+    "line": {
+      "use": "Borders and separators. Must be visible on a card (SB-1008)",
+      "light": "#e2e8f0",
+      "dark": "#2a3a57"
+    },
+    "success": {
+      "use": "Good news, as text",
+      "light": "#166534",
+      "dark": "#4ade80"
+    },
+    "warning": {
+      "use": "Needs attention, as text",
+      "light": "#92400e",
+      "dark": "#fbbf24"
+    },
+    "danger": {
+      "use": "Errors, as text",
+      "light": "#b91c1c",
+      "dark": "#f87171"
+    },
+    "danger-solid": {
+      "use": "A filled red button, behind white text",
+      "light": "#b91c1c",
+      "dark": "#b91c1c"
+    },
+    "pitch": {
+      "use": "Grass, behind white lines and text",
+      "light": "#226e3e",
+      "dark": "#164a2c"
+    }
+  }
+}

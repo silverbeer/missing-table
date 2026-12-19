@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore",
     "lint:fix": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore",
-    "colours": "node scripts/check-colours.mjs",
+    "colours": "node scripts/build-colours.mjs --check && node scripts/check-colours.mjs",
+    "colours:build": "node scripts/build-colours.mjs",
     "format": "prettier --write \"src/**/*.{js,vue,ts,css,md}\"",
     "format:check": "prettier --check \"src/**/*.{js,vue,ts,css,md}\"",
     "start": "vite preview --host 0.0.0.0 --port $PORT",
@@ -112,6 +113,7 @@
     "*.{css,md}": [
       "prettier --write"
     ],
-    "src/**/*.css": "node scripts/check-colours.mjs"
+    "src/**/*.css": "node scripts/check-colours.mjs",
+    "{design/*,src/colours.css}": "node scripts/build-colours.mjs --check"
   }
 }
