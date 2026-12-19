@@ -195,6 +195,18 @@ describe('SearchSelect list', () => {
     expect(wrapper.find('[aria-selected="true"]').text()).toBe('Beta');
   });
 
+  it('moves the highlight when the mouse moves, not when rows scroll under it', async () => {
+    const wrapper = mountBox({ modelValue: 2 });
+    await wrapper.find('input').trigger('focus');
+    const active = () => wrapper.find('[aria-selected="true"]').text();
+    const last = wrapper.findAll('[role="option"]')[2];
+
+    await last.trigger('mouseenter');
+    expect(active()).toBe('Beta');
+    await last.trigger('mousemove');
+    expect(active()).toBe('Gamma');
+  });
+
   it('offers a "none" row until something is typed', async () => {
     const wrapper = mountBox({ modelValue: 2, clearLabel: 'All clubs' });
     const input = wrapper.find('input');

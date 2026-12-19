@@ -49,6 +49,8 @@
       </svg>
     </div>
 
+    <!-- Rows follow mousemove, not mouseenter: a list scrolling under a still
+         mouse must not move the highlight that Enter picks. -->
     <!-- mousedown.prevent keeps the focus in the input, so scrolling or
          tapping the list is not a blur. -->
     <div
@@ -80,7 +82,7 @@
               : 'hover:bg-line/40'
           "
           @mousedown.prevent="choose(row)"
-          @mouseenter="activeIndex = i"
+          @mousemove="activeIndex = i"
         >
           <span v-if="row.clear" class="text-sm text-fg-muted">{{
             clearLabel
