@@ -243,31 +243,20 @@
               </select>
             </label>
 
-            <label class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1">
               <span
                 class="text-xs font-medium text-fg-muted uppercase tracking-wide"
+                aria-hidden="true"
                 >Team</span
-              >
-              <input
-                v-model="teamSearch"
-                type="search"
-                placeholder="Search teams…"
-                data-testid="team-search"
-                class="px-3 py-2.5 rounded-lg border border-line bg-surface text-fg"
-              />
-              <select
+              ><TeamCombobox
                 v-model="form.team_id"
-                size="5"
+                :teams="teams"
+                label="Team"
+                clear-label="No team"
                 data-testid="edit-team"
-                class="px-3 py-2 rounded-lg border border-line bg-surface text-fg"
                 @change="onTeamChange"
-              >
-                <option :value="null">— No team —</option>
-                <option v-for="t in filteredTeams" :key="t.id" :value="t.id">
-                  {{ t.name }}
-                </option>
-              </select>
-            </label>
+              />
+            </div>
 
             <!-- SB-1543: a fan's "my team" is a team at one age group. -->
             <label class="flex flex-col gap-1">
@@ -288,22 +277,19 @@
               </select>
             </label>
 
-            <label class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1">
               <span
                 class="text-xs font-medium text-fg-muted uppercase tracking-wide"
+                aria-hidden="true"
                 >Club</span
-              >
-              <select
+              ><ClubCombobox
                 v-model="form.club_id"
+                :clubs="clubs"
+                label="Club"
+                clear-label="No club"
                 data-testid="edit-club"
-                class="px-3 py-2.5 rounded-lg border border-line bg-surface text-fg"
-              >
-                <option :value="null">— No club —</option>
-                <option v-for="c in clubs" :key="c.id" :value="c.id">
-                  {{ c.name }}
-                </option>
-              </select>
-            </label>
+              />
+            </div>
 
             <!-- SB-1460: who gets the Android app is an admin's call, made
                  one family at a time, not the browser's. -->
@@ -575,9 +561,12 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import ClubCombobox from '@/components/ui/ClubCombobox.vue';
+import TeamCombobox from '@/components/ui/TeamCombobox.vue';
 
 export default {
   name: 'AdminUsers',
+  components: { ClubCombobox, TeamCombobox },
   setup() {
     const authStore = useAuthStore();
     const loading = ref(false);
@@ -655,17 +644,6 @@ export default {
     );
     const teams = ref([]);
     const clubs = ref([]);
-    const teamSearch = ref('');
-
-    // 183 teams in a phone-sized list is unusable, so the list is filtered
-    // rather than scrolled.
-    const filteredTeams = computed(() => {
-      const q = teamSearch.value.trim().toLowerCase();
-      const list = q
-        ? teams.value.filter(t => (t.name || '').toLowerCase().includes(q))
-        : teams.value;
-      return list.slice(0, 50);
-    });
 
     // The selected team's age groups come from its team_mappings, which
     // /api/teams already flattens into age_groups.
@@ -752,7 +730,6 @@ export default {
 
     const openEditor = async user => {
       saveError.value = null;
-      teamSearch.value = '';
       editing.value = user;
       form.value = {
         role: user.role,
@@ -941,8 +918,6 @@ export default {
       saveError,
       teams,
       clubs,
-      teamSearch,
-      filteredTeams,
       teamAgeGroups,
       onTeamChange,
       isDirty,

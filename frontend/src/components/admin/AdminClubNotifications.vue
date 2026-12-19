@@ -37,17 +37,15 @@
       <!-- Admins pick a club; club_managers are auto-scoped to their own -->
       <div v-if="isAdmin" class="flex items-center gap-3 mb-4">
         <label class="text-sm text-fg-muted" for="club-picker">Club:</label>
-        <select
-          id="club-picker"
-          v-model.number="selectedClubId"
+        <ClubCombobox
+          v-model="selectedClubId"
+          :clubs="clubs"
+          label="Club"
+          input-id="club-picker"
+          placeholder="Search for a club…"
+          class="w-full max-w-sm"
           data-testid="admin-notifications-club-picker"
-          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-        >
-          <option :value="null" disabled>Select a club…</option>
-          <option v-for="c in clubs" :key="c.id" :value="c.id">
-            {{ c.name }}
-          </option>
-        </select>
+        />
       </div>
 
       <div v-if="loadingClubs" class="text-sm text-fg-muted">
@@ -81,6 +79,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import ClubCombobox from '@/components/ui/ClubCombobox.vue';
 import ChannelManager from '@/components/notifications/ChannelManager.vue';
 
 const authStore = useAuthStore();

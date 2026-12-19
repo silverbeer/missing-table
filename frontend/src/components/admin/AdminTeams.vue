@@ -225,19 +225,16 @@
               <label class="block text-sm font-medium text-fg mb-2"
                 >Parent Club</label
               >
-              <select
+              <ClubCombobox
                 v-model="formData.parentClubId"
+                :clubs="clubs"
+                label="Parent club"
+                :clear-label="
+                  isClubManager() ? '' : 'Independent Team (No Parent Club)'
+                "
                 :disabled="isClubManager()"
                 data-testid="team-club-select"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-surface-alt disabled:cursor-not-allowed"
-              >
-                <option v-if="!isClubManager()" :value="null">
-                  Independent Team (No Parent Club)
-                </option>
-                <option v-for="club in clubs" :key="club.id" :value="club.id">
-                  {{ club.name }}
-                </option>
-              </select>
+              />
               <p class="text-xs text-fg-muted mt-1">
                 <span v-if="isClubManager()">
                   Teams you create will be assigned to your club
@@ -684,12 +681,14 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../../config/api';
+import ClubCombobox from '@/components/ui/ClubCombobox.vue';
 import RosterManager from '@/components/roster/RosterManager.vue';
 import InstagramTagsEditor from './InstagramTagsEditor.vue';
 
 export default {
   name: 'AdminTeams',
   components: {
+    ClubCombobox,
     RosterManager,
     InstagramTagsEditor,
   },

@@ -120,44 +120,30 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-4 mb-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
             <div>
               <label class="block text-sm font-medium text-fg mb-2"
                 >Home Team</label
               >
-              <select
+              <TeamCombobox
                 v-model="formData.home_team_id"
+                :teams="availableTeams"
+                label="Home team"
                 required
                 data-testid="home-team-select"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
-              >
-                <option
-                  v-for="team in availableTeams"
-                  :key="team.id"
-                  :value="team.id"
-                >
-                  {{ team.name }}
-                </option>
-              </select>
+              />
             </div>
             <div>
               <label class="block text-sm font-medium text-fg mb-2"
                 >Away Team</label
               >
-              <select
+              <TeamCombobox
                 v-model="formData.away_team_id"
+                :teams="availableTeams"
+                label="Away team"
                 required
                 data-testid="away-team-select"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
-              >
-                <option
-                  v-for="team in availableTeams"
-                  :key="team.id"
-                  :value="team.id"
-                >
-                  {{ team.name }}
-                </option>
-              </select>
+              />
             </div>
           </div>
 
@@ -295,9 +281,11 @@
 import { computed, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
+import TeamCombobox from '@/components/ui/TeamCombobox.vue';
 
 export default {
   name: 'MatchEditModal',
+  components: { TeamCombobox },
   props: {
     show: {
       type: Boolean,

@@ -148,7 +148,7 @@
       </div>
 
       <!-- Date, Time, and Teams Row -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
         <div>
           <label class="block text-xs font-medium text-fg mb-1">Date</label>
           <input
@@ -179,36 +179,14 @@
           <label class="block text-xs font-medium text-fg mb-1"
             >Home Team</label
           >
-          <select
+          <TeamCombobox
             v-model="matchData.homeTeam"
-            id="home_team"
+            :teams="teams"
+            label="Home team"
+            :other-teams="otherTeams"
             required
-            class="block w-full rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"
             data-testid="home-team-select"
-          >
-            <option value="">Select Team</option>
-            <template v-if="otherTeams.length">
-              <optgroup :label="registeredGroupLabel">
-                <option v-for="team in teams" :key="team.id" :value="team.id">
-                  {{ team.name }}
-                </option>
-              </optgroup>
-              <optgroup label="Other age groups (playing up)">
-                <option
-                  v-for="team in otherTeams"
-                  :key="team.id"
-                  :value="team.id"
-                >
-                  {{ team.name }}
-                </option>
-              </optgroup>
-            </template>
-            <template v-else>
-              <option v-for="team in teams" :key="team.id" :value="team.id">
-                {{ team.name }}
-              </option>
-            </template>
-          </select>
+          />
           <!-- The age group this side fielded, for a side playing up
                (SB-1444). Defaults to the match's; only differs by choice. -->
           <select
@@ -232,36 +210,14 @@
           <label class="block text-xs font-medium text-fg mb-1"
             >Away Team</label
           >
-          <select
+          <TeamCombobox
             v-model="matchData.awayTeam"
-            id="away_team"
+            :teams="teams"
+            label="Away team"
+            :other-teams="otherTeams"
             required
-            class="block w-full rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"
             data-testid="away-team-select"
-          >
-            <option value="">Select Team</option>
-            <template v-if="otherTeams.length">
-              <optgroup :label="registeredGroupLabel">
-                <option v-for="team in teams" :key="team.id" :value="team.id">
-                  {{ team.name }}
-                </option>
-              </optgroup>
-              <optgroup label="Other age groups (playing up)">
-                <option
-                  v-for="team in otherTeams"
-                  :key="team.id"
-                  :value="team.id"
-                >
-                  {{ team.name }}
-                </option>
-              </optgroup>
-            </template>
-            <template v-else>
-              <option v-for="team in teams" :key="team.id" :value="team.id">
-                {{ team.name }}
-              </option>
-            </template>
-          </select>
+          />
           <!-- The age group this side fielded, for a side playing up
                (SB-1444). Defaults to the match's; only differs by choice. -->
           <select
@@ -354,10 +310,12 @@ import { ref, onMounted, watch, computed } from 'vue';
 import { useAuthStore } from '../stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import { errorMessage } from '../utils/apiError';
+import TeamCombobox from '@/components/ui/TeamCombobox.vue';
 import { allowsPlayingUp, groupTeamsForMatch } from '../utils/playingUp';
 
 export default {
   name: 'MatchForm',
+  components: { TeamCombobox },
   setup() {
     const { apiRequest } = useAuthStore();
     const teams = ref([]);
@@ -407,13 +365,6 @@ export default {
         ageGroups.value.find(ag => ag.id === selectedAgeGroup.value)?.name ||
         'match age group'
     );
-
-    const registeredGroupLabel = computed(() => {
-      const ageGroup = ageGroups.value.find(
-        ag => ag.id === selectedAgeGroup.value
-      );
-      return ageGroup ? `${ageGroup.name} teams` : 'Registered teams';
-    });
 
     const fetchTeams = async () => {
       try {
@@ -762,7 +713,6 @@ export default {
     return {
       teams,
       otherTeams,
-      registeredGroupLabel,
       playingUp,
       selectedAgeGroupName,
       matchData,

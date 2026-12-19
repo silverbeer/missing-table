@@ -104,6 +104,16 @@ def flatten_team_mappings(team: dict) -> None:
     team["divisions_by_age_group"] = {ag_id: bucket[0] for ag_id, bucket in all_divisions.items()}
 
 
+def with_club(teams: list[dict], clubs: list[dict]) -> list[dict]:
+    """Copies of `teams`, each with its club's id, name and crest under `club`.
+
+    `club` is None for a team that belongs to no club, or to one not in `clubs`.
+    The input is not changed, because the DAO's lists are cached (SB-2230).
+    """
+    by_id = {c["id"]: {"id": c["id"], "name": c.get("name"), "logo_url": c.get("logo_url")} for c in clubs}
+    return [{**team, "club": by_id.get(team.get("club_id"))} for team in teams]
+
+
 class TeamDAO(BaseDAO):
     """Data access object for team operations."""
 

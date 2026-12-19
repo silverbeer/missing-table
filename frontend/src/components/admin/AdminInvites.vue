@@ -64,17 +64,13 @@
           "
         >
           <label class="block text-sm font-medium text-fg mb-2">Club</label>
-          <select
+          <ClubCombobox
             v-model="newInvite.clubId"
+            :clubs="clubs"
+            label="Club"
             required
             data-testid="invite-club-select"
-            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-          >
-            <option value="">Select club...</option>
-            <option v-for="club in clubs" :key="club.id" :value="club.id">
-              {{ club.name }}
-            </option>
-          </select>
+          />
         </div>
 
         <!-- Team Selection (for team-level invites) -->
@@ -86,17 +82,13 @@
           "
         >
           <label class="block text-sm font-medium text-fg mb-2">Team</label>
-          <select
+          <TeamCombobox
             v-model="newInvite.teamId"
+            :teams="teams"
+            label="Team"
             required
             data-testid="invite-team-select"
-            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
-          >
-            <option value="">Select team...</option>
-            <option v-for="team in teams" :key="team.id" :value="team.id">
-              {{ team.name }}
-            </option>
-          </select>
+          />
         </div>
 
         <!-- Age Group Selection (for team-level invites) -->
@@ -981,6 +973,8 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import ClubCombobox from '@/components/ui/ClubCombobox.vue';
+import TeamCombobox from '@/components/ui/TeamCombobox.vue';
 import { useDeliveryPoll } from '@/composables/useDeliveryPoll';
 import { getApiBaseUrl } from '../../config/api';
 import { errorMessage } from '../../utils/apiError';

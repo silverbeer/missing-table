@@ -48,24 +48,6 @@
     </template>
 
     <template #profile-sections>
-      <!-- Team Selection -->
-      <div v-if="isEditing" class="team-selection-section">
-        <h3>Team Assignment</h3>
-        <div class="team-selector">
-          <label for="teamSelect">Select Team to Manage:</label>
-          <select
-            id="teamSelect"
-            v-model="editForm.team_id"
-            class="team-select"
-          >
-            <option value="">No team</option>
-            <option v-for="team in teams" :key="team.id" :value="team.id">
-              {{ team.name }} ({{ team.city }})
-            </option>
-          </select>
-        </div>
-      </div>
-
       <!-- Team Management Section (shows for both club and team managers) -->
       <div
         v-if="authStore.state.profile.team || authStore.state.profile.club"
@@ -238,7 +220,6 @@ export default {
   emits: ['logout'],
   setup() {
     const authStore = useAuthStore();
-    const teams = ref([]);
     const clubTeams = ref([]); // Teams in the managed club
     const teamPlayers = ref([]);
     const teamGames = ref([]);
@@ -246,11 +227,6 @@ export default {
     const showGames = ref(false);
     const loadingPlayers = ref(false);
     const loadingGames = ref(false);
-    const isEditing = ref(false);
-
-    const editForm = ref({
-      team_id: null,
-    });
 
     // Computed: Is this a club manager or team manager?
     const isClubManager = computed(() => !!authStore.state.profile?.club_id);
@@ -311,17 +287,6 @@ export default {
         }
       }).length;
     });
-
-    const fetchTeams = async () => {
-      try {
-        const response = await fetch(`${getApiBaseUrl()}/api/teams`);
-        if (response.ok) {
-          teams.value = await response.json();
-        }
-      } catch (error) {
-        console.error('Error fetching teams:', error);
-      }
-    };
 
     const fetchClubTeams = async () => {
       const clubId = authStore.state.profile?.club_id;
@@ -412,13 +377,10 @@ export default {
       { immediate: true }
     );
 
-    onMounted(() => {
-      fetchTeams();
-    });
+    onMounted(() => {});
 
     return {
       authStore,
-      teams,
       clubTeams,
       teamPlayers,
       teamGames,
@@ -426,8 +388,6 @@ export default {
       showGames,
       loadingPlayers,
       loadingGames,
-      isEditing,
-      editForm,
       isClubManager,
       isTeamManager,
       dashboardTitle,
@@ -480,31 +440,6 @@ export default {
 .no-team {
   color: #dc2626;
   font-style: italic;
-}
-
-.team-selection-section {
-  background-color: rgb(var(--color-surface-alt));
-  padding: 20px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-  border: 1px solid rgb(var(--color-line));
-}
-
-.team-selector label {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 10px;
-  color: rgb(var(--color-fg));
-}
-
-.team-select {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 4px;
-  font-size: 14px;
-  background-color: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
 }
 
 .team-management {

@@ -4,53 +4,79 @@
       ref="searchSelectRef"
       :model-value="modelValue"
       :options="options"
+      :hidden-count="found.length - shown.length"
       :get-option-id="getOptionId"
       :get-option-label="getOptionLabel"
-      :get-option-test-id="getOptionTestId"
-      :resolve-label="resolveLabel"
+      :get-option-test-id="opt => opt.kind"
       :resolve-option="resolveOption"
+      :has-leading="opt => !!opt.team.club?.logo_url"
+      :pending-label="createName"
       :placeholder="placeholder"
+      :clear-label="clearLabel"
+      :label="label"
+      :input-id="inputId"
       :required="required && !createName"
+      :disabled="disabled"
+      empty-text="No teams to choose from yet."
       testid-prefix="team-combobox"
       @update:model-value="onSelect"
       @update:query="query = $event"
+      @change="onChange"
     >
-      <template #selected="{ option }">
-        {{ teamLabel(option.team)
-        }}{{
-          !labelFormatter && badgeFor(option.team)
-            ? ` · ${badgeFor(option.team)}`
-            : ''
-        }}
+      <template #leading="{ option }">
+        <ClubLogo
+          :logo-url="option.team.club?.logo_url || ''"
+          :name="option.team.name"
+          size="xs"
+        />
       </template>
 
       <template #option="{ option }">
-        <template v-if="option.kind === 'create'">
-          <span class="text-sm text-fg"
-            >＋ Create new team “{{ query.trim() }}”</span
-          >
-        </template>
+        <span v-if="option.kind === 'create'" class="text-sm text-fg"
+          >＋ Create new team “{{ query.trim() }}”</span
+        >
         <template v-else>
-          <span class="text-sm text-fg truncate">{{
-            teamLabel(option.team)
-          }}</span>
-          <span
-            v-if="otherAgeGroup(option.team)"
-            class="text-xs px-1.5 py-0.5 rounded shrink-0 bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
-            data-testid="team-combobox-other-age-group"
-          >
-            other age group
+          <span class="flex min-w-0 items-center gap-2">
+            <span class="flex w-6 shrink-0 justify-center">
+              <ClubLogo
+                :logo-url="option.team.club?.logo_url || ''"
+                :name="option.team.name"
+                size="xs"
+              />
+            </span>
+            <span class="flex min-w-0 flex-col">
+              <span
+                class="truncate text-sm text-fg"
+                data-testid="team-combobox-name"
+                >{{ teamLabel(option.team) }}</span
+              >
+              <span
+                v-if="clubNote(option.team)"
+                class="truncate text-xs text-fg-muted"
+                data-testid="team-combobox-club"
+                >{{ clubNote(option.team) }}</span
+              >
+            </span>
           </span>
-          <span
-            v-if="!labelFormatter && badgeFor(option.team)"
-            class="text-xs px-1.5 py-0.5 rounded shrink-0"
-            :class="
-              badgeFor(option.team) === 'tournament'
-                ? 'bg-line/60 text-fg-muted'
-                : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-            "
-          >
-            {{ badgeFor(option.team) }}
+          <span class="flex shrink-0 items-center gap-1">
+            <span
+              v-if="otherAgeGroup(option.team)"
+              class="rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+              data-testid="team-combobox-other-age-group"
+            >
+              other age group
+            </span>
+            <span
+              v-if="!labelFormatter && badgeFor(option.team)"
+              class="rounded px-1.5 py-0.5 text-xs"
+              :class="
+                badgeFor(option.team) === 'tournament'
+                  ? 'bg-line/60 text-fg-muted'
+                  : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
+              "
+            >
+              {{ badgeFor(option.team) }}
+            </span>
           </span>
         </template>
       </template>
@@ -58,7 +84,7 @@
 
     <p
       v-if="createName"
-      class="text-xs text-amber-600 dark:text-amber-400 mt-1"
+      class="mt-1 text-xs text-amber-600 dark:text-amber-400"
       data-testid="team-combobox-create-pending"
     >
       ＋ Will create new team “{{ createName }}”
@@ -67,148 +93,150 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
+import ClubLogo from '@/components/shared/ClubLogo.vue';
+import {
+  capOptions,
+  normalise,
+  sameId,
+  searchItems,
+} from '@/utils/pickerSearch';
 import SearchSelect from './SearchSelect.vue';
 
 /**
- * Team picker with type-ahead (SB-817), now a thin wrapper over the generic
- * SearchSelect shell (SB-964) — the shell owns the query text, open state
- * and keyboard handling; this component keeps its own team/create-row rules.
+ * The team picker (SB-817, SB-964, SB-2230): search by team name, club or city.
+ * Use it wherever someone chooses a team. `clearLabel` adds a "none" row, such
+ * as "No team".
  *
- * Replaces free-text opponent entry. Selecting an existing team emits its id;
- * a team MT has never seen still gets created, but only via an explicit
- * "Create new team" row, so a typo can no longer mint a duplicate silently.
+ * With `allowCreate`, a team MT has never seen can be added, but only through
+ * an explicit "Create new team" row, so a typo cannot add a duplicate.
  *
- * Two-way bindings:
  *   v-model            -> selected team id (null when nothing is picked)
  *   v-model:createName -> name to create (empty unless the create row is chosen)
- * Exactly one of the two is non-empty at any time.
+ * At most one of the two is set.
  */
 const props = defineProps({
-  modelValue: { type: Number, default: null },
+  modelValue: { type: [Number, String], default: null },
   createName: { type: String, default: '' },
   teams: { type: Array, default: () => [] },
+  // Teams outside the match's age group, for one that may play up (SB-1443).
+  // Listed after `teams` and flagged.
+  otherTeams: { type: Array, default: () => [] },
   // When set, only teams mapped to this age group are offered.
   ageGroupId: { type: Number, default: null },
   // Search past the age group: once something is typed, teams from other age
-  // groups follow the in-group matches, flagged — for competitions where
-  // teams play up (SB-1443). The unsearched list stays in-group.
+  // groups follow the in-group matches, flagged. The unsearched list stays
+  // in-group.
   includeOtherAgeGroups: { type: Boolean, default: false },
-  allowCreate: { type: Boolean, default: true },
-  required: { type: Boolean, default: false },
+  allowCreate: { type: Boolean, default: false },
   placeholder: { type: String, default: 'Search teams…' },
-  maxOptions: { type: Number, default: 8 },
-  // When set, replaces the plain team name (and its league badge) with a
-  // richer label — e.g. MatchesView's "TeamName (League - Division)" for My
-  // Club, where a club can field the same team name in more than one league.
+  clearLabel: { type: String, default: '' },
+  label: { type: String, default: '' },
+  inputId: { type: String, default: undefined },
+  required: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
+  maxOptions: { type: Number, default: 50 },
+  // Replaces the plain team name and its league badge with a richer label, such
+  // as "Team (League - Division)" where a club fields one name in two leagues.
   labelFormatter: { type: Function, default: null },
 });
 
-const emit = defineEmits(['update:modelValue', 'update:createName']);
+const emit = defineEmits(['update:modelValue', 'update:createName', 'change']);
 
-// The create row has no team id of its own; this sentinel is how it is
-// told apart from a real team selection once it reaches onSelect below.
+// The create row has no team id of its own.
 const CREATE_ID = '__create__';
 
 const query = ref('');
 const searchSelectRef = ref(null);
 
-// A team with no league is one of the lightweight rows created for a
-// tournament opponent — worth flagging so it is distinguishable from the real
-// club team of the same name.
+// A team with no league is a lightweight row made for a tournament opponent.
+// Flag it, so it is not mistaken for the club team of the same name. A list
+// that does not say anything about leagues gets no badge.
 const badgeFor = team =>
-  team.league_name || (team.league_id == null ? 'tournament' : '');
+  team.league_name || (team.league_id === null ? 'tournament' : '');
+
+const teamLabel = team =>
+  props.labelFormatter ? props.labelFormatter(team) : team.name;
+
+// The club, when the team's own name does not already say it.
+const clubNote = team => {
+  const club = team.club?.name;
+  return club && !normalise(team.name).includes(normalise(club)) ? club : '';
+};
 
 const inAgeGroup = team => {
   if (props.ageGroupId == null) return true;
   const ids =
     team.age_group_ids ||
     (team.age_groups || []).map(a => (typeof a === 'object' ? a.id : a));
-  // A team with no age-group data recorded is not excluded — filtering it out
-  // would hide real opponents whose mappings we simply do not have here.
+  // A team with no age-group data recorded is not excluded: filtering it out
+  // would hide real opponents whose mappings we do not have here.
   if (!ids || !ids.length) return true;
   return ids.includes(props.ageGroupId);
 };
 
-const matches = computed(() => {
-  const q = query.value.trim().toLowerCase();
-  const pool = props.teams.filter(inAgeGroup);
-  if (!q) return pool.slice(0, props.maxOptions);
-  const named = t => (t.name || '').toLowerCase().includes(q);
-  const found = pool.filter(named);
-  if (props.includeOtherAgeGroups) {
-    found.push(...props.teams.filter(t => !inAgeGroup(t) && named(t)));
+const everyTeam = computed(() => [...props.teams, ...props.otherTeams]);
+const otherIds = computed(() => new Set(props.otherTeams.map(t => t.id)));
+const otherAgeGroup = team =>
+  otherIds.value.has(team.id) ||
+  (props.includeOtherAgeGroups && !inAgeGroup(team));
+
+const searchIn = teams =>
+  searchItems(teams, query.value, {
+    textOf: t =>
+      [t.name, t.club?.name, t.city, props.labelFormatter && teamLabel(t)]
+        .filter(Boolean)
+        .join(' '),
+  });
+
+const found = computed(() => {
+  const list = searchIn(props.teams.filter(inAgeGroup));
+  if (props.includeOtherAgeGroups && query.value.trim()) {
+    list.push(...searchIn(props.teams.filter(t => !inAgeGroup(t))));
   }
-  return found.slice(0, props.maxOptions);
+  list.push(...searchIn(props.otherTeams));
+  return list;
 });
-
-const otherAgeGroup = team => props.includeOtherAgeGroups && !inAgeGroup(team);
-
-// A pre-selected team (e.g. a club fan/manager's own team, SB-599) can sit
-// outside the first `maxOptions` once a club fields more teams than the cap,
-// so SearchSelect can't always find it in the (capped) `options` array above
-// to resolve a label from. This looks it up in the full, unfiltered `teams`
-// list instead — see SearchSelect's `resolveLabel` doc comment for why this
-// is kept separate from `options` rather than folded into it.
-const resolveLabel = id => {
-  const team = props.teams.find(t => t.id === id);
-  return team ? teamLabel(team) : undefined;
-};
-
-// Same edge case, but for the "✓ selected" confirmation line (and its
-// #selected slot, which needs the `{ kind: 'team', team }` shape `options`
-// uses below, not the bare team): SearchSelect's own `selectedOption` looks
-// the id up in the capped `options` array, which this pre-selected team can
-// likewise sort past (SB-964 regression — the checkmark line was vanishing
-// even though the input above it, resolved via `resolveLabel`, still showed
-// the right name).
-const resolveOption = id => {
-  const team = props.teams.find(t => t.id === id);
-  return team ? { kind: 'team', team } : null;
-};
+const shown = computed(() =>
+  capOptions(
+    found.value,
+    props.maxOptions,
+    query.value.trim() ? null : props.modelValue
+  )
+);
 
 const exactMatch = computed(() => {
-  const q = query.value.trim().toLowerCase();
-  return q && props.teams.some(t => (t.name || '').toLowerCase() === q);
+  const q = normalise(query.value);
+  return q && everyTeam.value.some(t => normalise(t.name) === q);
 });
 
 const options = computed(() => {
-  const opts = matches.value.map(team => ({ kind: 'team', team }));
+  const opts = shown.value.map(team => ({ kind: 'option', team }));
   if (props.allowCreate && query.value.trim() && !exactMatch.value) {
     opts.push({ kind: 'create' });
   }
   return opts;
 });
 
-const teamLabel = team =>
-  props.labelFormatter ? props.labelFormatter(team) : team.name;
-
+const resolveOption = id => {
+  const team = everyTeam.value.find(t => sameId(t.id, id));
+  return team ? { kind: 'option', team } : null;
+};
 const getOptionId = opt => (opt.kind === 'create' ? CREATE_ID : opt.team.id);
+// In the closed field there is no second line, so "2012 Red" names its club.
+const fieldLabel = team =>
+  props.labelFormatter || !clubNote(team)
+    ? teamLabel(team)
+    : `${team.name} · ${clubNote(team)}`;
 const getOptionLabel = opt =>
-  opt.kind === 'create' ? query.value.trim() : teamLabel(opt.team);
-const getOptionTestId = opt => (opt.kind === 'create' ? 'create' : 'option');
+  opt.kind === 'create' ? query.value.trim() : fieldLabel(opt.team);
 
 const onSelect = id => {
-  if (id === CREATE_ID) {
-    emit('update:modelValue', null);
-    emit('update:createName', query.value.trim());
-  } else {
-    emit('update:createName', '');
-    emit('update:modelValue', id);
-  }
+  const creating = id === CREATE_ID;
+  emit('update:createName', creating ? query.value.trim() : '');
+  emit('update:modelValue', creating ? null : id);
 };
-
-// Parent resets (new form) clear the visible text too — but only once the
-// list is closed, so this can't stomp on text the user is mid-typing (typing
-// already clears both modelValue and createName one keystroke at a time).
-watch(
-  () => [props.modelValue, props.createName],
-  ([id, name]) => {
-    if (id == null && !name && !searchSelectRef.value?.isOpen()) {
-      searchSelectRef.value?.clear();
-    }
-  }
-);
+const onChange = id => emit('change', id === CREATE_ID ? null : id);
 
 defineExpose({ focus: () => searchSelectRef.value?.focus() });
 </script>

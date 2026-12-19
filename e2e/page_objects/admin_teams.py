@@ -274,7 +274,7 @@ class AdminTeamsSection(Component):
             self.fill(self.CITY_INPUT, city)
 
         if club:
-            self.select_option(self.CLUB_SELECT, label=club)
+            self.pick_from_combobox(self.CLUB_SELECT, club)
 
         if league and self.is_visible(self.LEAGUE_SELECT):
             self.select_option(self.LEAGUE_SELECT, label=league)

@@ -42,14 +42,21 @@ const TEAMS = [
   },
 ];
 
-const mountBox = (props = {}) =>
-  mount(TeamCombobox, { props: { teams: TEAMS, ...props } });
+const mountBox = (props = {}) => {
+  const wrapper = mount(TeamCombobox, {
+    props: {
+      teams: TEAMS,
+      'onUpdate:modelValue': modelValue => wrapper.setProps({ modelValue }),
+      ...props,
+    },
+  });
+  return wrapper;
+};
 
-// The row renders "<name><badge>" with no separator, so read the name span.
 const optionText = wrapper =>
   wrapper
     .findAll('[data-testid="team-combobox-option"]')
-    .map(n => n.findAll('span')[0].text().trim());
+    .map(n => n.find('[data-testid="team-combobox-name"]').text());
 
 const type = async (wrapper, text) => {
   const input = wrapper.find('[data-testid="team-combobox-input"]');
@@ -140,25 +147,63 @@ describe('TeamCombobox selection', () => {
     expect(wrapper.emitted('update:createName').at(-1)).toEqual(['']);
   });
 
-  it('shows the confirmed selection', async () => {
-    const wrapper = mountBox({ modelValue: 1 });
+  it('keeps the team when the text is edited and left', async () => {
+    const wrapper = mountBox({ modelValue: 3 });
+    const input = await type(wrapper, 'oakwood united');
+    await input.trigger('blur');
 
-    expect(
-      wrapper.find('[data-testid="team-combobox-selected"]').text()
-    ).toContain('Cedar Stars Academy');
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    expect(input.element.value).toBe('Oakwood SC');
+  });
+});
+
+describe('TeamCombobox clubs', () => {
+  const teams = [
+    { id: 1, name: 'U15 Blue', club: { id: 7, name: 'Bayside FC' } },
+    { id: 2, name: 'Bayside FC 2012 Red', club: { id: 7, name: 'Bayside FC' } },
+    { id: 3, name: 'IFA', club: null },
+  ];
+
+  it("finds a team by its club's name, words in any order", async () => {
+    const wrapper = mountBox({ teams });
+    await type(wrapper, 'blue bayside');
+    expect(optionText(wrapper)).toEqual(['U15 Blue']);
   });
 
-  it('clears a prior selection as soon as the text is edited', async () => {
-    const wrapper = mountBox({ modelValue: 3 });
-    await type(wrapper, 'oakwood united');
+  it('names the club only when the team name does not', async () => {
+    const wrapper = mountBox({ teams });
+    await wrapper.find('input').trigger('focus');
+    expect(
+      wrapper
+        .findAll('[data-testid="team-combobox-option"]')
+        .map(r => r.find('[data-testid="team-combobox-club"]').exists())
+    ).toEqual([true, false, false]);
+  });
 
-    expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([null]);
+  it('does not call a team tournament-only when its league was not sent', async () => {
+    const wrapper = mountBox({ teams });
+    await wrapper.find('input').trigger('focus');
+    expect(wrapper.text()).not.toContain('tournament');
+  });
+
+  it('lists other teams after the rest, flagged', async () => {
+    const wrapper = mountBox({
+      teams: [teams[2]],
+      otherTeams: [teams[0]],
+      modelValue: 1,
+    });
+    expect(wrapper.find('input').element.value).toBe('U15 Blue · Bayside FC');
+    await wrapper.find('input').trigger('focus');
+    expect(optionText(wrapper)).toEqual(['IFA', 'U15 Blue']);
+    expect(
+      wrapper.findAll('[data-testid="team-combobox-other-age-group"]')
+    ).toHaveLength(1);
   });
 });
 
 describe('TeamCombobox create path', () => {
   it('offers a create row when nothing matches', async () => {
-    const wrapper = mountBox();
+    const wrapper = mountBox({ allowCreate: true });
     await type(wrapper, 'Brand New FC');
 
     const create = wrapper.find('[data-testid="team-combobox-create"]');
@@ -167,7 +212,7 @@ describe('TeamCombobox create path', () => {
   });
 
   it('does not offer to create a name that already exists exactly', async () => {
-    const wrapper = mountBox();
+    const wrapper = mountBox({ allowCreate: true });
     await type(wrapper, 'Oakwood SC');
 
     expect(wrapper.find('[data-testid="team-combobox-create"]').exists()).toBe(
@@ -176,7 +221,7 @@ describe('TeamCombobox create path', () => {
   });
 
   it('emits the name only when the create row is clicked', async () => {
-    const wrapper = mountBox();
+    const wrapper = mountBox({ allowCreate: true });
     await type(wrapper, 'Brand New FC');
 
     // Typing alone must not propose creating anything: with nothing selected
@@ -193,8 +238,8 @@ describe('TeamCombobox create path', () => {
     expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([null]);
   });
 
-  it('suppresses the create row when creating is not allowed', async () => {
-    const wrapper = mountBox({ allowCreate: false });
+  it('offers no create row unless asked to', async () => {
+    const wrapper = mountBox();
     await type(wrapper, 'Brand New FC');
 
     expect(wrapper.find('[data-testid="team-combobox-create"]').exists()).toBe(
@@ -208,6 +253,22 @@ describe('TeamCombobox create path', () => {
     expect(
       wrapper.find('[data-testid="team-combobox-create-pending"]').text()
     ).toContain('Brand New FC');
+  });
+
+  it('keeps the new name in the field, and drops it when emptied', async () => {
+    const wrapper = mountBox({
+      allowCreate: true,
+      'onUpdate:createName': createName => wrapper.setProps({ createName }),
+    });
+    const input = await type(wrapper, 'Brand New FC');
+    await wrapper
+      .find('[data-testid="team-combobox-create"]')
+      .trigger('mousedown');
+    await input.trigger('blur');
+    expect(input.element.value).toBe('Brand New FC');
+
+    await input.setValue('');
+    expect(wrapper.emitted('update:createName').at(-1)).toEqual(['']);
   });
 });
 
@@ -232,12 +293,6 @@ describe('TeamCombobox pre-selection beyond the cap', () => {
     expect(
       wrapper.find('[data-testid="team-combobox-input"]').element.value
     ).toBe('Team 12');
-    // Regression: the checkmark line used to look the id up only in the
-    // capped `options` array, so it vanished even though the input above
-    // (resolved separately via resolveLabel) still showed the right name.
-    expect(
-      wrapper.find('[data-testid="team-combobox-selected"]').text()
-    ).toContain('Team 12');
   });
 
   it('honors labelFormatter for a pre-selected team beyond the cap', () => {
@@ -251,9 +306,6 @@ describe('TeamCombobox pre-selection beyond the cap', () => {
     expect(
       wrapper.find('[data-testid="team-combobox-input"]').element.value
     ).toBe('Team 12 (context)');
-    expect(
-      wrapper.find('[data-testid="team-combobox-selected"]').text()
-    ).toContain('Team 12 (context)');
   });
 });
 

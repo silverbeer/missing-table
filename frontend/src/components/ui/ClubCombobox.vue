@@ -3,65 +3,83 @@
     ref="searchSelectRef"
     :model-value="modelValue"
     :options="options"
-    :get-option-id="c => c.id"
-    :get-option-label="c => c.name"
-    :resolve-label="resolveLabel"
-    :resolve-option="resolveOption"
+    :hidden-count="found.length - options.length"
+    :resolve-option="findClub"
+    :has-leading="c => !!c.logo_url"
     :placeholder="placeholder"
+    :clear-label="clearLabel"
+    :label="label"
+    :input-id="inputId"
     :required="required"
+    :disabled="disabled"
+    empty-text="No clubs to choose from yet."
     testid-prefix="club-combobox"
     @update:model-value="emit('update:modelValue', $event)"
     @update:query="query = $event"
-  />
+    @change="emit('change', $event)"
+  >
+    <template #leading="{ option }">
+      <ClubLogo
+        :logo-url="option.logo_url || ''"
+        :name="option.name"
+        size="xs"
+      />
+    </template>
+    <template #option="{ option }">
+      <span class="flex min-w-0 items-center gap-2">
+        <span class="flex w-6 shrink-0 justify-center">
+          <ClubLogo
+            :logo-url="option.logo_url || ''"
+            :name="option.name"
+            size="xs"
+          />
+        </span>
+        <span class="truncate text-sm text-fg">{{ option.name }}</span>
+      </span>
+    </template>
+  </SearchSelect>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue';
+import ClubLogo from '@/components/shared/ClubLogo.vue';
+import { capOptions, sameId, searchItems } from '@/utils/pickerSearch';
 import SearchSelect from './SearchSelect.vue';
 
 /**
- * Club picker with type-ahead (SB-964).
- *
- * Thin wrapper over SearchSelect: no create-row, just case-insensitive
- * filtering on club name with a capped option list — matching the Add Match
- * combobox pattern instead of the bare native <select> this replaces on
- * Matches → My Club (which also meant no dark-mode theming, see SB-940).
+ * The club picker (SB-964, SB-2230): search by name or city. Use it wherever
+ * someone chooses a club. `clearLabel` adds a "none" row, such as "All clubs".
  */
 const props = defineProps({
-  modelValue: { type: Number, default: null },
+  modelValue: { type: [Number, String], default: null },
   clubs: { type: Array, default: () => [] },
-  required: { type: Boolean, default: false },
   placeholder: { type: String, default: 'Search clubs…' },
-  maxOptions: { type: Number, default: 8 },
+  clearLabel: { type: String, default: '' },
+  label: { type: String, default: '' },
+  inputId: { type: String, default: undefined },
+  required: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
+  maxOptions: { type: Number, default: 50 },
 });
 
-const emit = defineEmits(['update:modelValue']);
+const emit = defineEmits(['update:modelValue', 'change']);
 
 const query = ref('');
 const searchSelectRef = ref(null);
 
-const options = computed(() => {
-  const q = query.value.trim().toLowerCase();
-  const pool = q
-    ? props.clubs.filter(c => (c.name || '').toLowerCase().includes(q))
-    : props.clubs;
-  return pool.slice(0, props.maxOptions);
-});
-
-// A pre-selected club (fan/manager landing on their own club, SB-599) can
-// sit outside the first `maxOptions` once a club list grows past the cap, so
-// SearchSelect can't always find it in the (capped) `options` array above to
-// resolve a label from. This looks it up in the full, unfiltered `clubs`
-// list instead — see SearchSelect's `resolveLabel` doc comment for why this
-// is kept separate from `options` rather than folded into it.
-const resolveLabel = id => props.clubs.find(c => c.id === id)?.name;
-
-// Same edge case, but for the "✓ selected" confirmation line: SearchSelect's
-// own `selectedOption` looks the id up in the capped `options` array, which
-// this pre-selected club can likewise sort past (SB-964 regression — the
-// checkmark line was vanishing even though the input above it, resolved via
-// `resolveLabel`, still showed the right name).
-const resolveOption = id => props.clubs.find(c => c.id === id) ?? null;
+const found = computed(() =>
+  searchItems(props.clubs, query.value, {
+    textOf: c => `${c.name ?? ''} ${c.city ?? ''}`,
+  })
+);
+const options = computed(() =>
+  capOptions(
+    found.value,
+    props.maxOptions,
+    query.value.trim() ? null : props.modelValue
+  )
+);
+const findClub = id => props.clubs.find(c => sameId(c.id, id)) ?? null;
 
 defineExpose({ focus: () => searchSelectRef.value?.focus() });
 </script>

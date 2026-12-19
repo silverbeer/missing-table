@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import MatchEditModal from '@/components/MatchEditModal.vue';
+import { pickOption } from '../helpers/picker';
 
 let mockAuthStore;
 
@@ -96,10 +97,8 @@ describe('MatchEditModal identity', () => {
     const wrapper = mountModal();
     await flushPromises();
 
-    // Strings: a select's DOM value is a string, and vue-test-utils matches
-    // the option by it — setValue(601) selects nothing.
-    await wrapper.get('[data-testid="home-team-select"]').setValue('601');
-    await wrapper.get('[data-testid="away-team-select"]').setValue('19');
+    await pickOption(wrapper, 'home-team-select', 'Northern Virginia Alliance');
+    await pickOption(wrapper, 'away-team-select', 'IFA');
 
     expect(wrapper.get('[data-testid="home-score-label"]').text()).toContain(
       'Northern Virginia Alliance'

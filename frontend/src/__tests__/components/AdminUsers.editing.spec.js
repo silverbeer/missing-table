@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import AdminUsers from '@/components/admin/AdminUsers.vue';
+import { openPicker, pickOption } from '../helpers/picker';
 
 const USERS = [
   {
@@ -134,12 +135,23 @@ describe('AdminUsers editing (SB-803)', () => {
     const wrapper = await mountUsers();
     await openEditorFor(wrapper, 'tom_ifa_fan');
 
-    wrapper.vm.teamSearch = 'york';
-    await flushPromises();
+    const rows = await openPicker(wrapper, 'edit-team', 'york');
 
-    expect(wrapper.vm.filteredTeams.map(t => t.name)).toEqual([
-      'New York City FC',
-    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].text()).toContain('New York City FC');
+  });
+
+  it('takes a user off their team with the "No team" row', async () => {
+    const wrapper = await mountUsers();
+    await openEditorFor(wrapper, 'tom_ifa_fan');
+    await pickOption(wrapper, 'edit-team', 'IFA');
+    expect(wrapper.vm.form.team_id).toBe(19);
+
+    const [none] = await openPicker(wrapper, 'edit-team');
+    expect(none.text()).toBe('No team');
+    await none.trigger('mousedown');
+
+    expect(wrapper.vm.form.team_id).toBeNull();
   });
 
   it('keeps Save disabled until something actually changes', async () => {
@@ -266,7 +278,7 @@ describe('AdminUsers age group (SB-1543)', () => {
       const wrapper = await mountUsers();
       await openEditorFor(wrapper, 'tom_ifa_fan');
 
-      await wrapper.find('[data-testid="edit-team"]').setValue('30');
+      await pickOption(wrapper, 'edit-team', 'New York City FC');
 
       expect(wrapper.vm.form.team_id).toBe(30);
       expect(wrapper.vm.form.assigned_age_group_id).toBeNull();
