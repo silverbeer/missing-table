@@ -13,6 +13,10 @@
     --color-fg: 15 23 42;
     --color-fg-muted: 100 116 139;
     --color-line: 226 232 240;
+    /* Status (SB-2226). Readable as text on a card, and on their own 10% tint. */
+    --color-success: 22 101 52;
+    --color-warning: 146 64 14;
+    --color-danger: 185 28 28;
   }
   .dark {
     --color-surface: 10 14 26;
@@ -28,6 +32,9 @@
        actually resolve to this token — 1.5:1 on the card reads as a
        separator without the glare. */
     --color-line: 42 58 87;
+    --color-success: 74 222 128;
+    --color-warning: 251 191 36;
+    --color-danger: 248 113 113;
     /* Render native widgets (select popups, date/time pickers, scrollbars)
        in dark — fixes white form controls that CSS can't reach (SB-160). */
     color-scheme: dark;

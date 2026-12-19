@@ -43,7 +43,7 @@ const VARIANTS = {
   // Pool / bracket group — the quietest of the three; neutral by design.
   group: 'bg-surface-alt text-fg-muted',
   // Match of the Day (SB-1560) — amber, matching the banner it points back to.
-  motd: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-100',
+  motd: 'bg-warning/10 text-warning',
 };
 
 const variantClasses = computed(

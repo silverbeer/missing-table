@@ -60,14 +60,14 @@ const props = defineProps({
 const now = useMinuteClock();
 
 const STATUSES = {
-  completed: { label: 'FT', tone: 'text-green-600 dark:text-green-400' },
+  completed: { label: 'FT', tone: 'text-success' },
   forfeit: { label: 'Forfeit', tone: 'text-fg-muted' },
   // `live` is the value the database stores; `in_progress` is an alias kept
   // for any payload still using it. Before SB-910 only the alias was listed,
   // so a match that was actually under way rendered no status label at all.
-  live: { label: 'Live', tone: 'text-red-600 dark:text-red-400' },
-  in_progress: { label: 'Live', tone: 'text-red-600 dark:text-red-400' },
-  cancelled: { label: 'Cancelled', tone: 'text-red-500 dark:text-red-400' },
+  live: { label: 'Live', tone: 'text-danger' },
+  in_progress: { label: 'Live', tone: 'text-danger' },
+  cancelled: { label: 'Cancelled', tone: 'text-danger' },
   postponed: { label: 'Postponed', tone: 'text-fg-muted' },
   scheduled: { label: 'Scheduled', tone: 'text-fg-muted' },
   tbd: { label: 'TBD', tone: 'text-fg-muted' },
@@ -93,7 +93,7 @@ const PHASES = {
   scheduled: STATUSES.scheduled,
   in_progress: {
     label: 'In Progress',
-    tone: 'text-amber-600 dark:text-amber-400',
+    tone: 'text-warning',
   },
   awaiting: { label: 'Awaiting score', tone: 'text-fg-muted' },
 };
@@ -111,7 +111,7 @@ const isLiveScored = computed(
 const entry = computed(() => {
   if (phase.value && PHASES[phase.value]) return PHASES[phase.value];
   if (isUnderWay.value && !isLiveScored.value) {
-    return { label: 'In Progress', tone: 'text-amber-600 dark:text-amber-400' };
+    return { label: 'In Progress', tone: 'text-warning' };
   }
   return STATUSES[props.status] ?? null;
 });

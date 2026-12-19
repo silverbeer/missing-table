@@ -26,7 +26,7 @@ const VARIANTS = {
     'bg-brand-500 px-4 text-white hover:bg-brand-600 dark:bg-brand-400 dark:hover:bg-brand-500',
   secondary: 'border border-line bg-card px-4 text-fg hover:bg-surface-alt',
   quiet: 'px-2 text-fg underline hover:no-underline',
-  danger: 'bg-red-700 px-4 text-white hover:bg-red-800',
+  danger: 'bg-danger-solid px-4 text-white hover:bg-danger-solid/90',
 };
 
 defineProps({

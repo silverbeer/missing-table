@@ -50,6 +50,13 @@ export default {
           muted: 'rgb(var(--color-fg-muted) / <alpha-value>)',
         },
         line: 'rgb(var(--color-line) / <alpha-value>)',
+        success: 'rgb(var(--color-success) / <alpha-value>)',
+        warning: 'rgb(var(--color-warning) / <alpha-value>)',
+        danger: {
+          DEFAULT: 'rgb(var(--color-danger) / <alpha-value>)',
+          // Behind white text, so the same in both modes.
+          solid: '#b91c1c',
+        },
       },
       // Tailwind's preflight paints every borderless `border-*` utility with
       // borderColor.DEFAULT, which ships as gray-200. That never flips, so

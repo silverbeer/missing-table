@@ -61,7 +61,7 @@
           <span class="flex shrink-0 items-center gap-1">
             <span
               v-if="otherAgeGroup(option.team)"
-              class="rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+              class="rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning"
               data-testid="team-combobox-other-age-group"
             >
               other age group
@@ -84,7 +84,7 @@
 
     <p
       v-if="createName"
-      class="mt-1 text-xs text-amber-600 dark:text-amber-400"
+      class="mt-1 text-xs text-warning"
       data-testid="team-combobox-create-pending"
     >
       ＋ Will create new team “{{ createName }}”
