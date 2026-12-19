@@ -1841,7 +1841,7 @@ export default {
           stats.goalsAgainst += opponentScore;
 
           // Determine result
-          let result = '';
+          let result;
           if (teamScore > opponentScore) {
             result = 'W';
             stats.wins++;

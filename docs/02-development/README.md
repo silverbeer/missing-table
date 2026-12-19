@@ -218,7 +218,9 @@ npm run build --report
   data in `html-report/ui/`.
 - happy-dom has no `alert`, `confirm` or `prompt`, and its `localStorage` is read-only.
   `src/__tests__/setup.js` supplies them.
-- ESLint (SB-2233) and Tailwind (SB-2234) are still one or more major versions behind.
+- **ESLint 10** reads `frontend/eslint.config.mjs`. `npm run lint` only reports;
+  `npm run lint:fix` changes files.
+- Tailwind (SB-2234) is still one major version behind.
 
 ### Recommended Tools
 - **VS Code** with extensions:

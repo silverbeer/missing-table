@@ -6,32 +6,28 @@ This document describes the quality tools configured for the frontend to ensure 
 
 ### ESLint
 
-- **Version**: ^8.57.1
 - **Configuration**: Vue 3 + Prettier integration
 - **Purpose**: Linting JavaScript and Vue files for syntax errors and code quality issues
 
 ### Prettier
 
-- **Version**: ^3.6.2
 - **Purpose**: Code formatting for consistent style across all files
 - **Configuration**: `.prettierrc.json` with Vue-friendly settings
 
 ### Husky
 
-- **Version**: ^9.1.7
 - **Purpose**: Git hooks management
 - **Setup**: Pre-commit hook to run quality checks
 
 ### lint-staged
 
-- **Version**: ^15.5.2
 - **Purpose**: Run linters only on staged files for faster commits
 
 ## Available Scripts
 
 ```bash
 # Linting
-npm run lint          # Check for ESLint errors
+npm run lint          # Report ESLint errors, change nothing (CI runs this)
 npm run lint:fix      # Fix auto-fixable ESLint errors
 
 # Formatting
@@ -52,7 +48,7 @@ Files that fail these checks will prevent the commit until fixed.
 
 - `.prettierrc.json` - Prettier formatting rules
 - `.prettierignore` - Files/directories to exclude from formatting
-- `package.json` - ESLint configuration in `eslintConfig` section
+- `eslint.config.mjs` - ESLint configuration (flat config)
 - `.husky/pre-commit` - Git pre-commit hook script
 
 ## Quality Standards
