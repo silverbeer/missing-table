@@ -223,6 +223,23 @@ def _age_group_or_side(age_group_id: int) -> str:
     return f"age_group_id.eq.{a},home_age_group_id.eq.{a},away_age_group_id.eq.{a}"
 
 
+def find_same_match(
+    matches: list[dict], home_team_id: int, away_team_id: int, age_group_id: int | None = None
+) -> dict | None:
+    """The fixture between these two sides among one day's matches, if there is one.
+
+    One team row covers every age group, so the same two clubs can meet twice
+    on a day. With an age group, only the match at that age group counts
+    (SB-2264): taking the other one would put a score on the wrong match.
+    """
+    for match in matches:
+        if match.get("home_team_id") != home_team_id or match.get("away_team_id") != away_team_id:
+            continue
+        if age_group_id is None or match.get("age_group_id") == age_group_id:
+            return match
+    return None
+
+
 def _in_rated_tournament(match: dict) -> bool:
     """True when the match belongs to a tournament that counts in the MT Power Rating (SB-2186).
 

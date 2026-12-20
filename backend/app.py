@@ -135,7 +135,7 @@ from dao.live_shootout import (
     shootout_winner,
     start_shootout_refusal,
 )
-from dao.match_dao import AGENT_SEASON_PAGE, AGENT_SEASON_PAGE_MAX, UNSET, MatchDAO
+from dao.match_dao import AGENT_SEASON_PAGE, AGENT_SEASON_PAGE_MAX, UNSET, MatchDAO, find_same_match
 from dao.match_dao import SupabaseConnection as DbConnectionHolder
 from dao.match_event_dao import MatchEventDAO
 from dao.match_type_dao import MatchTypeDAO
@@ -7269,63 +7269,54 @@ async def add_or_update_scraped_match(
 async def check_match(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     date: str = Query(..., description="Match date"),
-    homeTeam: str = Query(..., description="Home team name"),
-    awayTeam: str = Query(..., description="Away team name"),
+    homeTeam: str = Query(..., description="Home team id"),
+    awayTeam: str = Query(..., description="Away team id"),
     season_id: int | None = None,
     age_group_id: int | None = None,
     match_type_id: int | None = None,
     division_id: int | None = None,
     external_match_id: str | None = None,
 ):
-    """Enhanced match existence check with comprehensive duplicate detection."""
+    """Does this fixture exist already? Teams are ids, and the age group decides which of two."""
     try:
-        # First check by external_match_id if provided (for external systems like match-scraper)
         if external_match_id:
-            matches = match_dao.get_all_matches()
-            for match in matches:
-                if match.get("external_match_id") == external_match_id:
-                    return {
-                        "exists": True,
-                        "match_id": match.get("id"),
-                        "match": match,
-                        "match_type": "external_match_id",
-                    }
+            match = match_dao.get_match_by_external_id(external_match_id)
+            if match:
+                return {"exists": True, "match_id": match["id"], "match": match, "match_type": "external_match_id"}
 
-        # Check for duplicate based on comprehensive match context
-        matches = match_dao.get_all_matches()
-        for match in matches:
-            # Basic match: date and teams
-            basic_match = (
-                str(match.get("match_date")) == date
-                and str(match.get("home_team_id")) == homeTeam
-                and str(match.get("away_team_id")) == awayTeam
-            )
+        if not (homeTeam.isdigit() and awayTeam.isdigit()):
+            return {"exists": False}
 
-            if basic_match:
-                # Enhanced match: include season, age group, match type, division if provided
-                enhanced_match = True
+        # Only that day's matches of the home side. Unfiltered, the read stops
+        # at one response of the newest matches and misses the rest (SB-2264).
+        same_day = match_dao.get_all_matches(
+            team_id=int(homeTeam),
+            start_date=date,
+            end_date=date,
+            include_test=viewer_sees_test_content(current_user),
+            raise_on_error=True,
+        )
+        match = find_same_match(same_day, int(homeTeam), int(awayTeam), age_group_id)
+        if not match:
+            return {"exists": False}
 
-                if season_id and match.get("season_id") != season_id:
-                    enhanced_match = False
-                if age_group_id and match.get("age_group_id") != age_group_id:
-                    enhanced_match = False
-                if match_type_id and match.get("match_type_id") != match_type_id:
-                    enhanced_match = False
-                if division_id and match.get("division_id") != division_id:
-                    enhanced_match = False
-
-                return {
-                    "exists": True,
-                    "match_id": match.get("id"),
-                    "match": match,
-                    "match_type": "enhanced_context" if enhanced_match else "basic_context",
-                    "enhanced_match": enhanced_match,
-                }
-
-        return {"exists": False}
+        context = {
+            "season_id": season_id,
+            "age_group_id": age_group_id,
+            "match_type_id": match_type_id,
+            "division_id": division_id,
+        }
+        enhanced_match = all(value is None or match.get(field) == value for field, value in context.items())
+        return {
+            "exists": True,
+            "match_id": match["id"],
+            "match": match,
+            "match_type": "enhanced_context" if enhanced_match else "basic_context",
+            "enhanced_match": enhanced_match,
+        }
     except Exception as e:
         logger.error(f"Error checking match: {e!s}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        raise HTTPException(status_code=500, detail="Could not check for an existing match") from e
 
 
 # === Team Roster & Player Profile Endpoints ===

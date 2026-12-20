@@ -7,9 +7,11 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, flushPromises, mount } from '@vue/test-utils';
 import AdminTournaments from '@/components/admin/AdminTournaments.vue';
 import { ROUND_LABELS_LONG } from '@/utils/tournamentRounds';
+
+config.global.stubs = { teleport: true };
 
 let mockAuthStore;
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mockAuthStore }));
@@ -18,10 +20,23 @@ vi.mock('@/config/api', () => ({
 }));
 
 async function openAddMatchModal() {
-  mockAuthStore = { apiRequest: vi.fn(() => Promise.resolve([])) };
+  mockAuthStore = {
+    apiRequest: vi.fn(url =>
+      Promise.resolve(
+        url.endsWith('/api/admin/tournaments')
+          ? [{ id: 1, name: 'Winter Cup', start_date: '2027-01-10' }]
+          : []
+      )
+    ),
+  };
   const wrapper = mount(AdminTournaments);
   await flushPromises();
-  wrapper.vm.openAddMatch({ id: 1 });
+  await wrapper.find('[data-testid="tournament-toggle"]').trigger('click');
+  await flushPromises();
+  await wrapper
+    .findAll('button')
+    .find(b => b.text() === '+ Add Match')
+    .trigger('click');
   await flushPromises();
   return wrapper;
 }

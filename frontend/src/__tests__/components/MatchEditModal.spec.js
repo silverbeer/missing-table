@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 import MatchEditModal from '@/components/MatchEditModal.vue';
 import { openPicker, pickedText } from '../helpers/picker';
 import {
@@ -21,6 +21,8 @@ import {
 // =============================================================================
 // TEST SETUP
 // =============================================================================
+
+config.global.stubs = { teleport: true };
 
 let mockAuthStore;
 
@@ -81,7 +83,7 @@ describe('MatchEditModal', () => {
     it('emits close when clicking overlay', async () => {
       const wrapper = mountMatchEditModal();
 
-      await wrapper.find('[data-testid="edit-modal"]').trigger('click');
+      await wrapper.find('[data-testid="modal-overlay"]').trigger('click');
 
       expect(wrapper.emitted('close')).toBeTruthy();
     });
@@ -131,8 +133,8 @@ describe('MatchEditModal', () => {
     it('renders submit button', () => {
       const wrapper = mountMatchEditModal();
 
-      expect(wrapper.find('[data-testid="submit-button"]').exists()).toBe(true);
-      expect(wrapper.find('[data-testid="submit-button"]').text()).toContain(
+      expect(wrapper.find('[data-testid="record-save"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="record-save"]').text()).toContain(
         'Update Match'
       );
     });
@@ -140,8 +142,8 @@ describe('MatchEditModal', () => {
     it('renders cancel button', () => {
       const wrapper = mountMatchEditModal();
 
-      expect(wrapper.find('[data-testid="cancel-button"]').exists()).toBe(true);
-      expect(wrapper.find('[data-testid="cancel-button"]').text()).toContain(
+      expect(wrapper.find('[data-testid="record-cancel"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="record-cancel"]').text()).toContain(
         'Cancel'
       );
     });
@@ -252,8 +254,8 @@ describe('MatchEditModal', () => {
 
       await wrapper.find('form').trigger('submit');
 
-      expect(wrapper.find('[data-testid="submit-button"]').text()).toContain(
-        'Updating'
+      expect(wrapper.find('[data-testid="record-save"]').text()).toContain(
+        'Saving'
       );
     });
 
@@ -267,7 +269,7 @@ describe('MatchEditModal', () => {
       await wrapper.find('form').trigger('submit');
       await flushPromises();
 
-      expect(wrapper.find('[data-testid="error-message"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="record-error"]').exists()).toBe(true);
     });
 
     it('shows session expired message for 401 error', async () => {
@@ -281,6 +283,91 @@ describe('MatchEditModal', () => {
       await flushPromises();
 
       expect(wrapper.text()).toContain('session');
+    });
+  });
+
+  // ===========================================================================
+  // TESTS: WHAT IS SENT (SB-2264)
+  // ===========================================================================
+
+  describe('what is sent', () => {
+    const save = async match => {
+      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve([]));
+      const wrapper = mountMatchEditModal({
+        props: {
+          show: true,
+          match: createMockMatch(match),
+          matchTypes: createMockMatchTypes(),
+          ageGroups: createMockAgeGroups(),
+        },
+      });
+      await flushPromises();
+      return {
+        wrapper,
+        submit: async () => {
+          await wrapper.find('form').trigger('submit');
+          await flushPromises();
+          const call = mockAuthStore.apiRequest.mock.calls.find(
+            ([, opts]) => opts?.method === 'PATCH'
+          );
+          return call && JSON.parse(call[1].body);
+        },
+      };
+    };
+
+    it('a match nobody played gets no score, and keeps its status', async () => {
+      const { submit } = await save({
+        home_score: null,
+        away_score: null,
+        match_status: 'postponed',
+      });
+      expect(await submit()).toMatchObject({
+        home_score: null,
+        away_score: null,
+        match_status: 'postponed',
+      });
+    });
+
+    it('a goalless draw stays a goalless draw', async () => {
+      const { submit } = await save({
+        home_score: 0,
+        away_score: 0,
+        match_status: 'completed',
+      });
+      expect(await submit()).toMatchObject({
+        home_score: 0,
+        away_score: 0,
+        match_status: 'completed',
+      });
+    });
+
+    it('half a score is refused, not filled in', async () => {
+      const { wrapper, submit } = await save({
+        home_score: 2,
+        away_score: null,
+      });
+      expect(await submit()).toBeUndefined();
+      expect(wrapper.find('[data-testid="record-error"]').text()).toContain(
+        'both teams'
+      );
+    });
+
+    it('a forfeit can be shown, so it can be saved', async () => {
+      const { wrapper } = await save({ match_status: 'forfeit' });
+      expect(wrapper.find('[data-testid="status-select"]').element.value).toBe(
+        'forfeit'
+      );
+    });
+
+    it('a match that does not say who played up is not asked about it', async () => {
+      const { wrapper, submit } = await save({
+        match_type_id: 3,
+        home_age_group_id: undefined,
+      });
+      expect(
+        wrapper.find('[data-testid="edit-home-age-group-select"]').exists()
+      ).toBe(false);
+      expect(await submit()).not.toHaveProperty('home_age_group_id');
     });
   });
 
@@ -362,7 +449,7 @@ describe('MatchEditModal', () => {
     it('emits close when clicking cancel', async () => {
       const wrapper = mountMatchEditModal();
 
-      await wrapper.find('[data-testid="cancel-button"]').trigger('click');
+      await wrapper.find('[data-testid="record-cancel"]').trigger('click');
 
       expect(wrapper.emitted('close')).toBeTruthy();
     });

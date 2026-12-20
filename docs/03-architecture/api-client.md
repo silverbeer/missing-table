@@ -148,6 +148,6 @@ Some endpoints are intentionally excluded from the client:
 |----------|--------|
 | `POST /api/auth/oauth/callback` | Browser redirect flow |
 | `POST /api/match-scraper/matches` | Internal scraper ingestion |
-| `GET /api/check-match` | Internal scraper duplicate-check |
+| `GET /api/check-match` | Does this fixture exist already? Teams are ids; pass `age_group_id`, one team row covers U13 to U19 |
 
 These are documented in `api_inventory.json` under `excluded_endpoints`.

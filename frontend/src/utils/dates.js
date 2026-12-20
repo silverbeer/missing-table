@@ -18,3 +18,10 @@ export const dayMonthYear = iso =>
 
 /** "Dec 2, 2026" for a day without a time, such as a match date. */
 export const calendarDay = day => (day ? dayMonthYear(`${day}T00:00:00`) : '—');
+
+/** "2:30 PM" on this device's clock. */
+export const clock = iso =>
+  valid(iso)?.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  }) ?? '—';
