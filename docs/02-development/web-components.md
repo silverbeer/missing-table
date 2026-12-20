@@ -72,8 +72,8 @@ and `npm run colours -- --list src/App.vue` shows what it counts in a file.
   commit removes some, pre-commit lowers that file's count. A new file starts at
   zero. If you rename a file, move its line in the baseline by hand.
 - The exceptions, with reasons, are at the top of
-  `frontend/scripts/check-colours.mjs`: the Instagram cards, clubs' own colours,
-  the colours a player can choose and Google's logo.
+  `frontend/scripts/check-colours.mjs`: the Instagram cards, clubs' own colours
+  and Google's logo.
 - Allowed everywhere: white text on a filled background, and translucent black
   for shadows and scrims.
 

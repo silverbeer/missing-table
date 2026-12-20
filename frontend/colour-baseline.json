@@ -54,7 +54,6 @@
   "src/components/admin/AdminPowerRatingAudit.vue": 6,
   "src/components/admin/AdminSeasons.vue": 7,
   "src/components/admin/AdminSupportInbox.vue": 5,
-  "src/components/admin/AdminTeamMatchTypes.vue": 8,
   "src/components/admin/AdminTeams.vue": 30,
   "src/components/admin/AdminTournaments.vue": 24,
   "src/components/admin/AdminUsers.vue": 36,
