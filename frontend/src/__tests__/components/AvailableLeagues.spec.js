@@ -237,7 +237,6 @@ describe('MatchesView — My Club team picker', () => {
         stubs: {
           ClubLogo: true,
           FollowButton: true,
-          ScorePill: true,
           RouterLink: true,
         },
       },

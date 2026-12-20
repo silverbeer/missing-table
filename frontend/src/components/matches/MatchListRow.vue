@@ -157,7 +157,7 @@ const props = defineProps({
 
 const emit = defineEmits(['view', 'more']);
 
-/** Statuses under which a scoreline is real. Mirrors ScorePill's SCORABLE. */
+/** Statuses under which a scoreline is real. */
 const SCORED = ['completed', 'live', 'in_progress', 'forfeit'];
 
 const hasScore = computed(

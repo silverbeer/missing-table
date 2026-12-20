@@ -29,10 +29,6 @@ export const EXCEPTIONS = [
     'prepares the Instagram cards',
   ],
   [/^src\/utils\/(clubKit|logoPlate)\.js$/, "works with clubs' own colours"],
-  [
-    /^src\/components\/profiles\/ColorPalette\.vue$/,
-    'the colours a player can choose from',
-  ],
   [/^src\/(colours|palette)\.css$/, 'where the colours are defined'],
 ];
 
