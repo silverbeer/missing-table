@@ -32,8 +32,12 @@ export const EXCEPTIONS = [
   [/^src\/(colours|palette)\.css$/, 'where the colours are defined'],
 ];
 
-/** Colours that are right anywhere: Google's logo, on the sign-in button. */
-const BRAND_MARKS = new Set(['#4285f4', '#34a853', '#fbbc05', '#ea4335']);
+/** Colours that are right anywhere: other companies' logos. */
+const BRAND_MARKS = new Set([
+  ...['#4285f4', '#34a853', '#fbbc05', '#ea4335'], // Google
+  ...['#f09433', '#e6683c', '#dc2743', '#cc2366', '#bc1888'], // Instagram
+  '#fffc00', // Snapchat
+]);
 
 const PALETTE =
   'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';

@@ -90,7 +90,7 @@ const mountProfile = async () => {
 
 const lines = w =>
   w.findAll('[data-testid="club-team-line"]').map(l => ({
-    label: l.find('.line-label').text(),
+    label: l.find('[data-testid="line-label"]').text(),
     ages: l.findAll('[data-testid="age-chip"]').map(c => c.text()),
   }));
 

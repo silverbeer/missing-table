@@ -43,6 +43,23 @@ export function headToHeadTotals(matches, homeTeamId) {
   return totals;
 }
 
+/**
+ * One team's results so far. Only finished matches with a score count.
+ */
+export function teamRecord(matches, teamId) {
+  const record = { played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0 };
+  const key = { W: 'wins', D: 'draws', L: 'losses' };
+  for (const m of matches) {
+    const s = scores(m, teamId);
+    const status = m.match_status;
+    if (!s || (status && !['completed', 'forfeit'].includes(status))) continue;
+    record.played++;
+    record[key[matchOutcome(m, teamId)]]++;
+    record.goalsFor += s.own;
+  }
+  return record;
+}
+
 const localDay = (day, options) =>
   day
     ? new Date(`${day}T00:00:00`).toLocaleDateString('en-US', {
@@ -56,3 +73,12 @@ const localDay = (day, options) =>
 export const shortDate = day => localDay(day);
 /** The same with the year. */
 export const longDate = day => localDay(day, { year: 'numeric' });
+
+/** "Nov 2026", from a timestamp. */
+export const monthYear = at =>
+  at
+    ? new Date(at).toLocaleDateString('en-US', {
+        month: 'short',
+        year: 'numeric',
+      })
+    : '';
