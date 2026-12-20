@@ -1,224 +1,149 @@
 <template>
-  <div class="admin-cache">
-    <div class="flex justify-between items-center mb-6">
-      <h2 class="text-xl font-semibold text-fg">Cache Management</h2>
-      <button
-        @click="fetchCacheStats"
-        :disabled="loading"
-        class="px-3 py-1.5 text-sm bg-surface-alt text-fg-muted rounded-sm hover:bg-line disabled:opacity-50"
+  <AdminPage
+    title="Cache Management"
+    testid="admin-cache"
+    :loading="loading && !stats"
+    loading-text="Loading cache stats..."
+    :error="error"
+    :empty="!stats?.enabled"
+    :empty-title="stats?.message || 'Cache is disabled'"
+    @retry="load"
+  >
+    <template #actions>
+      <AppButton :disabled="loading" @click="load">{{
+        loading ? 'Loading...' : 'Refresh'
+      }}</AppButton>
+    </template>
+
+    <AppCard class="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-fg-muted">
+        <strong class="text-2xl text-fg">{{ stats.total_keys }}</strong>
+        total cached items
+      </p>
+      <AppButton
+        variant="danger"
+        :disabled="clearing || stats.total_keys === 0"
+        @click="clearAll"
+        >{{ clearing ? 'Clearing...' : 'Clear All Cache' }}</AppButton
       >
-        {{ loading ? 'Loading...' : 'Refresh' }}
-      </button>
-    </div>
+    </AppCard>
 
-    <!-- Error Message -->
-    <div
-      v-if="error"
-      class="mb-4 p-3 bg-red-50 border border-red-200 rounded-sm text-red-700 text-sm"
-    >
-      {{ error }}
-    </div>
-
-    <!-- Cache Disabled -->
-    <div
-      v-if="!cacheStats.enabled && !loading"
-      class="text-center py-8 text-fg-muted"
-    >
-      <div class="text-4xl mb-2">🚫</div>
-      <p>{{ cacheStats.message || 'Cache is disabled' }}</p>
-    </div>
-
-    <!-- Cache Stats -->
-    <div v-else-if="cacheStats.enabled">
-      <!-- Summary -->
-      <div class="mb-6 p-4 bg-brand-50 border border-brand-200 rounded-sm">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-2xl font-bold text-brand-700">{{
-              cacheStats.total_keys
-            }}</span>
-            <span class="text-brand-600 ml-2">total cached items</span>
-          </div>
-          <button
-            @click="clearAllCache"
-            :disabled="clearing || cacheStats.total_keys === 0"
-            class="px-4 py-2 bg-red-600 text-white rounded-sm hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {{ clearing ? 'Clearing...' : 'Clear All Cache' }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Cache Groups -->
-      <div class="space-y-4">
-        <div
-          v-for="(group, type) in cacheStats.groups"
-          :key="type"
-          class="border border-line rounded-lg overflow-hidden"
+    <EmptyState v-if="!groups.length" title="Cache is empty" />
+    <div v-else class="space-y-4">
+      <section
+        v-for="[type, group] in groups"
+        :key="type"
+        class="overflow-hidden rounded-xl border border-line"
+      >
+        <header
+          class="flex items-center justify-between gap-3 border-b border-line bg-surface-alt px-4 py-1"
         >
-          <div
-            class="flex items-center justify-between px-4 py-3 bg-surface-alt border-b border-line"
+          <h3 class="font-semibold capitalize text-fg">
+            <span class="mr-1" aria-hidden="true">{{
+              ICONS[type] || '📦'
+            }}</span>
+            {{ type }}
+            <StatusBadge class="normal-case"
+              >{{ group.count }} items</StatusBadge
+            >
+          </h3>
+          <AppButton
+            variant="quiet"
+            :disabled="clearing"
+            :aria-label="`Clear ${type}`"
+            @click="clear(type)"
+            >Clear</AppButton
           >
-            <div class="flex items-center space-x-3">
-              <span class="text-lg">{{ getCacheIcon(type) }}</span>
-              <span class="font-medium text-fg capitalize">{{ type }}</span>
-              <span
-                class="px-2 py-0.5 text-xs bg-line text-fg-muted rounded-full"
-              >
-                {{ group.count }} items
-              </span>
-            </div>
-            <button
-              @click="clearCacheByType(type)"
-              :disabled="clearing"
-              class="px-3 py-1 text-sm bg-red-100 text-red-700 rounded-sm hover:bg-red-200 disabled:opacity-50"
-            >
-              Clear
-            </button>
-          </div>
-
-          <!-- Expandable Keys List -->
-          <div class="px-4 py-2 max-h-40 overflow-y-auto bg-card">
-            <div
-              v-for="key in group.keys.slice(0, 10)"
-              :key="key"
-              class="text-xs text-fg-muted font-mono py-0.5 truncate"
-              :title="key"
-            >
-              {{ key }}
-            </div>
-            <div
-              v-if="group.keys.length > 10"
-              class="text-xs text-fg-muted py-1"
-            >
-              ... and {{ group.keys.length - 10 }} more
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- No Cache -->
-      <div
-        v-if="Object.keys(cacheStats.groups).length === 0"
-        class="text-center py-8 text-fg-muted"
-      >
-        <div class="text-4xl mb-2">✨</div>
-        <p>Cache is empty</p>
-      </div>
+        </header>
+        <ul
+          class="max-h-40 overflow-y-auto bg-card px-4 py-2 font-mono text-xs text-fg-muted"
+        >
+          <li
+            v-for="key in group.keys.slice(0, SHOWN)"
+            :key="key"
+            class="truncate py-0.5"
+            :title="key"
+          >
+            {{ key }}
+          </li>
+          <li v-if="group.keys.length > SHOWN" class="py-1 font-sans">
+            ... and {{ group.keys.length - SHOWN }} more
+          </li>
+        </ul>
+      </section>
     </div>
-
-    <!-- Loading -->
-    <div v-else-if="loading" class="text-center py-8 text-fg-muted">
-      Loading cache stats...
-    </div>
-
-    <!-- Success Message -->
-    <div
-      v-if="successMessage"
-      class="mt-4 p-3 bg-green-50 border border-green-200 rounded-sm text-green-700 text-sm"
-    >
-      {{ successMessage }}
-    </div>
-  </div>
+  </AdminPage>
 </template>
 
-<script>
-import { ref, onMounted } from 'vue';
-import { useAuthStore } from '@/stores/auth';
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppCard from '@/components/ui/AppCard.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import StatusBadge from '@/components/ui/StatusBadge.vue';
+import { ask, tell } from '@/composables/useMessages';
 import { getApiBaseUrl } from '@/config/api';
+import { useAuthStore } from '@/stores/auth';
+import AdminPage from './AdminPage.vue';
 
-export default {
-  name: 'AdminCache',
-  setup() {
-    const authStore = useAuthStore();
-    const loading = ref(false);
-    const clearing = ref(false);
-    const error = ref(null);
-    const successMessage = ref(null);
-    const cacheStats = ref({ enabled: false, total_keys: 0, groups: {} });
-
-    const getCacheIcon = type => {
-      const icons = {
-        playoffs: '🏆',
-        matches: '⚽',
-        players: '👤',
-        clubs: '🏢',
-        teams: '👥',
-        standings: '📊',
-        roster: '📋',
-      };
-      return icons[type] || '📦';
-    };
-
-    const fetchCacheStats = async () => {
-      loading.value = true;
-      error.value = null;
-      try {
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/admin/cache`,
-          { method: 'GET' }
-        );
-        cacheStats.value = data;
-      } catch (err) {
-        error.value = err.message || 'Failed to fetch cache stats';
-      } finally {
-        loading.value = false;
-      }
-    };
-
-    const clearAllCache = async () => {
-      if (!confirm('Are you sure you want to clear ALL cache?')) return;
-
-      clearing.value = true;
-      error.value = null;
-      successMessage.value = null;
-      try {
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/admin/cache`,
-          { method: 'DELETE' }
-        );
-        successMessage.value = `Cleared ${data.deleted} cache entries`;
-        await fetchCacheStats();
-        setTimeout(() => (successMessage.value = null), 3000);
-      } catch (err) {
-        error.value = err.message || 'Failed to clear cache';
-      } finally {
-        clearing.value = false;
-      }
-    };
-
-    const clearCacheByType = async type => {
-      clearing.value = true;
-      error.value = null;
-      successMessage.value = null;
-      try {
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/admin/cache/${type}`,
-          { method: 'DELETE' }
-        );
-        successMessage.value = `Cleared ${data.deleted} ${type} cache entries`;
-        await fetchCacheStats();
-        setTimeout(() => (successMessage.value = null), 3000);
-      } catch (err) {
-        error.value = err.message || `Failed to clear ${type} cache`;
-      } finally {
-        clearing.value = false;
-      }
-    };
-
-    onMounted(fetchCacheStats);
-
-    return {
-      loading,
-      clearing,
-      error,
-      successMessage,
-      cacheStats,
-      getCacheIcon,
-      fetchCacheStats,
-      clearAllCache,
-      clearCacheByType,
-    };
-  },
+const SHOWN = 10;
+const ICONS = {
+  playoffs: '🏆',
+  matches: '⚽',
+  players: '👤',
+  clubs: '🏢',
+  teams: '👥',
+  standings: '📊',
+  roster: '📋',
 };
+
+const authStore = useAuthStore();
+const url = `${getApiBaseUrl()}/api/admin/cache`;
+const stats = ref(null);
+const loading = ref(false);
+const clearing = ref(false);
+const error = ref(null);
+const groups = computed(() => Object.entries(stats.value?.groups || {}));
+
+const load = async () => {
+  loading.value = true;
+  error.value = null;
+  try {
+    stats.value = await authStore.apiRequest(url);
+  } catch (err) {
+    error.value = err.message || 'Failed to fetch cache stats';
+  } finally {
+    loading.value = false;
+  }
+};
+
+const clear = async type => {
+  clearing.value = true;
+  try {
+    const { deleted } = await authStore.apiRequest(
+      type ? `${url}/${type}` : url,
+      { method: 'DELETE' }
+    );
+    tell(`Cleared ${deleted} ${type ? `${type} ` : ''}cache entries`);
+    await load();
+  } catch (err) {
+    tell(err.message || 'Failed to clear cache', 'danger');
+  } finally {
+    clearing.value = false;
+  }
+};
+
+const clearAll = async () => {
+  if (
+    await ask({
+      title: 'Clear ALL cache?',
+      message: 'Pages load more slowly until it fills up again.',
+      confirmText: 'Clear All Cache',
+      danger: true,
+    })
+  )
+    await clear();
+};
+
+onMounted(load);
 </script>

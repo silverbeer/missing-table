@@ -18,6 +18,10 @@ targets.
 | What an account may do                     | `profiles/RoleBadge`: takes both spellings of a role                            |
 | A tick box or a radio, with its words      | `AppCheck` (`type="radio"` for a radio); v-model as on a plain one              |
 | A row in a list: name, line, buttons       | `notifications/ListRow`                                                         |
+| An admin list somebody edits               | `useAdminRecords(path, {...})` (composables)                                    |
+| The add/edit dialog for one of those       | `admin/AdminRecordDialog`: shows a refused save next to the form                |
+| Edit and Delete at the end of a row        | `admin/AdminRowActions`; `keep-because` turns Delete off and says why           |
+| A club or tournament logo to upload        | `admin/LogoPicker`                                                              |
 | "Are you sure?", or it worked, from a script | `ask()` and `tell()` in `useMessages`; never the browser's `confirm()` or `alert()` |
 | Where one thing stands, in a word          | `StatusBadge`, `tone` `neutral`, `info`, `success`, `warning` or `danger`       |
 | An admin screen                            | `admin/AdminPage`: name, filters, and why the list is empty, loading or broken  |

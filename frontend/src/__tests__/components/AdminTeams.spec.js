@@ -42,27 +42,31 @@ const TEAMS = [
 
 // Per-test participation rows returned by GET /api/teams/{id}/match-types.
 let participationRows = [];
+let teamRows = TEAMS;
 
 // On mount AdminTeams loads teams + age-groups/clubs/divisions/leagues/match-types/seasons.
 const byUrl = (url, opts) => {
   const method = (opts && opts.method) || 'GET';
   // GET /api/teams/{id}/match-types → current per-age participation.
+  if (url.endsWith('/api/match-types'))
+    return Promise.resolve([{ id: 3, name: 'Friendly' }]);
   if (url.endsWith('/match-types') && method === 'GET') {
     return Promise.resolve(participationRows);
   }
   if (url.includes('/api/teams'))
-    return Promise.resolve(TEAMS.map(t => ({ ...t })));
+    return Promise.resolve(teamRows.map(t => ({ ...t })));
   return Promise.resolve([]);
 };
 
-const mountTeams = () => {
+const mountTeams = (teams = TEAMS) => {
+  teamRows = teams;
   participationRows = [];
   mockAuthStore = {
     userRole: { value: 'admin' },
     userClubId: { value: null },
     apiRequest: vi.fn((url, opts) => byUrl(url, opts)),
   };
-  return mount(AdminTeams);
+  return mount(AdminTeams, { global: { stubs: { teleport: true } } });
 };
 
 describe('AdminTeams search', () => {
@@ -126,7 +130,6 @@ describe('AdminTeams match-type participation matrix', () => {
   const callsMatching = pred =>
     mockAuthStore.apiRequest.mock.calls.filter(([url]) => pred(url));
 
-  // U15 = id 10, U14 = id 11. Friendly = 3.
   const TEAM = {
     id: 3,
     name: 'IFA',
@@ -138,92 +141,99 @@ describe('AdminTeams match-type participation matrix', () => {
     ],
   };
 
+  // U15 = id 10, U14 = id 11. Friendly = 3.
+  const openEditor = async rows => {
+    const wrapper = mountTeams([TEAM]);
+    await flushPromises();
+    participationRows = rows;
+    await wrapper.find('[data-testid="edit-team-button"]').trigger('click');
+    await flushPromises();
+    mockAuthStore.apiRequest.mockClear();
+    return wrapper;
+  };
+  const box = (wrapper, key) =>
+    wrapper.find(`[data-participation-cell="${key}"]`);
+  const submit = async wrapper => {
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+  };
+
   it('loads current participation into the matrix on edit', async () => {
-    const wrapper = mountTeams();
-    await flushPromises();
-
-    participationRows = [{ match_type_id: 3, age_group_id: 11 }]; // Friendly @ U14
-
-    await wrapper.vm.editTeam({ ...TEAM });
-    await flushPromises();
-
-    expect(wrapper.vm.hasParticipation(3, 11)).toBe(true); // U14 on
-    expect(wrapper.vm.hasParticipation(3, 10)).toBe(false); // U15 off
+    const wrapper = await openEditor([{ match_type_id: 3, age_group_id: 11 }]);
+    expect(box(wrapper, '3:11').element.checked).toBe(true); // U14 on
+    expect(box(wrapper, '3:10').element.checked).toBe(false); // U15 off
   });
 
   it('adds Friendly for U15 only, via POST /match-types with match_type_id', async () => {
-    const wrapper = mountTeams();
-    await flushPromises();
-
-    participationRows = [{ match_type_id: 3, age_group_id: 11 }]; // Friendly @ U14
-    await wrapper.vm.editTeam({ ...TEAM });
-    await flushPromises();
-
-    wrapper.vm.toggleParticipation(3, 10); // enable Friendly @ U15
-
-    vi.clearAllMocks();
-    await wrapper.vm.updateTeam();
+    const wrapper = await openEditor([{ match_type_id: 3, age_group_id: 11 }]);
+    await box(wrapper, '3:10').setValue(true);
+    await submit(wrapper);
 
     // Never hits the old non-existent route.
     expect(callsMatching(u => u.includes('/game-types'))).toHaveLength(0);
-
-    // Exactly one add, for U15 — U14 (unchanged) is untouched.
-    const posts = callsMatching(u =>
-      u.endsWith('/api/teams/3/match-types')
-    ).filter(([, opts]) => opts?.method === 'POST');
-    expect(posts).toHaveLength(1);
-    expect(JSON.parse(posts[0][1].body)).toEqual({
+    const changes = callsMatching(u => u.includes('/match-types'));
+    expect(changes).toHaveLength(1);
+    expect(changes[0][0]).toMatch(/\/api\/teams\/3\/match-types$/);
+    expect(changes[0][1].method).toBe('POST');
+    expect(JSON.parse(changes[0][1].body)).toEqual({
       match_type_id: 3,
       age_group_id: 10,
     });
-    // No deletes.
-    expect(callsMatching(u => /\/match-types\/\d+\/\d+$/.test(u))).toHaveLength(
-      0
-    );
   });
 
   it('removes Friendly from one age group via DELETE /match-types/{mt}/{ag}', async () => {
-    const wrapper = mountTeams();
-    await flushPromises();
-
-    participationRows = [
+    const wrapper = await openEditor([
       { match_type_id: 3, age_group_id: 10 },
       { match_type_id: 3, age_group_id: 11 },
-    ];
-    await wrapper.vm.editTeam({ ...TEAM });
-    await flushPromises();
+    ]);
+    await box(wrapper, '3:10').setValue(false);
+    await submit(wrapper);
 
-    wrapper.vm.toggleParticipation(3, 10); // disable Friendly @ U15
-
-    vi.clearAllMocks();
-    await wrapper.vm.updateTeam();
-
-    const [url, opts] = callsMatching(u =>
-      u.endsWith('/api/teams/3/match-types/3/10')
-    )[0];
-    expect(url).toBe('http://localhost:8000/api/teams/3/match-types/3/10');
-    expect(opts.method).toBe('DELETE');
-
-    // U14 untouched: no POST/DELETE referencing age group 11.
-    expect(callsMatching(u => u.endsWith('/3/11'))).toHaveLength(0);
-    const posts = callsMatching(u =>
-      u.endsWith('/api/teams/3/match-types')
-    ).filter(([, o]) => o?.method === 'POST');
-    expect(posts).toHaveLength(0);
+    // U14 untouched: one call, for age group 10.
+    const changes = callsMatching(u => u.includes('/match-types'));
+    expect(changes).toHaveLength(1);
+    expect(changes[0][0]).toBe(
+      'http://localhost:8000/api/teams/3/match-types/3/10'
+    );
+    expect(changes[0][1].method).toBe('DELETE');
   });
 
   it('makes no participation calls when nothing changed', async () => {
-    const wrapper = mountTeams();
+    const wrapper = await openEditor([{ match_type_id: 3, age_group_id: 10 }]);
+    await submit(wrapper);
+    expect(callsMatching(u => u.endsWith('/api/teams/3'))).toHaveLength(1);
+    expect(callsMatching(u => u.includes('/match-types'))).toHaveLength(0);
+  });
+
+  it('keeps the dialog open and says so when a change is refused', async () => {
+    const wrapper = await openEditor([]);
+    mockAuthStore.apiRequest.mockImplementation((url, opts) =>
+      opts?.method === 'POST'
+        ? Promise.reject(new Error('no'))
+        : byUrl(url, opts)
+    );
+    await box(wrapper, '3:10').setValue(true);
+    await submit(wrapper);
+    expect(wrapper.find('[data-testid="record-error"]').text()).toContain(
+      'some match-type changes failed'
+    );
+  });
+
+  it('says so when what the team plays in cannot be loaded, and changes nothing', async () => {
+    const wrapper = mountTeams([TEAM]);
     await flushPromises();
-
-    participationRows = [{ match_type_id: 3, age_group_id: 10 }];
-    await wrapper.vm.editTeam({ ...TEAM });
+    mockAuthStore.apiRequest.mockImplementation((url, opts) =>
+      url.endsWith('/match-types')
+        ? Promise.reject(new Error('down'))
+        : byUrl(url, opts)
+    );
+    await wrapper.find('[data-testid="edit-team-button"]').trigger('click');
     await flushPromises();
+    expect(wrapper.text()).toContain("Couldn't load what this team plays in");
+    expect(wrapper.findAll('[data-participation-row]')).toHaveLength(0);
 
-    vi.clearAllMocks();
-    await wrapper.vm.updateTeam();
-
-    // Only the team PUT, no add/remove.
+    mockAuthStore.apiRequest.mockClear();
+    await submit(wrapper);
     expect(callsMatching(u => u.includes('/match-types'))).toHaveLength(0);
   });
 });

@@ -13,6 +13,7 @@
             :key="column.label || column"
             scope="col"
             class="px-2.5 py-3"
+            v-bind="column.attrs"
           >
             <span :class="column.hidden && 'sr-only'">{{
               column.label || column
@@ -33,7 +34,8 @@
  * sideways on a phone.
  */
 defineProps({
-  // Headings. { label, hidden: true } is read out but not drawn.
+  // Headings. { label, hidden: true } is read out but not drawn; `attrs` go
+  // on the heading.
   columns: { type: Array, required: true },
 });
 </script>
