@@ -20,6 +20,7 @@ targets.
 | A row in a list: name, line, buttons         | `notifications/ListRow`                                                                                                                                      |
 | An admin list somebody edits                 | `useAdminRecords(path, {...})` (composables)                                                                                                                 |
 | Seasons, age groups, leagues for a filter    | `useSeasons`, `useAgeGroups`, `useLeagues` (composables/useFilterLists); the rules (current season, season label, which league) in `utils/referenceLists.js` |
+| The Table's selection and its requests       | `useStandings` (composables); its filters `table/TableFilters`; chips and notes `utils/tableLabels.js`                                                       |
 | The add/edit dialog for one of those         | `admin/AdminRecordDialog`: shows a refused save next to the form                                                                                             |
 | Edit and Delete at the end of a row          | `admin/AdminRowActions`; `keep-because` turns Delete off and says why                                                                                        |
 | A club or tournament logo to upload          | `admin/LogoPicker`                                                                                                                                           |
