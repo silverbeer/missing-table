@@ -31,9 +31,6 @@ updates:
       # 0.137 and later crash the metrics package; see pyproject.toml.
       - dependency-name: fastapi
         versions: ['>=0.137']
-      # Newer rules flag about 140 places; they need their own clean-up first.
-      - dependency-name: ruff
-        versions: ['>=0.13']
     groups:
       python:
         update-types: [minor, patch]

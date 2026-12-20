@@ -62,7 +62,8 @@ cd backend && uv run pytest --cov=.            # With coverage
 cd frontend && npm test                         # Frontend tests
 
 # Code Quality
-cd backend && uv run ruff check .              # Python linting
+cd backend && uv run ruff check .              # Python linting (reports only)
+cd backend && uv run ruff check --fix .        # fix what it can
 cd frontend && npm run lint                     # JavaScript linting
 ```
 

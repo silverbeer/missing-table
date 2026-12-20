@@ -6,16 +6,14 @@ This script applies migration files directly to the local database.
 Useful when Supabase CLI isn't applying them properly.
 """
 
-import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from supabase import create_client
+from rich import box
 from rich.console import Console
 from rich.panel import Panel
-from rich import box
 
 console = Console()
 
@@ -56,8 +54,6 @@ def main():
 
     console.print(f"Connecting to: {supabase_url}")
 
-    client = create_client(supabase_url, supabase_key)
-
     # Get migration files
     migrations_dir = Path(__file__).parent.parent.parent / "supabase" / "migrations"
 
@@ -76,21 +72,18 @@ def main():
     for migration_file in migration_files:
         console.print(f"\n[cyan]Applying: {migration_file.name}[/cyan]")
 
-        # Read migration SQL
-        sql = migration_file.read_text()
-
         # Execute migration
         try:
             # Use the raw SQL execution endpoint
             # Supabase Python client doesn't have direct SQL execution
             # So we'll need to use psycopg2 or similar
 
-            console.print(f"[yellow]  Cannot execute SQL directly via Supabase client[/yellow]")
-            console.print(f"[yellow]  Please run migrations using Supabase CLI or psql[/yellow]")
+            console.print("[yellow]  Cannot execute SQL directly via Supabase client[/yellow]")
+            console.print("[yellow]  Please run migrations using Supabase CLI or psql[/yellow]")
             break
 
         except Exception as e:
-            console.print(f"[red]  Error: {str(e)}[/red]")
+            console.print(f"[red]  Error: {e!s}[/red]")
             break
 
     console.print("\n[yellow]Alternative: Use Supabase CLI from correct directory[/yellow]")

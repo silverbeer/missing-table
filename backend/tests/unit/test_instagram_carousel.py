@@ -146,7 +146,7 @@ class TestCheckCarousel:
         assert "slide 3: 1080x1080 does not match slide 2's shape (1080x1350)" in e.value.message
 
     def test_too_tall_is_refused(self):
-        with pytest.raises(ic.CarouselError, match="4:5 to 1.91:1"):
+        with pytest.raises(ic.CarouselError, match=r"4:5 to 1\.91:1"):
             ic.check_carousel([_img(size=(1080, 1920)), _img(size=(1080, 1920))], "")
 
     def test_caption_limits(self):

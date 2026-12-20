@@ -8,7 +8,6 @@ import random
 from datetime import datetime, timedelta
 
 from dotenv import load_dotenv
-
 from supabase import create_client
 
 load_dotenv()

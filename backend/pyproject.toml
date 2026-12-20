@@ -121,7 +121,6 @@ dev = [
 [tool.ruff]
 target-version = "py313"
 line-length = 120
-fix = true
 
 [tool.ruff.lint]
 select = [
@@ -164,14 +163,22 @@ ignore = [
 ]
 fixable = ["ALL"]
 unfixable = []
+# Used on purpose: the score dash, the multiplication sign, the info icon.
+allowed-confusables = ["–", "×", "ℹ"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101", "ARG", "E501", "T201"]  # Tests: assert, unused args, line length, print OK
+# Tests: assert, unused args, line length, print, dummy passwords, and fixtures
+# imported by name (F811) are OK
+"tests/*" = ["S101", "ARG", "E501", "T201", "S107", "F811"]
 "**/migrations/*" = ["E501"]
 "scripts/*" = ["S113", "S310", "S603", "S607", "T201", "E501"]  # Admin scripts: timeouts, subprocess, URL, print OK
 "manage_*.py" = ["S113", "E501"]  # CLI tools: timeouts OK
 "supabase-local/*" = ["S113", "E501"]  # Local setup scripts
 "run_tests.py" = ["S603", "S607"]  # Test runner: subprocess OK
+
+[tool.ruff.lint.isort]
+# backend/supabase/ exists on some machines and would make this look like our own code.
+known-third-party = ["supabase"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

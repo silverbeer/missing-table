@@ -5,16 +5,14 @@ Apply Migrations to PROD with SSL
 Same as apply_migrations_to_env.py but with SSL support for Supabase.
 """
 
-import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from rich.console import Console
-from rich.table import Table
-from rich.panel import Panel
 from rich import box
+from rich.console import Console
+from rich.panel import Panel
 
 console = Console()
 
@@ -71,7 +69,7 @@ def main():
 
     console.print(f"\nFound {len(migration_files)} migration files")
 
-    console.print(f"\n[bold]Connecting to PROD database with SSL...[/bold]")
+    console.print("\n[bold]Connecting to PROD database with SSL...[/bold]")
 
     try:
         conn = psycopg2.connect(database_url, sslmode='require')
@@ -90,13 +88,13 @@ def main():
             try:
                 cursor.execute(sql_content)
                 conn.commit()
-                console.print(f"[green]  ✓ Applied successfully[/green]")
+                console.print("[green]  ✓ Applied successfully[/green]")
 
             except Exception as e:
                 error_msg = str(e)
 
                 if "already exists" in error_msg.lower() or "duplicate" in error_msg.lower():
-                    console.print(f"[yellow]  ⚠ Already applied (skipping)[/yellow]")
+                    console.print("[yellow]  ⚠ Already applied (skipping)[/yellow]")
                     conn.rollback()
                 else:
                     console.print(f"[red]  ✗ Error: {error_msg[:200]}[/red]")
@@ -120,7 +118,7 @@ def main():
         return 0
 
     except Exception as e:
-        console.print(f"\n[red]Connection error: {str(e)}[/red]")
+        console.print(f"\n[red]Connection error: {e!s}[/red]")
         console.print("\n[yellow]Suggestion: PROD database might use connection pooling[/yellow]")
         console.print("[yellow]Try using the pooler URL instead of direct database URL[/yellow]")
         return 1

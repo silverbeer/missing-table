@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import pytest
 
-
 # ---------------------------------------------------------------------------
 # Helpers mirroring the filtering logic in mt_cli.status()
 # ---------------------------------------------------------------------------

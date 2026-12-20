@@ -139,7 +139,7 @@ class TestDao:
         assert out["matches"][0]["home_team_league"] is None
 
     def test_a_club_with_no_teams_is_an_empty_page_without_reading_matches(self, dao, no_placements):
-        (teams_q,) = _wire(dao, [])
+        (_teams_q,) = _wire(dao, [])
         out = dao.get_tournament_matches(9, club_id=44)
         assert out["matches"] == [] and out["total"] == 0
         assert dao.client.table.call_count == 1

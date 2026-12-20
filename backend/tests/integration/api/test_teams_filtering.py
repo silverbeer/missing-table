@@ -84,7 +84,7 @@ def test_teams_have_divisions_by_age_group_structure(authenticated_client):
 
     if len(divisions_by_age) > 0:
         # Check that keys are strings (JSON serialization converts integer keys to strings)
-        first_key = list(divisions_by_age.keys())[0]
+        first_key = next(iter(divisions_by_age.keys()))
         print(f"  Division key type: {type(first_key)} (value: {first_key})")
         assert isinstance(first_key, str), "Division keys should be strings after JSON serialization"
 
@@ -117,7 +117,7 @@ def test_league_id_types_are_consistent(authenticated_client):
 
     for team in teams:
         divisions_by_age = team.get("divisions_by_age_group", {})
-        for age_group_id, division in divisions_by_age.items():
+        for _age_group_id, division in divisions_by_age.items():
             league_id = division.get("league_id")
             if league_id is not None:
                 league_id_types.add(type(league_id).__name__)
@@ -129,7 +129,7 @@ def test_league_id_types_are_consistent(authenticated_client):
         pytest.fail(f"Inconsistent league_id types: {league_id_types}. All should be same type!")
 
     if len(league_id_types) == 1:
-        league_id_type = list(league_id_types)[0]
+        league_id_type = next(iter(league_id_types))
         print(f"✅ All league_ids are consistently typed as: {league_id_type}")
 
 
@@ -149,7 +149,7 @@ def test_age_group_keys_are_strings(authenticated_client):
 
     for team in teams:
         divisions_by_age = team.get("divisions_by_age_group", {})
-        for key in divisions_by_age.keys():
+        for key in divisions_by_age:
             key_types.add(type(key).__name__)
 
     print(f"\n📊 Age group key types in divisions_by_age_group: {key_types}")

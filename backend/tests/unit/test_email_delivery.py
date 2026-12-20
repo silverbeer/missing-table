@@ -344,7 +344,7 @@ class TestWebhookRouting:
         assert db.rows[0]["email_status"] == "sent"
 
     def test_received_still_goes_to_the_inbound_path(self, webhook):
-        client, db = webhook
+        client, _db = webhook
         with (
             patch("api.webhooks_email.verify_webhook"),
             patch("api.webhooks_email.record_delivery_event") as delivery,

@@ -52,9 +52,8 @@ class TestGetPreferences:
         dao = MagicMock()
         dao.get_preferences.return_value = dict(DEFAULT_PREFERENCES)
 
-        with _as_user(_fake_user()), _patched_prefs_dao(dao):
-            with TestClient(app) as client:
-                resp = client.get("/api/users/me/notification-preferences")
+        with _as_user(_fake_user()), _patched_prefs_dao(dao), TestClient(app) as client:
+            resp = client.get("/api/users/me/notification-preferences")
 
         assert resp.status_code == 200
         body = resp.json()
@@ -66,9 +65,8 @@ class TestGetPreferences:
         dao = MagicMock()
         dao.get_preferences.return_value = dict(DEFAULT_PREFERENCES)
 
-        with _as_user(_fake_user(user_id="abc-123")), _patched_prefs_dao(dao):
-            with TestClient(app) as client:
-                client.get("/api/users/me/notification-preferences")
+        with _as_user(_fake_user(user_id="abc-123")), _patched_prefs_dao(dao), TestClient(app) as client:
+            client.get("/api/users/me/notification-preferences")
 
         dao.get_preferences.assert_called_once_with("abc-123")
 
@@ -86,12 +84,11 @@ class TestPutPreferences:
         merged = {**DEFAULT_PREFERENCES, "goal": False, "yellow_card": True}
         dao.set_preferences.return_value = merged
 
-        with _as_user(_fake_user()), _patched_prefs_dao(dao):
-            with TestClient(app) as client:
-                resp = client.put(
-                    "/api/users/me/notification-preferences",
-                    json={"preferences": {"goal": False, "yellow_card": True}},
-                )
+        with _as_user(_fake_user()), _patched_prefs_dao(dao), TestClient(app) as client:
+            resp = client.put(
+                "/api/users/me/notification-preferences",
+                json={"preferences": {"goal": False, "yellow_card": True}},
+            )
 
         assert resp.status_code == 200
         body = resp.json()
@@ -106,12 +103,11 @@ class TestPutPreferences:
     def test_unknown_event_type_returns_422(self):
         dao = MagicMock()
 
-        with _as_user(_fake_user()), _patched_prefs_dao(dao):
-            with TestClient(app) as client:
-                resp = client.put(
-                    "/api/users/me/notification-preferences",
-                    json={"preferences": {"goal": True, "bogus_event": False}},
-                )
+        with _as_user(_fake_user()), _patched_prefs_dao(dao), TestClient(app) as client:
+            resp = client.put(
+                "/api/users/me/notification-preferences",
+                json={"preferences": {"goal": True, "bogus_event": False}},
+            )
 
         assert resp.status_code == 422
         assert "bogus_event" in resp.text
@@ -121,12 +117,11 @@ class TestPutPreferences:
         dao = MagicMock()
         dao.set_preferences.return_value = dict(DEFAULT_PREFERENCES)
 
-        with _as_user(_fake_user()), _patched_prefs_dao(dao):
-            with TestClient(app) as client:
-                resp = client.put(
-                    "/api/users/me/notification-preferences",
-                    json={"preferences": {}},
-                )
+        with _as_user(_fake_user()), _patched_prefs_dao(dao), TestClient(app) as client:
+            resp = client.put(
+                "/api/users/me/notification-preferences",
+                json={"preferences": {}},
+            )
 
         assert resp.status_code == 200
         assert resp.json()["preferences"] == DEFAULT_PREFERENCES
@@ -134,10 +129,9 @@ class TestPutPreferences:
         dao.set_preferences.assert_called_once()
 
     def test_missing_preferences_field_returns_422(self):
-        with _as_user(_fake_user()):
-            with TestClient(app) as client:
-                resp = client.put(
-                    "/api/users/me/notification-preferences",
-                    json={},
-                )
+        with _as_user(_fake_user()), TestClient(app) as client:
+            resp = client.put(
+                "/api/users/me/notification-preferences",
+                json={},
+            )
         assert resp.status_code == 422

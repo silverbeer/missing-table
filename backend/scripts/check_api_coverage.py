@@ -19,8 +19,8 @@ from typing import Any
 
 import typer
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
+from rich.table import Table
 
 app = typer.Typer()
 console = Console()
@@ -37,7 +37,7 @@ def extract_endpoints_from_schema(schema: dict[str, Any]) -> dict[str, list[str]
     endpoints = defaultdict(list)
 
     for path, methods in schema.get("paths", {}).items():
-        for method in methods.keys():
+        for method in methods:
             if method.upper() in ["GET", "POST", "PUT", "PATCH", "DELETE"]:
                 endpoints[path].append(method.upper())
 
@@ -116,7 +116,6 @@ def match_tested_to_schema(
     schema_endpoints: dict[str, list[str]], tested_endpoints: dict[str, set[str]]
 ) -> dict[str, dict[str, Any]]:
     """Match tested endpoints to schema endpoints."""
-    import re
 
     coverage = {}
 
@@ -198,13 +197,13 @@ def print_coverage_report(coverage: dict[str, dict[str, Any]], stats: dict[str, 
     console.print("\n")
     console.print(
         Panel.fit(
-            f"[bold cyan]API Contract Coverage Report[/bold cyan]",
+            "[bold cyan]API Contract Coverage Report[/bold cyan]",
             border_style="cyan",
         )
     )
 
     # Overall stats
-    console.print(f"\n[bold]Overall Coverage:[/bold]")
+    console.print("\n[bold]Overall Coverage:[/bold]")
     console.print(
         f"  Endpoints: {stats['tested_endpoints']}/{stats['total_endpoints']} "
         f"([{'green' if stats['endpoint_coverage_pct'] >= 80 else 'yellow' if stats['endpoint_coverage_pct'] >= 60 else 'red'}]{stats['endpoint_coverage_pct']:.1f}%[/])"
@@ -215,7 +214,7 @@ def print_coverage_report(coverage: dict[str, dict[str, Any]], stats: dict[str, 
     )
 
     # Category breakdown
-    console.print(f"\n[bold]Coverage by Category:[/bold]")
+    console.print("\n[bold]Coverage by Category:[/bold]")
     for category, cat_stats in sorted(stats["category_stats"].items()):
         pct = (cat_stats["tested"] / cat_stats["total"] * 100) if cat_stats["total"] > 0 else 0
         status = "✅" if pct == 100 else "⚠️" if pct >= 50 else "❌"
@@ -299,7 +298,7 @@ def main(
         )
         sys.exit(1)
 
-    console.print(f"\n[green]✅ Coverage check complete![/green]")
+    console.print("\n[green]✅ Coverage check complete![/green]")
 
 
 if __name__ == "__main__":

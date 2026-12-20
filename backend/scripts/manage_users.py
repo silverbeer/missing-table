@@ -1092,7 +1092,7 @@ def add_to_roster(
                 profile_data = profile_response.data[0]
         else:
             # Try by username or email
-            found_id, found_identifier, id_type = find_user_by_identifier(supabase, user_identifier)
+            found_id, _found_identifier, _id_type = find_user_by_identifier(supabase, user_identifier)
             if found_id:
                 user_id = found_id
                 profile_response = (

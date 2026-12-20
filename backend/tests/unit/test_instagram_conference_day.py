@@ -78,7 +78,7 @@ class TestPure:
 
 
 @pytest.fixture
-def poster(monkeypatch, on):  # noqa: F811
+def poster(monkeypatch, on):
     state = {"cache": FakeCache(), "renders": [], "refuse": None, "published": [], "publish_error": None}
     monkeypatch.setenv("CARD_RENDERER_URL", "http://renderer:8090")
     monkeypatch.setattr(share_cards, "get_cache", lambda: state["cache"])
@@ -217,7 +217,7 @@ class TestEndpoints:
             app.dependency_overrides.clear()
         return r, calls
 
-    def test_an_admin_sees_the_schedule(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_sees_the_schedule(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "GET")
         assert r.status_code == 200
         assert r.json() == {
@@ -236,16 +236,16 @@ class TestEndpoints:
         # Test matches never reach the public account.
         assert kw["include_test"] is False
 
-    def test_no_results_before_any_score(self, monkeypatch, on):  # noqa: F811
+    def test_no_results_before_any_score(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", query={"mode": "results"})
         assert r.json()["available"] is False
 
-    def test_results_once_a_match_has_a_score(self, monkeypatch, on):  # noqa: F811
+    def test_results_once_a_match_has_a_score(self, monkeypatch, on):
         scored = {**M1, "home_score": 1, "away_score": 2}
         r, _ = self._call(monkeypatch, ADMIN, "GET", matches=(scored,), query={"mode": "results"})
         assert r.json()["available"] is True
 
-    def test_anyone_else_sees_no_button(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_sees_no_button(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, MANAGER, "GET")
         assert r.json()["available"] is False
 
@@ -254,23 +254,23 @@ class TestEndpoints:
         r, _ = self._call(monkeypatch, ADMIN, "GET")
         assert r.json()["available"] is False
 
-    def test_a_day_with_no_conference_team_is_not_available(self, monkeypatch, on):  # noqa: F811
+    def test_a_day_with_no_conference_team_is_not_available(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", matches=(M_OTHER,))
         assert r.json()["available"] is False
 
-    def test_an_unknown_conference_is_not_available(self, monkeypatch, on):  # noqa: F811
+    def test_an_unknown_conference_is_not_available(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", conference=None)
         assert r.json()["available"] is False
 
-    def test_a_bad_date_is_400(self, monkeypatch, on):  # noqa: F811
+    def test_a_bad_date_is_400(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", query={"date": "Saturday"})
         assert r.status_code == 400
 
-    def test_a_bad_mode_is_422(self, monkeypatch, on):  # noqa: F811
+    def test_a_bad_mode_is_422(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", query={"mode": "final"})
         assert r.status_code == 422
 
-    def test_an_admin_posts_the_schedule(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_posts_the_schedule(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "POST")
         assert r.status_code == 200
         assert r.json()["media_id"] == "media-1"
@@ -279,21 +279,21 @@ class TestEndpoints:
         assert calls["subject"] == "3:showcase:11:2026-12-05"
         assert calls["user_token"] == "user-token"
 
-    def test_anyone_else_is_403(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_is_403(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, MANAGER, "POST")
         assert r.status_code == 403
         assert "anchor" not in calls
 
-    def test_results_before_any_score_is_404(self, monkeypatch, on):  # noqa: F811
+    def test_results_before_any_score_is_404(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "POST", query={"mode": "results"})
         assert r.status_code == 404
         assert "anchor" not in calls
 
-    def test_nothing_to_post_is_404(self, monkeypatch, on):  # noqa: F811
+    def test_nothing_to_post_is_404(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "POST", matches=())
         assert r.status_code == 404
 
-    def test_the_posters_reason_comes_through(self, monkeypatch, on):  # noqa: F811
+    def test_the_posters_reason_comes_through(self, monkeypatch, on):
         err = instagram_posts.ConferenceDayPostError(409, "This was just posted. Try again in a few minutes.")
         r, _ = self._call(monkeypatch, ADMIN, "POST", error=err)
         assert r.status_code == 409

@@ -322,7 +322,7 @@ class TestTeamCRUD:
 
     def test_add_team_invalid_division(self, team_dao, test_data_ids):
         """Test creating team with non-existent division fails."""
-        with pytest.raises(ValueError, match="Division .* not found"):
+        with pytest.raises(ValueError, match=r"Division .* not found"):
             team_dao.add_team(
                 name="Test Invalid Division Team",
                 city="Boston",
@@ -344,7 +344,7 @@ class TestTeamCRUD:
         assert team_id is not None
 
         # Try to create duplicate - should raise exception
-        with pytest.raises(Exception):  # Will be caught and re-raised by add_team
+        with pytest.raises(Exception):  # noqa: B017 - the database's own error, whatever its type
             team_dao.add_team(
                 name=team_name,  # Same name
                 city="Boston",
@@ -764,7 +764,7 @@ class TestTeamStatistics:
         in the local schema. This needs to be added via a migration.
         """
         # Get teams that should have matches
-        teams = team_dao.get_all_teams()
+        team_dao.get_all_teams()
         counts = team_dao.get_team_game_counts()
 
         # At least some teams should have match counts

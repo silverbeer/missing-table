@@ -5,18 +5,17 @@ Direct Schema Inspection Script
 Queries information_schema directly to get accurate schema state.
 """
 
-import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from supabase import create_client
-from rich.console import Console
-from rich.table import Table
-from rich.panel import Panel
-from rich import box
 import typer
+from rich import box
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from supabase import create_client
 
 app = typer.Typer()
 console = Console()
@@ -108,7 +107,7 @@ def inspect(env: str = typer.Argument("local", help="Environment to inspect")):
         try:
             client.table(table_name).select("*").limit(0).execute()
             console.print(f"[green]✓ {table_name} EXISTS[/green]")
-        except Exception as e:
+        except Exception:
             if required:
                 console.print(f"[red]✗ {table_name} MISSING (REQUIRED!)[/red]")
             else:

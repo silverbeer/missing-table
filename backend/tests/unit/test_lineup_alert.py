@@ -31,7 +31,7 @@ def _run(lineup, match=MATCH, team_id=10):
 
 def test_a_saved_lineup_queues_one_keyed_alert_for_that_team():
     tasks = _run(_lineup())
-    fn, event, match_id, extra, key = tasks.add_task.call_args.args
+    _fn, event, match_id, extra, key = tasks.add_task.call_args.args
     assert (event, match_id, key) == ("lineup", 5, "match:5:lineup:10")
     assert extra == {"team_id": 10, "formation": "4-3-3", "player_count": 11}
 

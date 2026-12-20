@@ -60,7 +60,7 @@ class TestLoginFlow:
     ):
         """
         Test that admin login grants access to admin features.
-        
+
         Verifies role-based access control (RBAC).
         """
         # Arrange & Act
@@ -120,7 +120,7 @@ class TestLoginFlow:
     ):
         """
         Data-driven test for form validation.
-        
+
         Tests various invalid input combinations to ensure
         proper client-side and server-side validation.
         """
@@ -152,7 +152,7 @@ class TestLogout:
     ):
         """
         Test that logout properly clears the user session.
-        
+
         Verifies session management security.
         """
         # Arrange - User is already logged in via fixture
@@ -185,7 +185,7 @@ class TestSecurityMeasures:
     ):
         """
         Test that SQL injection attempts are properly handled.
-        
+
         Security test to verify input sanitization.
         """
         # Arrange
@@ -205,7 +205,7 @@ class TestSecurityMeasures:
     def test_xss_in_error_message(self, login_page: LoginPage):
         """
         Test that XSS payloads in input are not reflected in errors.
-        
+
         Security test for XSS prevention.
         """
         # Arrange
@@ -225,7 +225,7 @@ class TestSecurityMeasures:
     def test_rate_limiting_on_failed_logins(self, login_page: LoginPage):
         """
         Test that rate limiting kicks in after multiple failed attempts.
-        
+
         Security measure to prevent brute force attacks.
         """
         # Arrange
@@ -239,7 +239,7 @@ class TestSecurityMeasures:
         # Assert
         # After several attempts, should see rate limiting message
         # This depends on your backend implementation
-        error = login_page.get_error_message().lower()
+        login_page.get_error_message().lower()
         # Rate limiting might show as "too many attempts" or similar
 
 
@@ -271,7 +271,7 @@ class TestSessionManagement:
     ):
         """
         Test that authentication state persists after page refresh.
-        
+
         Verifies token/session storage is working correctly.
         """
         # Arrange - User is logged in
@@ -291,7 +291,7 @@ class TestSessionManagement:
     ):
         """
         Test that protected routes redirect to login.
-        
+
         Verifies route guards are working.
         """
         # Try to access admin without auth
@@ -313,7 +313,7 @@ class TestAccessibility:
     def test_login_form_keyboard_navigation(self, login_page: LoginPage):
         """
         Test that login form can be fully navigated with keyboard.
-        
+
         Accessibility requirement for form navigation.
         """
         # Arrange
@@ -330,7 +330,7 @@ class TestAccessibility:
     def test_error_messages_are_associated(self, login_page: LoginPage):
         """
         Test that error messages are properly associated with form fields.
-        
+
         Screen readers need this association to announce errors.
         """
         # Arrange
@@ -363,7 +363,7 @@ class TestDataDrivenLoginScenarios:
     ):
         """
         Execute multiple login scenarios from test data file.
-        
+
         This demonstrates how to run the same test logic
         against many different data combinations.
         """

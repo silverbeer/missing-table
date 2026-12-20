@@ -1406,10 +1406,10 @@ class MatchDAO(BaseDAO):
         external_match_id: str | None = None,
         scheduled_kickoff: str | None = None,
         half_duration: int | None = None,
-        home_penalty_score: int | None | _Unset = UNSET,
-        away_penalty_score: int | None | _Unset = UNSET,
-        home_age_group_id: int | None | _Unset = UNSET,
-        away_age_group_id: int | None | _Unset = UNSET,
+        home_penalty_score: int | _Unset | None = UNSET,
+        away_penalty_score: int | _Unset | None = UNSET,
+        home_age_group_id: int | _Unset | None = UNSET,
+        away_age_group_id: int | _Unset | None = UNSET,
     ) -> dict | None:
         """Update an existing match with audit trail and optional external match_id.
 

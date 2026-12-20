@@ -150,9 +150,8 @@ class TestSearchTeams:
         assert result.structured_content["status"] == "not_found"
 
     async def test_a_data_failure_is_a_typed_unavailable_result(self, make_deps, teams):
-        async with served(make_deps(team_source=FakeTeams(teams.teams, teams.aliases, fail=True))) as s:
-            async with s.session("fan") as session:
-                result = await session.call_tool("search_teams", {"query": "IFA"})
+        async with served(make_deps(team_source=FakeTeams(teams.teams, teams.aliases, fail=True))) as s, s.session("fan") as session:
+            result = await session.call_tool("search_teams", {"query": "IFA"})
 
         assert result.structured_content["error"]["kind"] == "unavailable"
 
@@ -181,9 +180,8 @@ class TestUpcomingMatches:
         assert {"matches", "error", "today", "timezone"} <= set(tool.output_schema["properties"])
 
     async def test_an_unclaimed_teams_fixtures_come_back(self, make_deps):
-        async with served(make_deps(matches=FakeMatches([match_row(9, "2099-01-01")]))) as s:
-            async with s.session("fan") as session:
-                result = await session.call_tool("get_upcoming_matches", {"team_id": 102, "age_group_id": 15})
+        async with served(make_deps(matches=FakeMatches([match_row(9, "2099-01-01")]))) as s, s.session("fan") as session:
+            result = await session.call_tool("get_upcoming_matches", {"team_id": 102, "age_group_id": 15})
 
         data = result.structured_content
         assert data["error"] is None

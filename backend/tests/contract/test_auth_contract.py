@@ -86,7 +86,7 @@ class TestAuthenticationContract:
         assert authenticated_api_client._access_token is not None
 
         # Logout
-        response = authenticated_api_client.logout()
+        authenticated_api_client.logout()
 
         # Verify tokens are cleared
         assert authenticated_api_client._access_token is None
@@ -121,7 +121,6 @@ class TestAuthenticationContract:
         api_client.login(username=test_username, password=test_password)
 
         # Store original access token
-        original_token = api_client._access_token
 
         # Refresh token - may fail if refresh token format is different
         try:

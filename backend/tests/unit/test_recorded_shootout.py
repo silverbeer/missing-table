@@ -185,7 +185,7 @@ class TestPutRecordedShootout:
 
     def test_player_on_the_wrong_team_writes_nothing(self):
         players = {**IFA_PLAYERS, 48: {**IFA_PLAYERS[48], "team_id": HOME}}
-        response, match_dao, event_dao, _ = _put(FEST_BODY, state(), players=players)
+        response, _match_dao, event_dao, _ = _put(FEST_BODY, state(), players=players)
         assert response.status_code == 400
         assert "Kick 1" in response.json()["detail"]
         event_dao.create_event.assert_not_called()

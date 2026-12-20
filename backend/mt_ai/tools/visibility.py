@@ -75,7 +75,7 @@ class TeamIndex:
             division = mapping.get("divisions") or {}
             if not self.include_test and division.get("league_id") in self.test_league_ids:
                 continue
-            ref, registrations = by_age.setdefault(age["id"], (AgeGroupRef(id=age["id"], name=age["name"]), []))
+            _ref, registrations = by_age.setdefault(age["id"], (AgeGroupRef(id=age["id"], name=age["name"]), []))
             if division:
                 registration = Registration(league=_league_of(division), division=division.get("name"))
                 if registration not in registrations:

@@ -259,7 +259,7 @@ def http():
 
 class TestRoutes:
     async def test_list_and_get(self, http):
-        store, current, client = http
+        store, _current, client = http
         mine, other = await two_conversations(store)
 
         listed = client.get("/api/ai/conversations")

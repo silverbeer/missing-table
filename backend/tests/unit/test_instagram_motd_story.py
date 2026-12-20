@@ -22,7 +22,7 @@ PICK = {"match": {"id": 501}, "age_group_id": 4, "stage": "ga_cup_qualifier"}
 
 
 @pytest.fixture
-def poster(monkeypatch, on):  # noqa: F811
+def poster(monkeypatch, on):
     state = {"cache": FakeCache(), "renders": [], "refuse": None, "published": [], "publish_error": None}
     monkeypatch.setenv("CARD_RENDERER_URL", "http://renderer:8090")
     monkeypatch.setattr(share_cards, "get_cache", lambda: state["cache"])
@@ -137,17 +137,17 @@ class TestEndpoints:
             app.dependency_overrides.clear()
         return r, calls
 
-    def test_an_admin_sees_the_button_on_a_motd(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_sees_the_button_on_a_motd(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "GET")
         assert r.status_code == 200
         assert r.json() == {"available": True, "posted_at": None}
         assert calls["list_for_day"].args == (9, "2026-12-08")
 
-    def test_says_when_it_already_posted(self, monkeypatch, on):  # noqa: F811
+    def test_says_when_it_already_posted(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", posted_at=NOW)
         assert r.json() == {"available": True, "posted_at": NOW}
 
-    def test_anyone_else_sees_no_button(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_sees_no_button(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, MANAGER, "GET")
         assert r.json() == {"available": False, "posted_at": None}
 
@@ -156,15 +156,15 @@ class TestEndpoints:
         r, _ = self._call(monkeypatch, ADMIN, "GET")
         assert r.json()["available"] is False
 
-    def test_no_button_on_a_match_that_is_not_a_motd(self, monkeypatch, on):  # noqa: F811
+    def test_no_button_on_a_match_that_is_not_a_motd(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", picks=({"match": {"id": 777}},))
         assert r.json()["available"] is False
 
-    def test_no_button_on_a_test_match(self, monkeypatch, on):  # noqa: F811
+    def test_no_button_on_a_test_match(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", match={**MATCH, "is_test": True})
         assert r.json()["available"] is False
 
-    def test_an_admin_posts_it(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_posts_it(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "POST")
         assert r.status_code == 200
         assert r.json()["media_id"] == "media-1"
@@ -172,17 +172,17 @@ class TestEndpoints:
         # Drawn as the caller.
         assert calls["match_id"] == 501 and calls["token"] == "user-token"
 
-    def test_anyone_else_is_403(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_is_403(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, MANAGER, "POST")
         assert r.status_code == 403
         assert "match_id" not in calls
 
-    def test_not_a_motd_is_404(self, monkeypatch, on):  # noqa: F811
+    def test_not_a_motd_is_404(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "POST", picks=())
         assert r.status_code == 404
         assert "match_id" not in calls
 
-    def test_the_posters_reason_comes_through(self, monkeypatch, on):  # noqa: F811
+    def test_the_posters_reason_comes_through(self, monkeypatch, on):
         err = instagram_posts.MotdPostError(409, "This Match of the Day is already on the Story.")
         r, _ = self._call(monkeypatch, ADMIN, "POST", error=err)
         assert r.status_code == 409

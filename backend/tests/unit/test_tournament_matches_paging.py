@@ -344,7 +344,7 @@ class TestMatchesPageCaching:
 
         assert TOURNAMENT_PAGE_CACHE_TTL == 60
         put.assert_called_once()
-        key, value, ttl = put.call_args.args
+        _key, value, ttl = put.call_args.args
         assert value == page
         assert ttl == TOURNAMENT_PAGE_CACHE_TTL
 
@@ -718,7 +718,7 @@ class TestFiltersEndpoint:
         assert http.get("/api/tournaments/999/filters").status_code == 404
 
     def test_an_age_group_that_is_not_an_id_has_no_groups(self, client):
-        http, dao = client
+        http, _dao = client
         r = http.get("/api/tournaments/6/filters", params={"age_group_id": "abc"})
         assert r.status_code == 200
         assert r.json()["groups"] == []

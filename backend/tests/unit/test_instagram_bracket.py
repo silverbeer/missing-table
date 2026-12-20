@@ -23,7 +23,7 @@ GROUP_STAGE = {"id": 600, "tournament_round": "group_stage", "age_group": {"id":
 
 
 @pytest.fixture
-def poster(monkeypatch, on):  # noqa: F811
+def poster(monkeypatch, on):
     state = {"cache": FakeCache(), "renders": [], "refuse": None, "published": [], "publish_error": None}
     monkeypatch.setenv("CARD_RENDERER_URL", "http://renderer:8090")
     monkeypatch.setattr(share_cards, "get_cache", lambda: state["cache"])
@@ -168,7 +168,7 @@ class TestEndpoints:
             app.dependency_overrides.clear()
         return r, calls
 
-    def test_an_admin_sees_the_button(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_sees_the_button(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "GET")
         assert r.status_code == 200
         assert r.json() == {
@@ -182,11 +182,11 @@ class TestEndpoints:
         assert calls["dao"].kwargs["group"] == GROUP
         assert calls["dao"].kwargs["age_group_id"] == 4
 
-    def test_says_when_it_last_posted(self, monkeypatch, on):  # noqa: F811
+    def test_says_when_it_last_posted(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", posted_at=NOW)
         assert r.json()["last_posted_at"] == NOW
 
-    def test_anyone_else_sees_no_button(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_sees_no_button(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, MANAGER, "GET")
         assert r.status_code == 200
         assert r.json()["available"] is False
@@ -196,18 +196,18 @@ class TestEndpoints:
         r, _ = self._call(monkeypatch, ADMIN, "GET")
         assert r.json()["available"] is False
 
-    def test_no_button_for_a_bracket_without_matches(self, monkeypatch, on):  # noqa: F811
+    def test_no_button_for_a_bracket_without_matches(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", matches=())
         assert r.json()["available"] is False
 
     @pytest.mark.parametrize(
         "query", [{}, {"age_group_id": "4"}, {"group": GROUP}, {"age_group_id": "x", "group": GROUP}]
     )
-    def test_needs_age_group_and_group(self, monkeypatch, on, query):  # noqa: F811
+    def test_needs_age_group_and_group(self, monkeypatch, on, query):
         r, _ = self._call(monkeypatch, ADMIN, "GET", query=query)
         assert r.status_code == 400
 
-    def test_an_admin_posts_it(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_posts_it(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "POST")
         assert r.status_code == 200
         assert r.json()["media_id"] == "media-1"
@@ -216,17 +216,17 @@ class TestEndpoints:
         assert calls["match_id"] == 601 and calls["user_token"] == "user-token"
         assert calls["group"] == GROUP and calls["age_group_id"] == 4
 
-    def test_anyone_else_is_403(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_is_403(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, MANAGER, "POST")
         assert r.status_code == 403
         assert "match_id" not in calls
 
-    def test_a_bracket_without_matches_is_404(self, monkeypatch, on):  # noqa: F811
+    def test_a_bracket_without_matches_is_404(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "POST", matches=(GROUP_STAGE,))
         assert r.status_code == 404
         assert "match_id" not in calls
 
-    def test_the_posters_reason_comes_through(self, monkeypatch, on):  # noqa: F811
+    def test_the_posters_reason_comes_through(self, monkeypatch, on):
         err = instagram_posts.BracketPostError(409, "This bracket was just posted. Try again in a few minutes.")
         r, _ = self._call(monkeypatch, ADMIN, "POST", error=err)
         assert r.status_code == 409

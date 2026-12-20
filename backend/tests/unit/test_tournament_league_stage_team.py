@@ -687,7 +687,7 @@ class TestDaoTeamSearch:
         assert [(t["team_id"], t["league"], t["league_known"]) for t in out] == [(1, None, False)]
 
     def test_index_reads_the_tournaments_matches_and_age_names(self, dao):
-        matches, ages = _wire(dao, TEAM_ROWS, [{"id": U15, "name": "U15"}, {"id": 4, "name": "U16"}])
+        matches, _ages = _wire(dao, TEAM_ROWS, [{"id": U15, "name": "U15"}, {"id": 4, "name": "U16"}])
         index = dao._tournament_teams(9, False)
         assert ("tournament_id", 9) in matches.filters
         assert ("is_test", False) in matches.filters

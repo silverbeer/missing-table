@@ -68,7 +68,7 @@ def test_go_publishes_with_the_fingerprint(slides):
 
 
 def test_missing_slide_fails_before_any_call(slides, tmp_path):
-    paths, cap = slides
+    paths, _cap = slides
     client = MagicMock()
     r = _run(["ig", "post-carousel", paths[0], str(tmp_path / "nope.jpg")], client)
     assert r.exit_code != 0
