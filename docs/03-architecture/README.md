@@ -128,6 +128,16 @@ storage keeps its own client, because one shared httpx client would have its
 `base_url` overwritten. Local Supabase is plain `http://`, where HTTP/2 is never
 negotiated, so this cannot be reproduced locally.
 
+**Reads that can pass 1,000 rows page with `read_all_pages` (SB-2266).**
+PostgREST returns at most `max_rows` (1000) rows a response and raises no
+error when it stops. A read of a whole season or age group must page:
+`read_all_pages(build)` in `backend/dao/match_dao.py` calls `build()` for a
+fresh query per page (a builder keeps its range), and stops on an empty page,
+not a short one. The order must end on a unique column such as `id`, or rows
+shift between pages. In 2026-12 every age group held about 1,700 matches, and
+the unpaged combined League + Flex table counted 115 of 128 played matches for
+U16 Northeast.
+
 See: [Backend Structure](backend-structure.md)
 
 ### 3. Component-Based Frontend

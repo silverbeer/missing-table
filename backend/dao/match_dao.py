@@ -205,6 +205,28 @@ _SEASON_PAGE = 1000
 AGENT_SEASON_PAGE = 500
 AGENT_SEASON_PAGE_MAX = _SEASON_PAGE
 
+
+def read_all_pages(build_query) -> list[dict]:
+    """Every row a query matches, read in pages under PostgREST's max_rows (SB-2266).
+
+    PostgREST caps one response at max_rows (1000) and says nothing when it
+    does: a read of a whole season or age group, about 1,700 matches each in
+    2026-2027, silently lost every row after the first 1,000.
+
+    `build_query` returns a fresh, ordered query on each call. A builder keeps
+    its range parameters, so one cannot be reused across pages, and the order
+    must end on a unique column or rows shift between pages. Paging stops on
+    an empty page, not a short one: a server whose max_rows is below the page
+    size returns short pages that are not the last.
+    """
+    rows: list[dict] = []
+    while True:
+        page = build_query().range(len(rows), len(rows) + _SEASON_PAGE - 1).execute().data or []
+        if not page:
+            return rows
+        rows.extend(page)
+
+
 # What the reconcile reads of each match. Explicit rather than `*`: nothing
 # that names a user leaves this method.
 _AGENT_SEASON_COLUMNS = (
@@ -720,48 +742,17 @@ class MatchDAO(BaseDAO):
                 so a failed read is not mistaken for "no matches" (SB-1142).
         """
         try:
-            query = self.client.table(MATCHES_READ_RELATION).select("""
-                *,
-                home_team:teams!matches_home_team_id_fkey(id, name, club:clubs(id, name, logo_url)),
-                away_team:teams!matches_away_team_id_fkey(id, name, club:clubs(id, name, logo_url)),
-                season:seasons(id, name, start_date),
-                age_group:age_groups(id, name),
-                match_type:match_types(id, name),
-                division:divisions(id, name, league_id, leagues!divisions_league_id_fkey(id, name)),
-                tournament:tournaments(id, counts_for_power_rating)
-            """)
-
-            # Apply filters
-            if not include_test:
-                query = query.eq("is_test", False)
-            if season_id:
-                query = query.eq("season_id", season_id)
-            # A team's matches at an age group follow the age group that team
-            # fielded, which differs from the match's when it played up (SB-1444).
-            if age_group_id and not team_id:
-                query = query.eq("age_group_id", age_group_id)
-            if division_id:
-                query = query.eq("division_id", division_id)
-
-            # Date range filters
-            if start_date:
-                query = query.gte("match_date", start_date)
-            if end_date:
-                query = query.lte("match_date", end_date)
-
-            # For team_id, we need to match either home_team_id OR away_team_id
-            if team_id and age_group_id:
-                query = query.or_(team_age_group_filter(team_id, age_group_id))
-            elif team_id:
-                query = query.or_(f"home_team_id.eq.{team_id},away_team_id.eq.{team_id}")
-
-            response = query.order("match_date", desc=True).execute()
+            response_data = read_all_pages(
+                lambda: self._all_matches_query(
+                    season_id, age_group_id, division_id, team_id, start_date, end_date, include_test
+                )
+            )
 
             # Filter by match_type name if specified (post-query filtering)
-            filtered_matches = response.data
+            filtered_matches = response_data
             if match_type:
                 filtered_matches = [
-                    match for match in response.data if match.get("match_type", {}).get("name") == match_type
+                    match for match in response_data if match.get("match_type", {}).get("name") == match_type
                 ]
 
             # Flatten the response for easier use
@@ -772,6 +763,55 @@ class MatchDAO(BaseDAO):
             if raise_on_error:
                 raise
             return []
+
+    def _all_matches_query(
+        self,
+        season_id: int | None,
+        age_group_id: int | None,
+        division_id: int | None,
+        team_id: int | None,
+        start_date: str | None,
+        end_date: str | None,
+        include_test: bool,
+    ):
+        """get_all_matches' query, newest first, built fresh for each page."""
+        query = self.client.table(MATCHES_READ_RELATION).select("""
+            *,
+            home_team:teams!matches_home_team_id_fkey(id, name, club:clubs(id, name, logo_url)),
+            away_team:teams!matches_away_team_id_fkey(id, name, club:clubs(id, name, logo_url)),
+            season:seasons(id, name, start_date),
+            age_group:age_groups(id, name),
+            match_type:match_types(id, name),
+            division:divisions(id, name, league_id, leagues!divisions_league_id_fkey(id, name)),
+            tournament:tournaments(id, counts_for_power_rating)
+        """)
+
+        # Apply filters
+        if not include_test:
+            query = query.eq("is_test", False)
+        if season_id:
+            query = query.eq("season_id", season_id)
+        # A team's matches at an age group follow the age group that team
+        # fielded, which differs from the match's when it played up (SB-1444).
+        if age_group_id and not team_id:
+            query = query.eq("age_group_id", age_group_id)
+        if division_id:
+            query = query.eq("division_id", division_id)
+
+        # Date range filters
+        if start_date:
+            query = query.gte("match_date", start_date)
+        if end_date:
+            query = query.lte("match_date", end_date)
+
+        # For team_id, we need to match either home_team_id OR away_team_id
+        if team_id and age_group_id:
+            query = query.or_(team_age_group_filter(team_id, age_group_id))
+        elif team_id:
+            query = query.or_(f"home_team_id.eq.{team_id},away_team_id.eq.{team_id}")
+
+        # id breaks ties within a day, so a page boundary cannot repeat or skip a match.
+        return query.order("match_date", desc=True).order("id", desc=True)
 
     def get_season_results(
         self,
@@ -798,8 +838,8 @@ class MatchDAO(BaseDAO):
 
         Raises on a database error: "could not read" must not look like "no results".
         """
-        rows: list[dict] = []
-        while True:
+
+        def build():
             query = (
                 self.client.table(MATCHES_READ_RELATION)
                 .select("""
@@ -819,12 +859,9 @@ class MatchDAO(BaseDAO):
             )
             if not include_test:
                 query = query.eq("is_test", False)
-            page = (
-                query.order("match_date").order("id").range(len(rows), len(rows) + _SEASON_PAGE - 1).execute()
-            ).data or []
-            if not page:
-                return [_flatten_match(match) for match in rows]
-            rows.extend(page)
+            return query.order("match_date").order("id")
+
+        return [_flatten_match(match) for match in read_all_pages(build)]
 
     def _season_id_by_name(self, season_name: str) -> int | None:
         """Resolve a season name to its id, or None when unknown."""
@@ -1877,12 +1914,16 @@ class MatchDAO(BaseDAO):
         keying on it would hide the newest competition in the product.
         """
         try:
-            query = self.client.table(MATCHES_READ_RELATION).select("division_id")
-            if not include_test:
-                query = query.eq("is_test", False)
-            if season_id:
-                query = query.eq("season_id", season_id)
-            matches = query.execute().data or []
+
+            def build():
+                query = self.client.table(MATCHES_READ_RELATION).select("division_id")
+                if not include_test:
+                    query = query.eq("is_test", False)
+                if season_id:
+                    query = query.eq("season_id", season_id)
+                return query.order("id")
+
+            matches = read_all_pages(build)
 
             divisions = self.client.table("divisions").select("id, league_id").execute().data or []
             league_of = {d["id"]: d.get("league_id") for d in divisions}
@@ -1920,14 +1961,18 @@ class MatchDAO(BaseDAO):
         the division should be hidden.
         """
         try:
-            query = self.client.table(MATCHES_READ_RELATION).select("division_id, match_status")
-            if not include_test:
-                query = query.eq("is_test", False)
-            if season_id:
-                query = query.eq("season_id", season_id)
-            if age_group_id:
-                query = query.eq("age_group_id", age_group_id)
-            matches = query.execute().data or []
+
+            def build():
+                query = self.client.table(MATCHES_READ_RELATION).select("division_id, match_status")
+                if not include_test:
+                    query = query.eq("is_test", False)
+                if season_id:
+                    query = query.eq("season_id", season_id)
+                if age_group_id:
+                    query = query.eq("age_group_id", age_group_id)
+                return query.order("id")
+
+            matches = read_all_pages(build)
 
             counts: dict[int, dict[str, int]] = {}
             for match in matches:
@@ -2110,31 +2155,34 @@ class MatchDAO(BaseDAO):
             age_group_id=age_group_id,
             division_id=division_id,
         )
-        query = self.client.table(MATCHES_READ_RELATION).select("""
-            *,
-            home_team:teams!matches_home_team_id_fkey(id, name, division_id, club:clubs(id, name, logo_url)),
-            away_team:teams!matches_away_team_id_fkey(id, name, division_id, club:clubs(id, name, logo_url)),
-            match_type:match_types(*),
-            tournament:tournaments(shootout_points)
-        """)
-        # match_types(*) rather than a column list on purpose: the standings
-        # code reads shootout_points (SB-1027) and treats a missing key as
-        # off, so a backend deployed before the migration lands still serves
-        # tables instead of a 400 on the column name. The tournament's flag
-        # (SB-2122) is named: its migration ships ahead of this code.
 
-        # Apply database-level filters
-        if not include_test:
-            query = query.eq("is_test", False)
-        if season_id:
-            query = query.eq("season_id", season_id)
-        if age_group_id:
-            query = query.eq("age_group_id", age_group_id)
-        if division_id:
-            query = query.eq("division_id", division_id)
+        def build():
+            query = self.client.table(MATCHES_READ_RELATION).select("""
+                *,
+                home_team:teams!matches_home_team_id_fkey(id, name, division_id, club:clubs(id, name, logo_url)),
+                away_team:teams!matches_away_team_id_fkey(id, name, division_id, club:clubs(id, name, logo_url)),
+                match_type:match_types(*),
+                tournament:tournaments(shootout_points)
+            """)
+            # match_types(*) rather than a column list on purpose: the standings
+            # code reads shootout_points (SB-1027) and treats a missing key as
+            # off, so a backend deployed before the migration lands still serves
+            # tables instead of a 400 on the column name. The tournament's flag
+            # (SB-2122) is named: its migration ships ahead of this code.
 
-        response = query.execute()
-        return response.data
+            # Apply database-level filters
+            if not include_test:
+                query = query.eq("is_test", False)
+            if season_id:
+                query = query.eq("season_id", season_id)
+            if age_group_id:
+                query = query.eq("age_group_id", age_group_id)
+            if division_id:
+                query = query.eq("division_id", division_id)
+            return query.order("id")
+
+        # A combined table reads a whole age group, past 1,000 rows (SB-2266).
+        return read_all_pages(build)
 
     # === Division Guests (SB-1598) ===
 

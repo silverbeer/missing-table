@@ -108,7 +108,11 @@ def _dao(match_rows):
     chain = MagicMock()
     chain.select.return_value = chain
     chain.eq.return_value = chain
-    chain.execute.return_value = MagicMock(data=match_rows)
+    chain.order.return_value = chain
+    # Served the way PostgREST does: one slice per .range(), empty past the end.
+    chain.range.side_effect = lambda start, end: MagicMock(
+        execute=MagicMock(return_value=MagicMock(data=match_rows[start : end + 1]))
+    )
     client.table.return_value = chain
     dao.client = client
     dao._chain = chain
@@ -148,3 +152,10 @@ class TestDivisionsPresent:
         # Redis with string keys and every lookup would miss.
         dao = _dao([{"division_id": 1, "match_status": "completed"}])
         assert isinstance(dao.get_divisions_present(season_id=184, age_group_id=3), list)
+
+    def test_an_age_group_past_the_row_cap_is_counted_in_full(self):
+        """PostgREST returns at most 1,000 rows a response, silently (SB-2266)."""
+        dao = _dao([{"division_id": 1, "match_status": "completed"}] * 1750)
+        assert dao.get_divisions_present(season_id=184, age_group_id=4) == [
+            {"division_id": 1, "matches": 1750, "played": 1750},
+        ]
