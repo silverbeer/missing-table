@@ -28,14 +28,9 @@
 
     <div v-else-if="error" class="text-center" data-testid="pr-why-error">
       <p class="text-sm text-fg mb-2">{{ error }}</p>
-      <button
-        type="button"
-        class="px-3 py-1.5 text-sm rounded-lg font-medium bg-brand-500 text-white"
-        data-testid="pr-why-retry"
-        @click="load(true)"
-      >
+      <AppButton data-testid="pr-why-retry" @click="load(true)">
         Retry
-      </button>
+      </AppButton>
     </div>
 
     <p
@@ -283,22 +278,16 @@
     </div>
 
     <div class="mt-3 flex items-center justify-between gap-2">
-      <button
-        type="button"
-        class="px-3 py-1.5 text-sm rounded-lg font-medium bg-brand-500 text-white"
+      <AppButton
+        variant="primary"
         data-testid="pr-why-view-matches"
         @click="$emit('view-matches')"
       >
         View matches
-      </button>
-      <button
-        type="button"
-        class="px-3 py-1.5 text-sm rounded-lg font-medium bg-surface-alt text-fg-muted hover:bg-line"
-        data-testid="pr-why-close"
-        @click="$emit('close')"
-      >
+      </AppButton>
+      <AppButton data-testid="pr-why-close" @click="$emit('close')">
         Close
-      </button>
+      </AppButton>
     </div>
   </div>
 </template>
@@ -307,6 +296,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import AppButton from '../ui/AppButton.vue';
 import {
   BADGE_EXPLANATIONS,
   formatMatchDate,
@@ -333,8 +323,8 @@ const props = defineProps({
 defineEmits(['view-matches', 'close']);
 
 const DELTA_CLASS = {
-  up: 'text-green-600 dark:text-green-400',
-  down: 'text-red-600 dark:text-red-400',
+  up: 'text-success',
+  down: 'text-danger',
   flat: 'text-fg-muted',
 };
 

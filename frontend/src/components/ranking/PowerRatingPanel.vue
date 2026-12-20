@@ -10,51 +10,48 @@
     <FilterPanel view="ranking" :summary="summaryText" class="mb-6">
       <div data-testid="pr-age-group-filter">
         <h3 class="text-sm font-medium text-fg mb-3">Age Groups</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Age Groups">
+          <AppChip
             v-for="age in AGE_GROUPS"
             :key="age"
-            type="button"
             @click="selectedAgeGroup = age"
-            :class="pillClass(selectedAgeGroup === age)"
+            :selected="selectedAgeGroup === age"
             :data-testid="`pr-age-group-${age}`"
           >
             {{ age }}
-          </button>
+          </AppChip>
         </div>
       </div>
       <!-- Pro academies are rated with everyone but listed on their own,
            at U16, U17 and U19 only (SB-2139). Same rating scale. -->
       <div v-if="hasProList" data-testid="pr-list-filter">
         <h3 class="text-sm font-medium text-fg mb-3">List</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="List">
+          <AppChip
             v-for="l in LISTINGS"
             :key="l.id"
-            type="button"
             @click="selectedListing = l.id"
-            :class="pillClass(activeListing === l.id)"
+            :selected="activeListing === l.id"
             :data-testid="`pr-list-${l.id}`"
           >
             {{ l.name }}
-          </button>
+          </AppChip>
         </div>
       </div>
       <!-- A national run can also be read by conference; a run that is not
            comparable nationally has the conference lists only. -->
       <div v-if="result?.publication?.national" data-testid="pr-view-filter">
         <h3 class="text-sm font-medium text-fg mb-3">View</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="View">
+          <AppChip
             v-for="v in VIEWS"
             :key="v.id"
-            type="button"
             @click="selectedView = v.id"
-            :class="pillClass(servedView === v.id)"
+            :selected="servedView === v.id"
             :data-testid="`pr-view-${v.id}`"
           >
             {{ v.name }}
-          </button>
+          </AppChip>
         </div>
       </div>
     </FilterPanel>
@@ -69,37 +66,23 @@
       <div v-for="r in 6" :key="r" class="h-8 rounded-sm bg-surface-alt"></div>
     </div>
 
-    <div
-      v-else-if="error"
-      class="rounded-lg border border-line bg-card p-6 text-center"
-      data-testid="pr-error"
-    >
-      <p class="text-sm text-fg mb-3">{{ error }}</p>
-      <button
-        type="button"
-        class="px-4 py-2 text-sm rounded-lg font-medium bg-brand-500 text-white"
-        data-testid="pr-retry"
-        @click="retry"
-      >
-        Retry
-      </button>
-    </div>
+    <EmptyState v-else-if="error" role="alert" data-testid="pr-error">
+      {{ error }}
+      <template #actions>
+        <AppButton data-testid="pr-retry" @click="retry">Retry</AppButton>
+      </template>
+    </EmptyState>
 
     <!-- No run yet is an answer (200 with a reason), not a failure. -->
-    <div
+    <EmptyState
       v-else-if="isEmpty"
-      class="rounded-lg border border-line bg-card p-6 text-center"
+      title="No Power Rating yet"
       data-testid="pr-empty"
     >
-      <p class="text-base font-semibold text-fg">No Power Rating yet</p>
-      <p
-        v-if="result?.reason"
-        class="mt-1 text-sm text-fg-muted"
-        data-testid="pr-empty-reason"
-      >
+      <p v-if="result?.reason" data-testid="pr-empty-reason">
         {{ result.reason }}
       </p>
-    </div>
+    </EmptyState>
 
     <template v-else-if="result">
       <section
@@ -180,23 +163,23 @@
         </template>
 
         <template v-else>
-          <nav
+          <div
             v-if="conferences.length > 0"
             class="flex flex-wrap gap-2 mb-3"
+            role="group"
             aria-label="Conferences"
             data-testid="pr-conference-tabs"
           >
-            <button
+            <AppChip
               v-for="conf in conferences"
               :key="conf"
-              type="button"
               @click="selectedConference = conf"
-              :class="chipClass(activeConference === conf)"
+              :selected="activeConference === conf"
               data-testid="pr-conference-tab"
             >
               {{ conf }}
-            </button>
-          </nav>
+            </AppChip>
+          </div>
           <p
             v-if="result.publication?.reason"
             class="mb-3 text-xs text-fg-muted wrap-break-word"
@@ -279,6 +262,9 @@ import {
   formatUpdated,
   groupByTier,
 } from '@/utils/powerRating';
+import AppButton from '../ui/AppButton.vue';
+import AppChip from '../ui/AppChip.vue';
+import EmptyState from '../ui/EmptyState.vue';
 import FilterPanel from '../ui/FilterPanel.vue';
 import PowerRatingHowItWorks from './PowerRatingHowItWorks.vue';
 import PowerRatingRow from './PowerRatingRow.vue';
@@ -350,19 +336,6 @@ const closeHow = async () => {
   await nextTick();
   howLink.value?.focus();
 };
-
-const pillClass = active => [
-  'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
-  active
-    ? 'bg-brand-500 text-white shadow-xs'
-    : 'bg-surface-alt text-fg-muted hover:bg-line',
-];
-const chipClass = active => [
-  'px-3 py-1 text-xs rounded-full font-medium transition-colors',
-  active
-    ? 'bg-brand-500 text-white shadow-xs'
-    : 'bg-surface-alt text-fg-muted hover:bg-line',
-];
 
 const summaryText = computed(() =>
   filterSummary([

@@ -115,8 +115,8 @@ watch(
 );
 
 const MOVEMENT_CLASS = {
-  up: 'text-green-600 dark:text-green-400',
-  down: 'text-red-600 dark:text-red-400',
+  up: 'text-success',
+  down: 'text-danger',
   flat: 'text-fg-muted',
   new: 'text-fg-muted',
 };

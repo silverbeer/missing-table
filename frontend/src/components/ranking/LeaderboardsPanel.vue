@@ -3,32 +3,30 @@
     <FilterPanel view="ranking" :summary="summaryText" class="mb-6">
       <div data-testid="age-group-filter">
         <h3 class="text-sm font-medium text-fg mb-3">Age Groups</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Age Groups">
+          <AppChip
             v-for="age in AGE_GROUPS"
             :key="age"
-            type="button"
             @click="selectedAgeGroup = age"
-            :class="pillClass(selectedAgeGroup === age)"
+            :selected="selectedAgeGroup === age"
             :data-testid="`age-group-${age}`"
           >
             {{ age }}
-          </button>
+          </AppChip>
         </div>
       </div>
       <div data-testid="league-filter">
         <h3 class="text-sm font-medium text-fg mb-3">Division</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Division">
+          <AppChip
             v-for="league in LEAGUES"
             :key="league"
-            type="button"
             @click="selectedLeague = league"
-            :class="pillClass(selectedLeague === league)"
+            :selected="selectedLeague === league"
             :data-testid="`league-${league}`"
           >
             {{ league }}
-          </button>
+          </AppChip>
         </div>
       </div>
     </FilterPanel>
@@ -54,36 +52,24 @@
       </div>
     </div>
 
-    <div
-      v-else-if="error"
-      class="rounded-lg border border-line bg-card p-6 text-center"
-      data-testid="leaderboards-error"
-    >
-      <p class="text-sm text-fg mb-3">{{ error }}</p>
-      <button
-        type="button"
-        class="px-4 py-2 text-sm rounded-lg font-medium bg-brand-500 text-white"
-        data-testid="leaderboards-retry"
-        @click="retry"
-      >
-        Retry
-      </button>
-    </div>
+    <EmptyState v-else-if="error" role="alert" data-testid="leaderboards-error">
+      {{ error }}
+      <template #actions>
+        <AppButton data-testid="leaderboards-retry" @click="retry"
+          >Retry</AppButton
+        >
+      </template>
+    </EmptyState>
 
-    <div
+    <EmptyState
       v-else-if="isEmpty"
-      class="rounded-lg border border-line bg-card p-6 text-center"
+      title="No results yet"
       data-testid="leaderboards-empty"
     >
-      <p class="text-base font-semibold text-fg">No results yet</p>
-      <p
-        v-if="result?.reason"
-        class="mt-1 text-sm text-fg-muted"
-        data-testid="leaderboards-empty-reason"
-      >
+      <p v-if="result?.reason" data-testid="leaderboards-empty-reason">
         {{ result.reason }}
       </p>
-    </div>
+    </EmptyState>
 
     <template v-else-if="result">
       <!-- Coverage once for all boards (SB-1817): the denominator in one
@@ -114,16 +100,16 @@
       <!-- Below sm one board at a time: six stacked cards is a long scroll. -->
       <div class="sm:hidden mb-4">
         <label class="sr-only" for="board-picker">Board</label>
-        <select
+        <AppSelect
           id="board-picker"
           v-model="selectedBoardKey"
-          class="block w-full px-3 py-2 border border-line bg-card text-fg rounded-md text-sm"
+          class="w-full"
           data-testid="board-picker"
         >
           <option v-for="board in boards" :key="board.key" :value="board.key">
             {{ board.title }}
           </option>
-        </select>
+        </AppSelect>
       </div>
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <LeaderboardCard
@@ -150,6 +136,10 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
 import { filterSummary } from '@/utils/filterSummary';
+import AppButton from '../ui/AppButton.vue';
+import AppChip from '../ui/AppChip.vue';
+import AppSelect from '../ui/AppSelect.vue';
+import EmptyState from '../ui/EmptyState.vue';
 import FilterPanel from '../ui/FilterPanel.vue';
 import LeaderboardCard from './LeaderboardCard.vue';
 import UnrankedList from './UnrankedList.vue';
@@ -207,13 +197,6 @@ const error = ref('');
 // For the league id in a team click. Optional: a failed read leaves the
 // navigation with one filter fewer. Logos come on each row (club_logo_url).
 const leagues = ref([]);
-
-const pillClass = active => [
-  'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
-  active
-    ? 'bg-brand-500 text-white shadow-xs'
-    : 'bg-surface-alt text-fg-muted hover:bg-line',
-];
 
 const summaryText = computed(() =>
   filterSummary([selectedAgeGroup.value, selectedLeague.value])

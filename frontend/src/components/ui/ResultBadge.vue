@@ -1,7 +1,8 @@
 <template>
   <span
     :class="[
-      'inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold',
+      'inline-flex items-center justify-center rounded-full font-bold',
+      small ? 'h-5 w-5 text-[10px]' : 'h-8 w-8 text-sm',
       TONES[result] ?? 'bg-surface-alt text-fg-muted',
     ]"
     >{{ result }}</span
@@ -19,5 +20,9 @@ const TONES = {
   L: 'bg-danger/15 text-danger',
 };
 
-defineProps({ result: { type: String, required: true } });
+defineProps({
+  result: { type: String, required: true },
+  // For a strip inside a table row.
+  small: { type: Boolean, default: false },
+});
 </script>

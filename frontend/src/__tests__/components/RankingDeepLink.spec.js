@@ -151,7 +151,7 @@ const activeTab = w =>
     .find(b => b.classes().includes('border-brand-500'))
     ?.text();
 const selected = (w, testid) =>
-  w.find(`[data-testid="${testid}"]`).classes().includes('bg-brand-500');
+  w.find(`[data-testid="${testid}"]`).attributes('aria-pressed') === 'true';
 
 describe('a ranking link', () => {
   beforeEach(() => {
