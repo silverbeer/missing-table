@@ -27,7 +27,7 @@
         :required="required && isEmptyId(modelValue)"
         :disabled="disabled"
         :data-testid="`${testidPrefix}-input`"
-        class="min-h-[44px] w-full text-ellipsis rounded-lg border border-line bg-card py-2 pr-9 text-sm text-fg hover:border-fg-muted focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-400 disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-fg-muted"
+        class="min-h-[44px] w-full text-ellipsis rounded-lg border border-line bg-card py-2 pr-9 text-sm text-fg hover:border-fg-muted focus:border-brand-400 focus:outline-hidden focus:ring-1 focus:ring-brand-400 disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-fg-muted"
         :class="showsLeading ? 'pl-11' : 'pl-3'"
         @focus="onFocus"
         @click="openList"

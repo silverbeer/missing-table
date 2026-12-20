@@ -26,7 +26,7 @@
         ref="closeButton"
         type="button"
         :aria-label="closeLabel"
-        class="fixed top-3 right-3 sm:top-4 sm:right-4 z-10 inline-flex items-center justify-center w-9 h-9 rounded-full bg-card/90 backdrop-blur border border-line text-fg-muted shadow-lg hover:text-fg hover:bg-surface-alt transition-colors"
+        class="fixed top-3 right-3 sm:top-4 sm:right-4 z-10 inline-flex items-center justify-center w-9 h-9 rounded-full bg-card/90 backdrop-blur-sm border border-line text-fg-muted shadow-lg hover:text-fg hover:bg-surface-alt transition-colors"
         data-testid="modal-close"
         @click="close"
       >

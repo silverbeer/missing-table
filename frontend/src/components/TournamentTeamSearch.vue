@@ -7,7 +7,7 @@
     <button
       ref="trigger"
       type="button"
-      class="sm:hidden shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-full border border-line bg-card text-fg hover:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+      class="sm:hidden shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-full border border-line bg-card text-fg hover:border-brand-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
       aria-label="Find a club or team"
       aria-haspopup="dialog"
       :aria-expanded="overlayOpen ? 'true' : 'false'"
@@ -93,7 +93,7 @@
               "
               :disabled="disabled"
               data-testid="team-search-input"
-              class="block w-full h-11 sm:h-10 pl-9 pr-3 border border-line bg-card text-fg placeholder:text-fg-muted rounded-full sm:rounded-lg shadow-sm text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:opacity-60"
+              class="block w-full h-11 sm:h-10 pl-9 pr-3 border border-line bg-card text-fg placeholder:text-fg-muted rounded-full sm:rounded-lg shadow-xs text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:opacity-60"
               @focus="focused = true"
               @blur="onBlur"
               @keydown.down.prevent="move(1)"
@@ -104,7 +104,7 @@
           <button
             v-if="overlayOpen"
             type="button"
-            class="sm:hidden shrink-0 h-11 px-3 rounded-full text-sm font-semibold text-brand-600 dark:text-brand-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            class="sm:hidden shrink-0 h-11 px-3 rounded-full text-sm font-semibold text-brand-600 dark:text-brand-300 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
             data-testid="team-search-cancel"
             @click="closeOverlay"
           >
@@ -136,7 +136,7 @@
               data-testid="team-search-option"
               :data-team-id="team.team_id"
               :class="[
-                'flex items-center gap-3 min-h-[3.25rem] px-3 py-2 cursor-pointer rounded-lg',
+                'flex items-center gap-3 min-h-13 px-3 py-2 cursor-pointer rounded-lg',
                 i === active ? 'bg-surface-alt' : '',
               ]"
               @mousedown.prevent
@@ -174,7 +174,7 @@
                     type="button"
                     tabindex="-1"
                     :aria-label="`${team.name} ${ag.name}`"
-                    class="rounded focus:outline-none hover:ring-2 hover:ring-brand-400"
+                    class="rounded-sm focus:outline-hidden hover:ring-2 hover:ring-brand-400"
                     data-testid="team-search-age"
                     @click.stop="choose(team, ag.id)"
                   >
@@ -192,7 +192,7 @@
                      same as a team placed in no conference (no badge). -->
                 <span
                   v-if="team.league_known === false"
-                  class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-surface-alt text-fg-muted"
+                  class="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[11px] font-bold bg-surface-alt text-fg-muted"
                   title="Conference unknown"
                   aria-label="Conference unknown"
                   data-testid="team-search-league-unknown"
@@ -201,7 +201,7 @@
                 <span
                   v-else-if="leagueBadge(team.league)"
                   :class="[
-                    'inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold tracking-wide',
+                    'inline-flex items-center px-1.5 py-0.5 rounded-sm text-[11px] font-bold tracking-wide',
                     team.league === 'Academy'
                       ? 'bg-accent-100 text-accent-800 dark:bg-accent-900 dark:text-accent-100'
                       : 'bg-brand-600 text-white dark:bg-brand-500',

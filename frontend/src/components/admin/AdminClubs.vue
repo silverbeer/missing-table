@@ -57,7 +57,7 @@
             <ClubLogo :logo-url="club.logo_url" :name="club.name" size="md" />
             <div>
               <h4 class="text-xl font-bold text-white">{{ club.name }}</h4>
-              <p class="text-white text-opacity-80 text-sm">{{ club.city }}</p>
+              <p class="text-white/80 text-sm">{{ club.city }}</p>
             </div>
           </div>
         </div>
@@ -116,11 +116,11 @@
               <div
                 v-for="team in teamsByClubId[club.id]"
                 :key="team.id"
-                class="text-sm text-fg pl-2 py-2 hover:bg-surface-alt rounded border-b border-line last:border-0"
+                class="text-sm text-fg pl-2 py-2 hover:bg-surface-alt rounded-sm border-b border-line last:border-0"
               >
                 <div class="flex items-center mb-1">
                   <svg
-                    class="w-3 h-3 mr-2 text-fg-muted flex-shrink-0"
+                    class="w-3 h-3 mr-2 text-fg-muted shrink-0"
                     fill="currentColor"
                     viewBox="0 0 20 20"
                   >
@@ -134,13 +134,13 @@
                   <!-- Show league badge based on league name -->
                   <span
                     v-if="team.league_name === 'Academy'"
-                    class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800"
+                    class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-purple-100 text-purple-800"
                   >
                     Academy
                   </span>
                   <span
                     v-if="team.league_name === 'Homegrown'"
-                    class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800"
+                    class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-green-100 text-green-800"
                   >
                     Homegrown
                   </span>
@@ -149,7 +149,7 @@
                   <span
                     v-for="leagueName in team.mapping_league_names || []"
                     :key="leagueName"
-                    class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-brand-100 text-brand-800"
+                    class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-brand-100 text-brand-800"
                   >
                     {{ leagueName }}
                   </span>
@@ -214,7 +214,7 @@
       <div class="mt-6">
         <button
           @click="showAddModal = true"
-          class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-brand-600 hover:bg-brand-700"
+          class="inline-flex items-center px-4 py-2 border border-transparent shadow-xs text-sm font-medium rounded-md text-white bg-brand-600 hover:bg-brand-700"
         >
           Add Club
         </button>
@@ -224,7 +224,7 @@
     <!-- Add Club Modal -->
     <div
       v-if="showAddModal"
-      class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-overlay"
+      class="fixed inset-0 bg-gray-500/75 flex items-center justify-center z-overlay"
     >
       <div class="bg-card rounded-lg shadow-xl max-w-md w-full mx-4">
         <div class="px-6 py-4 border-b border-line">
@@ -248,7 +248,7 @@
               v-model="newClub.name"
               type="text"
               required
-              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
               placeholder="e.g., IFA"
             />
           </div>
@@ -259,7 +259,7 @@
               v-model="newClub.city"
               type="text"
               required
-              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
               placeholder="e.g., Weymouth, MA"
             />
           </div>
@@ -269,7 +269,7 @@
             <input
               v-model="newClub.website"
               type="url"
-              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
               placeholder="e.g., https://ifasoccer.com"
             />
           </div>
@@ -281,7 +281,7 @@
             <textarea
               v-model="newClub.description"
               rows="3"
-              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
               placeholder="Brief description of the club"
             ></textarea>
           </div>
@@ -292,7 +292,7 @@
               v-model="newClub.pro_academy"
               type="checkbox"
               id="new_pro_academy"
-              class="h-4 w-4 text-brand-600 focus:ring-brand-500 border-line rounded"
+              class="h-4 w-4 text-brand-600 focus:ring-brand-500 border-line rounded-sm"
             />
             <label
               for="new_pro_academy"
@@ -332,7 +332,7 @@
     <!-- Edit Club Modal -->
     <div
       v-if="showEditModal"
-      class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-overlay"
+      class="fixed inset-0 bg-gray-500/75 flex items-center justify-center z-overlay"
     >
       <div
         class="bg-card rounded-lg shadow-xl max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto"
@@ -358,7 +358,7 @@
               v-model="editClub.name"
               type="text"
               required
-              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
             />
           </div>
 
@@ -368,7 +368,7 @@
               v-model="editClub.city"
               type="text"
               required
-              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
             />
           </div>
 
@@ -377,7 +377,7 @@
             <input
               v-model="editClub.website"
               type="url"
-              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
             />
           </div>
 
@@ -388,7 +388,7 @@
             <textarea
               v-model="editClub.description"
               rows="3"
-              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+              class="mt-1 block w-full bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
             ></textarea>
           </div>
 
@@ -398,7 +398,7 @@
               v-model="editClub.pro_academy"
               type="checkbox"
               id="pro_academy"
-              class="h-4 w-4 text-brand-600 focus:ring-brand-500 border-line rounded"
+              class="h-4 w-4 text-brand-600 focus:ring-brand-500 border-line rounded-sm"
             />
             <label
               for="pro_academy"
@@ -415,7 +415,7 @@
             </label>
             <div class="flex items-center gap-4">
               <!-- Logo Preview -->
-              <div class="flex-shrink-0">
+              <div class="shrink-0">
                 <img
                   v-if="editClub.logo_url || logoPreview"
                   :src="logoPreview || editClub.logo_url"
@@ -473,12 +473,12 @@
                 <input
                   v-model="editClub.primary_color"
                   type="color"
-                  class="w-10 h-10 rounded cursor-pointer border border-line"
+                  class="w-10 h-10 rounded-sm cursor-pointer border border-line"
                 />
                 <input
                   v-model="editClub.primary_color"
                   type="text"
-                  class="flex-1 bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 text-sm font-mono"
+                  class="flex-1 bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 text-sm font-mono"
                   placeholder="#6B7280"
                 />
               </div>
@@ -491,12 +491,12 @@
                 <input
                   v-model="editClub.secondary_color"
                   type="color"
-                  class="w-10 h-10 rounded cursor-pointer border border-line"
+                  class="w-10 h-10 rounded-sm cursor-pointer border border-line"
                 />
                 <input
                   v-model="editClub.secondary_color"
                   type="text"
-                  class="flex-1 bg-card text-fg border border-line rounded-md shadow-sm py-2 px-3 text-sm font-mono"
+                  class="flex-1 bg-card text-fg border border-line rounded-md shadow-xs py-2 px-3 text-sm font-mono"
                   placeholder="#374151"
                 />
               </div>

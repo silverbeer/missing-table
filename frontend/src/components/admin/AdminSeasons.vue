@@ -28,7 +28,7 @@
     <!-- Seasons Table -->
     <div
       v-else
-      class="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg"
+      class="overflow-x-auto shadow-sm ring-1 ring-black/5 md:rounded-lg"
     >
       <table class="min-w-full divide-y divide-line">
         <thead class="bg-surface-alt">
@@ -71,7 +71,7 @@
               {{ season.name }}
               <span
                 v-if="season.is_current"
-                class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-brand-100 text-brand-800"
+                class="ml-2 inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-brand-100 text-brand-800"
                 data-testid="current-season-badge"
               >
                 Current
@@ -146,7 +146,7 @@
                 v-model="formData.name"
                 type="text"
                 required
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="e.g., 2024-2025, 2025-2026..."
               />
             </div>
@@ -160,7 +160,7 @@
                   v-model="formData.start_date"
                   type="date"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
               <div>
@@ -171,7 +171,7 @@
                   v-model="formData.end_date"
                   type="date"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
             </div>
@@ -181,7 +181,7 @@
                 <input
                   type="checkbox"
                   v-model="formData.is_current"
-                  class="rounded border-line text-brand-600 focus:ring-brand-500"
+                  class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
                   data-testid="season-is-current-checkbox"
                 />
                 <span class="ml-2 text-sm text-fg">Set as current season</span>

@@ -81,7 +81,7 @@
           <button
             v-if="shareCard"
             type="button"
-            class="shrink-0 h-9 px-3 rounded-full text-sm font-semibold border border-brand-600 text-brand-600 bg-card hover:bg-brand-50 dark:border-brand-400 dark:text-brand-400 dark:hover:bg-brand-900/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            class="shrink-0 h-9 px-3 rounded-full text-sm font-semibold border border-brand-600 text-brand-600 bg-card hover:bg-brand-50 dark:border-brand-400 dark:text-brand-400 dark:hover:bg-brand-900/30 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
             data-testid="large-bracket-share"
             @click="shareOpen = true"
           >
@@ -206,7 +206,7 @@ const shareFileName = computed(
 );
 
 const chipClass = active => [
-  'shrink-0 h-9 px-3 rounded-full text-sm font-semibold border focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+  'shrink-0 h-9 px-3 rounded-full text-sm font-semibold border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
   active
     ? 'bg-brand-600 border-brand-600 text-white dark:bg-brand-500 dark:border-brand-500'
     : 'bg-card border-line text-fg hover:border-brand-400',

@@ -15,7 +15,7 @@
         <select
           v-model="statusFilter"
           data-testid="report-status-filter"
-          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           @change="fetchReports"
         >
           <option value="">All (pending first)</option>
@@ -91,7 +91,7 @@
         </div>
 
         <blockquote
-          class="border-l-4 border-line pl-3 text-fg whitespace-pre-wrap break-words"
+          class="border-l-4 border-line pl-3 text-fg whitespace-pre-wrap wrap-break-word"
         >
           {{ report.message_text }}
         </blockquote>

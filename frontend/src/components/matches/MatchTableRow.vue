@@ -77,7 +77,7 @@
              phone row draws, from the same function (SB-1105). -->
         <span
           v-if="competition"
-          class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide"
+          class="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold uppercase tracking-wide"
           :class="competition.class"
           data-testid="row-competition"
           >{{ competition.label }}</span
@@ -121,7 +121,7 @@
     <td class="border-b text-center">
       <span
         :class="{
-          'px-2 py-1 rounded text-xs font-medium': true,
+          'px-2 py-1 rounded-sm text-xs font-medium': true,
           'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300':
             match.match_status === 'completed',
           'bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200':

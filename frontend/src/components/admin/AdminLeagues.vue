@@ -28,7 +28,7 @@
     <!-- Leagues Table -->
     <div
       v-else
-      class="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg"
+      class="overflow-x-auto shadow-sm ring-1 ring-black/5 md:rounded-lg"
     >
       <table class="min-w-full divide-y divide-line">
         <thead class="bg-surface-alt">
@@ -162,7 +162,7 @@
                 v-model="formData.name"
                 type="text"
                 required
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="e.g., Homegrown, ECNL, MLS Next..."
               />
             </div>
@@ -174,7 +174,7 @@
               <textarea
                 v-model="formData.description"
                 rows="3"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="Description of the league..."
               ></textarea>
             </div>
@@ -185,7 +185,7 @@
               >
               <select
                 v-model="formData.sport_type"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option value="soccer">Soccer (11v11)</option>
                 <option value="futsal">Futsal (5v5)</option>
@@ -197,7 +197,7 @@
                 <input
                   v-model="formData.is_active"
                   type="checkbox"
-                  class="h-4 w-4 text-brand-600 focus:ring-brand-500 border-line rounded"
+                  class="h-4 w-4 text-brand-600 focus:ring-brand-500 border-line rounded-sm"
                 />
                 <span class="ml-2 text-sm text-fg">Active League</span>
               </label>

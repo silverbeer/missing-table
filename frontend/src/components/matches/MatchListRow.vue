@@ -1,6 +1,6 @@
 <template>
   <li
-    class="match-row bg-card border border-line rounded-lg px-3 py-2.5 cursor-pointer hover:border-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+    class="match-row bg-card border border-line rounded-lg px-3 py-2.5 cursor-pointer hover:border-brand-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
     :class="{ 'border-l-[3px] border-l-accent-400': highlight }"
     data-testid="match-list-row"
     :data-match-id="match.id"
@@ -88,7 +88,7 @@
 
       <span
         v-if="match.age_group_name"
-        class="px-1.5 py-0.5 rounded bg-surface-alt text-[10px] font-semibold text-fg-muted shrink-0"
+        class="px-1.5 py-0.5 rounded-sm bg-surface-alt text-[10px] font-semibold text-fg-muted shrink-0"
         data-testid="row-age-group"
         >{{ match.age_group_name }}</span
       >
@@ -99,7 +99,7 @@
            is the only thing on screen that tells them apart. -->
       <span
         v-if="competition"
-        class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide shrink-0"
+        class="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold uppercase tracking-wide shrink-0"
         :class="competition.class"
         data-testid="row-competition"
         >{{ competition.label }}</span
@@ -113,7 +113,7 @@
       <button
         v-if="hasSheet"
         type="button"
-        class="shrink-0 -my-1 px-2 py-1 rounded text-fg-muted hover:text-fg hover:bg-surface-alt text-base leading-none"
+        class="shrink-0 -my-1 px-2 py-1 rounded-sm text-fg-muted hover:text-fg hover:bg-surface-alt text-base leading-none"
         :aria-label="`More options for ${ariaLabel}`"
         data-testid="match-row-more"
         @click.stop="$emit('more', match)"

@@ -167,7 +167,7 @@
           <!-- Home team column -->
           <div>
             <h3
-              class="text-xs font-semibold text-fg-muted uppercase tracking-wide break-words"
+              class="text-xs font-semibold text-fg-muted uppercase tracking-wide wrap-break-word"
               :class="
                 preview.has_qop_data && preview.home_qop_rank != null
                   ? 'mb-0.5'
@@ -204,7 +204,7 @@
             </div>
             <div
               v-if="preview.home_team_recent.length === 0"
-              class="rounded border border-dashed border-line bg-surface-alt/60 px-3 py-4 text-center"
+              class="rounded-sm border border-dashed border-line bg-surface-alt/60 px-3 py-4 text-center"
               data-testid="home-form-empty"
             >
               <span class="block text-xs font-semibold text-fg"
@@ -217,12 +217,12 @@
             <div
               v-for="m in preview.home_team_recent"
               :key="m.id"
-              class="flex items-start gap-2 p-2 rounded bg-surface-alt border border-line text-xs mb-2"
+              class="flex items-start gap-2 p-2 rounded-sm bg-surface-alt border border-line text-xs mb-2"
               data-testid="home-recent-match"
             >
               <span
                 :class="[
-                  'font-bold w-5 text-center shrink-0 rounded-sm py-0.5',
+                  'font-bold w-5 text-center shrink-0 rounded-xs py-0.5',
                   matchOutcomeClass(m, homeTeamId),
                 ]"
                 >{{ matchOutcome(m, homeTeamId) }}</span
@@ -231,7 +231,7 @@
                    score and details. One line truncated every name. -->
               <div class="min-w-0 flex-1">
                 <div
-                  class="text-fg font-medium leading-snug break-words"
+                  class="text-fg font-medium leading-snug wrap-break-word"
                   data-testid="form-opponent"
                 >
                   {{ opponentName(m, homeTeamId) }}
@@ -251,7 +251,7 @@
                   <span
                     v-if="m.match_type_name"
                     :class="[
-                      'text-[10px] rounded px-1',
+                      'text-[10px] rounded-sm px-1',
                       competitionClass(m.match_type_name),
                     ]"
                     data-testid="form-competition"
@@ -268,7 +268,7 @@
           <!-- Away team column -->
           <div>
             <h3
-              class="text-xs font-semibold text-fg-muted uppercase tracking-wide break-words"
+              class="text-xs font-semibold text-fg-muted uppercase tracking-wide wrap-break-word"
               :class="
                 preview.has_qop_data && preview.away_qop_rank != null
                   ? 'mb-0.5'
@@ -305,7 +305,7 @@
             </div>
             <div
               v-if="preview.away_team_recent.length === 0"
-              class="rounded border border-dashed border-line bg-surface-alt/60 px-3 py-4 text-center"
+              class="rounded-sm border border-dashed border-line bg-surface-alt/60 px-3 py-4 text-center"
               data-testid="away-form-empty"
             >
               <span class="block text-xs font-semibold text-fg"
@@ -318,12 +318,12 @@
             <div
               v-for="m in preview.away_team_recent"
               :key="m.id"
-              class="flex items-start gap-2 p-2 rounded bg-surface-alt border border-line text-xs mb-2"
+              class="flex items-start gap-2 p-2 rounded-sm bg-surface-alt border border-line text-xs mb-2"
               data-testid="away-recent-match"
             >
               <span
                 :class="[
-                  'font-bold w-5 text-center shrink-0 rounded-sm py-0.5',
+                  'font-bold w-5 text-center shrink-0 rounded-xs py-0.5',
                   matchOutcomeClass(m, awayTeamId),
                 ]"
                 >{{ matchOutcome(m, awayTeamId) }}</span
@@ -332,7 +332,7 @@
                    score and details. One line truncated every name. -->
               <div class="min-w-0 flex-1">
                 <div
-                  class="text-fg font-medium leading-snug break-words"
+                  class="text-fg font-medium leading-snug wrap-break-word"
                   data-testid="form-opponent"
                 >
                   {{ opponentName(m, awayTeamId) }}
@@ -352,7 +352,7 @@
                   <span
                     v-if="m.match_type_name"
                     :class="[
-                      'text-[10px] rounded px-1',
+                      'text-[10px] rounded-sm px-1',
                       competitionClass(m.match_type_name),
                     ]"
                     data-testid="form-competition"
@@ -408,12 +408,12 @@
             <div
               v-for="m in opp.home_team_matches"
               :key="m.id"
-              class="flex items-center gap-2 px-2 py-1.5 rounded bg-surface-alt border border-line text-xs"
+              class="flex items-center gap-2 px-2 py-1.5 rounded-sm bg-surface-alt border border-line text-xs"
               data-testid="common-home-match"
             >
               <span
                 :class="[
-                  'font-bold w-5 text-center shrink-0 rounded-sm py-0.5',
+                  'font-bold w-5 text-center shrink-0 rounded-xs py-0.5',
                   matchOutcomeClass(m, homeTeamId),
                 ]"
                 >{{ matchOutcome(m, homeTeamId) }}</span
@@ -440,12 +440,12 @@
             <div
               v-for="m in opp.away_team_matches"
               :key="m.id + '-away'"
-              class="flex items-center gap-2 px-2 py-1.5 rounded bg-surface-alt border border-line text-xs"
+              class="flex items-center gap-2 px-2 py-1.5 rounded-sm bg-surface-alt border border-line text-xs"
               data-testid="common-away-match"
             >
               <span
                 :class="[
-                  'font-bold w-5 text-center shrink-0 rounded-sm py-0.5',
+                  'font-bold w-5 text-center shrink-0 rounded-xs py-0.5',
                   matchOutcomeClass(m, awayTeamId),
                 ]"
                 >{{ matchOutcome(m, awayTeamId) }}</span
@@ -553,7 +553,7 @@
             >{{ match.home_team_name }}</span
           >
           <span
-            class="font-mono font-semibold text-fg shrink-0 bg-surface px-2 py-0.5 rounded"
+            class="font-mono font-semibold text-fg shrink-0 bg-surface px-2 py-0.5 rounded-sm"
             >{{ match.home_score ?? '-' }} – {{ match.away_score ?? '-' }}</span
           >
           <span

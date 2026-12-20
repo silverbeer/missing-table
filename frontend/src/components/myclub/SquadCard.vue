@@ -186,7 +186,7 @@ const links = computed(() =>
 
 .squad-flip:focus-visible + .squad-sides {
   border-radius: 16px;
-  outline: 3px solid theme('colors.brand.400');
+  outline: 3px solid var(--color-brand-400);
   outline-offset: 2px;
 }
 

@@ -1,6 +1,6 @@
 <template>
   <article
-    class="max-w-3xl mx-auto bg-card rounded-xl shadow-sm ring-1 ring-line p-5 sm:p-8 text-fg privacy-policy"
+    class="max-w-3xl mx-auto bg-card rounded-xl shadow-xs ring-1 ring-line p-5 sm:p-8 text-fg privacy-policy"
     data-testid="privacy-policy"
   >
     <h1 class="text-2xl sm:text-3xl font-bold mb-1">Privacy Policy</h1>

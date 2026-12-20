@@ -4,7 +4,7 @@
  *   npm run colours:build      write the files
  *   ... --check                fail when one does not match (CI, `npm run colours`)
  *
- * Tailwind reads design/colours.json itself. The Kotlin and Swift files are
+ * The CSS also gives Tailwind its names for them. The Kotlin and Swift files are
  * copied into the app repos, so never edit them there.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -20,14 +20,31 @@ const channels = hex =>
 const digits = hex => hex.slice(1).toUpperCase();
 const camel = name => name.replace(/-(\w)/g, (_, c) => c.toUpperCase());
 
-const css = ({ semantic }) => {
+// Tailwind's names for the colours. `reference` keeps Tailwind from writing the
+// semantic ones out as variables: those names already hold the channels below.
+const theme = ({ brand, accent, semantic }) => {
+  const ramp = (name, shades) =>
+    Object.entries(shades)
+      .map(([shade, hex]) => `  --color-${name}-${shade}: ${hex};\n`)
+      .join('');
+  const tokens = Object.keys(semantic)
+    .map(name => `  --color-${name}: rgb(var(--color-${name}));\n`)
+    .join('');
+  return (
+    `@theme static inline {\n${ramp('brand', brand)}${ramp('accent', accent)}}\n\n` +
+    `@theme inline reference {\n${tokens}}\n`
+  );
+};
+
+const css = colours => {
+  const { semantic } = colours;
   const vars = mode =>
     Object.entries(semantic)
       .map(([name, c]) => `  --color-${name}: ${channels(c[mode])};\n`)
       .join('');
   return (
     `/* ${NOTICE}\n   Space-separated, so Tailwind's opacity modifiers work. */\n` +
-    `:root {\n${vars('light')}}\n\n.dark {\n${vars('dark')}}\n`
+    `:root {\n${vars('light')}}\n\n.dark {\n${vars('dark')}}\n\n${theme(colours)}`
   );
 };
 

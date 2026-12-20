@@ -139,7 +139,7 @@
           v-model="form.wants_ios_beta"
           type="checkbox"
           data-testid="invite-ios-beta"
-          class="h-4 w-4 rounded border-line bg-surface-alt text-brand-600 focus:ring-brand-500"
+          class="h-4 w-4 rounded-sm border-line bg-surface-alt text-brand-600 focus:ring-brand-500"
         />
         Get the iPhone beta
       </label>
@@ -149,7 +149,7 @@
           v-model="form.wants_android"
           type="checkbox"
           data-testid="invite-android"
-          class="h-4 w-4 rounded border-line bg-surface-alt text-brand-600 focus:ring-brand-500"
+          class="h-4 w-4 rounded-sm border-line bg-surface-alt text-brand-600 focus:ring-brand-500"
         />
         Get the Android app
       </label>
@@ -224,11 +224,11 @@ const isPlayer = computed(() => form.value.requester_role === 'player');
 // Theme tokens: the light-only grays went dim in dark mode (SB-2011).
 const labelClass = 'block text-sm font-semibold text-fg mb-1';
 const inputClass =
-  'w-full px-3 py-2 bg-surface-alt text-fg placeholder:text-fg-muted border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500';
+  'w-full px-3 py-2 bg-surface-alt text-fg placeholder:text-fg-muted border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:border-brand-500';
 const choiceClass = active => [
-  'flex-1 px-3 py-2 rounded-md border text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+  'flex-1 px-3 py-2 rounded-md border text-sm font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
   active
-    ? 'bg-brand-600 border-brand-600 text-white shadow-sm dark:bg-brand-500 dark:border-brand-500'
+    ? 'bg-brand-600 border-brand-600 text-white shadow-xs dark:bg-brand-500 dark:border-brand-500'
     : 'bg-surface-alt border-line text-fg hover:border-brand-400',
 ];
 

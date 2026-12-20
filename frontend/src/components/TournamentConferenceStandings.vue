@@ -18,9 +18,9 @@
           data-testid="conference-league-option"
           :class="[
             'flex-auto min-w-0 h-10 sm:h-9 px-2.5 sm:px-3.5 rounded-full whitespace-nowrap text-sm font-semibold transition-colors',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+            'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
             opt.value === league
-              ? 'bg-brand-600 text-white shadow-sm'
+              ? 'bg-brand-600 text-white shadow-xs'
               : 'text-fg-muted hover:text-fg',
           ]"
           @click="league = opt.value"
@@ -43,7 +43,7 @@
           :aria-pressed="ag.id === ageGroupId ? 'true' : 'false'"
           data-testid="conference-age-option"
           :class="[
-            'shrink-0 h-9 px-3 rounded-full text-sm font-semibold border focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+            'shrink-0 h-9 px-3 rounded-full text-sm font-semibold border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
             ag.id === ageGroupId
               ? 'bg-brand-600 border-brand-600 text-white dark:bg-brand-500 dark:border-brand-500'
               : 'bg-card border-line text-fg hover:border-brand-400',

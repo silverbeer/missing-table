@@ -27,3 +27,40 @@
   --color-danger-solid: 185 28 28;
   --color-pitch: 22 74 44;
 }
+
+@theme static inline {
+  --color-brand-50: #eef3fb;
+  --color-brand-100: #d4e0f5;
+  --color-brand-200: #aac3ea;
+  --color-brand-300: #779edb;
+  --color-brand-400: #4a72c9;
+  --color-brand-500: #1e40af;
+  --color-brand-600: #1a3793;
+  --color-brand-700: #152c75;
+  --color-brand-800: #112357;
+  --color-brand-900: #0c1838;
+  --color-accent-50: #fef6e7;
+  --color-accent-100: #fde8bf;
+  --color-accent-200: #fbd187;
+  --color-accent-300: #f9b84e;
+  --color-accent-400: #f59e0b;
+  --color-accent-500: #d97f06;
+  --color-accent-600: #b45309;
+  --color-accent-700: #8f3f0a;
+  --color-accent-800: #6b2f0a;
+  --color-accent-900: #45200a;
+}
+
+@theme inline reference {
+  --color-surface: rgb(var(--color-surface));
+  --color-surface-alt: rgb(var(--color-surface-alt));
+  --color-card: rgb(var(--color-card));
+  --color-fg: rgb(var(--color-fg));
+  --color-fg-muted: rgb(var(--color-fg-muted));
+  --color-line: rgb(var(--color-line));
+  --color-success: rgb(var(--color-success));
+  --color-warning: rgb(var(--color-warning));
+  --color-danger: rgb(var(--color-danger));
+  --color-danger-solid: rgb(var(--color-danger-solid));
+  --color-pitch: rgb(var(--color-pitch));
+}

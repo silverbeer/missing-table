@@ -21,7 +21,7 @@
             :class="[
               'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
               selectedDivisionId === div.id
-                ? 'bg-brand-500 text-white shadow-sm'
+                ? 'bg-brand-500 text-white shadow-xs'
                 : 'bg-surface-alt text-fg-muted hover:bg-line',
             ]"
           >
@@ -41,7 +41,7 @@
             :class="[
               'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
               selectedAgeGroupId === ag.id
-                ? 'bg-brand-500 text-white shadow-sm'
+                ? 'bg-brand-500 text-white shadow-xs'
                 : 'bg-surface-alt text-fg-muted hover:bg-line',
             ]"
           >
@@ -77,7 +77,7 @@
           type="button"
           @click="goToSnapshot(prevSnapshotId)"
           :disabled="loading"
-          class="px-2 py-0.5 rounded hover:bg-surface-alt text-fg-muted disabled:opacity-50 disabled:cursor-not-allowed"
+          class="px-2 py-0.5 rounded-sm hover:bg-surface-alt text-fg-muted disabled:opacity-50 disabled:cursor-not-allowed"
           :title="`Previous week${priorWeekOf ? ' (' + priorWeekOf + ')' : ''}`"
           aria-label="Previous snapshot"
         >
@@ -94,7 +94,7 @@
           type="button"
           @click="goToSnapshot(nextSnapshotId)"
           :disabled="loading"
-          class="px-2 py-0.5 rounded hover:bg-surface-alt text-fg-muted disabled:opacity-50 disabled:cursor-not-allowed"
+          class="px-2 py-0.5 rounded-sm hover:bg-surface-alt text-fg-muted disabled:opacity-50 disabled:cursor-not-allowed"
           title="Next week"
           aria-label="Next snapshot"
         >

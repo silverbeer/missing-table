@@ -6,7 +6,7 @@
         <select
           v-model="filterSeason"
           @change="fetchGoals"
-          class="px-3 py-2 border border-line rounded-md text-sm bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 border border-line rounded-md text-sm bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">All Seasons</option>
           <option v-for="season in seasons" :key="season.id" :value="season.id">
@@ -17,7 +17,7 @@
         <select
           v-model="filterAgeGroup"
           @change="fetchGoals"
-          class="px-3 py-2 border border-line rounded-md text-sm bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 border border-line rounded-md text-sm bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">All Age Groups</option>
           <option
@@ -32,7 +32,7 @@
         <select
           v-model="filterMatchType"
           @change="fetchGoals"
-          class="px-3 py-2 border border-line rounded-md text-sm bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 border border-line rounded-md text-sm bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">All Match Types</option>
           <option
@@ -64,7 +64,7 @@
     <!-- Goals Table -->
     <div
       v-else
-      class="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg"
+      class="overflow-x-auto shadow-sm ring-1 ring-black/5 md:rounded-lg"
     >
       <table class="min-w-full divide-y divide-line">
         <thead class="bg-surface-alt">
@@ -132,13 +132,13 @@
               <div class="flex gap-2 justify-end items-center">
                 <button
                   @click="editGoal(goal)"
-                  class="bg-brand-500 text-white px-2 py-1.5 rounded hover:bg-brand-600 font-medium text-xs min-w-[60px]"
+                  class="bg-brand-500 text-white px-2 py-1.5 rounded-sm hover:bg-brand-600 font-medium text-xs min-w-[60px]"
                 >
                   Edit
                 </button>
                 <button
                   @click="deleteGoal(goal)"
-                  class="bg-red-500 text-white px-2 py-1.5 rounded hover:bg-red-600 font-medium text-xs min-w-[70px]"
+                  class="bg-red-500 text-white px-2 py-1.5 rounded-sm hover:bg-red-600 font-medium text-xs min-w-[70px]"
                   title="Delete this goal"
                 >
                   Delete
@@ -180,7 +180,7 @@
                   type="number"
                   min="0"
                   max="120"
-                  class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="e.g. 45"
                 />
               </div>
@@ -193,7 +193,7 @@
                   type="number"
                   min="0"
                   max="30"
-                  class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="e.g. 3"
                 />
               </div>
@@ -207,7 +207,7 @@
                 v-model="editFormData.player_name"
                 type="text"
                 maxlength="200"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="Goal scorer name"
               />
             </div>

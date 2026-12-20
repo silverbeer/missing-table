@@ -61,14 +61,14 @@
           <span class="flex shrink-0 items-center gap-1">
             <span
               v-if="otherAgeGroup(option.team)"
-              class="rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning"
+              class="rounded-sm bg-warning/10 px-1.5 py-0.5 text-xs text-warning"
               data-testid="team-combobox-other-age-group"
             >
               other age group
             </span>
             <span
               v-if="!labelFormatter && badgeFor(option.team)"
-              class="rounded px-1.5 py-0.5 text-xs"
+              class="rounded-sm px-1.5 py-0.5 text-xs"
               :class="
                 badgeFor(option.team) === 'tournament'
                   ? 'bg-line/60 text-fg-muted'

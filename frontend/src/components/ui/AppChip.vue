@@ -19,12 +19,12 @@ const props = defineProps({
 });
 
 const classes = computed(() => [
-  'min-h-[44px] border text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400',
+  'min-h-[44px] border text-sm transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400',
   props.block
     ? 'flex flex-col justify-center rounded-xl px-4 py-2 text-left'
     : 'min-w-[52px] rounded-full px-4 font-bold',
   props.selected
-    ? 'border-[color:var(--club-trim,rgb(var(--color-fg)))] bg-[color:var(--club-fill,rgb(var(--color-fg)))] text-[color:var(--club-ink,rgb(var(--color-card)))]'
+    ? 'border-(--club-trim,rgb(var(--color-fg))) bg-(--club-fill,rgb(var(--color-fg))) text-(--club-ink,rgb(var(--color-card)))'
     : 'border-line bg-card text-fg hover:border-fg-muted',
 ]);
 </script>

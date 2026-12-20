@@ -7,7 +7,7 @@
         <select
           v-model="selectedLeague"
           @change="onLeagueChange"
-          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">Select League</option>
           <option v-for="league in leagues" :key="league.id" :value="league.id">
@@ -19,7 +19,7 @@
         <select
           v-model="selectedSeason"
           @change="fetchBracket"
-          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">Select Season</option>
           <option v-for="season in seasons" :key="season.id" :value="season.id">
@@ -31,7 +31,7 @@
         <select
           v-model="selectedAgeGroup"
           @change="fetchBracket"
-          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">Select Age Group</option>
           <option v-for="ag in ageGroups" :key="ag.id" :value="ag.id">
@@ -94,7 +94,7 @@
             <label class="block text-sm text-fg-muted mb-1">Bracket Type</label>
             <select
               v-model="configBracketType"
-              class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
             >
               <option v-for="bt in bracketTypes" :key="bt.key" :value="bt.key">
                 {{ bt.name }}
@@ -111,7 +111,7 @@
               <label class="block text-sm text-fg-muted mb-1">Division A</label>
               <select
                 v-model="configDivisionA"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option value="">Select...</option>
                 <option
@@ -128,7 +128,7 @@
               <label class="block text-sm text-fg-muted mb-1">Division B</label>
               <select
                 v-model="configDivisionB"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option value="">Select...</option>
                 <option
@@ -151,7 +151,7 @@
             <input
               type="date"
               v-model="configStartDate"
-              class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
             />
           </div>
 
@@ -165,7 +165,7 @@
                 type="text"
                 v-model="configTier1Name"
                 placeholder="Gold Cup"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               />
             </div>
             <div>
@@ -176,7 +176,7 @@
                 type="text"
                 v-model="configTier2Name"
                 placeholder="Silver Cup"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               />
             </div>
           </div>

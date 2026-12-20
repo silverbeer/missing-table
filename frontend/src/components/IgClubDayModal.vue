@@ -47,7 +47,7 @@
           class="h-9 rounded-md text-sm font-semibold"
           :class="
             design === d.key
-              ? 'bg-card text-fg shadow-sm'
+              ? 'bg-card text-fg shadow-xs'
               : 'text-fg-muted hover:text-fg'
           "
           :data-testid="`club-day-design-${d.key}`"
@@ -141,7 +141,7 @@ import html2canvas from 'html2canvas';
 import IgFestSchedule from './ig/IgFestSchedule.vue';
 import IgClubDayFixtures from './ig/IgClubDayFixtures.vue';
 import ClubDayStoryPost from './ClubDayStoryPost.vue';
-import { withHtml2canvasBaselineFix } from '../utils/igCapture';
+import { plainColours, withHtml2canvasBaselineFix } from '../utils/igCapture';
 import { downloadBlob, prefersShareSheet, shareFile } from '../utils/saveImage';
 
 const props = defineProps({
@@ -239,6 +239,7 @@ const capture = async () => {
       height: size.value.height,
       windowWidth: 1080,
       windowHeight: size.value.height,
+      onclone: (_doc, clonedEl) => plainColours(clonedEl),
     })
   );
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));

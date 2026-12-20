@@ -5,12 +5,12 @@
       <span
         v-for="(code, index) in selected"
         :key="code"
-        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-brand-100 text-brand-800"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-medium bg-brand-100 text-brand-800"
       >
         {{ code }}
         <span
           v-if="index === 0"
-          class="px-1 rounded bg-brand-600 text-white text-[10px] uppercase"
+          class="px-1 rounded-sm bg-brand-600 text-white text-[10px] uppercase"
           >Primary</span
         >
         <button
@@ -38,7 +38,7 @@
             v-for="code in codes"
             :key="code"
             type="button"
-            class="px-2 py-1 rounded text-xs border"
+            class="px-2 py-1 rounded-sm text-xs border"
             :class="
               selected.includes(code)
                 ? 'bg-brand-600 text-white border-brand-600'

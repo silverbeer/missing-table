@@ -80,7 +80,7 @@
         </p>
 
         <div
-          class="mx-auto w-full max-w-[240px] aspect-[9/16] rounded-lg bg-surface-alt overflow-hidden flex items-center justify-center"
+          class="mx-auto w-full max-w-[240px] aspect-9/16 rounded-lg bg-surface-alt overflow-hidden flex items-center justify-center"
         >
           <img
             v-if="preview.status === 'ok'"

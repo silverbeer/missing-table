@@ -3,7 +3,7 @@
     <!-- Error display -->
     <div
       v-if="error"
-      class="bg-red-900/30 border border-red-700 text-red-300 text-sm px-3 py-2 rounded"
+      class="bg-red-900/30 border border-red-700 text-red-300 text-sm px-3 py-2 rounded-sm"
     >
       {{ error }}
     </div>
@@ -11,7 +11,7 @@
     <!-- Read-only notice -->
     <div
       v-if="!canEdit"
-      class="bg-slate-700/50 text-slate-400 text-xs px-3 py-2 rounded text-center"
+      class="bg-slate-700/50 text-slate-400 text-xs px-3 py-2 rounded-sm text-center"
     >
       View only - you can only edit stats for your own team.
     </div>
@@ -25,7 +25,7 @@
         <div
           v-for="event in goalEvents"
           :key="event.id"
-          class="flex items-center justify-between bg-slate-700/50 px-3 py-1.5 rounded text-sm"
+          class="flex items-center justify-between bg-slate-700/50 px-3 py-1.5 rounded-sm text-sm"
         >
           <span class="text-white">
             <span class="text-yellow-400 font-medium">{{
@@ -36,7 +36,7 @@
           <button
             v-if="canEdit"
             @click="$emit('remove-goal', event.id)"
-            class="text-red-400 hover:text-red-300 text-xs px-1.5 py-0.5 rounded hover:bg-red-900/30"
+            class="text-red-400 hover:text-red-300 text-xs px-1.5 py-0.5 rounded-sm hover:bg-red-900/30"
           >
             Remove
           </button>
@@ -51,7 +51,7 @@
           <select
             v-if="roster.length > 0"
             v-model="goalForm.player_id"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           >
             <option value="">Select player</option>
             <option v-for="p in roster" :key="p.id" :value="p.id">
@@ -68,14 +68,14 @@
             v-model="goalForm.player_name"
             type="text"
             placeholder="Enter player name"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           />
         </div>
         <div v-if="canPickAssist" class="flex-1 min-w-[120px]">
           <label class="text-slate-400 text-xs block mb-1">Assist</label>
           <select
             v-model="goalForm.assist_player_id"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           >
             <option value="">No assist</option>
             <option v-for="p in assistRosterOptions" :key="p.id" :value="p.id">
@@ -96,7 +96,7 @@
             min="1"
             max="130"
             placeholder="Min"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           />
         </div>
         <div class="w-16">
@@ -106,13 +106,13 @@
             type="number"
             min="1"
             placeholder=""
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           />
         </div>
         <button
           @click="submitGoal"
           :disabled="!canSubmitGoal || !goalForm.match_minute"
-          class="px-3 py-1.5 bg-green-600 hover:bg-green-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded font-medium transition-colors"
+          class="px-3 py-1.5 bg-green-600 hover:bg-green-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded-sm font-medium transition-colors"
         >
           Add
         </button>
@@ -128,7 +128,7 @@
         <div
           v-for="event in subEvents"
           :key="event.id"
-          class="flex items-center justify-between bg-slate-700/50 px-3 py-1.5 rounded text-sm"
+          class="flex items-center justify-between bg-slate-700/50 px-3 py-1.5 rounded-sm text-sm"
         >
           <span class="text-white">
             <span class="text-yellow-400 font-medium">{{
@@ -139,7 +139,7 @@
           <button
             v-if="canEdit"
             @click="$emit('remove-substitution', event.id)"
-            class="text-red-400 hover:text-red-300 text-xs px-1.5 py-0.5 rounded hover:bg-red-900/30"
+            class="text-red-400 hover:text-red-300 text-xs px-1.5 py-0.5 rounded-sm hover:bg-red-900/30"
           >
             Remove
           </button>
@@ -155,7 +155,7 @@
           <label class="text-slate-400 text-xs block mb-1">Player On</label>
           <select
             v-model="subForm.player_in_id"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           >
             <option value="">Select player</option>
             <option v-for="p in roster" :key="p.id" :value="p.id">
@@ -172,7 +172,7 @@
           <label class="text-slate-400 text-xs block mb-1">Player Off</label>
           <select
             v-model="subForm.player_out_id"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           >
             <option value="">Select player</option>
             <option v-for="p in roster" :key="p.id" :value="p.id">
@@ -193,7 +193,7 @@
             min="1"
             max="130"
             placeholder="Min"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           />
         </div>
         <div class="w-16">
@@ -203,7 +203,7 @@
             type="number"
             min="1"
             placeholder=""
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           />
         </div>
         <button
@@ -213,7 +213,7 @@
             !subForm.player_out_id ||
             !subForm.match_minute
           "
-          class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded font-medium transition-colors"
+          class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded-sm font-medium transition-colors"
         >
           Add
         </button>
@@ -229,7 +229,7 @@
         <div
           v-for="event in cardEvents"
           :key="event.id"
-          class="flex items-center justify-between bg-slate-700/50 px-3 py-1.5 rounded text-sm"
+          class="flex items-center justify-between bg-slate-700/50 px-3 py-1.5 rounded-sm text-sm"
         >
           <span class="text-white">
             <span class="text-yellow-400 font-medium">{{
@@ -254,7 +254,7 @@
           <button
             v-if="canEdit"
             @click="$emit('remove-card', event.id)"
-            class="text-red-400 hover:text-red-300 text-xs px-1.5 py-0.5 rounded hover:bg-red-900/30"
+            class="text-red-400 hover:text-red-300 text-xs px-1.5 py-0.5 rounded-sm hover:bg-red-900/30"
           >
             Remove
           </button>
@@ -269,7 +269,7 @@
           <select
             v-if="roster.length > 0"
             v-model="cardForm.player_id"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           >
             <option value="">Select player</option>
             <option v-for="p in roster" :key="p.id" :value="p.id">
@@ -286,14 +286,14 @@
             v-model="cardForm.player_name"
             type="text"
             placeholder="Enter player name"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           />
         </div>
         <div class="w-24">
           <label class="text-slate-400 text-xs block mb-1">Card</label>
           <select
             v-model="cardForm.card_type"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           >
             <option value="yellow_card">Yellow</option>
             <option value="red_card">Red</option>
@@ -307,7 +307,7 @@
             min="1"
             max="130"
             placeholder="Min"
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           />
         </div>
         <div class="w-16">
@@ -317,13 +317,13 @@
             type="number"
             min="1"
             placeholder=""
-            class="w-full bg-slate-700 text-white text-sm rounded px-2 py-1.5 border border-slate-600"
+            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
           />
         </div>
         <button
           @click="submitCard"
           :disabled="!canSubmitCard || !cardForm.match_minute"
-          class="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded font-medium transition-colors"
+          class="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded-sm font-medium transition-colors"
         >
           Add
         </button>
@@ -366,7 +366,7 @@
                   type="checkbox"
                   v-model="player.started"
                   @change="onStartedChanged(player)"
-                  class="rounded bg-slate-700 border-slate-600 text-brand-500"
+                  class="rounded-sm bg-slate-700 border-slate-600 text-brand-500"
                 />
                 <span v-else class="text-slate-300">{{
                   player.started ? 'Y' : '-'
@@ -378,7 +378,7 @@
                   type="checkbox"
                   v-model="player.played"
                   :disabled="player.started"
-                  class="rounded bg-slate-700 border-slate-600 text-green-500 disabled:opacity-50"
+                  class="rounded-sm bg-slate-700 border-slate-600 text-green-500 disabled:opacity-50"
                 />
                 <span v-else class="text-slate-300">{{
                   player.played ? 'Y' : '-'
@@ -391,7 +391,7 @@
                   v-model.number="player.minutes_played"
                   min="0"
                   max="130"
-                  class="w-14 bg-slate-700 text-white text-sm text-center rounded px-1 py-0.5 border border-slate-600"
+                  class="w-14 bg-slate-700 text-white text-sm text-center rounded-sm px-1 py-0.5 border border-slate-600"
                 />
                 <span v-else class="text-slate-300">{{
                   player.minutes_played
@@ -407,7 +407,7 @@
                   v-model.number="player.yellow_cards"
                   min="0"
                   max="2"
-                  class="w-10 bg-slate-700 text-yellow-400 text-sm text-center rounded px-1 py-0.5 border border-slate-600"
+                  class="w-10 bg-slate-700 text-yellow-400 text-sm text-center rounded-sm px-1 py-0.5 border border-slate-600"
                 />
                 <span v-else class="text-slate-300">{{
                   player.yellow_cards || 0
@@ -418,7 +418,7 @@
                   v-if="canEdit"
                   type="checkbox"
                   v-model="player.red_card"
-                  class="rounded bg-slate-700 border-slate-600 text-red-500"
+                  class="rounded-sm bg-slate-700 border-slate-600 text-red-500"
                 />
                 <span v-else class="text-slate-300">{{
                   player.red_card ? 'Y' : '-'
@@ -432,7 +432,7 @@
           <button
             @click="submitStats"
             :disabled="saving"
-            class="px-4 py-2 bg-brand-600 hover:bg-brand-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded font-medium transition-colors"
+            class="px-4 py-2 bg-brand-600 hover:bg-brand-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded-sm font-medium transition-colors"
           >
             {{ saving ? 'Saving...' : 'Save Player Stats' }}
           </button>

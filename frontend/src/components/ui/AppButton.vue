@@ -21,12 +21,12 @@
  */
 const BASE =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg text-sm font-semibold no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-60 ' +
-  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400';
+  'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400';
 const VARIANTS = {
   primary:
-    'border border-[color:var(--club-trim,transparent)] px-4 text-[color:var(--club-ink,white)] ' +
-    'bg-[color:var(--club-fill,theme(colors.brand.500))] hover:bg-[color:var(--club-fill,theme(colors.brand.600))] hover:shadow-md ' +
-    'dark:bg-[color:var(--club-fill,theme(colors.brand.400))] dark:hover:bg-[color:var(--club-fill,theme(colors.brand.500))]',
+    'border border-(--club-trim,transparent) px-4 text-(--club-ink,white) ' +
+    'bg-(--club-fill,var(--color-brand-500)) hover:bg-(--club-fill,var(--color-brand-600)) hover:shadow-md ' +
+    'dark:bg-(--club-fill,var(--color-brand-400)) dark:hover:bg-(--club-fill,var(--color-brand-500))',
   secondary: 'border border-line bg-card px-4 text-fg hover:bg-surface-alt',
   quiet: 'px-2 text-fg underline hover:no-underline',
   danger: 'bg-danger-solid px-4 text-white hover:bg-danger-solid/90',

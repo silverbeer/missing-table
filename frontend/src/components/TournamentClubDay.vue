@@ -12,7 +12,7 @@
       <div class="flex flex-wrap items-center gap-2 min-w-0 pt-1">
         <button
           type="button"
-          class="max-sm:basis-full flex-1 sm:flex-initial min-w-0 inline-flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          class="max-sm:basis-full flex-1 sm:flex-initial min-w-0 inline-flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
           :aria-label="`Showing ${shown.name}, all teams. Clear to go back`"
           data-testid="club-day-chip"
           @click="$emit('close')"
@@ -89,7 +89,7 @@
               @click="$emit('select-match', matchById(row.id))"
             >
               <span
-                class="shrink-0 w-12 text-center text-xs font-bold rounded bg-surface-alt text-fg py-1"
+                class="shrink-0 w-12 text-center text-xs font-bold rounded-sm bg-surface-alt text-fg py-1"
                 >{{ row.ageGroup || '—' }}</span
               >
               <span class="flex-1 min-w-0">

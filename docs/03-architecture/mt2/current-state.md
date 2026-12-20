@@ -142,7 +142,7 @@ over HTTP to `/api/qop-rankings`.
 
 ## Web
 
-**Vue 3, plain JavaScript (no TypeScript), Vite 8, Tailwind 3** (`frontend/`).
+**Vue 3, plain JavaScript (no TypeScript), Vite 8, Tailwind 4** (`frontend/`).
 
 - **vue-router 5** (epic *MT — Web Navigation*, SB-2167…2174): every tab, tournament,
   match (`/matches/<id>`), filter set and sub-view has an address, and Back / Forward /

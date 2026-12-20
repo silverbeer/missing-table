@@ -58,7 +58,7 @@
             :data-testid="`conf-day-mode-${m.value}`"
             class="h-9 rounded-md text-sm font-semibold disabled:opacity-40"
             :class="
-              mode === m.value ? 'bg-card text-fg shadow-sm' : 'text-fg-muted'
+              mode === m.value ? 'bg-card text-fg shadow-xs' : 'text-fg-muted'
             "
             @click="setMode(m.value)"
           >
@@ -75,7 +75,7 @@
         </p>
 
         <div
-          class="mx-auto w-full max-w-[240px] aspect-[9/16] rounded-lg bg-surface-alt overflow-hidden flex items-center justify-center"
+          class="mx-auto w-full max-w-[240px] aspect-9/16 rounded-lg bg-surface-alt overflow-hidden flex items-center justify-center"
         >
           <img
             v-if="preview.status === 'ok'"

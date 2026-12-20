@@ -11,7 +11,7 @@
     :data-testid="`scouting-${role}`"
   >
     <h4
-      class="m-0 mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-muted break-words"
+      class="m-0 mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-muted wrap-break-word"
       data-testid="scouting-column-team"
     >
       {{ dossier?.team?.name || teamName }}
@@ -35,7 +35,7 @@
         <span
           v-for="label in labels"
           :key="label"
-          class="rounded px-1.5 py-0.5 text-[11px] bg-surface-alt text-fg-muted"
+          class="rounded-sm px-1.5 py-0.5 text-[11px] bg-surface-alt text-fg-muted"
           data-testid="scouting-label"
           >{{ label }}</span
         >
@@ -44,7 +44,7 @@
       <!-- Honest empty states -->
       <div
         v-if="noResults || noConference"
-        class="rounded border border-dashed border-line px-3 py-3 mb-2 text-center"
+        class="rounded-sm border border-dashed border-line px-3 py-3 mb-2 text-center"
         data-testid="scouting-side-empty"
       >
         <p v-if="noResults" class="m-0 text-xs font-semibold text-fg">
@@ -114,7 +114,7 @@
             data-testid="scouting-key-win"
           >
             <span class="font-mono font-semibold">{{ win.score }}</span>
-            <span class="break-words">v {{ win.opponent.name }}</span>
+            <span class="wrap-break-word">v {{ win.opponent.name }}</span>
             <span v-if="win.opponent_position != null" class="text-fg-muted"
               >({{ ordinal(win.opponent_position) }} of
               {{ fmt(win.opponent_table_size) }} in

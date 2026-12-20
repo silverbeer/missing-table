@@ -1,7 +1,7 @@
 <template>
   <div
     :class="[
-      'bg-card rounded-xl shadow-sm border border-line overflow-hidden',
+      'bg-card rounded-xl shadow-xs border border-line overflow-hidden',
       compact ? 'mb-3 sm:mb-6' : 'mb-6',
     ]"
     data-testid="tournament-hero"
@@ -40,7 +40,7 @@
          element at all. -->
     <div
       v-if="announcement"
-      class="flex items-start gap-2 px-4 sm:px-5 py-2 bg-brand-700 text-accent-300 text-sm font-semibold break-words"
+      class="flex items-start gap-2 px-4 sm:px-5 py-2 bg-brand-700 text-accent-300 text-sm font-semibold wrap-break-word"
       data-testid="tournament-announcement"
       :title="compact ? announcement : undefined"
     >
@@ -97,7 +97,7 @@
           <button
             v-if="compact"
             type="button"
-            class="sm:hidden shrink-0 -mt-1.5 -mr-2 h-11 px-3 rounded-full text-sm font-medium text-brand-600 dark:text-brand-300 hover:bg-surface-alt focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            class="sm:hidden shrink-0 -mt-1.5 -mr-2 h-11 px-3 rounded-full text-sm font-medium text-brand-600 dark:text-brand-300 hover:bg-surface-alt focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
             :aria-expanded="expanded ? 'true' : 'false'"
             data-testid="tournament-hero-more"
             @click="expanded = !expanded"

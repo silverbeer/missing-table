@@ -43,21 +43,21 @@
               <div class="flex items-center gap-2">
                 <span class="font-medium text-fg">{{ tournament.name }}</span>
                 <span
-                  class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono bg-yellow-50 text-yellow-700 border border-yellow-200 select-all"
+                  class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-mono bg-yellow-50 text-yellow-700 border border-yellow-200 select-all"
                   :title="tournament.id"
                 >
                   {{ tournament.id }}
                 </span>
                 <span
                   v-if="!tournament.is_active"
-                  class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-surface-alt text-fg-muted"
+                  class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-surface-alt text-fg-muted"
                 >
                   Inactive
                 </span>
                 <span
                   v-for="ag in tournament.age_groups || []"
                   :key="ag.id"
-                  class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-brand-100 text-brand-700"
+                  class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-brand-100 text-brand-700"
                 >
                   {{ ag.name }}
                 </span>
@@ -272,7 +272,7 @@
                 v-model="tForm.name"
                 type="text"
                 required
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="e.g. 2026 Generation adidas Cup"
               />
             </div>
@@ -286,7 +286,7 @@
                 v-model="tForm.season_id"
                 required
                 data-testid="tournament-form-season"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option :value="null" disabled>Select a season</option>
                 <option v-for="s in seasons" :key="s.id" :value="s.id">
@@ -305,7 +305,7 @@
                   v-model="tForm.start_date"
                   type="date"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
               <div>
@@ -315,7 +315,7 @@
                 <input
                   v-model="tForm.end_date"
                   type="date"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
             </div>
@@ -328,7 +328,7 @@
               <input
                 v-model="tForm.location"
                 type="text"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="e.g. IMG Academy, Bradenton FL"
               />
             </div>
@@ -348,7 +348,7 @@
                     type="checkbox"
                     :value="ag.id"
                     v-model="tForm.age_group_ids"
-                    class="rounded border-line text-brand-600 focus:ring-brand-500"
+                    class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
                   />
                   <span class="text-sm text-fg">{{ ag.name }}</span>
                 </label>
@@ -363,7 +363,7 @@
               <textarea
                 v-model="tForm.description"
                 rows="2"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="Optional notes about format, teams, etc."
               ></textarea>
             </div>
@@ -393,7 +393,7 @@
                   v-model="tForm.announcements[idx]"
                   type="text"
                   :maxlength="ANNOUNCEMENT_MAX"
-                  class="flex-1 min-w-0 px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="flex-1 min-w-0 px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   :placeholder="
                     idx === 0 ? 'e.g. Every MLS NEXT Fest match scored' : ''
                   "
@@ -410,7 +410,7 @@
                 >
                 <button
                   type="button"
-                  class="shrink-0 h-9 w-9 rounded-md border border-line text-fg-muted hover:text-red-600 hover:border-red-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  class="shrink-0 h-9 w-9 rounded-md border border-line text-fg-muted hover:text-red-600 hover:border-red-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
                   :aria-label="`Remove announcement ${idx + 1}`"
                   data-testid="tournament-announcement-remove"
                   @click="removeAnnouncement(idx)"
@@ -498,7 +498,7 @@
                 v-model="tForm.is_active"
                 id="is_active"
                 type="checkbox"
-                class="h-4 w-4 text-brand-600 border-line rounded"
+                class="h-4 w-4 text-brand-600 border-line rounded-sm"
               />
               <label for="is_active" class="text-sm text-fg"
                 >Visible to fans (active)</label
@@ -561,7 +561,7 @@
               <button
                 type="button"
                 @click="swapHomeAway"
-                class="ml-2 text-xs text-brand-600 dark:text-brand-300 hover:text-brand-800 dark:hover:text-brand-200 border border-brand-300 rounded px-2 py-0.5"
+                class="ml-2 text-xs text-brand-600 dark:text-brand-300 hover:text-brand-800 dark:hover:text-brand-200 border border-brand-300 rounded-sm px-2 py-0.5"
                 title="Swap home and away teams"
               >
                 ⇄ Swap
@@ -613,7 +613,7 @@
                   v-model="mForm.match_date"
                   type="date"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
               <div>
@@ -623,7 +623,7 @@
                 <input
                   v-model="mForm.scheduled_kickoff"
                   type="time"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
             </div>
@@ -636,7 +636,7 @@
                 >
                 <select
                   v-model="mForm.tournament_round"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 >
                   <option value="">— none —</option>
                   <option
@@ -655,7 +655,7 @@
                 <input
                   v-model="mForm.tournament_group"
                   type="text"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="e.g. Group A"
                 />
               </div>
@@ -670,7 +670,7 @@
                 <select
                   v-model="mForm.age_group_id"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 >
                   <option :value="null" disabled>— select —</option>
                   <option v-for="ag in ageGroups" :key="ag.id" :value="ag.id">
@@ -685,7 +685,7 @@
                 <select
                   v-model="mForm.season_id"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 >
                   <option :value="null" disabled>— select —</option>
                   <option v-for="s in seasons" :key="s.id" :value="s.id">
@@ -705,7 +705,7 @@
                   v-model.number="mForm.home_score"
                   type="number"
                   min="0"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="—"
                 />
               </div>
@@ -717,7 +717,7 @@
                   v-model.number="mForm.away_score"
                   type="number"
                   min="0"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="—"
                 />
               </div>
@@ -727,7 +727,7 @@
                 >
                 <select
                   v-model="mForm.match_status"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 >
                   <option value="scheduled">Scheduled</option>
                   <option value="completed">Completed</option>
@@ -756,7 +756,7 @@
                   v-model.number="mForm.home_penalty_score"
                   type="number"
                   min="0"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-yellow-500"
                   placeholder="—"
                 />
               </div>
@@ -768,7 +768,7 @@
                   v-model.number="mForm.away_penalty_score"
                   type="number"
                   min="0"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-yellow-500"
                   placeholder="—"
                 />
               </div>

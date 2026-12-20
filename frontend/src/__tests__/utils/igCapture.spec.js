@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   inlineSvgsAsImages,
   paintedBackground,
+  plainColours,
   svgDataUri,
   svgToPng,
   withHtml2canvasBaselineFix,
@@ -196,6 +197,46 @@ describe('withHtml2canvasBaselineFix (SB-1916)', () => {
     expect(
       document.head.querySelectorAll('style[data-ig-capture]')
     ).toHaveLength(0);
+  });
+});
+
+describe('plainColours (SB-2234)', () => {
+  let toRgba;
+  beforeEach(() => {
+    toRgba = vi.fn(() => 'rgba(1, 2, 3, 0.5)');
+  });
+
+  it('rewrites the colours html2canvas cannot read, on every element', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p><b>U15</b></p>';
+    const b = root.querySelector('b');
+    // Stubbed: happy-dom drops colours it does not know.
+    const styles = new Map([
+      [root, { 'background-color': 'oklab(0.4 0.1 0.1 / 0.5)' }],
+      [b, { 'box-shadow': '0 1px 2px oklch(0.4 0.1 90 / 0.5)' }],
+    ]);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(el => ({
+      getPropertyValue: name => styles.get(el)?.[name] ?? '',
+    }));
+
+    plainColours(root, { toRgba });
+    vi.restoreAllMocks();
+
+    expect(root.style.backgroundColor).toBe('rgba(1, 2, 3, 0.5)');
+    expect(b.style.boxShadow).toBe('0 1px 2px rgba(1, 2, 3, 0.5)');
+    expect(toRgba).toHaveBeenCalledWith('oklab(0.4 0.1 0.1 / 0.5)');
+  });
+
+  it('leaves plain colours alone', () => {
+    const root = document.createElement('div');
+    root.style.color = 'rgb(10, 20, 30)';
+    document.body.appendChild(root);
+
+    plainColours(root, { toRgba });
+
+    expect(toRgba).not.toHaveBeenCalled();
+    expect(root.style.color).toBe('rgb(10, 20, 30)');
+    root.remove();
   });
 });
 

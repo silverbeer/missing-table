@@ -70,7 +70,7 @@
         >
           <div class="flex items-start justify-between gap-2 flex-wrap">
             <div class="min-w-0">
-              <p class="font-medium text-fg break-words">
+              <p class="font-medium text-fg wrap-break-word">
                 {{
                   channel.label || `${platformLabel(channel.platform)} channel`
                 }}

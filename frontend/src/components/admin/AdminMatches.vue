@@ -7,7 +7,7 @@
         <select
           v-model="filterSeason"
           @change="fetchMatches"
-          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">All Seasons</option>
           <option v-for="season in seasons" :key="season.id" :value="season.id">
@@ -18,7 +18,7 @@
         <select
           v-model="filterMatchType"
           @change="fetchMatches"
-          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">All Match Types</option>
           <option
@@ -33,7 +33,7 @@
         <select
           v-model="filterLeague"
           @change="fetchMatches"
-          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">All Leagues</option>
           <option v-for="league in leagues" :key="league.id" :value="league.id">
@@ -44,7 +44,7 @@
         <select
           v-model="filterAgeGroup"
           @change="fetchMatches"
-          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">All Age Groups</option>
           <option
@@ -76,7 +76,7 @@
     <!-- Games Table -->
     <div
       v-else
-      class="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg"
+      class="overflow-x-auto shadow-sm ring-1 ring-black/5 md:rounded-lg"
     >
       <table class="min-w-full divide-y divide-line">
         <thead class="bg-surface-alt">
@@ -170,7 +170,7 @@
             </td>
             <td class="px-4 py-4 whitespace-nowrap text-sm text-fg-muted">
               <span
-                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
+                class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium"
                 :class="getMatchTypeClass(match.match_type_name)"
               >
                 {{ match.match_type_name }}
@@ -178,7 +178,7 @@
             </td>
             <td class="px-4 py-4 whitespace-nowrap text-sm text-fg-muted">
               <span
-                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
+                class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium"
                 :class="getLeagueClass(match.league_name)"
               >
                 {{ match.league_name }}
@@ -192,7 +192,7 @@
             </td>
             <td class="px-4 py-4 whitespace-nowrap text-sm text-fg-muted">
               <span
-                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
+                class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium"
                 :class="getStatusClass(match.status)"
               >
                 {{ getStatusDisplay(match.status) }}
@@ -214,13 +214,13 @@
               <div class="flex gap-2 justify-end items-center">
                 <button
                   @click="editMatch(match)"
-                  class="bg-brand-500 text-white px-2 py-1.5 rounded hover:bg-brand-600 font-medium text-xs min-w-[60px]"
+                  class="bg-brand-500 text-white px-2 py-1.5 rounded-sm hover:bg-brand-600 font-medium text-xs min-w-[60px]"
                 >
                   ✏️ Edit
                 </button>
                 <button
                   @click="deleteMatch(match)"
-                  class="bg-red-500 text-white px-2 py-1.5 rounded hover:bg-red-600 font-medium text-xs min-w-[70px]"
+                  class="bg-red-500 text-white px-2 py-1.5 rounded-sm hover:bg-red-600 font-medium text-xs min-w-[70px]"
                   title="Delete this match"
                 >
                   🗑️ Delete
@@ -253,7 +253,7 @@
                   v-model="editFormData.match_date"
                   type="date"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
               <div>
@@ -264,7 +264,7 @@
                 <input
                   v-model="editFormData.kickoff_time"
                   type="time"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
               <div>
@@ -274,7 +274,7 @@
                 <select
                   v-model="editFormData.match_type_id"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 >
                   <option
                     v-for="matchType in matchTypes"
@@ -303,7 +303,7 @@
                 <select
                   v-if="showPlaysAt"
                   v-model="editFormData.home_age_group_id"
-                  class="mt-1 w-full px-3 py-1.5 bg-card text-fg-muted text-sm border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="mt-1 w-full px-3 py-1.5 bg-card text-fg-muted text-sm border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   data-testid="edit-home-age-group-select"
                 >
                   <option value="">
@@ -335,7 +335,7 @@
                 <select
                   v-if="showPlaysAt"
                   v-model="editFormData.away_age_group_id"
-                  class="mt-1 w-full px-3 py-1.5 bg-card text-fg-muted text-sm border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="mt-1 w-full px-3 py-1.5 bg-card text-fg-muted text-sm border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   data-testid="edit-away-age-group-select"
                 >
                   <option value="">
@@ -363,7 +363,7 @@
                   v-model.number="editFormData.home_score"
                   type="number"
                   min="0"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="Leave empty if not played"
                 />
               </div>
@@ -375,7 +375,7 @@
                   v-model.number="editFormData.away_score"
                   type="number"
                   min="0"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="Leave empty if not played"
                 />
               </div>
@@ -389,7 +389,7 @@
                 <select
                   v-model="editFormData.season_id"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 >
                   <option
                     v-for="season in seasons"
@@ -407,7 +407,7 @@
                 <select
                   v-model="editFormData.age_group_id"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 >
                   <option
                     v-for="ageGroup in ageGroups"
@@ -430,7 +430,7 @@
               <input
                 v-model="editFormData.match_id"
                 type="text"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono text-sm"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 font-mono text-sm"
                 placeholder="e.g., external-match-12345"
               />
             </div>

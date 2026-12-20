@@ -19,14 +19,14 @@
         :class="[
           'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
           activeSubTab === tab.id
-            ? 'bg-brand-500 text-white shadow-sm'
+            ? 'bg-brand-500 text-white shadow-xs'
             : 'bg-surface-alt text-fg-muted hover:bg-line',
         ]"
       >
         {{ tab.name }}
         <span
           v-if="tab.preview"
-          class="ml-1 inline-block rounded px-1.5 py-0.5 align-[1px] text-[10px] font-semibold uppercase tracking-wide bg-accent-100 text-accent-800 dark:bg-accent-900/40 dark:text-accent-200"
+          class="ml-1 inline-block rounded-sm px-1.5 py-0.5 align-[1px] text-[10px] font-semibold uppercase tracking-wide bg-accent-100 text-accent-800 dark:bg-accent-900/40 dark:text-accent-200"
           data-testid="power-rating-preview-chip"
           >Preview</span
         >
@@ -41,9 +41,9 @@
       class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-fg dark:border-brand-500/30 dark:bg-brand-500/15"
       data-testid="power-rating-launch"
     >
-      <p class="flex-1 min-w-[14rem]">
+      <p class="flex-1 min-w-56">
         <span
-          class="mr-1.5 inline-block rounded px-1.5 py-0.5 align-[1px] text-[10px] font-semibold uppercase tracking-wide bg-accent-100 text-accent-800 dark:bg-accent-900/40 dark:text-accent-200"
+          class="mr-1.5 inline-block rounded-sm px-1.5 py-0.5 align-[1px] text-[10px] font-semibold uppercase tracking-wide bg-accent-100 text-accent-800 dark:bg-accent-900/40 dark:text-accent-200"
           >New</span
         >
         <strong class="font-semibold">Power Rating.</strong>
@@ -53,7 +53,7 @@
       </p>
       <button
         type="button"
-        class="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-brand-600"
+        class="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white shadow-xs hover:bg-brand-600"
         data-testid="power-rating-launch-open"
         @click="activeSubTab = 'power-rating'"
       >
@@ -67,7 +67,7 @@
     >
       <p>
         <span
-          class="mr-1.5 inline-block rounded px-1.5 py-0.5 align-[1px] text-[10px] font-semibold uppercase tracking-wide bg-accent-100 text-accent-800 dark:bg-accent-900/40 dark:text-accent-200"
+          class="mr-1.5 inline-block rounded-sm px-1.5 py-0.5 align-[1px] text-[10px] font-semibold uppercase tracking-wide bg-accent-100 text-accent-800 dark:bg-accent-900/40 dark:text-accent-200"
           >Coming soon</span
         >
         <strong class="font-semibold">Power Rating.</strong>

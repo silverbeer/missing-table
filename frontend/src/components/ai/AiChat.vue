@@ -93,7 +93,7 @@
         <!-- User -->
         <div
           v-if="msg.role === 'user'"
-          class="max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2 bg-brand-600 text-white text-sm whitespace-pre-wrap break-words"
+          class="max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2 bg-brand-600 text-white text-sm whitespace-pre-wrap wrap-break-word"
         >
           {{ msg.text }}
         </div>
@@ -115,7 +115,7 @@
           <!-- eslint-disable-next-line vue/no-v-html -->
           <div
             v-else-if="msg.html"
-            class="ai-answer break-words"
+            class="ai-answer wrap-break-word"
             data-testid="ai-chat-answer"
             v-html="msg.html"
           ></div>
@@ -235,7 +235,7 @@
         :maxlength="MAX_MESSAGE"
         :disabled="sending"
         placeholder="Ask about a team, match or standings…"
-        class="flex-1 resize-none px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500 text-base sm:text-sm disabled:opacity-60"
+        class="flex-1 resize-none px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 text-base sm:text-sm disabled:opacity-60"
         data-testid="ai-chat-input"
         @keydown.enter="onEnter"
       ></textarea>

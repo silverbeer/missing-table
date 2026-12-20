@@ -5,7 +5,7 @@
       <button
         @click="fetchCacheStats"
         :disabled="loading"
-        class="px-3 py-1.5 text-sm bg-surface-alt text-fg-muted rounded hover:bg-line disabled:opacity-50"
+        class="px-3 py-1.5 text-sm bg-surface-alt text-fg-muted rounded-sm hover:bg-line disabled:opacity-50"
       >
         {{ loading ? 'Loading...' : 'Refresh' }}
       </button>
@@ -14,7 +14,7 @@
     <!-- Error Message -->
     <div
       v-if="error"
-      class="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
+      class="mb-4 p-3 bg-red-50 border border-red-200 rounded-sm text-red-700 text-sm"
     >
       {{ error }}
     </div>
@@ -31,7 +31,7 @@
     <!-- Cache Stats -->
     <div v-else-if="cacheStats.enabled">
       <!-- Summary -->
-      <div class="mb-6 p-4 bg-brand-50 border border-brand-200 rounded">
+      <div class="mb-6 p-4 bg-brand-50 border border-brand-200 rounded-sm">
         <div class="flex items-center justify-between">
           <div>
             <span class="text-2xl font-bold text-brand-700">{{
@@ -42,7 +42,7 @@
           <button
             @click="clearAllCache"
             :disabled="clearing || cacheStats.total_keys === 0"
-            class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="px-4 py-2 bg-red-600 text-white rounded-sm hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {{ clearing ? 'Clearing...' : 'Clear All Cache' }}
           </button>
@@ -71,7 +71,7 @@
             <button
               @click="clearCacheByType(type)"
               :disabled="clearing"
-              class="px-3 py-1 text-sm bg-red-100 text-red-700 rounded hover:bg-red-200 disabled:opacity-50"
+              class="px-3 py-1 text-sm bg-red-100 text-red-700 rounded-sm hover:bg-red-200 disabled:opacity-50"
             >
               Clear
             </button>
@@ -115,7 +115,7 @@
     <!-- Success Message -->
     <div
       v-if="successMessage"
-      class="mt-4 p-3 bg-green-50 border border-green-200 rounded text-green-700 text-sm"
+      class="mt-4 p-3 bg-green-50 border border-green-200 rounded-sm text-green-700 text-sm"
     >
       {{ successMessage }}
     </div>

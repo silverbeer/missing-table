@@ -22,7 +22,7 @@
         >
           <ClubLogo :logo-url="t.logoUrl" :name="t.clubName" size="sm" />
           <h3
-            class="m-0 text-sm sm:text-base font-bold text-fg leading-tight break-words min-w-0"
+            class="m-0 text-sm sm:text-base font-bold text-fg leading-tight wrap-break-word min-w-0"
             data-testid="scouting-team-name"
           >
             {{ t.name }}
@@ -30,7 +30,7 @@
         </div>
         <span
           v-if="t.proAcademy"
-          class="rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide bg-accent-100 text-accent-700 dark:bg-accent-900/50 dark:text-accent-300"
+          class="rounded-sm px-1.5 py-0.5 text-[10px] font-semibold tracking-wide bg-accent-100 text-accent-700 dark:bg-accent-900/50 dark:text-accent-300"
           data-testid="scouting-pro-academy"
           >PRO ACADEMY</span
         >
@@ -49,7 +49,7 @@
           class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 sm:gap-4 pt-3 pb-2 border-b border-line"
         >
           <p
-            class="m-0 text-xs text-fg-muted min-w-0 break-words"
+            class="m-0 text-xs text-fg-muted min-w-0 wrap-break-word"
             data-testid="scouting-compare-table"
           >
             <template v-if="sec.home">{{ tableName(sec, sec.home) }}</template>
@@ -61,7 +61,7 @@
             {{ sec.title }}
           </h4>
           <p
-            class="m-0 text-xs text-fg-muted min-w-0 break-words text-right"
+            class="m-0 text-xs text-fg-muted min-w-0 wrap-break-word text-right"
             data-testid="scouting-compare-table"
           >
             <template v-if="sec.away">{{ tableName(sec, sec.away) }}</template>

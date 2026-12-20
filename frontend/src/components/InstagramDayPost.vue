@@ -9,7 +9,7 @@
   <div v-if="state?.available" class="shrink-0" data-testid="ig-day-post">
     <button
       type="button"
-      class="h-11 px-4 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+      class="h-11 px-4 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
       data-testid="ig-day-post-open"
       @click="openSheet"
     >
@@ -50,7 +50,7 @@
             :data-template="s.template"
           >
             <div
-              class="aspect-[9/16] w-full overflow-hidden rounded-lg bg-surface-alt flex items-center justify-center text-center"
+              class="aspect-9/16 w-full overflow-hidden rounded-lg bg-surface-alt flex items-center justify-center text-center"
             >
               <img
                 v-if="previews[s.template]?.status === 'ok'"
@@ -84,7 +84,7 @@
             </div>
             <label
               v-if="state.stories.length > 1"
-              class="flex items-center gap-2 min-h-[2.25rem] text-sm cursor-pointer"
+              class="flex items-center gap-2 min-h-9 text-sm cursor-pointer"
             >
               <input
                 v-model="chosen"
