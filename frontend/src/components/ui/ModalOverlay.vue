@@ -47,12 +47,7 @@
         </svg>
       </button>
 
-      <div
-        :class="[
-          'min-h-full flex justify-center p-3 sm:p-6',
-          align === 'end' ? 'items-end sm:items-center' : 'items-start',
-        ]"
-      >
+      <div :class="['min-h-full flex justify-center p-3 sm:p-6', ALIGN[align]]">
         <div
           :class="['relative w-full bg-card rounded-lg shadow-2xl', maxWidth]"
           @click.stop
@@ -88,16 +83,23 @@ const props = defineProps({
    * Where the panel sits in the viewport. 'start' is the usual dialog, pinned
    * near the top. 'end' is a phone action sheet: the panel rises from the
    * bottom edge, within a thumb's reach of the row that opened it, and
-   * re-centres on a wide screen where a bottom sheet would look stranded.
+re-centres on a wide screen where a bottom sheet would look stranded.
+   * 'center' is for something small: signing in, a yes or no.
    */
   align: {
     type: String,
     default: 'start',
-    validator: value => ['start', 'end'].includes(value),
+    validator: value => ['start', 'end', 'center'].includes(value),
   },
 });
 
 const emit = defineEmits(['close']);
+
+const ALIGN = {
+  start: 'items-start',
+  end: 'items-end sm:items-center',
+  center: 'items-center',
+};
 
 const overlay = ref(null);
 const closeButton = ref(null);
@@ -167,7 +169,10 @@ onMounted(async () => {
   await nextTick();
   // Focus the dialog itself rather than the first control, so a screen reader
   // announces the dialog before its contents, and Escape works immediately.
-  closeButton.value?.focus();
+  // Unless the content chose its own start, such as the username box.
+  if (!overlay.value?.contains(document.activeElement)) {
+    closeButton.value?.focus();
+  }
 });
 
 onBeforeUnmount(() => {

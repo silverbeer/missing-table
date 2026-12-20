@@ -101,13 +101,13 @@ async function copyAddress() {
 
 <style scoped>
 .support-email-link {
-  color: #2563eb;
+  color: inherit;
   text-decoration: underline;
   font-weight: 500;
 }
 
 .support-email-link:hover {
-  color: #1d4ed8;
+  text-decoration-thickness: 2px;
 }
 
 .support-email-fallbacks {

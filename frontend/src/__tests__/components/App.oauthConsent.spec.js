@@ -13,6 +13,7 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => mockAuthStore }));
 vi.mock('@/composables/usePwaUpdate', () => ({ usePwaUpdate: () => ({}) }));
 
 const CHROME_STUBS = {
+  teleport: true, // the dialogs, kept in the tree
   AuthNav: true,
   VersionFooter: true,
   InstallBanner: true,

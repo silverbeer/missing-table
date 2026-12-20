@@ -9,93 +9,85 @@
       data-testid="invite-request-form"
       @submit.prevent="submit"
     >
-      <div>
-        <label for="invite-email" :class="labelClass">Email</label>
-        <input
+      <AppField label="Email" for="invite-email">
+        <AppInput
           id="invite-email"
           v-model="form.email"
           type="email"
           required
-          :class="inputClass"
           placeholder="your@email.com"
         />
-      </div>
-      <div>
-        <label for="invite-name" :class="labelClass">Name</label>
-        <input
+      </AppField>
+      <AppField label="Name" for="invite-name">
+        <AppInput
           id="invite-name"
           v-model="form.name"
           type="text"
           required
-          :class="inputClass"
           placeholder="Your name"
         />
-      </div>
+      </AppField>
 
       <fieldset>
         <legend :class="labelClass">I am a</legend>
         <div class="flex gap-2" data-testid="invite-role">
-          <button
+          <AppChip
             v-for="r in REQUEST_ROLES"
             :key="r.value"
-            type="button"
             :data-role="r.value"
-            :aria-pressed="form.requester_role === r.value ? 'true' : 'false'"
-            :class="choiceClass(form.requester_role === r.value)"
+            :selected="form.requester_role === r.value"
+            class="flex-1"
             @click="form.requester_role = r.value"
           >
             {{ r.label }}
-          </button>
+          </AppChip>
         </div>
       </fieldset>
 
-      <div>
-        <label for="invite-team" :class="labelClass">Team/Club</label>
-        <input
+      <AppField label="Team/Club" for="invite-team">
+        <AppInput
           id="invite-team"
           v-model="form.team"
           type="text"
           required
           data-testid="invite-team"
-          :class="inputClass"
           placeholder="Your team or club name"
         />
-      </div>
+      </AppField>
 
       <template v-if="form.requester_role">
         <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="invite-age" :class="labelClass">
-              Age group<span v-if="!isPlayer"> (optional)</span>
-            </label>
-            <select
+          <AppField
+            :label="isPlayer ? 'Age group' : 'Age group (optional)'"
+            for="invite-age"
+          >
+            <AppSelect
               id="invite-age"
               v-model="form.age_group"
+              class="w-full"
               data-testid="invite-age-group"
-              :class="inputClass"
             >
               <option value="">{{ isPlayer ? 'Choose' : 'Any' }}</option>
               <option v-for="ag in REQUEST_AGE_GROUPS" :key="ag" :value="ag">
                 {{ ag }}
               </option>
-            </select>
-          </div>
+            </AppSelect>
+          </AppField>
           <fieldset>
             <legend :class="labelClass">
               Level<span v-if="!isPlayer"> (optional)</span>
             </legend>
             <div class="flex gap-2" data-testid="invite-level">
-              <button
+              <AppChip
                 v-for="l in REQUEST_LEVELS"
                 :key="l.value"
-                type="button"
                 :data-level="l.value"
-                :aria-pressed="form.team_level === l.value ? 'true' : 'false'"
-                :class="choiceClass(form.team_level === l.value)"
+                :selected="form.team_level === l.value"
+                class="flex-1"
                 @click="toggleLevel(l.value)"
               >
                 {{ l.label }}
-              </button>
+              </AppChip>
             </div>
           </fieldset>
         </div>
@@ -106,9 +98,8 @@
         >
           Pick an age group if you follow one team.
         </p>
-        <div v-if="isPlayer">
-          <label for="invite-number" :class="labelClass">Shirt number</label>
-          <input
+        <AppField v-if="isPlayer" label="Shirt number" for="invite-number">
+          <AppInput
             id="invite-number"
             v-model="form.jersey_number"
             type="number"
@@ -116,24 +107,20 @@
             min="0"
             max="99"
             data-testid="invite-jersey"
-            :class="inputClass"
             placeholder="e.g. 7"
           />
-        </div>
+        </AppField>
       </template>
 
-      <div>
-        <label for="invite-reason" :class="labelClass"
-          >Why do you want to join?</label
-        >
-        <textarea
+      <AppField label="Why do you want to join?" for="invite-reason">
+        <AppInput
           id="invite-reason"
+          multiline
           v-model="form.reason"
           rows="3"
-          :class="inputClass"
           placeholder="Tell us about your interest in Missing Table"
-        ></textarea>
-      </div>
+        />
+      </AppField>
       <label class="flex items-center gap-2 text-sm text-fg">
         <input
           v-model="form.wants_ios_beta"
@@ -164,40 +151,37 @@
         />
       </div>
       <div class="flex gap-3">
-        <button
+        <AppButton
           type="submit"
+          variant="primary"
+          class="flex-1"
           :disabled="submitting"
           data-testid="invite-submit"
-          class="flex-1 bg-brand-600 text-white py-2 rounded-md font-semibold hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400 transition-colors disabled:opacity-50"
         >
           {{ submitting ? 'Submitting...' : 'Submit Request' }}
-        </button>
-        <button
-          type="button"
-          class="px-4 py-2 text-fg-muted hover:text-fg"
-          @click="emit('cancel')"
-        >
-          Cancel
-        </button>
+        </AppButton>
+        <AppButton variant="quiet" @click="emit('cancel')">Cancel</AppButton>
       </div>
     </form>
-    <div
+    <AppNotice
       v-if="message"
+      class="mt-4"
+      :tone="success ? 'success' : 'danger'"
       data-testid="invite-request-message"
-      :class="[
-        'mt-4 p-3 rounded-md text-sm',
-        success
-          ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200'
-          : 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
-      ]"
     >
       {{ message }}
-    </div>
+    </AppNotice>
   </div>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue';
+import AppButton from './ui/AppButton.vue';
+import AppChip from './ui/AppChip.vue';
+import AppField from './ui/AppField.vue';
+import AppInput from './ui/AppInput.vue';
+import AppNotice from './ui/AppNotice.vue';
+import AppSelect from './ui/AppSelect.vue';
 import { getApiBaseUrl } from '../config/api';
 import { errorMessage } from '../utils/apiError';
 import { recordInviteRequest } from '../faro';
@@ -221,17 +205,7 @@ const success = ref(false);
 
 const isPlayer = computed(() => form.value.requester_role === 'player');
 
-// Theme tokens: the light-only grays went dim in dark mode (SB-2011).
 const labelClass = 'block text-sm font-semibold text-fg mb-1';
-const inputClass =
-  'w-full px-3 py-2 bg-surface-alt text-fg placeholder:text-fg-muted border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:border-brand-500';
-const choiceClass = active => [
-  'flex-1 px-3 py-2 rounded-md border text-sm font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
-  active
-    ? 'bg-brand-600 border-brand-600 text-white shadow-xs dark:bg-brand-500 dark:border-brand-500'
-    : 'bg-surface-alt border-line text-fg hover:border-brand-400',
-];
-
 // A fan's level is optional, so a second tap clears it.
 const toggleLevel = value => {
   form.value.team_level = form.value.team_level === value ? '' : value;

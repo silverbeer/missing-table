@@ -42,9 +42,9 @@ describe('PasswordInput', () => {
       modelValue: 'x'.repeat(MIN_PASSWORD_LENGTH),
       showPolicy: true,
     });
-    const hint = wrapper.find('[data-testid="password-hint"]');
-    expect(hint.classes()).toContain('password-input__policy--met');
-    expect(wrapper.find('[data-testid="password-count"]').text()).toBe('✓');
+    const count = wrapper.find('[data-testid="password-count"]');
+    expect(count.text()).toBe('✓');
+    expect(count.classes()).toContain('text-success');
   });
 
   it('ties the hint to the field for screen readers', () => {
