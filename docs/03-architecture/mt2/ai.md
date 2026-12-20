@@ -598,9 +598,10 @@ backend's environment. Prod has all three since 2026-09-29; see
 
 ### Dependency
 
-`google-adk==2.10.0`, pinned exactly. Every ADK release from 2.5 on requires
+`google-adk==2.16.1`, pinned exactly. It allows OpenTelemetry 1.45.2, which fixes two
+slow-header attacks (SB-2237); 2.10.0 did not. Every ADK release from 2.5 on requires
 `starlette>=1.3.1`, so the lockfile moves starlette 0.51 → 1.7,
-prometheus-fastapi-instrumentator 7 → 8, OpenTelemetry 1.36 → 1.42 and
+prometheus-fastapi-instrumentator 7 → 8, OpenTelemetry 1.36 → 1.45 and
 pydantic 2.12 → 2.13. `/metrics` and router-included endpoints were re-checked
 against the `fastapi<0.137` crash that pin guards against.
 
