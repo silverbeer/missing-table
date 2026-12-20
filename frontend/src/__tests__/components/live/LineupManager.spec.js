@@ -8,8 +8,10 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 import LineupManager from '@/components/live/LineupManager.vue';
+
+config.global.stubs = { teleport: true };
 
 const mountLM = (props = {}) =>
   mount(LineupManager, {
@@ -64,7 +66,7 @@ describe('LineupManager empty-roster pointer (SB-68)', () => {
       wrapper.find('[data-testid="lineup-empty-no-roster"]').exists()
     ).toBe(false);
     // The standard bench section is rendered instead.
-    expect(wrapper.find('.bench-list').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="bench-group"]').exists()).toBe(true);
   });
 
   it('shows "All players assigned" when roster has players but all are on the pitch', async () => {

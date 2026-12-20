@@ -209,6 +209,7 @@ import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import { useCopyScoreboard } from '../composables/useCopyScoreboard';
 import { useMatchLineup } from '../composables/useMatchLineup';
+import { tell } from '../composables/useMessages';
 import { longMatchDate } from '../utils/matchHero';
 import PostMatchEditor from './PostMatchEditor.vue';
 import MatchPreview from './MatchPreview.vue';
@@ -598,11 +599,11 @@ export default {
           lineupData.formation_name,
           lineupData.positions
         );
-        if (!result.success) {
-          console.error('Failed to save lineup:', result.error);
-        }
+        if (!result.success) throw new Error(result.error);
+        tell('Lineup saved.');
       } catch (err) {
         console.error('Error saving lineup:', err);
+        tell('Could not save the lineup. Please try again.', 'danger');
       } finally {
         savingLineup.value = false;
       }

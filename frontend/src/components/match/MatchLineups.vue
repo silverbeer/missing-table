@@ -25,14 +25,13 @@
         >
       </div>
 
-      <!-- The pitch is drawn dark in both themes, as in live scoring. -->
-      <div class="rounded-lg bg-brand-900 p-2 sm:p-4">
+      <div class="rounded-lg border border-line bg-card">
         <template v-for="t in teams" :key="t.side">
           <div v-if="activeSide === t.side">
             <template v-if="t.canEdit">
               <div
                 v-if="!t.roster.length"
-                class="text-white/75 text-sm text-center py-4"
+                class="py-4 text-center text-sm text-fg-muted"
                 :data-testid="`no-roster-${t.side}`"
               >
                 No squad available for {{ t.name }}.

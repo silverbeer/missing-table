@@ -1,19 +1,19 @@
 <template>
   <!--
     One team's starting lineup, read-only (SB-1915): what a fan sees once a
-    manager has set it. Drawn on the same dark pitch as live scoring.
+    manager has set it.
   -->
-  <div data-testid="lineup-pitch">
+  <div class="p-2 sm:p-4" data-testid="lineup-pitch">
     <div
       v-if="!hasLineup"
-      class="text-slate-300 text-sm text-center py-6"
+      class="text-fg-muted text-sm text-center py-6"
       data-testid="lineup-not-set"
     >
       No lineup set for {{ teamName }} yet.
     </div>
     <template v-else>
       <p
-        class="m-0 mb-2 text-xs font-semibold text-slate-300"
+        class="m-0 mb-2 text-xs font-semibold text-fg-muted"
         data-testid="lineup-formation"
       >
         Formation {{ lineup.formation_name }}

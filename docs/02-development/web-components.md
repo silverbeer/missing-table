@@ -25,6 +25,8 @@ targets.
 | Edit a match                               | `MatchEditModal`, the only match editor; what is sent: `utils/matchEdit.js`     |
 | The age group one side fielded             | `matches/PlaysAtSelect`                                                         |
 | A match's status or result, in a list      | `statusLabel`, `statusTone`, `resultText` in `utils/matchEdit.js`               |
+| Pick a starting lineup                     | `live/LineupManager`; the rules: `utils/lineup.js`                              |
+| A team's squad                             | `roster/RosterManager`                                                          |
 | "Are you sure?", or it worked, from a script | `ask()` and `tell()` in `useMessages`; never the browser's `confirm()` or `alert()` |
 | Where one thing stands, in a word          | `StatusBadge`, `tone` `neutral`, `info`, `success`, `warning` or `danger`       |
 | An admin screen                            | `admin/AdminPage`: name, filters, and why the list is empty, loading or broken  |
