@@ -1,343 +1,149 @@
 <template>
-  <div class="space-y-4">
-    <!-- Error display -->
-    <div
+  <div class="space-y-5">
+    <p
       v-if="error"
-      class="bg-red-900/30 border border-red-700 text-red-300 text-sm px-3 py-2 rounded-sm"
+      role="alert"
+      class="rounded-lg bg-danger-panel px-3 py-2 text-sm text-on-danger-panel"
     >
       {{ error }}
-    </div>
+    </p>
 
-    <!-- Read-only notice -->
-    <div
+    <p
       v-if="!canEdit"
-      class="bg-slate-700/50 text-slate-400 text-xs px-3 py-2 rounded-sm text-center"
+      class="rounded-lg bg-surface-alt px-3 py-2 text-center text-xs text-fg-muted"
     >
       View only - you can only edit stats for your own team.
-    </div>
+    </p>
 
-    <!-- Goals Section -->
-    <div>
-      <h4 class="text-slate-300 text-sm font-semibold mb-2">Goals</h4>
-
-      <!-- Existing goals -->
-      <div v-if="goalEvents.length" class="space-y-1 mb-2">
-        <div
-          v-for="event in goalEvents"
-          :key="event.id"
-          class="flex items-center justify-between bg-slate-700/50 px-3 py-1.5 rounded-sm text-sm"
-        >
-          <span class="text-white">
-            <span class="text-yellow-400 font-medium">{{
-              formatMinute(event)
-            }}</span>
-            {{ event.player_name || 'Unknown' }}
-          </span>
-          <button
-            v-if="canEdit"
-            @click="$emit('remove-goal', event.id)"
-            class="text-red-400 hover:text-red-300 text-xs px-1.5 py-0.5 rounded-sm hover:bg-red-900/30"
-          >
-            Remove
-          </button>
-        </div>
-      </div>
-      <div v-else class="text-slate-500 text-xs mb-2">No goals recorded.</div>
-
-      <!-- Add goal form -->
-      <div v-if="canEdit" class="flex flex-wrap gap-2 items-end">
-        <div class="flex-1 min-w-[120px]">
-          <label class="text-slate-400 text-xs block mb-1">Player</label>
-          <select
-            v-if="roster.length > 0"
-            v-model="goalForm.player_id"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          >
-            <option value="">Select player</option>
-            <option v-for="p in roster" :key="p.id" :value="p.id">
-              #{{ p.jersey_number }}
-              {{
-                p.display_name ||
-                `${p.first_name || ''} ${p.last_name || ''}`.trim() ||
-                `#${p.jersey_number}`
-              }}
-            </option>
-          </select>
-          <input
-            v-else
-            v-model="goalForm.player_name"
-            type="text"
-            placeholder="Enter player name"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          />
-        </div>
-        <div v-if="canPickAssist" class="flex-1 min-w-[120px]">
-          <label class="text-slate-400 text-xs block mb-1">Assist</label>
-          <select
-            v-model="goalForm.assist_player_id"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          >
-            <option value="">No assist</option>
-            <option v-for="p in assistRosterOptions" :key="p.id" :value="p.id">
-              #{{ p.jersey_number }}
-              {{
-                p.display_name ||
-                `${p.first_name || ''} ${p.last_name || ''}`.trim() ||
-                `#${p.jersey_number}`
-              }}
-            </option>
-          </select>
-        </div>
-        <div class="w-20">
-          <label class="text-slate-400 text-xs block mb-1">Minute</label>
-          <input
-            v-model.number="goalForm.match_minute"
-            type="number"
-            min="1"
-            max="130"
-            placeholder="Min"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          />
-        </div>
-        <div class="w-16">
-          <label class="text-slate-400 text-xs block mb-1">+ET</label>
-          <input
-            v-model.number="goalForm.extra_time"
-            type="number"
-            min="1"
-            placeholder=""
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          />
-        </div>
-        <button
-          @click="submitGoal"
+    <section>
+      <h4 class="mb-2 text-sm font-semibold text-fg">Goals</h4>
+      <EventList
+        v-slot="{ event }"
+        :events="goalEvents"
+        empty="No goals recorded."
+        :can-edit="canEdit"
+        @remove="$emit('remove-goal', $event)"
+        >{{ event.player_name || 'Unknown' }}</EventList
+      >
+      <div v-if="canEdit" class="flex flex-wrap items-end gap-2">
+        <PlayerField
+          v-model="goalForm.player_id"
+          v-model:name="goalForm.player_name"
+          label="Player"
+          :players="roster"
+          free-text
+        />
+        <PlayerField
+          v-if="canPickAssist"
+          v-model="goalForm.assist_player_id"
+          label="Assist"
+          none="No assist"
+          :players="assistRosterOptions"
+        />
+        <MinuteFields
+          v-model:minute="goalForm.match_minute"
+          v-model:extra="goalForm.extra_time"
+        />
+        <AppButton
           :disabled="!canSubmitGoal || !goalForm.match_minute"
-          class="px-3 py-1.5 bg-green-600 hover:bg-green-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded-sm font-medium transition-colors"
+          aria-label="Add goal"
+          @click="submitGoal"
+          >Add</AppButton
         >
-          Add
-        </button>
       </div>
-    </div>
+    </section>
 
-    <!-- Substitutions Section -->
-    <div>
-      <h4 class="text-slate-300 text-sm font-semibold mb-2">Substitutions</h4>
-
-      <!-- Existing subs -->
-      <div v-if="subEvents.length" class="space-y-1 mb-2">
-        <div
-          v-for="event in subEvents"
-          :key="event.id"
-          class="flex items-center justify-between bg-slate-700/50 px-3 py-1.5 rounded-sm text-sm"
-        >
-          <span class="text-white">
-            <span class="text-yellow-400 font-medium">{{
-              formatMinute(event)
-            }}</span>
-            {{ event.message }}
-          </span>
-          <button
-            v-if="canEdit"
-            @click="$emit('remove-substitution', event.id)"
-            class="text-red-400 hover:text-red-300 text-xs px-1.5 py-0.5 rounded-sm hover:bg-red-900/30"
-          >
-            Remove
-          </button>
-        </div>
-      </div>
-      <div v-else class="text-slate-500 text-xs mb-2">
-        No substitutions recorded.
-      </div>
-
-      <!-- Add substitution form -->
-      <div v-if="canEdit" class="flex flex-wrap gap-2 items-end">
-        <div class="flex-1 min-w-[120px]">
-          <label class="text-slate-400 text-xs block mb-1">Player On</label>
-          <select
-            v-model="subForm.player_in_id"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          >
-            <option value="">Select player</option>
-            <option v-for="p in roster" :key="p.id" :value="p.id">
-              #{{ p.jersey_number }}
-              {{
-                p.display_name ||
-                `${p.first_name || ''} ${p.last_name || ''}`.trim() ||
-                `#${p.jersey_number}`
-              }}
-            </option>
-          </select>
-        </div>
-        <div class="flex-1 min-w-[120px]">
-          <label class="text-slate-400 text-xs block mb-1">Player Off</label>
-          <select
-            v-model="subForm.player_out_id"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          >
-            <option value="">Select player</option>
-            <option v-for="p in roster" :key="p.id" :value="p.id">
-              #{{ p.jersey_number }}
-              {{
-                p.display_name ||
-                `${p.first_name || ''} ${p.last_name || ''}`.trim() ||
-                `#${p.jersey_number}`
-              }}
-            </option>
-          </select>
-        </div>
-        <div class="w-20">
-          <label class="text-slate-400 text-xs block mb-1">Minute</label>
-          <input
-            v-model.number="subForm.match_minute"
-            type="number"
-            min="1"
-            max="130"
-            placeholder="Min"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          />
-        </div>
-        <div class="w-16">
-          <label class="text-slate-400 text-xs block mb-1">+ET</label>
-          <input
-            v-model.number="subForm.extra_time"
-            type="number"
-            min="1"
-            placeholder=""
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          />
-        </div>
-        <button
-          @click="submitSubstitution"
+    <section>
+      <h4 class="mb-2 text-sm font-semibold text-fg">Substitutions</h4>
+      <EventList
+        v-slot="{ event }"
+        :events="subEvents"
+        empty="No substitutions recorded."
+        :can-edit="canEdit"
+        @remove="$emit('remove-substitution', $event)"
+        >{{ event.message }}</EventList
+      >
+      <div v-if="canEdit" class="flex flex-wrap items-end gap-2">
+        <PlayerField
+          v-model="subForm.player_in_id"
+          label="Player On"
+          :players="roster"
+        />
+        <PlayerField
+          v-model="subForm.player_out_id"
+          label="Player Off"
+          :players="roster"
+        />
+        <MinuteFields
+          v-model:minute="subForm.match_minute"
+          v-model:extra="subForm.extra_time"
+        />
+        <AppButton
           :disabled="
             !subForm.player_in_id ||
             !subForm.player_out_id ||
             !subForm.match_minute
           "
-          class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded-sm font-medium transition-colors"
+          aria-label="Add substitution"
+          @click="submitSubstitution"
+          >Add</AppButton
         >
-          Add
-        </button>
       </div>
-    </div>
+    </section>
 
-    <!-- Cards Section -->
-    <div>
-      <h4 class="text-slate-300 text-sm font-semibold mb-2">Cards</h4>
-
-      <!-- Existing cards -->
-      <div v-if="cardEvents.length" class="space-y-1 mb-2">
-        <div
-          v-for="event in cardEvents"
-          :key="event.id"
-          class="flex items-center justify-between bg-slate-700/50 px-3 py-1.5 rounded-sm text-sm"
-        >
-          <span class="text-white">
-            <span class="text-yellow-400 font-medium">{{
-              formatMinute(event)
-            }}</span>
-            <svg
-              width="12"
-              height="16"
-              viewBox="0 0 24 24"
-              class="inline-block align-middle mx-1"
-            >
-              <rect
-                x="4"
-                width="16"
-                height="24"
-                rx="2"
-                :fill="event.event_type === 'red_card' ? '#EA3323' : '#FBBF24'"
-              />
-            </svg>
-            {{ event.player_name || 'Unknown' }}
-          </span>
-          <button
-            v-if="canEdit"
-            @click="$emit('remove-card', event.id)"
-            class="text-red-400 hover:text-red-300 text-xs px-1.5 py-0.5 rounded-sm hover:bg-red-900/30"
+    <section>
+      <h4 class="mb-2 text-sm font-semibold text-fg">Cards</h4>
+      <EventList
+        v-slot="{ event }"
+        :events="cardEvents"
+        empty="No cards recorded."
+        :can-edit="canEdit"
+        @remove="$emit('remove-card', $event)"
+      >
+        <CardIcon :kind="event.event_type === 'red_card' ? 'red' : 'yellow'" />
+        {{ event.player_name || 'Unknown' }}
+      </EventList>
+      <div v-if="canEdit" class="flex flex-wrap items-end gap-2">
+        <PlayerField
+          v-model="cardForm.player_id"
+          v-model:name="cardForm.player_name"
+          label="Player"
+          :players="roster"
+          free-text
+        />
+        <div class="w-28">
+          <label :for="cardTypeId" class="mb-1 block text-xs text-fg-muted"
+            >Card</label
           >
-            Remove
-          </button>
-        </div>
-      </div>
-      <div v-else class="text-slate-500 text-xs mb-2">No cards recorded.</div>
-
-      <!-- Add card form -->
-      <div v-if="canEdit" class="flex flex-wrap gap-2 items-end">
-        <div class="flex-1 min-w-[120px]">
-          <label class="text-slate-400 text-xs block mb-1">Player</label>
-          <select
-            v-if="roster.length > 0"
-            v-model="cardForm.player_id"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          >
-            <option value="">Select player</option>
-            <option v-for="p in roster" :key="p.id" :value="p.id">
-              #{{ p.jersey_number }}
-              {{
-                p.display_name ||
-                `${p.first_name || ''} ${p.last_name || ''}`.trim() ||
-                `#${p.jersey_number}`
-              }}
-            </option>
-          </select>
-          <input
-            v-else
-            v-model="cardForm.player_name"
-            type="text"
-            placeholder="Enter player name"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          />
-        </div>
-        <div class="w-24">
-          <label class="text-slate-400 text-xs block mb-1">Card</label>
-          <select
+          <AppSelect
+            :id="cardTypeId"
             v-model="cardForm.card_type"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
+            class="w-full"
           >
             <option value="yellow_card">Yellow</option>
             <option value="red_card">Red</option>
-          </select>
+          </AppSelect>
         </div>
-        <div class="w-20">
-          <label class="text-slate-400 text-xs block mb-1">Minute</label>
-          <input
-            v-model.number="cardForm.match_minute"
-            type="number"
-            min="1"
-            max="130"
-            placeholder="Min"
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          />
-        </div>
-        <div class="w-16">
-          <label class="text-slate-400 text-xs block mb-1">+ET</label>
-          <input
-            v-model.number="cardForm.extra_time"
-            type="number"
-            min="1"
-            placeholder=""
-            class="w-full bg-slate-700 text-white text-sm rounded-sm px-2 py-1.5 border border-slate-600"
-          />
-        </div>
-        <button
-          @click="submitCard"
+        <MinuteFields
+          v-model:minute="cardForm.match_minute"
+          v-model:extra="cardForm.extra_time"
+        />
+        <AppButton
           :disabled="!canSubmitCard || !cardForm.match_minute"
-          class="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded-sm font-medium transition-colors"
+          aria-label="Add card"
+          @click="submitCard"
+          >Add</AppButton
         >
-          Add
-        </button>
       </div>
-    </div>
+    </section>
 
-    <!-- Player Stats Section -->
-    <div>
-      <h4 class="text-slate-300 text-sm font-semibold mb-2">Player Stats</h4>
+    <section>
+      <h4 class="mb-2 text-sm font-semibold text-fg">Player Stats</h4>
 
       <div v-if="playerStats.length" class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="text-slate-400 text-xs border-b border-slate-700">
+            <tr class="text-fg-muted text-xs border-b border-line">
               <th class="text-left py-1.5 px-2">#</th>
               <th class="text-left py-1.5 px-2">Name</th>
               <th class="text-center py-1.5 px-2">Started</th>
@@ -352,12 +158,12 @@
             <tr
               v-for="player in editableStats"
               :key="player.player_id"
-              class="border-b border-slate-700/50"
+              class="border-b border-line"
             >
-              <td class="py-1.5 px-2 text-slate-400">
+              <td class="py-1.5 px-2 text-fg-muted">
                 {{ player.jersey_number }}
               </td>
-              <td class="py-1.5 px-2 text-white">
+              <td class="py-1.5 px-2 text-fg">
                 {{ playerDisplayName(player) }}
               </td>
               <td class="text-center py-1.5 px-2">
@@ -366,9 +172,9 @@
                   type="checkbox"
                   v-model="player.started"
                   @change="onStartedChanged(player)"
-                  class="rounded-sm bg-slate-700 border-slate-600 text-brand-500"
+                  class="rounded-sm bg-card border-line text-brand-500"
                 />
-                <span v-else class="text-slate-300">{{
+                <span v-else class="text-fg-muted">{{
                   player.started ? 'Y' : '-'
                 }}</span>
               </td>
@@ -378,9 +184,9 @@
                   type="checkbox"
                   v-model="player.played"
                   :disabled="player.started"
-                  class="rounded-sm bg-slate-700 border-slate-600 text-green-500 disabled:opacity-50"
+                  class="rounded-sm bg-card border-line text-brand-500 disabled:opacity-50"
                 />
-                <span v-else class="text-slate-300">{{
+                <span v-else class="text-fg-muted">{{
                   player.played ? 'Y' : '-'
                 }}</span>
               </td>
@@ -391,13 +197,13 @@
                   v-model.number="player.minutes_played"
                   min="0"
                   max="130"
-                  class="w-14 bg-slate-700 text-white text-sm text-center rounded-sm px-1 py-0.5 border border-slate-600"
+                  class="w-14 bg-card text-fg text-sm text-center rounded-sm px-1 py-0.5 border border-line"
                 />
-                <span v-else class="text-slate-300">{{
+                <span v-else class="text-fg-muted">{{
                   player.minutes_played
                 }}</span>
               </td>
-              <td class="text-center py-1.5 px-2 text-slate-300">
+              <td class="text-center py-1.5 px-2 text-fg-muted">
                 {{ player.goals }}
               </td>
               <td class="text-center py-1.5 px-2">
@@ -407,9 +213,9 @@
                   v-model.number="player.yellow_cards"
                   min="0"
                   max="2"
-                  class="w-10 bg-slate-700 text-yellow-400 text-sm text-center rounded-sm px-1 py-0.5 border border-slate-600"
+                  class="w-10 bg-card text-fg text-sm text-center rounded-sm px-1 py-0.5 border border-line"
                 />
-                <span v-else class="text-slate-300">{{
+                <span v-else class="text-fg-muted">{{
                   player.yellow_cards || 0
                 }}</span>
               </td>
@@ -418,9 +224,9 @@
                   v-if="canEdit"
                   type="checkbox"
                   v-model="player.red_card"
-                  class="rounded-sm bg-slate-700 border-slate-600 text-red-500"
+                  class="rounded-sm bg-card border-line text-brand-500"
                 />
-                <span v-else class="text-slate-300">{{
+                <span v-else class="text-fg-muted">{{
                   player.red_card ? 'Y' : '-'
                 }}</span>
               </td>
@@ -429,27 +235,37 @@
         </table>
 
         <div v-if="canEdit" class="mt-3 flex justify-end">
-          <button
-            @click="submitStats"
-            :disabled="saving"
-            class="px-4 py-2 bg-brand-600 hover:bg-brand-500 disabled:bg-slate-600 disabled:text-slate-400 text-white text-sm rounded-sm font-medium transition-colors"
-          >
+          <AppButton variant="primary" :disabled="saving" @click="submitStats">
             {{ saving ? 'Saving...' : 'Save Player Stats' }}
-          </button>
+          </AppButton>
         </div>
       </div>
-      <div v-else class="text-slate-500 text-xs">
+      <div v-else class="text-fg-muted text-xs">
         No squad players found for this team.
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
 <script>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, useId, watch } from 'vue';
+import CardIcon from '../match/CardIcon.vue';
+import AppButton from '../ui/AppButton.vue';
+import AppSelect from '../ui/AppSelect.vue';
+import EventList from './EventList.vue';
+import MinuteFields from './MinuteFields.vue';
+import PlayerField from './PlayerField.vue';
 
 export default {
   name: 'TeamStatsPanel',
+  components: {
+    AppButton,
+    AppSelect,
+    CardIcon,
+    EventList,
+    MinuteFields,
+    PlayerField,
+  },
   props: {
     teamId: { type: Number, required: true },
     teamName: { type: String, default: '' },
@@ -470,6 +286,8 @@ export default {
     'save-stats',
   ],
   setup(props, { emit }) {
+    const cardTypeId = useId();
+
     // Goal form
     const goalForm = ref({
       player_id: '',
@@ -530,14 +348,6 @@ export default {
         .filter(e => ['red_card', 'yellow_card'].includes(e.event_type))
         .sort((a, b) => (a.match_minute || 0) - (b.match_minute || 0))
     );
-
-    function formatMinute(event) {
-      if (!event.match_minute) return '';
-      if (event.extra_time) {
-        return `${event.match_minute}+${event.extra_time}'`;
-      }
-      return `${event.match_minute}'`;
-    }
 
     function playerDisplayName(player) {
       const name =
@@ -677,7 +487,7 @@ export default {
       canSubmitCard,
       assistRosterOptions,
       canPickAssist,
-      formatMinute,
+      cardTypeId,
       playerDisplayName,
       onStartedChanged,
       submitGoal,

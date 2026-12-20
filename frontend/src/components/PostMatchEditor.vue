@@ -7,72 +7,55 @@
       @fix="openTeam"
     />
 
-    <!-- Toggle button -->
-    <button
-      @click="toggleSection"
+    <AppButton
       data-testid="post-match-toggle"
-      class="w-full flex items-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-sm font-semibold rounded-lg transition-colors"
-      :class="{ 'bg-slate-600': showSection }"
+      class="w-full justify-start!"
+      :aria-expanded="showSection"
+      @click="toggleSection"
     >
-      <span class="text-base font-bold w-5 text-center">{{
+      <span class="w-5 text-center text-base font-bold" aria-hidden="true">{{
         showSection ? '-' : '+'
       }}</span>
       Match Stats
-    </button>
+    </AppButton>
 
-    <div v-if="showSection" class="mt-2 bg-slate-800 rounded-lg p-3">
-      <!-- Loading state -->
-      <div v-if="dataLoading" class="text-slate-400 text-sm text-center py-4">
-        Loading match stats...
-      </div>
-
-      <!-- No roster message -->
-      <div
-        v-else-if="dataLoaded && !homeRoster.length && !awayRoster.length"
-        class="text-slate-400 text-sm text-center py-4"
+    <div
+      v-if="showSection"
+      class="mt-2 rounded-lg border border-line bg-card p-3"
+    >
+      <EmptyState v-if="dataLoading" role="status"
+        >Loading match stats...</EmptyState
       >
-        No squad available for either team.
-      </div>
+      <EmptyState
+        v-else-if="dataLoaded && !homeRoster.length && !awayRoster.length"
+        >No squad available for either team.</EmptyState
+      >
 
       <!-- Content -->
       <template v-else-if="dataLoaded">
-        <!-- Team tabs -->
-        <div class="flex gap-2 mb-3">
-          <button
-            @click="activeTab = 'home'"
-            data-testid="post-match-tab-home"
-            class="flex-1 py-2 px-3 text-sm font-medium rounded-lg border-2 transition-colors truncate"
-            :class="
-              activeTab === 'home'
-                ? 'border-brand-500 bg-brand-500/20 text-white'
-                : 'border-slate-600 text-slate-400 hover:border-slate-500'
-            "
+        <div class="mb-3 grid grid-cols-2 gap-2" role="group" aria-label="Team">
+          <AppChip
+            v-for="t in teams"
+            :key="t.side"
+            block
+            :selected="activeTab === t.side"
+            :data-testid="`post-match-tab-${t.side}`"
+            @click="activeTab = t.side"
+            ><span class="max-w-full truncate font-semibold">{{
+              t.name
+            }}</span></AppChip
           >
-            {{ match.home_team_name }}
-          </button>
-          <button
-            @click="activeTab = 'away'"
-            data-testid="post-match-tab-away"
-            class="flex-1 py-2 px-3 text-sm font-medium rounded-lg border-2 transition-colors truncate"
-            :class="
-              activeTab === 'away'
-                ? 'border-brand-500 bg-brand-500/20 text-white'
-                : 'border-slate-600 text-slate-400 hover:border-slate-500'
-            "
-          >
-            {{ match.away_team_name }}
-          </button>
         </div>
 
-        <!-- Home team panel -->
-        <div v-if="activeTab === 'home'">
+        <template v-for="t in teams" :key="t.side">
           <TeamStatsPanel
-            :team-id="match.home_team_id"
-            :team-name="match.home_team_name"
-            :roster="homeRoster"
-            :events="teamEvents(match.home_team_id)"
-            :player-stats="homeStats"
-            :can-edit="canEditTeam(match.home_team_id)"
+            v-if="activeTab === t.side"
+            :team-id="t.id"
+            :team-name="t.name"
+            :roster="t.roster"
+            :events="teamEvents(t.id)"
+            :player-stats="t.stats"
+            :can-edit="canEditTeam(t.id)"
             :saving="saving"
             :error="error"
             @add-goal="handleAddGoal"
@@ -83,28 +66,7 @@
             @remove-card="handleRemoveCard"
             @save-stats="handleSaveStats"
           />
-        </div>
-
-        <!-- Away team panel -->
-        <div v-if="activeTab === 'away'">
-          <TeamStatsPanel
-            :team-id="match.away_team_id"
-            :team-name="match.away_team_name"
-            :roster="awayRoster"
-            :events="teamEvents(match.away_team_id)"
-            :player-stats="awayStats"
-            :can-edit="canEditTeam(match.away_team_id)"
-            :saving="saving"
-            :error="error"
-            @add-goal="handleAddGoal"
-            @remove-goal="handleRemoveGoal"
-            @add-substitution="handleAddSubstitution"
-            @remove-substitution="handleRemoveSubstitution"
-            @add-card="handleAddCard"
-            @remove-card="handleRemoveCard"
-            @save-stats="handleSaveStats"
-          />
-        </div>
+        </template>
       </template>
     </div>
   </div>
@@ -117,10 +79,16 @@ import { usePostMatchStats } from '../composables/usePostMatchStats';
 import { useMatchLineup } from '../composables/useMatchLineup';
 import MatchChecks from './live/MatchChecks.vue';
 import TeamStatsPanel from './post-match/TeamStatsPanel.vue';
+import AppButton from './ui/AppButton.vue';
+import AppChip from './ui/AppChip.vue';
+import EmptyState from './ui/EmptyState.vue';
 
 export default {
   name: 'PostMatchEditor',
   components: {
+    AppButton,
+    AppChip,
+    EmptyState,
     MatchChecks,
     TeamStatsPanel,
   },
@@ -161,6 +129,23 @@ export default {
       props.matchId,
       computed(() => props.match)
     );
+
+    const teams = computed(() => [
+      {
+        side: 'home',
+        id: props.match.home_team_id,
+        name: props.match.home_team_name,
+        roster: homeRoster.value,
+        stats: homeStats.value,
+      },
+      {
+        side: 'away',
+        id: props.match.away_team_id,
+        name: props.match.away_team_name,
+        roster: awayRoster.value,
+        stats: awayStats.value,
+      },
+    ]);
 
     // Filter events by team
     function teamEvents(teamId) {
@@ -273,8 +258,7 @@ export default {
       dataLoading,
       homeRoster,
       awayRoster,
-      homeStats,
-      awayStats,
+      teams,
       saving,
       error,
       canEditTeam,
