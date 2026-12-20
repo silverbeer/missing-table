@@ -40,7 +40,7 @@
         :data-testid="`match-row-${side.key}-red-card`"
       >
         <title>Red card</title>
-        <rect x="4" width="16" height="24" rx="2" fill="#EA3323" />
+        <rect x="4" width="16" height="24" rx="2" class="fill-danger-solid" />
       </svg>
 
       <!-- The winner's tick, as today. The loser's cross is gone: bold plus a
@@ -191,7 +191,7 @@ const sides = computed(() => {
       score: hasScore.value ? score : '—',
       winner: won,
       marker: won ? '✓' : drawn ? '=' : '',
-      markerClass: won ? 'text-green-600 dark:text-green-400' : 'text-fg-muted',
+      markerClass: won ? 'text-success' : 'text-fg-muted',
     };
   };
 

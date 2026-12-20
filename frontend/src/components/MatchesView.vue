@@ -1,685 +1,188 @@
 <template>
+  <!-- A match's details open at /matches/:id (SB-2171), drawn by App.vue over
+       this list, so Back returns here. -->
   <div>
-    <!-- Matches list. A match's details open at /matches/:id (SB-2171),
-         drawn by App.vue over this list, so Back returns here. -->
-    <div>
-      <!-- Loading State -->
-      <div v-if="loading" class="text-center py-4" data-testid="loading-state">
-        Loading teams and matches...
-      </div>
-
-      <!-- Error State -->
-      <div v-if="error" class="text-red-600 p-4 mb-4" data-testid="error-state">
-        Error: {{ error }}
-      </div>
-
-      <div v-else>
-        <!-- View Tabs: All Matches vs My Club -->
-        <div class="mb-6 border-b border-line">
-          <nav class="flex space-x-4" aria-label="Match view tabs">
-            <button
-              @click="selectedViewTab = 'all'"
-              data-testid="all-matches-tab"
-              :class="[
-                'py-3 px-4 text-sm font-medium border-b-2 transition-colors',
-                selectedViewTab === 'all'
-                  ? 'border-brand-600 text-brand-600 dark:border-brand-300 dark:text-brand-300'
-                  : 'border-transparent text-fg-muted hover:text-fg hover:border-line',
-              ]"
-            >
-              All Fixtures
-            </button>
-            <button
-              @click="selectedViewTab = 'myclub'"
-              data-testid="my-club-tab"
-              :class="[
-                'py-3 px-4 text-sm font-medium border-b-2 transition-colors',
-                selectedViewTab === 'myclub'
-                  ? 'border-brand-600 text-brand-600 dark:border-brand-300 dark:text-brand-300'
-                  : 'border-transparent text-fg-muted hover:text-fg hover:border-line',
-              ]"
-            >
-              My Club
-            </button>
-          </nav>
-        </div>
-
-        <!-- Filters Section — collapsible at every width (SB-1714) -->
-        <FilterPanel view="matches" :summary="filterSummaryText" class="mb-4">
-          <!-- My Club Filters - Only show on My Club tab -->
-          <div v-if="selectedViewTab === 'myclub'" class="space-y-4">
-            <!-- Club Selector - Pre-selected for club fans/managers, browsable for all -->
-            <div>
-              <label class="block text-sm font-medium text-fg mb-2"
-                >Select Club</label
-              >
-              <div data-testid="club-selector">
-                <ClubCombobox
-                  v-model="selectedClubId"
-                  :clubs="filteredClubs"
-                  placeholder="Search clubs…"
-                />
-              </div>
-            </div>
-
-            <!-- Team Selector - Rich format with League/Division -->
-            <div v-if="selectedClubId">
-              <label class="block text-sm font-medium text-fg mb-2"
-                >Select Team</label
-              >
-              <div data-testid="team-selector">
-                <TeamCombobox
-                  v-model="selectedTeamId"
-                  :teams="filteredTeamsByLeague"
-                  :label-formatter="getTeamDisplayWithContext"
-                  placeholder="Search teams…"
-                />
-              </div>
-            </div>
-
-            <!-- Prompt to select club if none selected -->
-            <div
-              v-else
-              class="p-4 bg-brand-50 dark:bg-brand-500/10 border border-brand-200 dark:border-brand-700 rounded-lg text-brand-700 dark:text-brand-300 text-sm"
-            >
-              Please select a club to view teams and matches.
-            </div>
-          </div>
-
-          <!-- Age Group Filter -->
-          <div>
-            <h3 class="text-sm font-medium text-fg mb-2">Age Groups</h3>
-            <div
-              class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap gap-2"
-            >
-              <button
-                v-for="ageGroup in filteredAgeGroups"
-                :key="ageGroup.id"
-                @click="selectAgeGroup(ageGroup.id)"
-                :data-testid="`age-group-${ageGroup.id}`"
-                :class="[
-                  'px-4 py-3 text-sm rounded-lg font-medium transition-colors min-h-[44px]',
-                  selectedAgeGroupId === ageGroup.id
-                    ? 'bg-brand-600 text-white'
-                    : 'bg-surface-alt text-fg active:bg-line',
-                ]"
-              >
-                {{ ageGroup.name }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Season Dropdown -->
-          <div>
-            <h3 class="text-sm font-medium text-fg mb-2">Season</h3>
-            <select
-              v-model="selectedSeasonId"
-              data-testid="season-selector"
-              class="block w-full px-4 py-3 text-base border border-line rounded-lg shadow-xs focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
-            >
-              <option
-                v-for="season in seasons"
-                :key="season.id"
-                :value="season.id"
-              >
-                {{ season.name }} ({{ formatSeasonDates(season) }})
-              </option>
-            </select>
-          </div>
-
-          <!-- Match Type Filter -->
-          <!--
-              Built from /api/match-types, not hardcoded (SB-849). The five
-              literal ids that lived here never learned about Flex, so six
-              fixtures were unreachable except through "All".
-
-              Only competitions this team and age group actually play get a
-              chip — an always-present chip that yields nothing is the empty
-              state CLAUDE.md warns about. Counts are shown so a short list is
-              never ambiguous between "filtered" and "broken".
-            -->
-          <div v-if="matchTypeChips.length > 1">
-            <h3 class="text-sm font-medium text-fg mb-2">Match Type</h3>
-            <div
-              class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap gap-2"
-            >
-              <button
-                v-for="chip in matchTypeChips"
-                :key="chip.key"
-                @click="selectMatchTypeChip(chip)"
-                :data-testid="`match-type-${chip.key}`"
-                :title="chip.title || null"
-                :class="[
-                  'px-4 py-3 text-sm rounded-lg font-medium transition-colors min-h-[44px]',
-                  isChipSelected(chip)
-                    ? 'bg-brand-600 text-white'
-                    : 'bg-surface-alt text-fg active:bg-line',
-                ]"
-              >
-                {{ chip.label }}
-                <span class="opacity-70 ml-1">{{ chip.count }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!--
-              Conference Filter — multi-select (SB-1007).
-
-              Conferences are neighbours, not alternatives: a club near a
-              border plays Turnpike, New England and Northeast in the same
-              season, and a one-at-a-time filter made that schedule three
-              separate lookups. Chips toggle; "All Conferences" is the empty
-              selection, not a fourth choice, so it clears rather than adds.
-
-              Grouped by competition when more than one is present (SB-1040):
-              the League conferences, then the Flex conferences, in
-              display_order. Florida, Frontier, Northwest and Southeast exist
-              in both, and two chips both saying "Florida" under one heading
-              told nobody which was which.
-            -->
-          <div v-if="visibleDivisions.length > 1">
-            <h3 class="text-sm font-medium text-fg mb-2">Conference</h3>
-            <div class="space-y-2">
-              <div
-                class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap gap-2"
-              >
-                <button
-                  @click="clearDivisionFilter"
-                  data-testid="division-all"
-                  :aria-pressed="selectedDivisionIds.length === 0"
-                  :class="[
-                    'px-4 py-3 text-sm rounded-lg font-medium transition-colors min-h-[44px]',
-                    selectedDivisionIds.length === 0
-                      ? 'bg-brand-600 text-white'
-                      : 'bg-surface-alt text-fg active:bg-line',
-                  ]"
-                >
-                  All Conferences
-                </button>
-              </div>
-              <div
-                v-for="group in conferenceGroups"
-                :key="group.key"
-                :data-testid="`conference-group-${group.key}`"
-              >
-                <div
-                  v-if="conferenceGroups.length > 1"
-                  class="text-xs font-semibold uppercase tracking-wider text-fg-muted mb-1"
-                >
-                  {{ group.label }}
-                </div>
-                <div
-                  class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap gap-2"
-                >
-                  <button
-                    v-for="division in group.conferences"
-                    :key="division.id"
-                    @click="toggleDivision(division.id)"
-                    :data-testid="'division-' + division.id"
-                    :aria-pressed="isDivisionSelected(division.id)"
-                    :class="[
-                      'px-4 py-3 text-sm rounded-lg font-medium transition-colors min-h-[44px]',
-                      isDivisionSelected(division.id)
-                        ? 'bg-brand-600 text-white'
-                        : 'bg-surface-alt text-fg active:bg-line',
-                    ]"
-                  >
-                    {{ division.name }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </FilterPanel>
-
-        <!--
-          Match of the Week and Week Navigation sit outside the filter panel:
-          collapsing the filters must never hide them (SB-1714).
-        -->
-        <div v-if="selectedViewTab === 'all'" class="mb-6 space-y-4">
-          <!--
-              Match of the Week (SB-1010, SB-1639).
-
-              One pick per week, pool and age group: the strip shows the pick
-              for the age group selected above, and the Pro Player Pathway
-              pick when only Pathway conferences are selected. It sits above
-              Week Navigation as a one-line strip rather than a hero, because
-              it is still not what the person came to this tab for.
-            -->
-          <template v-if="selectedViewTab === 'all'">
-            <MotwHero
-              v-if="motw"
-              :match="motw.match"
-              :blurb="motw.blurb"
-              :reasons="motw.reasons ?? null"
-              :can-share="authStore.isAuthenticated.value"
-              :can-edit="authStore.isAdmin.value"
-              :saving="motwSaving"
-              @preview="viewMatch"
-              @share="shareMotw"
-              @save-blurb="saveMotwBlurb"
-              @save-reasons="saveMotwReasons"
-            />
-            <!--
-                No pick this week. Admins get the nudge; everyone else gets
-                nothing at all, because an empty frame promising a featured match
-                is worse than no frame (CLAUDE.md: three states, never default
-                into one).
-              -->
-            <div
-              v-else-if="
-                authStore.isAdmin.value && !motwLoading && motwSlotExists
-              "
-              class="mb-4 flex items-center gap-3 rounded-lg border border-dashed border-line px-4 py-2.5"
-              data-testid="motw-empty-admin"
-            >
-              <span class="text-accent-600 dark:text-accent-400 text-sm"
-                >◆</span
-              >
-              <span class="text-sm text-fg-muted">
-                No {{ motwSlotLabel }} Match of the Week for
-                {{ weekRangeDisplay }} — pick one from the ◆ button on any row.
-              </span>
-            </div>
-          </template>
-
-          <!-- Time Range Filter - Only show on "All Matches" tab -->
-          <div v-if="selectedViewTab === 'all'">
-            <h3 class="text-sm font-medium text-fg mb-2">Week Navigation</h3>
-            <div class="grid grid-cols-3 gap-2">
-              <button
-                @click="weekOffset--"
-                data-testid="week-prev"
-                class="px-4 py-3 text-sm rounded-lg font-medium transition-colors min-h-[44px] bg-surface-alt text-fg active:bg-line hover:bg-line"
-              >
-                ← Previous
-              </button>
-              <button
-                @click="weekOffset = 0"
-                data-testid="week-current"
-                :class="[
-                  'px-4 py-3 text-sm rounded-lg font-medium transition-colors min-h-[44px]',
-                  weekOffset === 0
-                    ? 'bg-brand-600 text-white'
-                    : 'bg-surface-alt text-fg active:bg-line hover:bg-line',
-                ]"
-              >
-                This Week
-              </button>
-              <button
-                @click="weekOffset++"
-                data-testid="week-next"
-                class="px-4 py-3 text-sm rounded-lg font-medium transition-colors min-h-[44px] bg-surface-alt text-fg active:bg-line hover:bg-line"
-              >
-                Next →
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- My Club team header — always shown when a team is selected, even if no matches yet. -->
-        <div
-          v-if="selectedViewTab === 'myclub' && selectedTeam"
-          class="mb-4"
-          data-testid="my-club-team-header"
-        >
-          <div class="flex flex-wrap items-center gap-3 mb-2">
-            <h3 class="text-lg font-semibold">
-              Fixtures & Results for {{ getSelectedTeamName() }}
-            </h3>
-            <FollowButton
-              :team-id="Number(selectedTeam)"
-              :team-name="getSelectedTeamName()"
-              :age-group-id="selectedAgeGroupId"
-              variant="light"
-            />
-          </div>
-
-          <!-- League Information -->
-          <div
-            v-if="selectedTeamLeagueInfo"
-            class="inline-flex items-center space-x-2 px-3 py-1 bg-brand-50 dark:bg-brand-500/10 border border-brand-200 dark:border-brand-700 rounded-md text-sm"
-          >
-            <span class="font-medium text-brand-800 dark:text-brand-200"
-              >Division:</span
-            >
-            <span class="text-brand-700 dark:text-brand-300"
-              >{{ selectedTeamLeagueInfo.league }} -
-              {{ selectedTeamLeagueInfo.division }} ({{
-                selectedTeamLeagueInfo.ageGroup
-              }})</span
-            >
-            <span class="text-brand-600 dark:text-brand-300"
-              >• {{ selectedSeasonName }}</span
-            >
-          </div>
-        </div>
-
-        <!-- Display Filtered Matches -->
-        <div v-if="sortedGames.length > 0">
-          <div v-if="selectedViewTab === 'all'" class="mb-4">
-            <h3 class="text-lg font-semibold mb-2" data-testid="week-range">
-              {{ weekRangeDisplay }}
-            </h3>
-          </div>
-
-          <!-- Season Summary Stats - Only show on My Club tab when a team is selected -->
-          <div
-            v-if="selectedViewTab === 'myclub' && selectedTeam"
-            class="mb-4 space-y-3"
-            data-testid="season-stats"
-          >
-            <div class="p-4 bg-surface-alt rounded-lg border border-line">
-              <h4 class="font-medium text-fg mb-3">Season Summary</h4>
-              <div class="grid grid-cols-4 sm:grid-cols-8 gap-3 text-sm">
-                <div class="font-medium">
-                  P: {{ seasonStats.matchesPlayed }}
-                </div>
-                <div class="font-medium">W: {{ seasonStats.wins }}</div>
-                <div class="font-medium">D: {{ seasonStats.draws }}</div>
-                <div class="font-medium">L: {{ seasonStats.losses }}</div>
-                <div>GF: {{ seasonStats.goalsFor }}</div>
-                <div>GA: {{ seasonStats.goalsAgainst }}</div>
-                <div>
-                  GD: {{ seasonStats.goalDifference > 0 ? '+' : ''
-                  }}{{ seasonStats.goalDifference }}
-                </div>
-                <div class="font-bold">PTS: {{ seasonStats.points }}</div>
-              </div>
-            </div>
-
-            <!-- Season Segments - Stack on mobile -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <!-- Fall Segment - Only show if Fall matches exist and not a Futsal league -->
-              <div
-                v-if="
-                  seasonStats.hasFallGames &&
-                  selectedTeamLeagueInfo?.sportType !== 'futsal'
-                "
-                class="p-4 bg-brand-50 dark:bg-brand-500/10 rounded-lg border border-brand-100 dark:border-brand-700"
-              >
-                <h4 class="font-medium text-brand-700 dark:text-brand-300 mb-2">
-                  Fall Segment
-                </h4>
-                <div class="grid grid-cols-3 gap-2 text-sm">
-                  <div class="font-medium">
-                    W: {{ seasonStats.fallWins || 0 }}
-                  </div>
-                  <div class="font-medium">
-                    D: {{ seasonStats.fallDraws || 0 }}
-                  </div>
-                  <div class="font-medium">
-                    L: {{ seasonStats.fallLosses || 0 }}
-                  </div>
-                  <div class="col-span-3 text-xs text-fg-muted mt-1">
-                    Aug - Dec matches
-                  </div>
-                </div>
-              </div>
-
-              <!-- Spring Segment - Only show if Spring matches exist and not a Futsal league -->
-              <div
-                v-if="
-                  seasonStats.hasSpringGames &&
-                  selectedTeamLeagueInfo?.sportType !== 'futsal'
-                "
-                class="p-4 bg-green-50 dark:bg-green-500/10 rounded-lg border border-green-100 dark:border-green-900"
-              >
-                <h4 class="font-medium text-green-700 dark:text-green-300 mb-2">
-                  Spring Segment
-                </h4>
-                <div class="grid grid-cols-3 gap-2 text-sm">
-                  <div class="font-medium">
-                    W: {{ seasonStats.springWins || 0 }}
-                  </div>
-                  <div class="font-medium">
-                    D: {{ seasonStats.springDraws || 0 }}
-                  </div>
-                  <div class="font-medium">
-                    L: {{ seasonStats.springLosses || 0 }}
-                  </div>
-                  <div class="col-span-3 text-xs text-fg-muted mt-1">
-                    Jan - July matches
-                  </div>
-                </div>
-              </div>
-
-              <!-- Last 5 Matches - Only show if matches exist -->
-              <div
-                v-if="seasonStats.matchesPlayed > 0"
-                class="p-4 bg-purple-50 dark:bg-purple-500/10 rounded-lg border border-purple-100 dark:border-purple-900"
-              >
-                <h4
-                  class="font-medium text-purple-700 dark:text-purple-300 mb-2"
-                >
-                  Last 5 Matches
-                </h4>
-                <div
-                  class="flex space-x-2 justify-center sm:justify-start"
-                  :role="seasonStats.lastFive.length > 0 ? 'img' : undefined"
-                  :aria-label="
-                    seasonStats.lastFive.length > 0
-                      ? formStripLabel(seasonStats.lastFive)
-                      : undefined
-                  "
-                >
-                  <template v-if="seasonStats.lastFive.length > 0">
-                    <span
-                      v-for="(result, index) in seasonStats.lastFive"
-                      :key="index"
-                      class="w-8 h-8 flex items-center justify-center rounded-full text-sm font-medium"
-                      :class="{
-                        'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300':
-                          result === 'W',
-                        'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300':
-                          result === 'D',
-                        'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300':
-                          result === 'L',
-                        'bg-surface-alt text-fg-muted': result === '-',
-                      }"
-                    >
-                      {{ result }}
-                    </span>
-                  </template>
-                  <span v-else class="text-sm text-fg-muted"
-                    >No recent matches</span
-                  >
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Desktop: Table View -->
-          <table class="hidden lg:table w-full border border-line">
-            <thead>
-              <tr>
-                <th
-                  v-if="selectedViewTab === 'myclub'"
-                  class="border-b text-right w-12"
-                >
-                  #
-                </th>
-                <th class="border-b text-center w-28">Date</th>
-                <th class="border-b text-center w-20">Kick-off</th>
-                <th class="border-b text-left px-2">Team</th>
-                <th class="border-b text-center w-24">Score</th>
-                <th
-                  v-if="selectedViewTab === 'myclub'"
-                  class="border-b text-center w-20"
-                >
-                  Result
-                </th>
-                <!-- Match Type is now a chip on the row itself, and Match ID /
-                     Source moved into Edit Match (SB-1121). -->
-                <th class="border-b text-center w-24">Status</th>
-                <th
-                  v-if="authStore.isAuthenticated.value"
-                  class="border-b text-center w-24"
-                >
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <!--
-                One row component for both sub-tabs (SB-1121). This replaced
-                four near-identical blocks of markup — three All Matches
-                sections plus My Club — which is how the two views came to
-                look like two different products.
-              -->
-              <template v-if="selectedViewTab === 'all'">
-                <!--
-                  Division bands stay. They scope a league-wide list, which is
-                  not the same thing as splitting one team's season by
-                  competition — the grouping My Club deliberately does not do.
-                -->
-                <template
-                  v-for="section in allMatchSections"
-                  :key="section.key"
-                >
-                  <tr v-if="section.matches.length > 0">
-                    <td
-                      :colspan="tableColumnCount"
-                      :class="section.bandClass"
-                      data-testid="match-section-band"
-                    >
-                      {{ section.label }}
-                    </td>
-                  </tr>
-                  <MatchTableRow
-                    v-for="(match, index) in section.matches"
-                    :key="`${section.key}-${match.id}`"
-                    :match="match"
-                    mode="all"
-                    :index="index"
-                    :striped="index % 2 === 0"
-                    :teams="getMatchTeams(match)"
-                    :status="rowStatus(match)"
-                    :kickoff="formatLocalTime(match.scheduled_kickoff)"
-                    :can-edit="canEditGame(match)"
-                    :is-admin="authStore.isAdmin.value"
-                    :is-authenticated="authStore.isAuthenticated.value"
-                    :motw="isMotw(match)"
-                    @view="viewMatch"
-                    @edit="editMatch"
-                    @toggle-motw="toggleMotw"
-                  />
-                </template>
-              </template>
-
-              <!--
-                My Club: one chronological list. Nothing is grouped by
-                competition — a parent opens this to find the next match, and
-                a split makes that a search. Every row says which competition
-                it is instead, so no row leans on a heading above it.
-              -->
-              <template v-else>
-                <template v-for="row in myClubRows" :key="row.key">
-                  <tr v-if="row.type === 'month'">
-                    <td
-                      :colspan="tableColumnCount"
-                      class="bg-surface-alt text-fg-muted text-[11px] font-bold uppercase tracking-widest py-1.5 px-4 border-b"
-                      data-testid="match-month-divider"
-                    >
-                      {{ row.label }}
-                    </td>
-                  </tr>
-                  <MatchTableRow
-                    v-else
-                    :match="row.match"
-                    mode="myclub"
-                    :index="row.index"
-                    :striped="row.index % 2 === 0"
-                    :teams="getMatchTeams(row.match)"
-                    :status="rowStatus(row.match)"
-                    :result="getResult(row.match)"
-                    :kickoff="formatLocalTime(row.match.scheduled_kickoff)"
-                    :can-edit="canEditGame(row.match)"
-                    :is-admin="authStore.isAdmin.value"
-                    :is-authenticated="authStore.isAuthenticated.value"
-                    :motw="isMotw(row.match)"
-                    @view="viewMatch"
-                    @edit="editMatch"
-                    @toggle-motw="toggleMotw"
-                  />
-                </template>
-              </template>
-            </tbody>
-          </table>
-
-          <!--
-            Mobile: compact list (SB-1101).
-
-            Four near-identical blocks of card markup used to live here, one per
-            league section plus My Club, and they had already drifted: My Club's
-            actions were text links where the others were full-width buttons.
-            MatchMobileList is that markup once.
-          -->
-          <div class="lg:hidden">
-            <template v-if="selectedViewTab === 'all'">
-              <MatchMobileList
-                v-if="homegrownMatches.length > 0"
-                :matches="homegrownMatches"
-                section-label="HOMEGROWN DIVISION"
-                section-class="bg-brand-600"
-                :can-edit="canEditGame"
-                :is-admin="authStore.isAdmin.value"
-                @view="viewMatch"
-                @edit="editMatch"
-              />
-              <MatchMobileList
-                v-if="academyMatches.length > 0"
-                :matches="academyMatches"
-                section-label="ACADEMY DIVISION"
-                section-class="bg-green-600"
-                :can-edit="canEditGame"
-                :is-admin="authStore.isAdmin.value"
-                @view="viewMatch"
-                @edit="editMatch"
-              />
-              <MatchMobileList
-                v-if="otherMatches.length > 0"
-                :matches="otherMatches"
-                section-label="OTHER MATCHES"
-                section-class="bg-gray-600 dark:bg-slate-700"
-                :can-edit="canEditGame"
-                :is-admin="authStore.isAdmin.value"
-                @view="viewMatch"
-                @edit="editMatch"
-              />
-            </template>
-            <!-- My Club: one team, so the league band would say the same thing
-                 on every group. The viewer's own team is marked instead. -->
-            <MatchMobileList
-              v-else
-              :matches="sortedGames"
-              :highlight-team-id="selectedTeam"
-              :can-edit="canEditGame"
-              :is-admin="authStore.isAdmin.value"
-              @view="viewMatch"
-              @edit="editMatch"
-            />
-          </div>
-        </div>
-        <div v-else data-testid="empty-state">
-          <p class="text-center text-fg-muted py-8">
-            No matches found for the selected team.
-          </p>
-        </div>
-      </div>
-
-      <!-- Match Edit Modal -->
-      <MatchEditModal
-        :show="showEditModal"
-        :match="editingMatch"
-        :teams="teams"
-        :seasons="seasons"
-        :match-types="matchTypes"
-        :age-groups="ageGroups"
-        @close="closeEditModal"
-        @updated="onGameUpdated"
-      />
+    <div
+      v-if="loading"
+      class="py-4 text-center text-fg-muted"
+      role="status"
+      data-testid="loading-state"
+    >
+      Loading teams and matches...
     </div>
+
+    <EmptyState v-if="error" role="alert" data-testid="error-state"
+      >Error: {{ error }}</EmptyState
+    >
+
+    <div v-else>
+      <AppTabs
+        v-model="selectedViewTab"
+        class="mb-6"
+        label="Match view tabs"
+        :tabs="VIEW_TABS"
+      />
+
+      <MatchesFilters
+        v-model:club-id="selectedClubId"
+        v-model:team-id="selectedTeamId"
+        v-model:season-id="selectedSeasonId"
+        v-model:match-type-id="selectedMatchTypeId"
+        v-model:division-ids="selectedDivisionIds"
+        :view-tab="selectedViewTab"
+        :summary="filterSummaryText"
+        :clubs="filteredClubs"
+        :teams="filteredTeamsByLeague"
+        :team-label="getTeamDisplayWithContext"
+        :age-groups="filteredAgeGroups"
+        :age-group-id="selectedAgeGroupId"
+        :seasons="seasons"
+        :match-type-chips="matchTypeChips"
+        :conference-groups="conferenceGroups"
+        @select-age-group="selectAgeGroup"
+      />
+
+      <!--
+        Match of the Week and Week Navigation sit outside the filter panel:
+        collapsing the filters must never hide them (SB-1714).
+      -->
+      <div v-if="selectedViewTab === 'all'" class="mb-6 space-y-4">
+        <MotwHero
+          v-if="motw"
+          :match="motw.match"
+          :blurb="motw.blurb"
+          :reasons="motw.reasons ?? null"
+          :can-share="authStore.isAuthenticated.value"
+          :can-edit="authStore.isAdmin.value"
+          :saving="motwSaving"
+          @preview="viewMatch"
+          @share="shareMotw"
+          @save-blurb="saveMotwBlurb"
+          @save-reasons="saveMotwReasons"
+        />
+        <!-- No pick this week: a nudge for admins, nothing for anyone else. -->
+        <div
+          v-else-if="authStore.isAdmin.value && !motwLoading && motwSlotExists"
+          class="mb-4 flex items-center gap-3 rounded-lg border border-dashed border-line px-4 py-2.5"
+          data-testid="motw-empty-admin"
+        >
+          <span class="text-sm text-accent-600 dark:text-accent-400">◆</span>
+          <span class="text-sm text-fg-muted">
+            No {{ motwSlotLabel }} Match of the Week for
+            {{ weekRangeDisplay }} — pick one from the ◆ button on any row.
+          </span>
+        </div>
+
+        <div>
+          <h3 class="mb-2 text-sm font-medium text-fg">Week Navigation</h3>
+          <div
+            class="flex gap-2 max-sm:*:px-2.5"
+            role="group"
+            aria-label="Week"
+          >
+            <AppButton data-testid="week-prev" @click="weekOffset--"
+              >← Previous</AppButton
+            >
+            <AppChip
+              :selected="weekOffset === 0"
+              data-testid="week-current"
+              @click="weekOffset = 0"
+              >This Week</AppChip
+            >
+            <AppButton data-testid="week-next" @click="weekOffset++"
+              >Next →</AppButton
+            >
+          </div>
+        </div>
+      </div>
+
+      <!-- Shown whenever a team is selected, even if it has no matches yet. -->
+      <div
+        v-if="selectedViewTab === 'myclub' && selectedTeam"
+        class="mb-4"
+        data-testid="my-club-team-header"
+      >
+        <div class="mb-2 flex flex-wrap items-center gap-3">
+          <h3 class="text-lg font-semibold">
+            Fixtures & Results for {{ getSelectedTeamName() }}
+          </h3>
+          <FollowButton
+            :team-id="Number(selectedTeam)"
+            :team-name="getSelectedTeamName()"
+            :age-group-id="selectedAgeGroupId"
+            variant="light"
+          />
+        </div>
+        <p v-if="selectedTeamLeagueInfo" class="text-sm text-fg-muted">
+          <span class="font-medium text-fg">Division:</span>
+          {{ selectedTeamLeagueInfo.league }} -
+          {{ selectedTeamLeagueInfo.division }} ({{
+            selectedTeamLeagueInfo.ageGroup
+          }}) • {{ selectedSeasonName }}
+        </p>
+      </div>
+
+      <div v-if="sortedGames.length > 0">
+        <h3
+          v-if="selectedViewTab === 'all'"
+          class="mb-4 text-lg font-semibold"
+          data-testid="week-range"
+        >
+          {{ weekRangeDisplay }}
+        </h3>
+
+        <MatchesSeasonSummary
+          v-if="selectedViewTab === 'myclub' && selectedTeam"
+          :stats="seasonStats"
+          :split="selectedTeamLeagueInfo?.sportType !== 'futsal'"
+        />
+
+        <MatchesTable
+          class="hidden lg:table"
+          :sections="matchSections"
+          :team-id="selectedViewTab === 'myclub' ? selectedTeamId : null"
+          :can-edit="canEditGame"
+          :is-motw="isMotw"
+          :is-admin="authStore.isAdmin.value"
+          :is-authenticated="authStore.isAuthenticated.value"
+          @view="viewMatch"
+          @edit="editMatch"
+          @toggle-motw="toggleMotw"
+        />
+
+        <!-- Phone: compact rows (SB-1101). -->
+        <div class="lg:hidden">
+          <MatchMobileList
+            v-for="section in matchSections"
+            :key="section.key"
+            :matches="section.matches"
+            :section-label="section.label"
+            :section-class="section.class"
+            :highlight-team-id="
+              selectedViewTab === 'myclub' ? selectedTeam : null
+            "
+            :can-edit="canEditGame"
+            :is-admin="authStore.isAdmin.value"
+            @view="viewMatch"
+            @edit="editMatch"
+          />
+        </div>
+      </div>
+      <EmptyState v-else data-testid="empty-state"
+        >No matches found for the selected team.</EmptyState
+      >
+    </div>
+
+    <MatchEditModal
+      :show="showEditModal"
+      :match="editingMatch"
+      :teams="teams"
+      :seasons="seasons"
+      :match-types="matchTypes"
+      :age-groups="ageGroups"
+      @close="closeEditModal"
+      @updated="onGameUpdated"
+    />
   </div>
 </template>
 
@@ -697,14 +200,18 @@ import { pickDefaultAgeGroupId } from '../utils/defaultAgeGroup';
 import MatchEditModal from '@/components/MatchEditModal.vue';
 import { useRouter } from 'vue-router';
 import { openMatch } from '@/router';
-import ClubCombobox from '@/components/ui/ClubCombobox.vue';
-import TeamCombobox from '@/components/ui/TeamCombobox.vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppChip from '@/components/ui/AppChip.vue';
+import AppTabs from '@/components/ui/AppTabs.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
 import FollowButton from '@/components/notifications/FollowButton.vue';
 import MotwHero from '@/components/MotwHero.vue';
-import FilterPanel from '@/components/ui/FilterPanel.vue';
+import MatchesFilters from '@/components/matches/MatchesFilters.vue';
+import MatchesSeasonSummary from '@/components/matches/MatchesSeasonSummary.vue';
+import MatchesTable from '@/components/matches/MatchesTable.vue';
 import { filterSummary, listSummary } from '@/utils/filterSummary';
 import MatchMobileList from '@/components/matches/MatchMobileList.vue';
-import MatchTableRow from '@/components/matches/MatchTableRow.vue';
+import { useMatchOfTheWeek } from '@/composables/useMatchOfTheWeek';
 import { subscribeToMatch } from '@/composables/useMatchRealtime';
 import { canEditMatch } from '@/utils/matchPermissions';
 import {
@@ -712,25 +219,34 @@ import {
   keepKnownIds,
   knownId,
 } from '@/composables/useFilterMemory';
-import { withMonthDividers } from '@/utils/matchRow';
-import { formStripLabel } from '@/utils/formStrip';
+import { liveFirst } from '@/utils/matchRow';
+import { weekBoundaries, weekLabel } from '@/utils/matchWeek';
+import { seasonStats as computeSeasonStats } from '@/utils/seasonStats';
 import {
   teamDivisionFor,
   teamDivisions,
   teamPlaysLeague,
 } from '@/utils/teamDivisions';
 
+const VIEW_TABS = [
+  { id: 'all', label: 'All Fixtures' },
+  { id: 'myclub', label: 'My Club' },
+];
+
 export default {
   name: 'MatchesView',
   components: {
     MatchEditModal,
     FollowButton,
-    ClubCombobox,
-    TeamCombobox,
+    AppButton,
+    AppChip,
+    AppTabs,
+    EmptyState,
     MotwHero,
-    FilterPanel,
+    MatchesFilters,
+    MatchesSeasonSummary,
+    MatchesTable,
     MatchMobileList,
-    MatchTableRow,
   },
   props: {
     initialAgeGroupId: { type: Number, default: null },
@@ -792,18 +308,6 @@ export default {
       () => authStore.state?.profile?.id ?? authStore.state?.user?.id ?? null
     );
     const filtersRestored = ref(false);
-
-    const isDivisionSelected = id => selectedDivisionIds.value.includes(id);
-
-    const toggleDivision = id => {
-      selectedDivisionIds.value = isDivisionSelected(id)
-        ? selectedDivisionIds.value.filter(d => d !== id)
-        : [...selectedDivisionIds.value, id];
-    };
-
-    const clearDivisionFilter = () => {
-      selectedDivisionIds.value = [];
-    };
 
     // One predicate, so the match list, the chip counts and the season summary
     // can never disagree about what is filtered out.
@@ -932,19 +436,8 @@ export default {
 
     const isChipSelected = chip => selectedMatchTypeId.value === chip.value;
 
-    const selectMatchTypeChip = chip => {
-      selectedMatchTypeId.value = chip.value;
-    };
-
     const weekOffset = ref(0); // 0 = current week, -1 = last week, +1 = next week
 
-    // Match of the Week for the week on screen (SB-1010). Null means nobody
-    // picked one, which is the ordinary state and renders as nothing for
-    // visitors — `motwLoading` exists so the admin nudge does not flash up
-    // during the fetch and then vanish.
-    const motw = ref(null);
-    const motwLoading = ref(false);
-    const motwSaving = ref(false);
     const error = ref(null);
     const loading = ref(true);
     const showEditModal = ref(false);
@@ -1130,33 +623,6 @@ export default {
       return clubs.value.filter(c => sharedClubIds.has(c.id));
     });
 
-    const getWeekBoundaries = offset => {
-      const now = new Date();
-      const dayOfWeek = now.getDay(); // 0 = Sunday, 1 = Monday, etc.
-
-      // Calculate Monday of current week (adjust for Sunday = 0)
-      const daysFromMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-      const currentMonday = new Date(now);
-      currentMonday.setDate(now.getDate() - daysFromMonday);
-      currentMonday.setHours(0, 0, 0, 0);
-
-      // Apply week offset
-      const targetMonday = new Date(currentMonday);
-      targetMonday.setDate(currentMonday.getDate() + offset * 7);
-
-      // Calculate Sunday of target week
-      const targetSunday = new Date(targetMonday);
-      targetSunday.setDate(targetMonday.getDate() + 6);
-      targetSunday.setHours(23, 59, 59, 999);
-
-      return {
-        start_date: targetMonday.toISOString().split('T')[0],
-        end_date: targetSunday.toISOString().split('T')[0],
-        start: targetMonday,
-        end: targetSunday,
-      };
-    };
-
     const fetchTeams = async () => {
       try {
         teams.value = await authStore.apiRequest(
@@ -1224,7 +690,7 @@ export default {
           'Fetching matches for All Matches with week offset:',
           weekOffset.value
         );
-        const { start_date, end_date } = getWeekBoundaries(weekOffset.value);
+        const { start_date, end_date } = weekBoundaries(weekOffset.value);
 
         try {
           const url =
@@ -1280,238 +746,9 @@ export default {
       },
     });
 
-    const getTeamDisplay = match => {
-      // All Matches view - show "Away Team @ Home Team" with win/loss/draw icons
-      if (selectedViewTab.value === 'all') {
-        // Only show icons for completed matches with scores
-        if (
-          match.match_status === 'completed' &&
-          match.home_score !== null &&
-          match.home_score !== undefined &&
-          match.away_score !== null &&
-          match.away_score !== undefined
-        ) {
-          if (match.away_score > match.home_score) {
-            // Away team won - bold winner, green checkmark, red X
-            return `<strong>${match.away_team_name}</strong> <span class="text-green-600 font-bold">✓</span> @ ${match.home_team_name} <span class="text-red-600 font-bold">✗</span>`;
-          } else if (match.away_score < match.home_score) {
-            // Home team won - bold winner, green checkmark, red X
-            return `${match.away_team_name} <span class="text-red-600 font-bold">✗</span> @ <strong>${match.home_team_name}</strong> <span class="text-green-600 font-bold">✓</span>`;
-          } else {
-            // Draw
-            return `${match.away_team_name} <span class="text-fg-muted">=</span> @ ${match.home_team_name} <span class="text-fg-muted">=</span>`;
-          }
-        }
-        // For scheduled/live/postponed matches, no icons
-        return `${match.away_team_name} @ ${match.home_team_name}`;
-      }
-
-      // My Club view - show opponent with @ or vs
-      const selectedTeamId = parseInt(selectedTeam.value);
-      if (match.home_team_id === selectedTeamId) {
-        return `vs ${match.away_team_name}`;
-      } else {
-        return `@ ${match.home_team_name}`;
-      }
-    };
-
-    // Get structured team display data for template rendering (replaces v-html getTeamDisplay)
-    const getMatchTeams = match => {
-      if (selectedViewTab.value === 'all') {
-        const away = {
-          name: match.away_team_name,
-          logoUrl: match.away_team_club?.logo_url || '',
-          icon: '',
-          bold: false,
-        };
-        const home = {
-          name: match.home_team_name,
-          logoUrl: match.home_team_club?.logo_url || '',
-          icon: '',
-          bold: false,
-        };
-        // Result icons for completed matches with scores
-        if (
-          match.match_status === 'completed' &&
-          match.home_score != null &&
-          match.away_score != null
-        ) {
-          if (match.away_score > match.home_score) {
-            away.bold = true;
-            away.icon = '✓';
-            away.iconClass = 'text-green-600 font-bold';
-            home.icon = '✗';
-            home.iconClass = 'text-red-600 font-bold';
-          } else if (match.away_score < match.home_score) {
-            home.bold = true;
-            home.icon = '✓';
-            home.iconClass = 'text-green-600 font-bold';
-            away.icon = '✗';
-            away.iconClass = 'text-red-600 font-bold';
-          } else {
-            away.icon = '=';
-            away.iconClass = 'text-fg-muted';
-            home.icon = '=';
-            home.iconClass = 'text-fg-muted';
-          }
-        }
-        return { mode: 'all', away, home };
-      }
-      // My Club view
-      const selectedTeamId = parseInt(selectedTeam.value);
-      if (match.home_team_id === selectedTeamId) {
-        return {
-          mode: 'myclub',
-          prefix: 'vs',
-          opponent: {
-            name: match.away_team_name,
-            logoUrl: match.away_team_club?.logo_url || '',
-          },
-        };
-      }
-      return {
-        mode: 'myclub',
-        prefix: '@',
-        opponent: {
-          name: match.home_team_name,
-          logoUrl: match.home_team_club?.logo_url || '',
-        },
-      };
-    };
-
-    const getTeamRedCardCount = (match, teamId) => {
-      if (!match.red_cards || !match.red_cards.length) return 0;
-      return match.red_cards.filter(c => c.team_id === teamId).length;
-    };
-
     const getSelectedTeamName = () => {
       const team = teams.value.find(t => t.id === parseInt(selectedTeam.value));
       return team ? team.name : 'Selected Club';
-    };
-
-    // Get team display name - now just returns the team name directly
-    // Teams are scoped by league in the new clubs architecture
-    const getTeamDisplayName = team => {
-      return team.name;
-    };
-
-    // A match can be under way in two different ways (SB-910): someone is
-    // live-scoring it with a running clock and an event feed, or someone has
-    // simply marked it in progress so the score can be typed in. Both are
-    // match_status 'live'; scoring_mode is what tells them apart. Only the
-    // first earns the pulsing red badge — the pulse promises a feed.
-    const isInProgress = match => match.match_status === 'live';
-    const isLiveScored = match =>
-      isInProgress(match) && match.scoring_mode === 'live';
-
-    const getStatusLabel = match => {
-      if (isInProgress(match)) {
-        return isLiveScored(match) ? '🔴 LIVE' : 'In Progress';
-      }
-      // British wording (SB-2156): a played match reads FT, the rest are
-      // capitalised. match_status itself is unchanged.
-      const status = match.match_status || 'scheduled';
-      if (status === 'completed') return 'FT';
-      return status.charAt(0).toUpperCase() + status.slice(1);
-    };
-
-    const getScoreDisplay = match => {
-      // Show scores for matches that have been completed, forfeited, OR are currently live
-      if (
-        match.match_status !== 'completed' &&
-        match.match_status !== 'live' &&
-        match.match_status !== 'forfeit'
-      ) {
-        return '-'; // Return dash for scheduled/postponed/cancelled matches
-      }
-
-      // Check if scores are available
-      if (
-        match.home_score === null ||
-        match.home_score === undefined ||
-        match.away_score === null ||
-        match.away_score === undefined
-      ) {
-        return '-'; // Return dash if scores haven't been entered yet
-      }
-
-      // All Matches tab: show "Away Score - Home Score" to match "Away @ Home" format
-      if (selectedViewTab.value === 'all') {
-        return `${match.away_score} - ${match.home_score}`;
-      }
-
-      // My Club tab: show "Home Score - Away Score" (traditional format)
-      return `${match.home_score} - ${match.away_score}`;
-    };
-
-    const getResult = match => {
-      // All Matches view - no W/L/D perspective, show dash
-      if (selectedViewTab.value === 'all') {
-        return '-';
-      }
-
-      // ONLY show results for matches that have been completed or forfeited (not live!)
-      if (
-        match.match_status !== 'completed' &&
-        match.match_status !== 'forfeit'
-      ) {
-        return '-'; // Return dash for live/scheduled/postponed/cancelled matches
-      }
-
-      // Check if scores are available (both scores must be valid numbers)
-      if (
-        match.home_score === null ||
-        match.home_score === undefined ||
-        match.away_score === null ||
-        match.away_score === undefined
-      ) {
-        return '-'; // Return dash if scores haven't been entered yet
-      }
-
-      // Determine the result for completed matches only
-      const selectedTeamId = parseInt(selectedTeam.value);
-      if (match.home_team_id === selectedTeamId) {
-        return match.home_score > match.away_score
-          ? 'W'
-          : match.home_score < match.away_score
-            ? 'L'
-            : 'T';
-      } else if (match.away_team_id === selectedTeamId) {
-        return match.away_score > match.home_score
-          ? 'W'
-          : match.away_score < match.home_score
-            ? 'L'
-            : 'T';
-      }
-      return ''; // Return empty if the selected team is not involved in the match
-    };
-
-    const formatSeasonDates = season => {
-      const startYear = new Date(season.start_date).getFullYear();
-      const endYear = new Date(season.end_date).getFullYear();
-      return `${startYear}-${endYear}`;
-    };
-
-    // Format UTC datetime to local time display
-    const formatLocalTime = isoString => {
-      if (!isoString) return null;
-      const date = new Date(isoString);
-      return date.toLocaleTimeString('en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true,
-      });
-    };
-
-    const getSegmentGridClass = () => {
-      const segmentCount =
-        (seasonStats.value.hasFallGames ? 1 : 0) +
-        (seasonStats.value.hasSpringGames ? 1 : 0) +
-        (seasonStats.value.matchesPlayed > 0 ? 1 : 0);
-
-      if (segmentCount <= 1) return 'grid-cols-1';
-      if (segmentCount === 2) return 'grid-cols-1 md:grid-cols-2';
-      return 'grid-cols-1 md:grid-cols-3';
     };
 
     // Filter age groups to only show those that have teams
@@ -1619,27 +856,6 @@ export default {
       return sortTeamsByLeague(filteredTeams.value);
     });
 
-    // Get league info for non-browsing user's team (read-only display)
-    const userLeagueInfo = computed(() => {
-      if (authStore.canBrowseAll.value || !authStore.userTeamId.value)
-        return null;
-
-      const userTeam = teams.value.find(
-        t => t.id === authStore.userTeamId.value
-      );
-      if (!userTeam) return null;
-
-      const division = teamDivisionFor(userTeam, selectedAgeGroupId.value, {
-        leagueId: selectedLeagueId.value,
-      });
-      if (!division) return null;
-
-      return {
-        leagueName: division.league_name || 'Unknown League',
-        divisionName: division.name,
-      };
-    });
-
     // Get league information for selected team
     const selectedTeamLeagueInfo = computed(() => {
       if (!selectedTeam.value) return null;
@@ -1672,34 +888,9 @@ export default {
       return season ? season.name : '';
     });
 
-    // Get week range display for All Matches tab
-    const weekRangeDisplay = computed(() => {
-      const boundaries = getWeekBoundaries(weekOffset.value);
-      const options = { month: 'short', day: 'numeric' };
-      const startStr = boundaries.start.toLocaleDateString('en-US', options);
-      const endStr = boundaries.end.toLocaleDateString('en-US', options);
-      const year = boundaries.start.getFullYear();
-      return `${startStr} - ${endStr}, ${year}`;
-    });
-
-    // Sort matches: LIVE matches first, then by date ascending
-    // Sort helper function: LIVE matches first, then by date ascending
-    const sortByDateAndStatus = (a, b) => {
-      // LIVE matches always come first
-      if (a.match_status === 'live' && b.match_status !== 'live') return -1;
-      if (a.match_status !== 'live' && b.match_status === 'live') return 1;
-
-      // For non-LIVE matches (or both LIVE), sort by date then kickoff time
-      const dateDiff = new Date(a.match_date) - new Date(b.match_date);
-      if (dateDiff !== 0) return dateDiff;
-      const aTime = a.scheduled_kickoff
-        ? new Date(a.scheduled_kickoff)
-        : new Date(0);
-      const bTime = b.scheduled_kickoff
-        ? new Date(b.scheduled_kickoff)
-        : new Date(0);
-      return aTime - bTime;
-    };
+    const weekRangeDisplay = computed(() =>
+      weekLabel(weekBoundaries(weekOffset.value))
+    );
 
     // Get filtered games based on match type
     const getFilteredGames = () => {
@@ -1731,7 +922,7 @@ export default {
       const filtered = getFilteredGames().filter(
         match => topLevelLeagueName(leagues.value, match) === 'Homegrown'
       );
-      return filtered.sort(sortByDateAndStatus);
+      return filtered.sort(liveFirst);
     });
 
     const academyMatches = computed(() => {
@@ -1739,7 +930,7 @@ export default {
       const filtered = getFilteredGames().filter(
         match => topLevelLeagueName(leagues.value, match) === 'Academy'
       );
-      return filtered.sort(sortByDateAndStatus);
+      return filtered.sort(liveFirst);
     });
 
     const otherMatches = computed(() => {
@@ -1748,7 +939,7 @@ export default {
         const name = topLevelLeagueName(leagues.value, match);
         return name !== 'Homegrown' && name !== 'Academy';
       });
-      return filtered.sort(sortByDateAndStatus);
+      return filtered.sort(liveFirst);
     });
 
     // Combined sorted games (used for My Club view and as fallback)
@@ -1764,7 +955,7 @@ export default {
 
       // For "My Club" view, use regular sorting
       const filteredGames = getFilteredGames();
-      return filteredGames.sort(sortByDateAndStatus);
+      return filteredGames.sort(liveFirst);
     });
 
     // Check if there are any live matches
@@ -1772,119 +963,16 @@ export default {
       return matches.value.some(match => match.match_status === 'live');
     });
 
-    // Calculate season statistics based on selected match type filter
-    const seasonStats = computed(() => {
-      const currentDate = new Date();
-      const stats = {
-        matchesPlayed: 0,
-        wins: 0,
-        draws: 0,
-        losses: 0,
-        goalsFor: 0,
-        goalsAgainst: 0,
-        goalDifference: 0,
-        points: 0,
-        fallWins: 0,
-        fallDraws: 0,
-        fallLosses: 0,
-        springWins: 0,
-        springDraws: 0,
-        springLosses: 0,
-        hasFallGames: false,
-        hasSpringGames: false,
-        lastFive: [],
-      };
-
-      // Sort matches by date (ascending order) and filter to only completed matches
-      // Only count matches that have actually been played (completed status)
-      let sortedGames = [...matches.value].filter(
-        match =>
-          new Date(match.match_date) <= currentDate &&
-          match.match_status === 'completed'
-      );
-
-      // Apply match type filter if a specific competition is selected.
-      // Same set-based rule as the match list, so the season summary and the
-      // table below it can never disagree about what is being counted.
-      sortedGames = sortedGames.filter(matchInSelectedType);
-
-      // Apply division filter so season summary is consistent with the displayed match list
-      sortedGames = sortedGames.filter(matchInSelectedDivisions);
-
-      sortedGames = sortedGames.sort((a, b) => {
-        const dateDiff = new Date(a.match_date) - new Date(b.match_date);
-        if (dateDiff !== 0) return dateDiff;
-        const aTime = a.scheduled_kickoff
-          ? new Date(a.scheduled_kickoff)
-          : new Date(0);
-        const bTime = b.scheduled_kickoff
-          ? new Date(b.scheduled_kickoff)
-          : new Date(0);
-        return aTime - bTime;
-      });
-
-      // Collect all match results first
-      const allResults = [];
-
-      sortedGames.forEach(match => {
-        const selectedTeamId = parseInt(selectedTeam.value);
-        const isHome = match.home_team_id === selectedTeamId;
-        const isAway = match.away_team_id === selectedTeamId;
-
-        if (isHome || isAway) {
-          const teamScore = isHome ? match.home_score : match.away_score;
-          const opponentScore = isHome ? match.away_score : match.home_score;
-
-          // Basic stats
-          stats.matchesPlayed++;
-          stats.goalsFor += teamScore;
-          stats.goalsAgainst += opponentScore;
-
-          // Determine result
-          let result;
-          if (teamScore > opponentScore) {
-            result = 'W';
-            stats.wins++;
-          } else if (teamScore < opponentScore) {
-            result = 'L';
-            stats.losses++;
-          } else {
-            result = 'D';
-            stats.draws++;
-          }
-
-          // Determine if match is in Fall or Spring segment based on month
-          const matchDate = new Date(match.match_date);
-          const month = String(matchDate.getMonth() + 1).padStart(2, '0');
-          const isFall = ['08', '09', '10', '11', '12'].includes(month);
-
-          // Track that matches exist in these periods
-          if (isFall) {
-            stats.hasFallGames = true;
-            if (result === 'W') stats.fallWins++;
-            else if (result === 'D') stats.fallDraws++;
-            else stats.fallLosses++;
-          } else {
-            stats.hasSpringGames = true;
-            if (result === 'W') stats.springWins++;
-            else if (result === 'D') stats.springDraws++;
-            else stats.springLosses++;
-          }
-
-          // Collect all results
-          allResults.push(result);
-        }
-      });
-
-      // Take the last 5 matches in chronological order (oldest → newest, left → right)
-      stats.lastFive = allResults.slice(-5);
-
-      // Calculate final stats
-      stats.goalDifference = stats.goalsFor - stats.goalsAgainst;
-      stats.points = stats.wins * 3 + stats.draws * 1;
-
-      return stats;
-    });
+    // The same filters as the match list, so the summary and the table below it
+    // cannot disagree about what is counted.
+    const seasonStats = computed(() =>
+      computeSeasonStats(
+        (matches.value || []).filter(
+          match => matchInSelectedType(match) && matchInSelectedDivisions(match)
+        ),
+        parseInt(selectedTeam.value)
+      )
+    );
 
     // Watch for changes in age group and season to refresh teams and clear selection
     watch([selectedAgeGroupId, selectedSeasonId], () => {
@@ -1970,65 +1058,32 @@ export default {
       }
     );
 
-    // Permission checks
-    const canEditGames = computed(() => {
-      return authStore.isAdmin.value || authStore.isTeamManager.value;
-    });
-
-    // Calculate table column count for colspan (admin sees Match ID and Source columns)
-    const tableColumnCount = computed(() => {
-      // Date, Kick Off, Team, Score, Status = 5. Match Type became a chip in
-      // the Team cell and Match ID / Source moved into Edit Match (SB-1121),
-      // so there are no admin-only columns left.
-      const baseColumns = 5;
-      const rowNumber = selectedViewTab.value === 'myclub' ? 1 : 0;
-      const resultColumn = selectedViewTab.value === 'myclub' ? 1 : 0;
-      const actionColumn = authStore.isAuthenticated.value ? 1 : 0;
-      return baseColumns + rowNumber + resultColumn + actionColumn;
-    });
-
-    // The three league bands of the All Matches view, as data — the markup
-    // for them was three copies of the same block (SB-1121).
-    const allMatchSections = computed(() => [
-      {
-        key: 'homegrown',
-        label: 'HOMEGROWN DIVISION',
-        bandClass:
-          'bg-brand-600 text-white font-bold text-sm py-2 px-4 border-b-2 border-brand-700',
-        matches: homegrownMatches.value,
-      },
-      {
-        key: 'academy',
-        label: 'ACADEMY DIVISION',
-        bandClass:
-          'bg-green-600 text-white font-bold text-sm py-2 px-4 border-b-2 border-green-700',
-        matches: academyMatches.value,
-      },
-      {
-        key: 'other',
-        label: 'OTHER MATCHES',
-        bandClass:
-          'bg-gray-600 dark:bg-slate-700 text-white font-bold text-sm py-2 px-4 border-b-2 border-gray-700 dark:border-slate-800',
-        matches: otherMatches.value,
-      },
-    ]);
-
-    // Status is three separate questions in this component; the row wants one
-    // answer.
-    const rowStatus = match => ({
-      label: getStatusLabel(match),
-      live: isLiveScored(match),
-      inProgress: isInProgress(match),
-    });
-
-    // My Club's chronological list with month dividers folded in. The row
-    // number counts matches only, so the dividers do not shift it.
-    const myClubRows = computed(() => {
-      let position = 0;
-      return withMonthDividers(sortedGames.value).map(row =>
-        row.type === 'match' ? { ...row, index: position++ } : row
-      );
-    });
+    // What both layouts draw: a band per division for every club's matches, one
+    // plain list for a single team.
+    const matchSections = computed(() =>
+      selectedViewTab.value === 'all'
+        ? [
+            {
+              key: 'homegrown',
+              label: 'HOMEGROWN DIVISION',
+              class: 'bg-brand-600 text-white',
+              matches: homegrownMatches.value,
+            },
+            {
+              key: 'academy',
+              label: 'ACADEMY DIVISION',
+              class: 'bg-pitch text-white',
+              matches: academyMatches.value,
+            },
+            {
+              key: 'other',
+              label: 'OTHER MATCHES',
+              class: 'bg-surface-alt text-fg',
+              matches: otherMatches.value,
+            },
+          ].filter(section => section.matches.length > 0)
+        : [{ key: 'team', matches: sortedGames.value }]
+    );
 
     // Rule lives in utils/matchPermissions so the tournament rows enforce the
     // same one (SB-906). League matches carry no club on the match, so the
@@ -2060,234 +1115,22 @@ export default {
     const viewMatch = match =>
       openMatch(router, match.id, { motw: motwPickFor(match.id) });
 
-    // ---- Match of the Week (SB-1010) ------------------------------------
-
-    // The Monday the API keys the pick on. getWeekBoundaries already computes
-    // it for the match fetch, so the hero and the table can never disagree
-    // about which week is on screen.
-    const displayedWeekStart = () =>
-      getWeekBoundaries(weekOffset.value).start_date;
-
-    // The slot on screen (SB-1639): one pick per week, pool and age group. The
-    // pool is the Pro Player Pathway only when every selected conference is
-    // a Pathway one; any other selection, including none, is the main pool.
-    const isPathwayDivisionName = name =>
-      /pro player pathway/i.test(name || '');
-    const motwPool = computed(() => {
-      const selected = selectedDivisionIds.value;
-      if (selected.length === 0) return 'main';
-      const names = new Map(visibleDivisions.value.map(d => [d.id, d.name]));
-      return selected.every(id => isPathwayDivisionName(names.get(id)))
-        ? 'pathway'
-        : 'main';
-    });
-    const motwSlotKey = computed(
-      () => `${selectedAgeGroupId.value ?? ''}:${motwPool.value}`
-    );
-
-    // "U16" or "U16 Pro Player Pathway", for copy that names the slot.
-    const motwSlotLabel = computed(() => {
-      const ageGroup = ageGroups.value.find(
-        ag => ag.id === selectedAgeGroupId.value
-      );
-      return [
-        ageGroup?.name,
-        motwPool.value === 'pathway' ? 'Pro Player Pathway' : null,
-      ]
-        .filter(Boolean)
-        .join(' ');
-    });
-
-    // The age groups that have a slot in each pool (backend POOLS, SB-1635).
-    // Any other age (e.g. U14) has no Match of the Week, so no admin nudge.
-    const MOTW_SLOT_AGES = {
-      main: ['U15', 'U16', 'U17', 'U19'],
-      pathway: ['U16', 'U17', 'U19'],
-    };
-    const motwSlotExists = computed(() => {
-      if (selectedAgeGroupId.value == null) return true;
-      const ageGroup = ageGroups.value.find(
-        ag => ag.id === selectedAgeGroupId.value
-      );
-      return (MOTW_SLOT_AGES[motwPool.value] || []).includes(ageGroup?.name);
-    });
-
-    // Every slot's pick for the week on screen. The row badge and the detail
-    // view read this rather than `motw`: a row is the pick of its own slot
-    // whether or not that slot is the one the hero is showing.
-    const motwPicks = ref([]);
-    const sameMotwSlot = (a, b) =>
-      a.pool === b.pool && a.age_group_id === b.age_group_id;
-    const inViewedMotwSlot = pick =>
-      pick.pool === motwPool.value &&
-      (selectedAgeGroupId.value == null ||
-        pick.age_group_id === selectedAgeGroupId.value);
-
-    // Responses can land out of order when the age group and the conference
-    // change together; only the latest request is allowed to write.
-    let motwRequest = 0;
-    const fetchMotw = async () => {
-      const request = ++motwRequest;
-      motwLoading.value = true;
-      try {
-        // With no age group and no Pathway filter, name no slot at all: the
-        // API then answers with the week's first pick, as before SB-1639.
-        const params = new URLSearchParams({
-          week_start: displayedWeekStart(),
-        });
-        if (selectedAgeGroupId.value != null) {
-          params.set('age_group_id', selectedAgeGroupId.value);
-        }
-        if (selectedAgeGroupId.value != null || motwPool.value === 'pathway') {
-          params.set('pool', motwPool.value);
-        }
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/motw?${params}`
-        );
-        if (request !== motwRequest) return;
-        motw.value = data?.motw || null;
-        motwPicks.value = data?.picks ?? (data?.motw ? [data.motw] : []);
-      } catch (err) {
-        if (request !== motwRequest) return;
-        // A missing hero is a far smaller failure than a broken Matches tab,
-        // so this never surfaces an error state — it just stays unpicked.
-        console.error('Error fetching match of the week:', err);
-        motw.value = null;
-        motwPicks.value = [];
-      } finally {
-        if (request === motwRequest) motwLoading.value = false;
-      }
-    };
-
-    // A pick the admin just wrote replaces whatever held its slot. One that
-    // landed in another week (the match's own date decides) is not this
-    // week's to show.
-    const storeMotwPick = pick => {
-      if (pick.week_start && pick.week_start !== displayedWeekStart()) return;
-      motwPicks.value = [
-        ...motwPicks.value.filter(p => !sameMotwSlot(p, pick)),
-        pick,
-      ];
-      if (
-        (motw.value && sameMotwSlot(motw.value, pick)) ||
-        inViewedMotwSlot(pick)
-      ) {
-        motw.value = pick;
-      }
-    };
-
-    const motwPickFor = id =>
-      motwPicks.value.find(p => p.match && p.match.id === id) || null;
-
-    const isMotw = match => !!motwPickFor(match.id);
-
-    // Pick, or unpick if it is already the pick. One button, because the
-    // second click a person wants after picking the wrong match is undo.
-    const toggleMotw = async match => {
-      try {
-        const current = motwPickFor(match.id);
-        if (current) {
-          // Name the slot: a DELETE without one empties the whole week.
-          const params = new URLSearchParams({ pool: current.pool || 'main' });
-          if (current.age_group_id != null) {
-            params.set('age_group_id', current.age_group_id);
-          }
-          const weekStart = current.week_start || displayedWeekStart();
-          await authStore.apiRequest(
-            `${getApiBaseUrl()}/api/admin/motw/${weekStart}?${params}`,
-            { method: 'DELETE' }
-          );
-          motwPicks.value = motwPicks.value.filter(p => p !== current);
-          if (motw.value && motw.value.match?.id === match.id) {
-            motw.value = null;
-          }
-          return;
-        }
-        const result = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/admin/motw`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ match_id: match.id }),
-          }
-        );
-        if (result) storeMotwPick(result);
-      } catch (err) {
-        console.error('Error setting match of the week:', err);
-        // Re-read rather than trusting the optimistic value: the pick may have
-        // landed in a different week than the one on screen.
-        fetchMotw();
-      }
-    };
-
-    // The editorial line. Written from the strip rather than a settings
-    // screen, because the moment you want to write it is the moment you are
-    // looking at the pick. Saving re-upserts the same match with the new
-    // line, which is what the POST does anyway.
-    const saveMotwBlurb = async text => {
-      if (!motw.value) return;
-      motwSaving.value = true;
-      try {
-        const result = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/admin/motw`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              match_id: motw.value.match.id,
-              blurb: text,
-            }),
-          }
-        );
-        motw.value = result || motw.value;
-        if (result) storeMotwPick(result);
-      } catch (err) {
-        // Leave the editor open with the text still in it rather than
-        // silently dropping what someone just wrote.
-        console.error('Error saving match of the week blurb:', err);
-      } finally {
-        motwSaving.value = false;
-      }
-    };
-
-    // SB-1577. The POST replaces the whole pick, so the current blurb rides
-    // along — leaving it out would clear it.
-    const saveMotwReasons = async reasons => {
-      if (!motw.value) return;
-      motwSaving.value = true;
-      try {
-        const result = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/admin/motw`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              match_id: motw.value.match.id,
-              blurb: motw.value.blurb ?? null,
-              reasons,
-            }),
-          }
-        );
-        motw.value = result || motw.value;
-        if (result) storeMotwPick(result);
-      } catch (err) {
-        console.error('Error saving match of the week reasons:', err);
-      } finally {
-        motwSaving.value = false;
-      }
-    };
+    const { motwSlotKey, motwPickFor, isMotw, fetchMotw, ...matchOfTheWeek } =
+      useMatchOfTheWeek({
+        authStore,
+        router,
+        ageGroups,
+        selectedAgeGroupId,
+        selectedDivisionIds,
+        visibleDivisions,
+        weekStart: () => weekBoundaries(weekOffset.value).start_date,
+      });
 
     // A different age group or pool is a different slot. Waits for the filter
     // restore, which makes the first fetch itself.
     watch(motwSlotKey, () => {
       if (filtersRestored.value) fetchMotw();
     });
-
-    const shareMotw = match =>
-      openMatch(router, match.id, {
-        share: true,
-        motw: motwPickFor(match.id),
-      });
 
     const closeEditModal = () => {
       showEditModal.value = false;
@@ -2674,7 +1517,7 @@ export default {
         : null;
       const chip = matchTypeChips.value.find(isChipSelected);
       const conferences = visibleDivisions.value
-        .filter(d => isDivisionSelected(d.id))
+        .filter(d => selectedDivisionIds.value.includes(d.id))
         .map(d => d.name);
       return filterSummary([
         myClub ? nameOf(clubs.value, selectedClubId.value) : null,
@@ -2687,19 +1530,17 @@ export default {
     });
 
     return {
-      formStripLabel,
+      VIEW_TABS,
+      authStore,
       teams,
-      matches,
+      matchTypes,
+      ageGroups,
+      seasons,
       sortedGames,
       homegrownMatches,
       academyMatches,
       otherMatches,
-      ageGroups,
       filteredAgeGroups,
-      seasons,
-      matchTypes,
-      leagues,
-      clubs,
       filteredClubs,
       selectedViewTab,
       selectedTeam,
@@ -2711,58 +1552,20 @@ export default {
       selectedSeasonId,
       selectedMatchTypeId,
       matchTypeChips,
-      isChipSelected,
-      selectMatchTypeChip,
-      motw,
-      motwPicks,
-      motwPool,
-      motwSlotLabel,
-      motwSlotExists,
-      motwLoading,
-      motwSaving,
-      saveMotwBlurb,
-      saveMotwReasons,
-      isMotw,
-      toggleMotw,
-      shareMotw,
-      visibleDivisions,
       selectedDivisionIds,
       conferenceGroups,
-      isDivisionSelected,
-      toggleDivision,
-      clearDivisionFilter,
       weekOffset,
       weekRangeDisplay,
-      filteredTeams,
       filteredTeamsByLeague,
-      teamsForSelectedClub,
-      userLeagueInfo,
       selectedTeamLeagueInfo,
       selectedSeasonName,
       error,
       loading,
       filterSummaryText,
-      onTeamChange,
-      getScoreDisplay,
-      getStatusLabel,
-      isInProgress,
-      isLiveScored,
-      getResult,
       seasonStats,
-      getTeamDisplay,
-      getMatchTeams,
-      getTeamRedCardCount,
       getSelectedTeamName,
-      getTeamDisplayName,
       getTeamDisplayWithContext,
-      formatSeasonDates,
-      formatLocalTime,
-      getSegmentGridClass,
-      canEditGames,
-      tableColumnCount,
-      allMatchSections,
-      rowStatus,
-      myClubRows,
+      matchSections,
       canEditGame,
       editMatch,
       viewMatch,
@@ -2770,40 +1573,9 @@ export default {
       onGameUpdated,
       showEditModal,
       editingMatch,
-      authStore,
+      isMotw,
+      ...matchOfTheWeek,
     };
   },
 };
 </script>
-
-<style scoped>
-/*
-  Match of the Week row treatment (SB-1010).
-
-  The hero above carries the words, so the row only has to say "this is the
-  one" while you scroll — an amber left bar and a faint wash. Done in CSS
-  rather than extra markup because the same row is written out three times
-  (Homegrown / Academy / Other) and a fourth for mobile.
-*/
-.motw-row td:first-child {
-  box-shadow: inset 4px 0 0 0 #f59e0b;
-}
-
-.motw-row {
-  background-color: rgb(245 158 11 / 0.07);
-}
-
-/* The zebra class sets its own background on even rows, so the wash needs to
-   win over it rather than sit behind it. */
-.motw-row.bg-surface-alt {
-  background-color: rgb(245 158 11 / 0.1);
-}
-
-:global(.dark) .motw-row {
-  background-color: rgb(245 158 11 / 0.09);
-}
-
-:global(.dark) .motw-row.bg-surface-alt {
-  background-color: rgb(245 158 11 / 0.13);
-}
-</style>

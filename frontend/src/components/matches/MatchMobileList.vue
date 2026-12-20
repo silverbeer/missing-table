@@ -10,7 +10,7 @@
     <h3
       v-if="sectionLabel"
       :class="[
-        'sticky top-0 z-20 text-white font-bold text-xs tracking-wide py-2 px-3 rounded-lg shadow-xs',
+        'sticky top-0 z-20 font-bold text-xs tracking-wide py-2 px-3 rounded-lg shadow-xs',
         sectionClass,
       ]"
       data-testid="match-section-header"
@@ -74,7 +74,7 @@ const props = defineProps({
   matches: { type: Array, default: () => [] },
   /** League band above the group. Omitted in My Club view, which is one team. */
   sectionLabel: { type: String, default: '' },
-  sectionClass: { type: String, default: 'bg-brand-600' },
+  sectionClass: { type: String, default: 'bg-brand-600 text-white' },
   /** Resolved by the parent, which holds the auth store and the teams list. */
   canEdit: { type: Function, default: () => false },
   isAdmin: { type: Boolean, default: false },

@@ -124,3 +124,99 @@ export const scoreCell = (match, mode = 'myclub') => {
   // chip is already saying it, so the score cell stays quiet.
   return { kind: 'none', text: '—' };
 };
+
+/** Oldest first, then by kick-off. No kick-off sorts first on its day. */
+export const byDateThenKickoff = (a, b) => {
+  const days = new Date(a.match_date) - new Date(b.match_date);
+  if (days !== 0) return days;
+  return (
+    new Date(a.scheduled_kickoff || 0) - new Date(b.scheduled_kickoff || 0)
+  );
+};
+
+/** Matches under way first, then by date and kick-off. */
+export const liveFirst = (a, b) =>
+  (b.match_status === 'live') - (a.match_status === 'live') ||
+  byDateThenKickoff(a, b);
+
+/** An ISO instant as the viewer's local time, or null. */
+export const localTime = iso =>
+  iso
+    ? new Date(iso).toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      })
+    : null;
+
+const side = (match, key) => ({
+  name: match[`${key}_team_name`],
+  logoUrl: match[`${key}_team_club`]?.logo_url || '',
+});
+
+/**
+ * Who the row names: both clubs with no `teamId`, else that team's opponent
+ * with "vs" at home and "@" away.
+ */
+export const matchTeams = (match, teamId = null) => {
+  if (teamId != null) {
+    const atHome = match.home_team_id === teamId;
+    return {
+      mode: 'myclub',
+      prefix: atHome ? 'vs' : '@',
+      opponent: side(match, atHome ? 'away' : 'home'),
+    };
+  }
+
+  const away = { ...side(match, 'away'), icon: '', bold: false };
+  const home = { ...side(match, 'home'), icon: '', bold: false };
+  const finished =
+    match.match_status === 'completed' &&
+    match.home_score != null &&
+    match.away_score != null;
+  if (finished && match.home_score === match.away_score) {
+    for (const team of [away, home]) {
+      team.icon = '=';
+      team.iconClass = 'text-fg-muted';
+    }
+  } else if (finished) {
+    const [winner, loser] =
+      match.away_score > match.home_score ? [away, home] : [home, away];
+    winner.bold = true;
+    winner.icon = '✓';
+    winner.iconClass = 'text-success font-bold';
+    loser.icon = '✗';
+    loser.iconClass = 'text-danger font-bold';
+  }
+  return { mode: 'all', away, home };
+};
+
+/** 'W', 'D' or 'L' for `teamId`; '-' until a result is in. */
+export const matchResult = (match, teamId) => {
+  if (!['completed', 'forfeit'].includes(match.match_status)) return '-';
+  if (match.home_score == null || match.away_score == null) return '-';
+  const isHome = match.home_team_id === teamId;
+  if (!isHome && match.away_team_id !== teamId) return '';
+  const margin = (match.home_score - match.away_score) * (isHome ? 1 : -1);
+  return margin > 0 ? 'W' : margin < 0 ? 'L' : 'D';
+};
+
+/**
+ * The status chip. A match can be under way in two ways (SB-910): someone is
+ * live-scoring it with a clock and an event feed, or it is marked in progress
+ * so the score can be typed in. Both are match_status 'live'; scoring_mode
+ * tells them apart, and only the first earns the pulsing badge.
+ */
+export const matchRowStatus = match => {
+  const inProgress = match.match_status === 'live';
+  const live = inProgress && match.scoring_mode === 'live';
+  const status = match.match_status || 'scheduled';
+  const label = inProgress
+    ? live
+      ? '🔴 LIVE'
+      : 'In Progress'
+    : status === 'completed'
+      ? 'FT'
+      : status.charAt(0).toUpperCase() + status.slice(1);
+  return { label, live, inProgress };
+};
