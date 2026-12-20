@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, flushPromises, mount } from '@vue/test-utils';
 import LiveAdminControls from '@/components/live/LiveAdminControls.vue';
 import ShootoutPanel from '@/components/live/ShootoutPanel.vue';
 import ShootoutTally from '@/components/live/ShootoutTally.vue';
@@ -15,6 +15,8 @@ import {
   shootoutScore,
   shootoutWinner,
 } from '@/utils/shootout';
+
+config.global.stubs = { teleport: true };
 
 vi.mock('@/components/live/LineupManager.vue', () => ({
   default: { template: '<div />' },
@@ -285,10 +287,12 @@ describe('ShootoutTally', () => {
     });
     expect(w.find('[data-testid="shootout-score"]').text()).toBe('1–0');
     expect(
-      w.find('[data-testid="shootout-row-home"]').findAll('.kick:not(.slot)')
+      w.find('[data-testid="shootout-row-home"]').findAll('[role="img"]')
     ).toHaveLength(2);
     expect(
-      w.find('[data-testid="shootout-row-away"]').findAll('.kick.missed')
+      w
+        .find('[data-testid="shootout-row-away"]')
+        .findAll('[data-testid="kick-missed"]')
     ).toHaveLength(1);
   });
 
@@ -303,8 +307,8 @@ describe('ShootoutTally', () => {
       'Best of 3'
     );
     const away = w.find('[data-testid="shootout-row-away"]');
-    expect(away.findAll('.kick.slot')).toHaveLength(3);
-    expect(away.findAll('.kick.missed')).toHaveLength(0);
+    expect(away.findAll('[data-testid="kick-slot"]')).toHaveLength(3);
+    expect(away.findAll('[data-testid="kick-missed"]')).toHaveLength(0);
   });
 
   it('says sudden death past the best-of kicks', () => {

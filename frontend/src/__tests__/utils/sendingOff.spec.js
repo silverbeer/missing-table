@@ -67,11 +67,11 @@ describe('sendingOff', () => {
       { jersey_number: 32, player_name: 'Declan M' },
       { opponent: 'ALBION SC Los Angeles', match_date: '2026-12-11' }
     );
-    expect(q).toContain(
+    expect(q.message).toContain(
       '#32 Declan M was sent off last match (vs ALBION SC Los Angeles, 2026-12-11).'
     );
-    expect(q).toContain('Rules differ by competition');
-    expect(eligibilityQuestion({}, null)).toMatch(
+    expect(q.message).toContain('Rules differ by competition');
+    expect(eligibilityQuestion({}, null).message).toMatch(
       /^This player was sent off last match\./
     );
   });

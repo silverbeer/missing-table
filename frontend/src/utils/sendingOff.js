@@ -8,6 +8,8 @@
  * to leave out of a picker.
  */
 
+import { playerLabel } from './playerLabel';
+
 const live = events => (events || []).filter(e => e && !e.is_deleted);
 
 /** `{ yellows, reds }` this rostered player has had in the match so far. */
@@ -35,6 +37,19 @@ export function sentOffIds(events) {
   return ids;
 }
 
+/**
+ * Names of everyone sent off, in order. From the events alone, so it needs no
+ * squad and includes a player typed by name.
+ */
+export const sentOffNames = events => [
+  ...new Set(
+    live(events)
+      .filter(e => e.event_type === 'red_card' && e.player_name)
+      .sort((a, b) => (a.id || 0) - (b.id || 0))
+      .map(e => e.player_name)
+  ),
+];
+
 /** True when a yellow now would be this player's second: a sending-off. */
 export const isSecondYellow = (events, playerId) =>
   playerId != null && cardCounts(events, playerId).yellows === 1;
@@ -54,23 +69,24 @@ export function flaggedInLineup(risk, positions) {
   return (risk?.players || []).filter(p => picked.has(p.player_id));
 }
 
-/** The eligibility question for one flagged player. */
+/** The eligibility question for one flagged player, for `ask()`. */
 export function eligibilityQuestion(player, previous) {
-  const who = [
-    player.jersey_number != null ? `#${player.jersey_number}` : null,
-    player.player_name,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const who = playerLabel({
+    jersey_number: player.jersey_number,
+    name: player.player_name,
+  });
   const where = [
     previous?.opponent ? `vs ${previous.opponent}` : null,
     previous?.match_date || null,
   ]
     .filter(Boolean)
     .join(', ');
-  return (
-    `${who || 'This player'} was sent off last match${where ? ` (${where})` : ''}. ` +
-    'Rules differ by competition. Is he eligible to play?\n\n' +
-    'OK = Eligible, Cancel = Not eligible'
-  );
+  return {
+    title: 'Eligible to play?',
+    message:
+      `${who || 'This player'} was sent off last match${where ? ` (${where})` : ''}. ` +
+      'Rules differ by competition.',
+    confirmText: 'Eligible',
+    cancelText: 'Not eligible',
+  };
 }

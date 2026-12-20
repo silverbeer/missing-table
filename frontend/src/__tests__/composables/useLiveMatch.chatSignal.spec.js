@@ -118,3 +118,31 @@ describe('useLiveMatch chat doorbell', () => {
     expect(live.events.value).toEqual([goal]);
   });
 });
+
+describe('reading the match again after a goal or a card (SB-2256)', () => {
+  it('keeps the page up, and keeps what it had if that fails', async () => {
+    const live = await startLive();
+    let answer;
+    apiRequest.mockReturnValueOnce(new Promise(r => (answer = r)));
+    const reading = live.fetchMatchState();
+    expect(live.isLoading.value).toBe(false);
+    answer({ id: 9, recent_events: [] });
+    await reading;
+    expect(live.events.value).toEqual([]);
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    apiRequest.mockRejectedValueOnce(new Error('offline'));
+    await live.fetchMatchState();
+    expect(live.error.value).toBeNull();
+    expect(live.matchState.value.id).toBe(9);
+  });
+
+  it('a first read that fails says so', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    apiRequest.mockRejectedValue(new Error('offline'));
+    const live = useLiveMatch(9);
+    expect(live.isLoading.value).toBe(true);
+    await flushPromises();
+    expect(live.error.value).toBe('offline');
+  });
+});

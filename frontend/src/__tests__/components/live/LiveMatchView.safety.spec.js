@@ -6,7 +6,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ref, computed } from 'vue';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, flushPromises, mount } from '@vue/test-utils';
 
 const ME = 'me-id';
 const AUTHOR = 'author-id';
@@ -47,11 +47,17 @@ import LiveMatchView from '@/components/live/LiveMatchView.vue';
 import { useBlockedUsers } from '@/composables/useBlockedUsers';
 import { chatRulesKey } from '@/utils/chatSafety';
 
+config.global.stubs = { teleport: true };
+
 const mountView = () =>
   mount(LiveMatchView, {
     props: { matchId: 5 },
     global: {
-      stubs: { LiveScoreboard: true, LiveAdminControls: true },
+      stubs: {
+        teleport: true,
+        LiveScoreboard: true,
+        LiveAdminControls: true,
+      },
     },
   });
 
@@ -112,8 +118,8 @@ describe('reporting', () => {
 
 describe('posting', () => {
   async function send(wrapper, text = 'hello') {
-    await wrapper.find('.message-input').setValue(text);
-    await wrapper.find('.send-button').trigger('click');
+    await wrapper.find('[data-testid="chat-input"]').setValue(text);
+    await wrapper.find('form').trigger('submit');
     await flushPromises();
   }
 
@@ -137,7 +143,7 @@ describe('posting', () => {
     const wrapper = mountView();
     await send(wrapper);
     expect(postMessage).toHaveBeenCalledWith('hello');
-    expect(wrapper.find('.message-input').element.value).toBe('');
+    expect(wrapper.find('[data-testid="chat-input"]').element.value).toBe('');
   });
 
   it.each([
@@ -150,6 +156,8 @@ describe('posting', () => {
     const wrapper = mountView();
     await send(wrapper);
     expect(wrapper.find('[data-testid="chat-send-error"]').text()).toBe(copy);
-    expect(wrapper.find('.message-input').element.value).toBe('hello');
+    expect(wrapper.find('[data-testid="chat-input"]').element.value).toBe(
+      'hello'
+    );
   });
 });

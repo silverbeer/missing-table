@@ -293,22 +293,19 @@ function handlePositionClick(positionCode) {
   display: block;
 }
 
-.field-bg.soccer-bg {
-  fill: #2e7d32;
+.soccer-bg {
+  fill: rgb(var(--color-pitch));
 }
 
-.field-bg.futsal-bg {
-  fill: #2962a8;
+.futsal-bg {
+  fill: var(--color-brand-600);
 }
 
 .field-line {
-  stroke: rgba(255, 255, 255, 0.5);
+  stroke: var(--color-white);
   stroke-width: 0.5;
-  fill: rgba(255, 255, 255, 0.5);
-}
-
-.position-marker {
-  cursor: default;
+  fill: var(--color-white);
+  opacity: 0.5;
 }
 
 .position-marker.clickable {
@@ -316,44 +313,45 @@ function handlePositionClick(positionCode) {
 }
 
 .position-marker.clickable:hover .marker-circle {
-  stroke: #ffc107;
+  stroke: var(--color-accent-400);
   stroke-width: 1;
 }
 
 .marker-circle {
-  fill: rgba(255, 255, 255, 0.3);
-  stroke: rgba(255, 255, 255, 0.6);
+  fill: var(--color-white);
+  fill-opacity: 0.3;
+  stroke: var(--color-white);
+  stroke-opacity: 0.6;
   stroke-width: 0.5;
   transition: all 0.2s;
 }
 
 .marker-circle.assigned {
-  fill: #2196f3;
-  stroke: white;
+  fill: var(--color-brand-500);
+  fill-opacity: 1;
+  stroke-opacity: 1;
   stroke-width: 0.8;
 }
 
 .marker-circle.out-of-position {
-  fill: #b7791f;
-  stroke: #fbbf24;
+  fill: var(--color-accent-700);
+  stroke: var(--color-accent-400);
   stroke-width: 1;
 }
 
 .warn-badge {
-  fill: #fbbf24;
+  fill: var(--color-accent-400);
   font-weight: bold;
+  pointer-events: none;
+}
+
+.marker-text,
+.player-name {
+  fill: var(--color-white);
   pointer-events: none;
 }
 
 .marker-text {
-  fill: white;
   font-weight: bold;
-  pointer-events: none;
-}
-
-.player-name {
-  fill: white;
-  font-size: 3px;
-  pointer-events: none;
 }
 </style>

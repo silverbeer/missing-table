@@ -1,157 +1,111 @@
 /**
- * LiveAdminControls.vue — sendings-off and the eligibility question (SB-2118).
- *
- *  (a) a sent-off player is not offered as scorer, assister or card recipient
- *  (b) a second yellow warns that it sends the player off; no red is posted
- *  (c) sent-off players are listed under the Goal / Card buttons
- *  (d) saving a lineup before kickoff asks about last match's reds, and
- *      "Not eligible" drops the player from what is saved
- *  (e) after kickoff, or with nothing flagged, nothing is asked
+ * Sendings-off in live scoring, and the eligibility question (SB-2118).
  */
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
-import LiveAdminControls from '@/components/live/LiveAdminControls.vue';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
 
-vi.mock('@/components/live/LineupManager.vue', () => ({
-  default: { template: '<div />' },
-}));
+vi.mock('@/composables/useMessages', () => ({ ask: vi.fn(), tell: vi.fn() }));
+import { ask } from '@/composables/useMessages';
+import { HOME, mountControls } from './controls';
 
-const IFA = 19;
-const matchState = {
-  home_team_id: IFA,
-  away_team_id: 2,
-  home_team_name: 'IFA',
-  away_team_name: 'Achilles FC',
-  home_score: 0,
-  away_score: 0,
-  age_group_name: 'U15',
-  half_duration: 30,
-  kickoff_time: null,
-};
-const roster = [
+const squad = [
   { id: 365, jersey_number: 32, display_name: 'Declan M' },
   { id: 363, jersey_number: 8, display_name: 'Benjamin S' },
 ];
 const yellow = { event_type: 'yellow_card', player_id: 365, is_deleted: false };
 const red = { event_type: 'red_card', player_id: 365, is_deleted: false };
 
-const mountControls = (props = {}) => {
-  const w = mount(LiveAdminControls, {
-    props: {
-      matchState,
-      matchPeriod: '1st Half',
-      fetchRosters: vi.fn().mockResolvedValue({ home: [], away: [] }),
-      fetchLineups: vi.fn().mockResolvedValue(undefined),
-      saveLineup: vi.fn().mockResolvedValue({ success: true }),
-      homeLineup: null,
-      awayLineup: null,
-      sportType: 'soccer',
-      events: [],
+beforeEach(() => ask.mockReset());
+
+describe('a player sent off', () => {
+  it.each([
+    ['add-goal', '#goal-scorer'],
+    ['add-card', '#card-player'],
+  ])('is not offered after %s', async (button, list) => {
+    const c = mountControls({ squad, events: [yellow, { ...yellow }, red] });
+    await c.tap(button);
+    await c.tap(`team-${HOME}`);
+    expect(c.options(list).join()).toContain('Benjamin S');
+    expect(c.options(list).join()).not.toContain('Declan M');
+  });
+
+  it('is named under the buttons', async () => {
+    const c = mountControls({
+      events: [
+        { ...red, id: 2, player_name: 'Declan M' },
+        { ...red, id: 1, player_id: null, player_name: 'Trialist' },
+        { ...red, id: 3, player_name: 'Sam', is_deleted: true },
+      ],
+    });
+    expect(c.get('sent-off').text()).toContain('Sent off: Trialist, Declan M');
+  });
+});
+
+it('warns that a second yellow sends the player off', async () => {
+  const c = mountControls({ squad, events: [yellow] });
+  await c.tap('add-card');
+  await c.tap(`team-${HOME}`);
+  expect(c.has('second-yellow-warning')).toBe(false);
+  await c.fill('#card-player', 365);
+  expect(c.get('second-yellow-warning').text()).toContain(
+    '#32 Declan M will be sent off (the red is recorded automatically)'
+  );
+  await c.tap('red_card');
+  expect(c.has('second-yellow-warning')).toBe(false);
+});
+
+describe('eligibility, when a lineup is saved', () => {
+  const positions = [
+    { position: 'ST', player_id: 365 },
+    { position: 'CM', player_id: 363 },
+  ];
+  const risk = {
+    previous_match: { opponent: 'ALBION', match_date: '2026-12-11' },
+    players: [{ player_id: 365, player_name: 'Declan M', jersey_number: 32 }],
+  };
+  const save = async props => {
+    const c = mountControls({
+      squad,
+      matchPeriod: 'Not Started',
+      fetchSuspensionRisk: vi.fn().mockResolvedValue(risk),
       ...props,
-    },
-  });
-  w.vm.homeRoster = roster;
-  w.vm.rostersLoaded = true;
-  return w;
-};
-
-afterEach(() => vi.restoreAllMocks());
-
-describe('LiveAdminControls sendings-off (SB-2118)', () => {
-  it('leaves a sent-off player out of every picker', async () => {
-    const w = mountControls({ events: [yellow, { ...yellow }, red] });
-    w.vm.goalTeamId = IFA;
-    w.vm.cardTeamId = IFA;
-    await w.vm.$nextTick();
-    expect(w.vm.currentTeamRoster.map(p => p.id)).toEqual([363]);
-    expect(w.vm.cardTeamRoster.map(p => p.id)).toEqual([363]);
-  });
-
-  it('warns that a second yellow sends the player off', async () => {
-    const w = mountControls({ events: [yellow] });
-    w.vm.showCardModal = true;
-    w.vm.cardTeamId = IFA;
-    w.vm.selectedCardType = 'yellow_card';
-    w.vm.cardPlayerId = 365;
-    await w.vm.$nextTick();
-    expect(w.find('[data-testid="second-yellow-warning"]').text()).toContain(
-      'will be sent off (the red is recorded automatically)'
-    );
-    w.vm.selectedCardType = 'red_card';
-    await w.vm.$nextTick();
-    expect(w.find('[data-testid="second-yellow-warning"]').exists()).toBe(
-      false
-    );
-  });
-
-  it('lists who has been sent off', async () => {
-    const w = mountControls({ events: [red] });
-    await w.vm.$nextTick();
-    expect(w.find('[data-testid="sent-off"]').text()).toContain('Declan M');
-  });
-
-  it('asks before kickoff, and "Not eligible" drops the player', async () => {
-    const saveLineup = vi.fn().mockResolvedValue({ success: true });
-    const fetchSuspensionRisk = vi.fn().mockResolvedValue({
-      previous_match: {
-        opponent: 'ALBION SC Los Angeles',
-        match_date: '2026-12-11',
-      },
-      players: [{ player_id: 365, player_name: 'Declan M', jersey_number: 32 }],
     });
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const w = mountControls({
-      saveLineup,
-      fetchSuspensionRisk,
-      matchPeriod: 'Pre-Match',
-    });
-    const positions = [
-      { position: 'ST', player_id: 365 },
-      { position: 'CM', player_id: 363 },
-    ];
-    await w.vm.handleSaveLineup(IFA, { formation_name: '4-3-3', positions });
+    await c.tap('lineup-toggle');
+    c.w
+      .findComponent({ name: 'LineupManager' })
+      .vm.$emit('save', { formation_name: '4-3-3', positions });
     await flushPromises();
-    expect(fetchSuspensionRisk).toHaveBeenCalledWith(IFA);
-    expect(ask.mock.calls[0][0]).toContain(
-      '#32 Declan M was sent off last match'
-    );
-    expect(saveLineup).toHaveBeenCalledWith(IFA, '4-3-3', [
-      { position: 'CM', player_id: 363 },
+    return c.w.props();
+  };
+
+  it('"Not eligible" leaves the player out', async () => {
+    ask.mockResolvedValue(false);
+    const props = await save();
+    expect(props.fetchSuspensionRisk).toHaveBeenCalledWith(HOME);
+    expect(ask.mock.calls[0][0]).toMatchObject({
+      message: expect.stringContaining(
+        '#32 Declan M was sent off last match (vs ALBION, 2026-12-11)'
+      ),
+      confirmText: 'Eligible',
+      cancelText: 'Not eligible',
+    });
+    expect(props.saveLineup).toHaveBeenCalledWith(HOME, '4-3-3', [
+      positions[1],
     ]);
   });
 
-  it('"Eligible" keeps him', async () => {
-    const saveLineup = vi.fn().mockResolvedValue({ success: true });
-    const fetchSuspensionRisk = vi.fn().mockResolvedValue({
-      previous_match: null,
-      players: [{ player_id: 365, jersey_number: 32 }],
-    });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const w = mountControls({ saveLineup, fetchSuspensionRisk });
-    const positions = [{ position: 'ST', player_id: 365 }];
-    await w.vm.handleSaveLineup(IFA, { formation_name: '4-3-3', positions });
-    expect(saveLineup).toHaveBeenCalledWith(IFA, '4-3-3', positions);
+  it('"Eligible" keeps the player', async () => {
+    ask.mockResolvedValue(true);
+    const { saveLineup } = await save();
+    expect(saveLineup).toHaveBeenCalledWith(HOME, '4-3-3', positions);
   });
 
-  it('asks nothing after kickoff, or when nobody is flagged', async () => {
-    const ask = vi.spyOn(window, 'confirm');
-    const started = mountControls({
-      matchState: { ...matchState, kickoff_time: '2026-12-12T15:00:00Z' },
-      fetchSuspensionRisk: vi.fn(),
+  it('asks nothing after kick-off, or when nobody is flagged', async () => {
+    const started = await save({
+      match: { kickoff_time: '2026-12-12T15:00:00Z' },
     });
-    await started.vm.handleSaveLineup(IFA, {
-      formation_name: 'x',
-      positions: [],
-    });
-    expect(started.props('fetchSuspensionRisk')).not.toHaveBeenCalled();
-
-    const none = mountControls({
-      fetchSuspensionRisk: vi.fn().mockResolvedValue(null),
-    });
-    await none.vm.handleSaveLineup(IFA, {
-      formation_name: 'x',
-      positions: [{ position: 'ST', player_id: 365 }],
-    });
+    expect(started.fetchSuspensionRisk).not.toHaveBeenCalled();
+    await save({ fetchSuspensionRisk: vi.fn().mockResolvedValue(null) });
     expect(ask).not.toHaveBeenCalled();
   });
 });

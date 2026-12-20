@@ -33,7 +33,8 @@ const mountStream = (props = {}) =>
     },
   });
 
-const row = (wrapper, index) => wrapper.findAll('.event')[index];
+const row = (wrapper, index) =>
+  wrapper.findAll('[data-testid="activity-row"]')[index];
 
 describe('ActivityStream chat actions', () => {
   it('shows Delete, not Report or Block, on your own message', () => {

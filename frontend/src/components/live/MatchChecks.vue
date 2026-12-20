@@ -1,38 +1,40 @@
 <template>
-  <div v-if="failed" class="match-checks failed" data-testid="checks-failed">
-    <span>Couldn't check for missing players.</span>
-    <button type="button" @click="load">Retry</button>
-  </div>
-  <div
+  <AppNotice v-if="failed" tone="warning" data-testid="checks-failed">
+    <div class="flex items-center justify-between gap-2">
+      Couldn't check for missing players.
+      <AppButton @click="load">Retry</AppButton>
+    </div>
+  </AppNotice>
+  <AppNotice
     v-else-if="warnings.length"
-    class="match-checks"
-    role="status"
+    tone="warning"
     data-testid="match-checks"
   >
-    <section v-for="team in byTeam" :key="team.id">
-      <h4>{{ team.name }}</h4>
-      <ul>
-        <li
-          v-for="w in team.warnings"
-          :key="w.code"
-          :data-testid="`check-${w.code}`"
+    <div class="space-y-3">
+      <section v-for="team in byTeam" :key="team.id">
+        <h4 class="mb-1 font-semibold">{{ team.name }}</h4>
+        <ul class="list-disc space-y-1 pl-5">
+          <li
+            v-for="w in team.warnings"
+            :key="w.code"
+            :data-testid="`check-${w.code}`"
+          >
+            {{ w.message }}
+            <strong v-if="w.players.length">{{
+              w.players.map(p => playerLabel(p) || 'Unnamed').join(', ')
+            }}</strong>
+          </li>
+        </ul>
+        <AppButton
+          v-if="fixLabel"
+          class="mt-2"
+          data-testid="checks-fix"
+          @click="emit('fix', team.id)"
+          >{{ fixLabel }}</AppButton
         >
-          {{ w.message }}
-          <strong v-if="w.players.length">{{
-            w.players.map(playerLabel).join(', ')
-          }}</strong>
-        </li>
-      </ul>
-      <button
-        v-if="fixLabel"
-        type="button"
-        data-testid="checks-fix"
-        @click="emit('fix', team.id)"
-      >
-        {{ fixLabel }}
-      </button>
-    </section>
-  </div>
+      </section>
+    </div>
+  </AppNotice>
 </template>
 
 <script setup>
@@ -43,8 +45,11 @@
  * Nothing to say renders nothing.
  */
 import { computed, onMounted, ref } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import { playerLabel } from '@/utils/playerLabel';
 
 const props = defineProps({
   matchId: { type: [Number, String], required: true },
@@ -84,67 +89,4 @@ const byTeam = computed(() => {
   }
   return [...teams.values()];
 });
-
-// "#32 Declan M"; just "#32" for a player known only by number.
-function playerLabel({ jersey_number: number, name }) {
-  const tag = number != null ? `#${number}` : '';
-  if (!name || name === tag || name === String(number)) return tag || 'Unnamed';
-  return `${tag} ${name}`.trim();
-}
 </script>
-
-<style scoped>
-.match-checks {
-  margin: 12px 0;
-  padding: 10px 12px;
-  border-left: 4px solid #ffc107;
-  border-radius: 6px;
-  /* Solid: the match page behind it may be light. */
-  background: #3a3133;
-  color: #ffe9a8;
-  font-size: 14px;
-  text-align: left;
-}
-
-.match-checks.failed {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-section + section {
-  margin-top: 10px;
-}
-
-h4 {
-  margin: 0 0 4px;
-  color: white;
-  font-weight: 600;
-}
-
-ul {
-  margin: 0;
-  padding-left: 18px;
-  list-style: disc;
-}
-
-li + li {
-  margin-top: 4px;
-}
-
-button {
-  min-height: 40px;
-  margin-top: 8px;
-  padding: 6px 14px;
-  border: 1px solid #ffc107;
-  border-radius: 6px;
-  background: transparent;
-  color: #ffc107;
-  font-weight: 600;
-}
-
-.failed button {
-  margin-top: 0;
-}
-</style>

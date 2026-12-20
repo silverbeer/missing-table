@@ -26,6 +26,12 @@ targets.
 | The age group one side fielded             | `matches/PlaysAtSelect`                                                         |
 | A match's status or result, in a list      | `statusLabel`, `statusTone`, `resultText` in `utils/matchEdit.js`               |
 | Pick a starting lineup                     | `live/LineupManager`; the rules: `utils/lineup.js`                              |
+| What the live scorer can press             | `live/LiveAdminControls`; a dialog of its own for each of goal, card, start and end |
+| Both live teams: squad, lineup, who is on  | `useLiveSquads` (composables)                                                   |
+| Home or away                               | `live/TeamPicker`                                                               |
+| Who it was: from the squad, or typed       | `live/MatchPlayerField`, read with `chosenPlayer` in `utils/liveScoring.js`     |
+| A button to hit with a thumb at the pitch  | `live/LiveButton`                                                               |
+| A player on one line, "#32 Declan M"       | `playerLabel` in `utils/playerLabel.js`                                         |
 | A team's squad                             | `roster/RosterManager`                                                          |
 | "Are you sure?", or it worked, from a script | `ask()` and `tell()` in `useMessages`; never the browser's `confirm()` or `alert()` |
 | Where one thing stands, in a word          | `StatusBadge`, `tone` `neutral`, `info`, `success`, `warning` or `danger`       |

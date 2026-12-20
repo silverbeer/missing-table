@@ -9,25 +9,11 @@
  *      first, and editing it warns like Android's Starting XI tab
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
-import LiveAdminControls from '@/components/live/LiveAdminControls.vue';
-
-vi.mock('@/components/live/LineupManager.vue', () => ({
-  default: { name: 'LineupManager', template: '<div class="lm-stub" />' },
-}));
+import { flushPromises } from '@vue/test-utils';
+import { mountControls as mountWith } from './controls';
 
 const IFA = 19;
-const matchState = {
-  home_team_id: IFA,
-  away_team_id: 2,
-  home_team_name: 'IFA',
-  away_team_name: 'Achilles FC',
-  home_score: 0,
-  away_score: 0,
-  age_group_name: 'U15',
-  half_duration: 45,
-  kickoff_time: '2026-12-12T15:00:00Z',
-};
+const kickoff_time = '2026-12-12T15:00:00Z';
 const roster = [
   { id: 1, jersey_number: 1, display_name: 'Keeper' },
   { id: 32, jersey_number: 32, display_name: 'Declan M' },
@@ -43,33 +29,21 @@ const homeLineup = {
   ],
 };
 
-const mountControls = (props = {}) => {
-  const w = mount(LiveAdminControls, {
-    props: {
-      matchState,
-      matchPeriod: '1st Half',
-      fetchRosters: vi.fn().mockResolvedValue({ home: roster, away: [] }),
-      fetchLineups: vi.fn().mockResolvedValue(undefined),
-      saveLineup: vi.fn().mockResolvedValue({ success: true }),
-      homeLineup,
-      awayLineup: null,
-      sportType: 'soccer',
-      events: [],
-      pitchEvents: [],
-      postSubstitution: vi.fn().mockResolvedValue({ success: true }),
-      postPositionChange: vi.fn().mockResolvedValue({ success: true }),
-      ...props,
-    },
-  });
-  return w;
-};
+const mountControls = (props = {}) =>
+  mountWith({
+    squad: roster,
+    match: { kickoff_time },
+    homeLineup,
+    pitchEvents: [],
+    ...props,
+  }).w;
 
 describe('LiveAdminControls subs (SB-2119)', () => {
   it('offers Subs in both halves and at halftime, not before kickoff', () => {
     for (const period of ['1st Half', '2nd Half', 'Halftime']) {
       const w = mountControls({ matchPeriod: period });
       expect(w.find('[data-testid="open-subs"]').exists()).toBe(true);
-      expect(w.find('.control-button.goal').exists()).toBe(
+      expect(w.find('[data-testid="add-goal"]').exists()).toBe(
         period !== 'Halftime'
       );
     }
@@ -93,7 +67,7 @@ describe('LiveAdminControls subs (SB-2119)', () => {
     await flushPromises();
     expect(w.find('[data-testid="slot-RWB"]').text()).toContain('#35 Sam T');
     const rcb = w.find('[data-testid="slot-RCB"]');
-    expect(rcb.classes()).toContain('sent-off');
+    expect(rcb.attributes('data-state')).toBe('sent-off');
     expect(w.find('[data-testid="short-handed"]').text()).toContain(
       '2 on the pitch'
     );
@@ -106,7 +80,9 @@ describe('LiveAdminControls subs (SB-2119)', () => {
     const w = mountControls({ pitchEvents: null, events });
     await w.find('[data-testid="open-subs"]').trigger('click');
     await flushPromises();
-    expect(w.find('[data-testid="slot-RWB"]').classes()).toContain('sent-off');
+    expect(w.find('[data-testid="slot-RWB"]').attributes('data-state')).toBe(
+      'sent-off'
+    );
   });
 
   it('confirm posts through the props, sub first', async () => {
@@ -136,7 +112,9 @@ describe('LiveAdminControls subs (SB-2119)', () => {
     const w = mountControls({ matchPeriod: 'Halftime' });
     await w.find('[data-testid="open-switch"]').trigger('click');
     await flushPromises();
-    expect(w.find('.subs-title').text()).toBe('Switch positions');
+    expect(w.find('[data-testid="subs-panel"] h3').text()).toBe(
+      'Switch positions'
+    );
     await w.find('[data-testid="slot-RCB"]').trigger('click');
     await w.find('[data-testid="slot-RWB"]').trigger('click');
     await w.find('[data-testid="confirm-subs"]').trigger('click');
@@ -149,8 +127,17 @@ describe('LiveAdminControls subs (SB-2119)', () => {
     expect(w.find('[data-testid="subs-panel"]').exists()).toBe(false);
 
     await w.find('[data-testid="open-subs"]').trigger('click');
-    expect(w.find('.subs-title').text()).toBe('Subs');
+    expect(w.find('[data-testid="subs-panel"] h3').text()).toBe('Subs');
   });
+
+  const assists = async props => {
+    const w = mountControls(props);
+    await w.find('[data-testid="add-goal"]').trigger('click');
+    await flushPromises();
+    await w.find(`[data-testid="team-${IFA}"]`).trigger('click');
+    await w.find('#goal-scorer').setValue('34');
+    return w.findAll('#goal-assist option').map(o => o.text());
+  };
 
   it('offers only players on the pitch as the assist', async () => {
     const pitchEvents = [
@@ -162,47 +149,43 @@ describe('LiveAdminControls subs (SB-2119)', () => {
         player_out_id: 32,
       },
     ];
-    const w = mountControls({ pitchEvents });
-    w.vm.homeRoster = roster;
-    w.vm.rostersLoaded = true;
-    w.vm.showGoalModal = true;
-    w.vm.goalTeamId = IFA;
-    w.vm.selectedPlayerId = 34;
-    await flushPromises();
-    expect(w.vm.assistRosterOptions.map(p => p.id)).toEqual([1, 35]);
+    expect(await assists({ pitchEvents })).toEqual([
+      'No assist',
+      '#1 Keeper',
+      '#35 Sam T',
+    ]);
   });
 
   it('offers the whole roster as the assist with no lineup', async () => {
-    const w = mountControls({ homeLineup: null });
-    w.vm.homeRoster = roster;
-    w.vm.rostersLoaded = true;
-    w.vm.goalTeamId = IFA;
-    w.vm.selectedPlayerId = 34;
-    await flushPromises();
-    expect(w.vm.assistRosterOptions.map(p => p.id)).toEqual([1, 32, 35]);
+    expect(await assists({ homeLineup: null })).toEqual([
+      'No assist',
+      '#1 Keeper',
+      '#32 Declan M',
+      '#35 Sam T',
+    ]);
   });
 });
 
 describe('LiveAdminControls kickoff XI (SB-2119)', () => {
   async function openLineup(w) {
-    await w.find('.section-toggle').trigger('click');
+    await w.find('[data-testid="lineup-toggle"]').trigger('click');
     await flushPromises();
   }
 
   it('is editable before kickoff', async () => {
     const w = mountControls({
       matchPeriod: 'Not Started',
-      matchState: { ...matchState, kickoff_time: null },
+      match: {},
     });
     await openLineup(w);
-    expect(w.find('.lm-stub').exists()).toBe(true);
+    expect(w.find('[data-testid="lineup-editor"]').exists()).toBe(true);
     expect(w.find('[data-testid="kickoff-xi"]').exists()).toBe(false);
   });
 
   it('is read-only after kickoff, pointing at Subs', async () => {
     const w = mountControls();
     await openLineup(w);
-    expect(w.find('.lm-stub').exists()).toBe(false);
+    expect(w.find('[data-testid="lineup-editor"]').exists()).toBe(false);
     const xi = w.find('[data-testid="kickoff-xi"]');
     expect(xi.text()).toContain(
       'Kick-off XI — use Subs for changes during the match'
@@ -215,7 +198,7 @@ describe('LiveAdminControls kickoff XI (SB-2119)', () => {
     const w = mountControls();
     await openLineup(w);
     await w.find('[data-testid="edit-kickoff-xi"]').trigger('click');
-    expect(w.find('.lm-stub').exists()).toBe(true);
+    expect(w.find('[data-testid="lineup-editor"]').exists()).toBe(true);
     expect(w.find('[data-testid="kickoff-warning"]').text()).toBe(
       'Changes here rewrite the kick-off lineup. For a sub, use Subs.'
     );
@@ -224,7 +207,7 @@ describe('LiveAdminControls kickoff XI (SB-2119)', () => {
   it('still lets a team with no lineup set one after kickoff', async () => {
     const w = mountControls();
     await openLineup(w);
-    await w.findAll('.tab-button')[1].trigger('click');
-    expect(w.find('.lm-stub').exists()).toBe(true);
+    await w.find('[data-testid="team-2"]').trigger('click');
+    expect(w.find('[data-testid="lineup-editor"]').exists()).toBe(true);
   });
 });

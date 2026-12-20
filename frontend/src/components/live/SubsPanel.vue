@@ -1,35 +1,37 @@
 <template>
-  <div class="subs-overlay" data-testid="subs-panel" @click.self="cancel">
-    <div class="subs-sheet">
-      <h3 class="subs-title">
-        {{ switching ? 'Switch positions' : 'Subs' }}
-      </h3>
+  <ModalOverlay
+    :label="title"
+    align="end"
+    max-width="max-w-[480px]"
+    @close="cancel"
+  >
+    <div class="space-y-3 p-4 text-fg" data-testid="subs-panel">
+      <h3 class="text-center text-xl font-bold">{{ title }}</h3>
 
-      <div class="team-tabs">
-        <button
-          v-for="t in teams"
-          :key="t.id"
-          :class="['tab-button', { active: t.id === team?.id }]"
-          @click="selectTeam(t.id)"
-        >
+      <TeamPicker
+        :model-value="team?.id"
+        :teams="teams"
+        @update:model-value="selectTeam"
+      >
+        <template #default="{ team: t }">
           {{ t.name
           }}<template v-if="netFor(t).length">
             ({{ netFor(t).length }})</template
           >
-        </button>
-      </div>
+        </template>
+      </TeamPicker>
 
-      <div v-if="loading" class="subs-hint">Loading lineups...</div>
-      <div v-else-if="loadError" class="subs-error">{{ loadError }}</div>
-      <p v-else-if="team && !team.pitch" class="subs-hint no-lineup">
+      <EmptyState v-if="loading" role="status">Loading lineups…</EmptyState>
+      <AppNotice v-else-if="loadError">{{ loadError }}</AppNotice>
+      <EmptyState v-else-if="team && !team.pitch">
         No lineup saved for {{ team.name }}. Set the starting XI in Lineup first
         — {{ switching ? 'positions' : 'subs' }} are tracked against it.
-      </p>
+      </EmptyState>
 
       <template v-else-if="team">
         <p
           v-if="switching"
-          class="subs-hint switch-hint"
+          class="font-semibold"
           data-testid="switch-hint"
           aria-live="polite"
         >
@@ -39,191 +41,174 @@
           >
           <template v-else>Tap two players to switch them.</template>
         </p>
-        <p v-else class="subs-hint">
+        <p v-else class="text-sm text-fg-muted">
           Tap a player to sub them off or move them to another position.
         </p>
         <!-- A sending-off (SB-2117): the team plays short, and says so. -->
         <p
           v-if="vacatedCodes.length"
-          class="short-handed"
+          class="text-sm font-bold text-danger"
           data-testid="short-handed"
         >
           {{ Object.keys(shown).length }} on the pitch — sent off:
           {{ vacatedCodes.map(c => tag(gaps[c])).join(', ') }}
         </p>
 
-        <ul :class="['slot-list', { 'two-up': switching }]">
-          <li v-for="code in slotCodes" :key="code">
-            <div
-              v-if="shown[code] === undefined && !firstPick"
-              class="slot sent-off"
-              :data-testid="`slot-${code}`"
-            >
-              <span class="slot-code">{{ code }}</span>
-              <span class="slot-player">Sent off</span>
-              <span class="slot-mark">{{ tag(gaps[code]) }}</span>
-            </div>
-            <button
-              v-else
-              type="button"
+        <!-- Switching takes two taps: two columns, so the whole pitch fits
+             without a scroll. -->
+        <ul :class="['grid gap-1.5', switching && 'grid-cols-2']">
+          <li v-for="code in slotCodes" :key="code" class="min-w-0">
+            <component
+              :is="tappable(code) ? 'button' : 'div'"
+              :type="tappable(code) ? 'button' : undefined"
               :class="[
-                'slot',
-                {
-                  changed: marks.changed.has(code),
-                  picked: firstPick === code,
-                  'sent-off': shown[code] === undefined,
-                },
+                'flex min-h-[52px] w-full items-center rounded-lg border-2 text-left text-[15px]',
+                switching ? 'flex-wrap gap-x-2 px-2.5 py-1.5' : 'gap-3 px-3',
+                SLOT_LOOKS[slotState(code)],
               ]"
+              :data-state="slotState(code)"
               :data-testid="`slot-${code}`"
-              :aria-pressed="switching ? firstPick === code : undefined"
-              @click="switching ? switchSlot(code) : openSlot(code)"
+              :aria-pressed="
+                switching && tappable(code) ? firstPick === code : undefined
+              "
+              @click="tapSlot(code)"
             >
-              <span class="slot-code">{{ code }}</span>
-              <span class="slot-player">{{
-                shown[code] === undefined ? 'empty' : tag(shown[code])
+              <span :class="['font-bold', switching ? 'w-10' : 'w-12']">{{
+                code
               }}</span>
-              <span v-if="marks.cameOnFor[code] !== undefined" class="slot-mark"
-                >off {{ tag(marks.cameOnFor[code]) }}</span
+              <span class="min-w-0 flex-1 truncate">{{
+                shown[code] !== undefined
+                  ? tag(shown[code])
+                  : tappable(code)
+                    ? 'empty'
+                    : 'Sent off'
+              }}</span>
+              <span
+                v-for="mark in marksOf(code)"
+                :key="mark"
+                :class="[
+                  'whitespace-nowrap text-xs opacity-80',
+                  switching && 'basis-full',
+                ]"
+                >{{ mark }}</span
               >
-              <span v-if="marks.movedFrom[code]" class="slot-mark"
-                >from {{ marks.movedFrom[code] }}</span
-              >
-            </button>
+            </component>
           </li>
         </ul>
 
-        <ul v-if="teamNet.length" class="staged-list" data-testid="staged">
+        <ul v-if="teamNet.length" class="space-y-1" data-testid="staged">
           <li v-for="(change, i) in teamNet" :key="i">
             {{ describe(change) }}
           </li>
         </ul>
-        <button
+        <AppButton
           v-if="(historyByTeam[team.id] || []).length"
-          type="button"
-          class="undo-button"
           data-testid="undo-last"
           @click="undoLast"
+          >Undo last</AppButton
         >
-          Undo last
-        </button>
       </template>
 
-      <p v-if="error" class="subs-error" data-testid="subs-error">
-        {{ error }}
-      </p>
+      <AppNotice v-if="error" data-testid="subs-error">{{ error }}</AppNotice>
 
-      <div class="subs-footer">
+      <!-- Pinned, so the question and Confirm never need a scroll. -->
+      <div
+        class="sticky bottom-0 -mx-4 -mb-4 space-y-3 rounded-b-lg border-t border-line bg-card p-4"
+      >
         <!-- The sub is already staged; this only matters when the player who
              made way stays on somewhere else (SB-2201). -->
-        <div v-if="displaced" class="stays-on" data-testid="stays-on">
-          <p class="stays-on-title">
+        <div v-if="displaced" data-testid="stays-on">
+          <p class="mb-2 text-sm">
             {{ tag(displaced.inId) }} on at {{ displaced.at }}.
             <strong>{{ tag(displaced.outId) }} goes off</strong>, or stays on
             at:
           </p>
-          <div class="stays-on-grid">
-            <button
+          <div class="grid grid-cols-5 gap-1.5">
+            <PositionButton
               v-for="code in displaced.codes"
               :key="code"
-              type="button"
-              class="pick-option swap"
+              :code="code"
+              :detail="jersey(shown[code])"
               :data-testid="`stay-${code}`"
               :aria-label="`${tag(displaced.outId)} stays on at ${code}, ${tag(shown[code])} goes off`"
               @click="
                 setStaged(keepOn(teamStaged, team.pitch, displaced.inId, code))
               "
-            >
-              <strong>{{ code }}</strong>
-              <span>{{ jersey(shown[code]) }}</span>
-            </button>
+            />
           </div>
         </div>
 
-        <div class="subs-actions">
-          <button
-            type="button"
-            class="cancel-button"
+        <div class="flex gap-3">
+          <AppButton
+            class="min-h-[48px]! flex-1"
             :disabled="saving"
             @click="cancel"
+            >Cancel</AppButton
           >
-            Cancel
-          </button>
-          <button
-            type="button"
-            class="submit-button"
+          <AppButton
+            variant="primary"
+            class="min-h-[48px]! flex-1"
             data-testid="confirm-subs"
             :disabled="pending === 0 || saving"
             @click="confirm"
-          >
-            {{
+            >{{
               saving
                 ? 'Saving...'
                 : pending
                   ? `Confirm (${pending})`
                   : 'Confirm'
-            }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Who comes on, or who to swap with, for the tapped slot -->
-    <div
-      v-if="pickSlot && here !== undefined"
-      class="subs-overlay picker"
-      data-testid="slot-picker"
-      @click.self="pickSlot = null"
-    >
-      <div class="subs-sheet">
-        <h4 class="picker-title">
-          ON for {{ tag(pickedSub ? pickedSub.outId : here) }} ({{ pickSlot }})
-        </h4>
-        <button
-          v-if="pickedSub"
-          type="button"
-          class="pick-option undo"
-          data-testid="unstage-sub"
-          @click="set(unstageSub(teamStaged, team.pitch, pickSlot))"
-        >
-          Undo — keep {{ tag(pickedSub.outId) }}
-        </button>
-        <div class="bench-grid">
-          <button
-            v-for="p in bench"
-            :key="p.id"
-            type="button"
-            class="pick-option"
-            :data-testid="`bench-${p.id}`"
-            @click="bringOn(p.id)"
+            }}</AppButton
           >
-            {{ tag(p.id) }}
-          </button>
-          <p v-if="!bench.length" class="subs-hint">Nobody on the bench.</p>
         </div>
-
-        <template v-if="swapCodes.length">
-          <h4 class="picker-title">Or move {{ tag(here) }} to</h4>
-          <div class="swap-grid">
-            <button
-              v-for="code in swapCodes"
-              :key="code"
-              type="button"
-              :class="['pick-option swap', { empty: !(code in shown) }]"
-              :data-testid="`swap-${code}`"
-              @click="set(stageSwap(teamStaged, team.pitch, pickSlot, code))"
-            >
-              <strong>{{ code }}</strong>
-              <span>{{ code in shown ? jersey(shown[code]) : 'empty' }}</span>
-            </button>
-          </div>
-        </template>
-
-        <button type="button" class="cancel-button" @click="pickSlot = null">
-          Close
-        </button>
       </div>
     </div>
-  </div>
+  </ModalOverlay>
+
+  <!-- Who comes on, or who to swap with, for the tapped slot -->
+  <AppDialog
+    v-if="pickSlot && here !== undefined"
+    :title="`ON for ${tag(pickedSub ? pickedSub.outId : here)} (${pickSlot})`"
+    data-testid="slot-picker"
+    @close="pickSlot = null"
+  >
+    <AppButton
+      v-if="pickedSub"
+      class="w-full"
+      data-testid="unstage-sub"
+      @click="set(unstageSub(teamStaged, team.pitch, pickSlot))"
+      >Undo — keep {{ tag(pickedSub.outId) }}</AppButton
+    >
+    <div v-if="bench.length" class="grid grid-cols-2 gap-2">
+      <AppButton
+        v-for="p in bench"
+        :key="p.id"
+        class="min-h-[48px]! min-w-0"
+        :data-testid="`bench-${p.id}`"
+        @click="bringOn(p.id)"
+      >
+        <span class="truncate">{{ tag(p.id) }}</span>
+      </AppButton>
+    </div>
+    <p v-else class="text-sm text-fg-muted">Nobody on the bench.</p>
+
+    <template v-if="swapCodes.length">
+      <h4 class="font-semibold">Or move {{ tag(here) }} to</h4>
+      <div class="grid grid-cols-4 gap-2">
+        <PositionButton
+          v-for="code in swapCodes"
+          :key="code"
+          :code="code"
+          :detail="code in shown ? jersey(shown[code]) : 'empty'"
+          :empty="!(code in shown)"
+          :data-testid="`swap-${code}`"
+          @click="set(stageSwap(teamStaged, team.pitch, pickSlot, code))"
+        />
+      </div>
+    </template>
+    <template #footer>
+      <AppButton @click="pickSlot = null">Close</AppButton>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup>
@@ -241,6 +226,11 @@
  * and they trade positions.
  */
 import { ref, computed } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppDialog from '@/components/ui/AppDialog.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import ModalOverlay from '@/components/ui/ModalOverlay.vue';
 import {
   current,
   keepOn,
@@ -251,6 +241,9 @@ import {
   stagedSubFor,
   unstageSub,
 } from '@/utils/onPitch';
+import { playerLabel } from '@/utils/playerLabel';
+import PositionButton from './PositionButton.vue';
+import TeamPicker from './TeamPicker.vue';
 
 const props = defineProps({
   // 'subs', or 'switch' to only trade positions.
@@ -306,6 +299,7 @@ const askAbout = ref(null);
 // Switch mode: the slot tapped first.
 const firstPick = ref(null);
 const switching = computed(() => props.mode === 'switch');
+const title = computed(() => (switching.value ? 'Switch positions' : 'Subs'));
 const saving = ref(false);
 const error = ref('');
 
@@ -415,16 +409,7 @@ const byId = computed(
   () => new Map((team.value?.roster || []).map(p => [p.id, p]))
 );
 
-function tag(id) {
-  const p = byId.value.get(id);
-  if (!p) return '?';
-  const name = p.display_name;
-  const number = p.jersey_number != null ? `#${p.jersey_number}` : null;
-  if (!name || name === number || name === String(p.jersey_number)) {
-    return number || '?';
-  }
-  return [number, name].filter(Boolean).join(' ');
-}
+const tag = id => playerLabel(byId.value.get(id)) || '?';
 
 function jersey(id) {
   const p = byId.value.get(id);
@@ -460,6 +445,37 @@ function undoLast() {
   };
   historyByTeam.value = { ...historyByTeam.value, [id]: history.slice(0, -1) };
   error.value = '';
+}
+
+// How a slot looks: what happened to it, or that it was tapped first.
+const SLOT_LOOKS = {
+  plain: 'border-transparent bg-surface-alt',
+  changed: 'border-brand-400 bg-brand-400/15',
+  picked: 'border-fg bg-fg text-card',
+  'sent-off': 'border-danger bg-danger/10',
+};
+function slotState(code) {
+  if (firstPick.value === code) return 'picked';
+  if (shown.value[code] === undefined) return 'sent-off';
+  return marks.value.changed.has(code) ? 'changed' : 'plain';
+}
+// A gap a sending-off left takes a player, but has none to give.
+const tappable = code =>
+  shown.value[code] !== undefined || firstPick.value !== null;
+
+function marksOf(code) {
+  if (!tappable(code)) return [tag(gaps.value[code])];
+  const { cameOnFor, movedFrom } = marks.value;
+  return [
+    cameOnFor[code] !== undefined && `off ${tag(cameOnFor[code])}`,
+    movedFrom[code] && `from ${movedFrom[code]}`,
+  ].filter(Boolean);
+}
+
+function tapSlot(code) {
+  if (!tappable(code)) return;
+  if (switching.value) switchSlot(code);
+  else openSlot(code);
 }
 
 // Two taps trade positions; tapping the same slot again lets go of it. The
@@ -541,330 +557,3 @@ async function confirm() {
   }
 }
 </script>
-
-<style scoped>
-.subs-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.8);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: var(--z-overlay);
-}
-
-.subs-overlay.picker {
-  z-index: var(--z-overlay-top);
-}
-
-.subs-sheet {
-  background: #1e1e3f;
-  color: white;
-  width: 100%;
-  max-width: 480px;
-  max-height: 92vh;
-  overflow-y: auto;
-  border-radius: 12px 12px 0 0;
-  padding: 16px;
-}
-
-@media (min-width: 640px) {
-  .subs-overlay {
-    align-items: center;
-  }
-
-  .subs-sheet {
-    border-radius: 12px;
-  }
-}
-
-.subs-title {
-  font-size: 20px;
-  font-weight: bold;
-  text-align: center;
-  margin-bottom: 12px;
-}
-
-.team-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.tab-button {
-  flex: 1;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 2px solid #444;
-  border-radius: 8px;
-  background: transparent;
-  color: white;
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tab-button.active {
-  border-color: #2196f3;
-  background: rgba(33, 150, 243, 0.2);
-}
-
-.subs-hint {
-  color: #aaa;
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-
-.no-lineup {
-  text-align: center;
-  padding: 24px 0;
-  font-size: 15px;
-}
-
-.short-handed {
-  color: #f87171;
-  font-size: 14px;
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-
-.slot-list,
-.staged-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.slot-list li + li {
-  margin-top: 6px;
-}
-
-/* Switching takes two taps: the whole pitch fits without a scroll. */
-.slot-list.two-up {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.slot-list.two-up li {
-  min-width: 0;
-}
-
-.slot-list.two-up li + li {
-  margin-top: 0;
-}
-
-.slot-list.two-up .slot {
-  flex-wrap: wrap;
-  gap: 0 8px;
-  padding: 6px 10px;
-}
-
-.slot-list.two-up .slot-code {
-  width: 40px;
-}
-
-.slot-list.two-up .slot-mark {
-  flex-basis: 100%;
-}
-
-.switch-hint {
-  color: white;
-  font-size: 15px;
-}
-
-.slot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 52px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: none;
-  background: #16213e;
-  color: white;
-  font-size: 15px;
-  text-align: left;
-}
-
-button.slot {
-  cursor: pointer;
-}
-
-.slot.changed {
-  background: rgba(33, 150, 243, 0.25);
-  border: 2px solid #2196f3;
-}
-
-.slot.picked {
-  background: #ffc107;
-  color: black;
-}
-
-.slot.sent-off {
-  background: rgba(198, 40, 40, 0.3);
-  border: 2px solid #c62828;
-}
-
-.slot-code {
-  width: 48px;
-  font-weight: bold;
-}
-
-.slot-player {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.slot-mark {
-  font-size: 12px;
-  color: #ccc;
-  white-space: nowrap;
-}
-
-.staged-list {
-  margin-top: 12px;
-  font-size: 15px;
-}
-
-.staged-list li {
-  padding: 4px 0;
-}
-
-.undo-button {
-  margin-top: 8px;
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 2px solid #444;
-  border-radius: 8px;
-  background: transparent;
-  color: #ffc107;
-  font-size: 14px;
-}
-
-.subs-error {
-  margin-top: 12px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: #fef2f2;
-  color: #991b1b;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-/* Pinned, so the question and Confirm never need a scroll. */
-.subs-footer {
-  position: sticky;
-  bottom: -16px;
-  margin: 12px -16px -16px;
-  padding: 12px 16px 16px;
-  background: #1e1e3f;
-  border-top: 1px solid #444;
-}
-
-.stays-on {
-  margin-bottom: 12px;
-}
-
-.stays-on-title {
-  margin-bottom: 8px;
-  font-size: 14px;
-}
-
-.stays-on-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-}
-
-.stays-on-grid .pick-option {
-  min-height: 48px;
-  padding: 4px;
-}
-
-.subs-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.cancel-button,
-.submit-button {
-  flex: 1;
-  min-height: 48px;
-  padding: 12px;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  color: white;
-}
-
-.cancel-button {
-  background: #444;
-  width: 100%;
-  margin-top: 12px;
-}
-
-.subs-actions .cancel-button {
-  margin-top: 0;
-}
-
-.submit-button {
-  background: #4caf50;
-}
-
-.submit-button:disabled {
-  background: #666;
-}
-
-.picker-title {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 8px 0;
-}
-
-.bench-grid,
-.swap-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.swap-grid {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.pick-option {
-  min-height: 48px;
-  padding: 8px;
-  border: 2px solid #444;
-  border-radius: 8px;
-  background: transparent;
-  color: white;
-  font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pick-option.swap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 56px;
-}
-
-.pick-option.empty {
-  border-color: #c62828;
-}
-
-.pick-option.undo {
-  width: 100%;
-  margin-bottom: 8px;
-  border-color: #ffc107;
-  color: #ffc107;
-}
-</style>
