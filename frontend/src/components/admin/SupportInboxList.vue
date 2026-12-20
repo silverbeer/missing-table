@@ -1,151 +1,123 @@
 <template>
   <div data-testid="support-inbox-list">
-    <!-- Filter bar -->
-    <div
-      class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4"
-    >
-      <div
-        class="flex flex-wrap gap-2"
-        role="tablist"
-        aria-label="Status filter"
-      >
-        <button
-          v-for="tab in tabs"
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Status filter">
+        <AppChip
+          v-for="tab in TABS"
           :key="tab.value"
-          type="button"
-          role="tab"
-          :aria-selected="currentStatus === tab.value"
+          :selected="currentStatus === tab.value"
           :data-testid="`status-tab-${tab.id}`"
-          class="px-3 py-1.5 text-sm rounded-full border transition-colors"
-          :class="
-            currentStatus === tab.value
-              ? 'bg-brand-600 text-white border-brand-600'
-              : 'bg-card text-fg border-line hover:bg-surface-alt'
-          "
           @click="$emit('filter', tab.value)"
         >
           {{ tab.label }}
-        </button>
+        </AppChip>
       </div>
 
-      <form class="flex items-center gap-2" @submit.prevent="onSearchSubmit">
-        <label class="sr-only" for="support-inbox-mt-search"
-          >Jump to case</label
-        >
-        <input
-          id="support-inbox-mt-search"
-          v-model="searchInput"
-          type="text"
-          placeholder="MT-42"
-          data-testid="support-inbox-search"
-          class="px-3 py-1.5 text-sm bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 w-32"
-        />
-        <button
-          type="submit"
-          class="px-3 py-1.5 text-sm bg-surface-alt hover:bg-line rounded-md text-fg"
-          data-testid="support-inbox-search-submit"
-        >
+      <form class="flex items-center gap-2" @submit.prevent="search">
+        <div class="w-32">
+          <AppInput
+            v-model="searchText"
+            placeholder="MT-42"
+            aria-label="Jump to case"
+            data-testid="support-inbox-search"
+          />
+        </div>
+        <AppButton type="submit" data-testid="support-inbox-search-submit">
           Go
-        </button>
+        </AppButton>
       </form>
     </div>
 
-    <!-- Loading / empty / rows -->
-    <div
+    <EmptyState
       v-if="loading && threads.items.length === 0"
-      class="text-center text-fg-muted py-12"
+      role="status"
       data-testid="support-inbox-loading"
     >
       Loading threads…
-    </div>
-
-    <div
+    </EmptyState>
+    <EmptyState
       v-else-if="threads.items.length === 0"
-      class="text-center text-fg-muted py-12 bg-surface-alt rounded-lg"
+      title="No threads in this view."
       data-testid="support-inbox-empty"
     >
-      <p class="font-medium mb-1">No threads in this view.</p>
-      <p class="text-sm">Try a different status tab.</p>
-    </div>
+      Try a different status tab.
+    </EmptyState>
 
     <ul
       v-else
-      class="divide-y divide-line border border-line rounded-lg bg-card"
+      class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card"
     >
-      <li
-        v-for="thread in threads.items"
-        :key="thread.id"
-        :data-testid="`thread-row-${thread.case_number}`"
-        class="px-4 py-3 hover:bg-surface-alt cursor-pointer"
-        @click="$emit('select', thread.id)"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2 mb-1">
-              <span
-                class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-semibold bg-surface-alt text-fg"
-                :data-testid="`thread-case-${thread.case_number}`"
+      <li v-for="thread in threads.items" :key="thread.id">
+        <button
+          type="button"
+          :data-testid="`thread-row-${thread.case_number}`"
+          class="flex w-full items-start justify-between gap-3 px-4 py-3 text-left text-sm text-fg hover:bg-surface-alt focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-400"
+          @click="$emit('select', thread.id)"
+        >
+          <span class="min-w-0 flex-1">
+            <span class="mb-1 flex items-center gap-2">
+              <StatusBadge :data-testid="`thread-case-${thread.case_number}`"
+                >MT-{{ thread.case_number }}</StatusBadge
               >
-                MT-{{ thread.case_number }}
-              </span>
-              <span
-                class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                :class="statusPillClasses(thread.status)"
-                :aria-label="`Status: ${statusLabel(thread.status)}`"
-              >
-                {{ statusLabel(thread.status) }}
-              </span>
-              <span
+              <StatusBadge :tone="threadStatus(thread.status).tone">{{
+                threadStatus(thread.status).label
+              }}</StatusBadge>
+              <StatusBadge
                 v-if="thread.unread_count > 0"
-                class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800"
+                tone="danger"
+                :aria-label="`${thread.unread_count} unread`"
                 :data-testid="`thread-unread-${thread.case_number}`"
+                >{{ thread.unread_count }}</StatusBadge
               >
-                {{ thread.unread_count }}
-              </span>
-            </div>
-            <p class="text-sm font-medium text-fg truncate">
-              {{ participantDisplay(thread) }}
-            </p>
-            <p class="text-sm text-fg truncate">
-              {{ thread.subject || '(no subject)' }}
-            </p>
-          </div>
-          <div class="text-right text-xs text-fg-muted whitespace-nowrap">
-            {{ relativeTime(thread.last_message_at) }}
-          </div>
-        </div>
+            </span>
+            <span class="block truncate font-medium">{{
+              threadParticipant(thread)
+            }}</span>
+            <span class="block truncate">{{
+              thread.subject || '(no subject)'
+            }}</span>
+          </span>
+          <span class="whitespace-nowrap text-xs text-fg-muted">{{
+            shortTimeAgo(thread.last_message_at)
+          }}</span>
+        </button>
       </li>
     </ul>
 
-    <!-- Load more -->
-    <div v-if="threads.nextCursor" class="text-center mt-4">
-      <button
-        type="button"
-        class="px-4 py-2 text-sm bg-surface-alt hover:bg-line rounded-md text-fg"
+    <div v-if="threads.nextCursor" class="mt-4 text-center">
+      <AppButton
         data-testid="support-inbox-load-more"
         :disabled="loading"
         @click="$emit('load-more')"
       >
         {{ loading ? 'Loading…' : 'Load more' }}
-      </button>
+      </AppButton>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppChip from '@/components/ui/AppChip.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import StatusBadge from '@/components/ui/StatusBadge.vue';
+import {
+  caseNumber,
+  shortTimeAgo,
+  threadParticipant,
+  threadStatus,
+} from '@/utils/supportThreads';
 
 defineProps({
   threads: { type: Object, required: true },
   loading: { type: Boolean, default: false },
   currentStatus: { type: String, required: true },
 });
-
 const emit = defineEmits(['select', 'filter', 'load-more', 'search']);
 
-const searchInput = ref('');
-
-const tabs = [
+const TABS = [
   { id: 'attention', label: 'Needs attention', value: 'new,awaiting_admin' },
   { id: 'waiting-user', label: 'Waiting on user', value: 'awaiting_user' },
   { id: 'resolved', label: 'Resolved', value: 'resolved' },
@@ -157,65 +129,9 @@ const tabs = [
   },
 ];
 
-const onSearchSubmit = () => {
-  const raw = (searchInput.value || '').trim();
-  if (!raw) return;
-  // Accept "42", "MT-42", "mt-42" — normalize before emitting.
-  const match = raw.match(/^(?:MT-)?(\d+)$/i);
-  const mtN = match ? `MT-${match[1]}` : raw;
-  emit('search', mtN);
-};
-
-const statusLabel = s => {
-  switch (s) {
-    case 'new':
-      return 'New';
-    case 'awaiting_admin':
-      return 'Awaiting admin';
-    case 'awaiting_user':
-      return 'Awaiting user';
-    case 'resolved':
-      return 'Resolved';
-    case 'spam':
-      return 'Spam';
-    default:
-      return s;
-  }
-};
-
-const statusPillClasses = s => {
-  switch (s) {
-    case 'new':
-      return 'bg-red-100 text-red-800';
-    case 'awaiting_admin':
-      return 'bg-orange-100 text-orange-800';
-    case 'awaiting_user':
-      return 'bg-blue-100 text-blue-800';
-    case 'resolved':
-      return 'bg-gray-100 text-gray-700';
-    case 'spam':
-      return 'bg-gray-100 text-gray-500';
-    default:
-      return 'bg-gray-100 text-gray-700';
-  }
-};
-
-const participantDisplay = thread => {
-  if (thread.participant_name) {
-    return `${thread.participant_name} <${thread.participant_email}>`;
-  }
-  return thread.participant_email;
-};
-
-const relativeTime = iso => {
-  if (!iso) return '';
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return '';
-  const diffSec = Math.round((Date.now() - then) / 1000);
-  if (diffSec < 60) return 'just now';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-  if (diffSec < 86_400) return `${Math.floor(diffSec / 3600)}h ago`;
-  if (diffSec < 604_800) return `${Math.floor(diffSec / 86_400)}d ago`;
-  return new Date(iso).toLocaleDateString();
+const searchText = ref('');
+const search = () => {
+  const wanted = caseNumber(searchText.value);
+  if (wanted) emit('search', wanted);
 };
 </script>

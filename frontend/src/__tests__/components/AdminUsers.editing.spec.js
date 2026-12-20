@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import AdminUsers from '@/components/admin/AdminUsers.vue';
-import { openPicker, pickOption } from '../helpers/picker';
+import { openPicker, pickedText, pickOption } from '../helpers/picker';
 
 const USERS = [
   {
@@ -71,7 +71,9 @@ beforeEach(() => {
 });
 
 const mountUsers = async () => {
-  const wrapper = mount(AdminUsers);
+  const wrapper = mount(AdminUsers, {
+    global: { stubs: { teleport: true } },
+  });
   await flushPromises();
   return wrapper;
 };
@@ -98,7 +100,7 @@ describe('AdminUsers affiliation columns (SB-803)', () => {
       .findAll('tbody tr')
       .find(r => r.text().includes('tom_ifa') && !r.text().includes('fan'));
 
-    expect(managerRow.html()).toContain('text-amber-600');
+    expect(managerRow.find('[data-testid="missing-team"]').exists()).toBe(true);
   });
 
   it('does not flag a team-fan without a team', async () => {
@@ -108,7 +110,7 @@ describe('AdminUsers affiliation columns (SB-803)', () => {
       .findAll('tbody tr')
       .find(r => r.text().includes('tom_ifa_fan'));
 
-    expect(fanRow.html()).not.toContain('text-amber-600');
+    expect(fanRow.find('[data-testid^="missing-"]').exists()).toBe(false);
   });
 });
 
@@ -126,8 +128,9 @@ describe('AdminUsers editing (SB-803)', () => {
     const wrapper = await mountUsers();
     await openEditorFor(wrapper, 'tom_ifa_fan');
 
-    expect(wrapper.vm.teams.length).toBe(2);
-    expect(wrapper.vm.clubs.length).toBe(1);
+    // Each list opens with its "No team" / "No club" row.
+    expect(await openPicker(wrapper, 'edit-team')).toHaveLength(3);
+    expect(await openPicker(wrapper, 'edit-club')).toHaveLength(2);
   });
 
   it('filters the team list by search', async () => {
@@ -145,13 +148,13 @@ describe('AdminUsers editing (SB-803)', () => {
     const wrapper = await mountUsers();
     await openEditorFor(wrapper, 'tom_ifa_fan');
     await pickOption(wrapper, 'edit-team', 'IFA');
-    expect(wrapper.vm.form.team_id).toBe(19);
+    expect(pickedText(wrapper, 'edit-team')).toBe('IFA');
 
     const [none] = await openPicker(wrapper, 'edit-team');
     expect(none.text()).toBe('No team');
     await none.trigger('mousedown');
 
-    expect(wrapper.vm.form.team_id).toBeNull();
+    expect(pickedText(wrapper, 'edit-team')).not.toContain('IFA');
   });
 
   it('keeps Save disabled until something actually changes', async () => {
@@ -162,8 +165,7 @@ describe('AdminUsers editing (SB-803)', () => {
       wrapper.find('[data-testid="save-user"]').attributes('disabled')
     ).toBeDefined();
 
-    wrapper.vm.form.team_id = 19;
-    await flushPromises();
+    await pickOption(wrapper, 'edit-team', 'IFA');
 
     expect(
       wrapper.find('[data-testid="save-user"]').attributes('disabled')
@@ -174,8 +176,7 @@ describe('AdminUsers editing (SB-803)', () => {
     const wrapper = await mountUsers();
     await openEditorFor(wrapper, 'tom_ifa_fan');
 
-    wrapper.vm.form.team_id = 19;
-    await flushPromises();
+    await pickOption(wrapper, 'edit-team', 'IFA');
     await wrapper.find('[data-testid="save-user"]').trigger('click');
     await flushPromises();
 
@@ -191,8 +192,7 @@ describe('AdminUsers editing (SB-803)', () => {
     const wrapper = await mountUsers();
     await openEditorFor(wrapper, 'tom_ifa_fan');
 
-    wrapper.vm.form.role = 'admin';
-    await flushPromises();
+    await wrapper.find('[data-testid="edit-role"]').setValue('admin');
     apiRequest.mockImplementationOnce(() =>
       Promise.reject(new Error('Cannot remove the last admin.'))
     );
@@ -208,8 +208,12 @@ describe('AdminUsers editing (SB-803)', () => {
   it('offers roles in the hyphen convention only', async () => {
     // roles.js normalizes spellings; a picker must not add a third form.
     const wrapper = await mountUsers();
-    expect(wrapper.vm.ROLE_OPTIONS).toContain('team-manager');
-    expect(wrapper.vm.ROLE_OPTIONS).not.toContain('team_manager');
+    await openEditorFor(wrapper, 'tom_ifa');
+    const roles = wrapper
+      .findAll('[data-testid="edit-role"] option')
+      .map(o => o.text());
+    expect(roles).toContain('team-manager');
+    expect(roles).not.toContain('team_manager');
   });
 });
 
@@ -269,7 +273,7 @@ describe('AdminUsers age group (SB-1543)', () => {
         'U14',
         'U15',
       ]);
-      expect(wrapper.vm.form.assigned_age_group_id).toBe(3);
+      expect(select.element.selectedOptions[0].text).toBe('U15');
     });
   });
 
@@ -280,8 +284,9 @@ describe('AdminUsers age group (SB-1543)', () => {
 
       await pickOption(wrapper, 'edit-team', 'New York City FC');
 
-      expect(wrapper.vm.form.team_id).toBe(30);
-      expect(wrapper.vm.form.assigned_age_group_id).toBeNull();
+      expect(pickedText(wrapper, 'edit-team')).toBe('New York City FC');
+      const select = wrapper.find('[data-testid="edit-age-group"]');
+      expect(select.element.selectedOptions[0].text).toBe('— none —');
     });
   });
 

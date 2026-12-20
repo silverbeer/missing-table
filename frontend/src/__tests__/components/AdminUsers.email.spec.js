@@ -15,6 +15,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import AdminUsers from '@/components/admin/AdminUsers.vue';
+import { contactEmail } from '@/utils/adminUsers';
 
 const USERS = [
   {
@@ -85,7 +86,9 @@ beforeEach(() => {
 });
 
 const mountUsers = async () => {
-  const wrapper = mount(AdminUsers);
+  const wrapper = mount(AdminUsers, {
+    global: { stubs: { teleport: true } },
+  });
   await flushPromises();
   return wrapper;
 };
@@ -124,25 +127,13 @@ describe('AdminUsers — Email column', () => {
   });
 });
 
-describe('AdminUsers — contactEmail', () => {
-  const contactEmail = user => {
-    const email = user?.email;
-    if (!email) return null;
-    return email.endsWith('@missingtable.local') ? null : email;
-  };
-
-  it('matches the component on all three states', async () => {
-    const wrapper = await mountUsers();
-    const fn = wrapper.vm.contactEmail;
-
-    for (const user of USERS) {
-      expect(fn(user)).toBe(contactEmail(user));
-    }
-    expect(fn({ email: 'a@b.com' })).toBe('a@b.com');
-    expect(fn({ email: null })).toBeNull();
-    expect(fn({ email: 'x@missingtable.local' })).toBeNull();
-    expect(fn({})).toBeNull();
-    expect(fn(null)).toBeNull();
+describe('contactEmail', () => {
+  it('is the address, or null when nothing can be delivered to it', () => {
+    expect(contactEmail({ email: 'a@b.com' })).toBe('a@b.com');
+    expect(contactEmail({ email: 'x@missingtable.local' })).toBeNull();
+    expect(contactEmail({ email: null })).toBeNull();
+    expect(contactEmail({})).toBeNull();
+    expect(contactEmail(null)).toBeNull();
   });
 });
 

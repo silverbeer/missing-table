@@ -1,145 +1,127 @@
 <template>
-  <!--
-    Admin → App access (SB-1957): signed-in users asking for the Android app
-    or the iPhone beta from their profile. Approving Android turns on their
-    install link; approving the iPhone beta adds their Apple Account email to
-    TestFlight (its outcome shows here, with a retry).
-  -->
-  <div data-testid="admin-app-access">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-      <h2 class="text-lg font-semibold text-fg">App access requests</h2>
-      <select
+  <AdminPage
+    title="App access requests"
+    testid="app-access"
+    :loading="loading"
+    :error="error"
+    :empty="!requests.length"
+    :empty-text="`No ${statusFilter} requests.`.replace('  ', ' ')"
+    @retry="load"
+  >
+    <template #actions>
+      <AppSelect
         v-model="statusFilter"
-        class="px-3 py-2 bg-card text-fg border border-line rounded-md text-sm"
+        aria-label="Status"
         data-testid="app-access-status-filter"
-        @change="load"
       >
         <option value="pending">Pending</option>
         <option value="">All</option>
         <option value="approved">Approved</option>
         <option value="declined">Declined</option>
-      </select>
-    </div>
+      </AppSelect>
+    </template>
+    <template #top>
+      <AppNotice
+        v-if="actionError"
+        class="mb-4"
+        data-testid="app-access-action-error"
+        >{{ actionError }}</AppNotice
+      >
+    </template>
 
-    <p v-if="loading" class="text-sm text-fg-muted">Loading…</p>
-    <p
-      v-else-if="error"
-      class="text-sm text-red-600"
-      data-testid="app-access-load-error"
+    <ul
+      class="divide-y divide-line rounded-xl border border-line bg-card text-fg"
     >
-      {{ error }}
-    </p>
-    <p
-      v-else-if="!requests.length"
-      class="text-sm text-fg-muted"
-      data-testid="app-access-empty"
-    >
-      No {{ statusFilter || '' }} requests.
-    </p>
-
-    <ul v-else class="divide-y divide-line border border-line rounded-lg">
       <li
         v-for="r in requests"
         :key="r.id"
-        class="p-3 sm:p-4 flex flex-wrap items-start gap-3"
+        class="flex flex-wrap items-start gap-3 p-3 sm:p-4"
         data-testid="app-access-row"
         :data-platform="r.platform"
       >
-        <div class="flex-1 min-w-48">
-          <div class="text-sm font-semibold text-fg">
+        <div class="min-w-48 flex-1 text-xs text-fg-muted">
+          <p class="mb-1 text-sm font-semibold text-fg">
             {{ userName(r) }}
-            <span
-              class="ml-1 inline-block px-2 py-0.5 text-xs font-medium rounded-full"
-              :class="
-                r.platform === 'ios'
-                  ? 'bg-blue-100 text-blue-800'
-                  : 'bg-green-100 text-green-800'
-              "
-              >{{ PLATFORM_LABELS[r.platform] }}</span
-            >
-          </div>
-          <div class="text-xs text-fg-muted">
+            <StatusBadge :tone="r.platform === 'ios' ? 'info' : 'success'">{{
+              PLATFORM_LABELS[r.platform]
+            }}</StatusBadge>
+          </p>
+          <p>
             {{ r.user?.email || 'no email' }} · asked {{ when(r.created_at) }}
-          </div>
-          <div v-if="r.platform === 'ios'" class="text-xs text-fg-muted">
+          </p>
+          <p v-if="r.platform === 'ios'">
             TestFlight email: {{ r.testflight_email || '—' }}
             <span
               v-if="r.testflight_status"
               :class="
-                r.testflight_status === 'added'
-                  ? 'text-green-700'
-                  : 'text-red-600'
+                r.testflight_status === 'added' ? 'text-success' : 'text-danger'
               "
               data-testid="app-access-testflight"
             >
               · TestFlight {{ r.testflight_status
               }}{{ r.testflight_error ? `: ${r.testflight_error}` : '' }}
             </span>
-          </div>
-          <div v-if="r.note" class="text-xs text-fg mt-1">“{{ r.note }}”</div>
+          </p>
+          <p v-if="r.note" class="mt-1 text-fg">“{{ r.note }}”</p>
         </div>
 
         <div class="flex items-center gap-2">
           <template v-if="r.status === 'pending'">
-            <button
-              type="button"
-              class="px-3 py-1.5 text-sm font-semibold rounded-md bg-brand-600 text-white disabled:opacity-50"
+            <AppButton
+              variant="primary"
               :disabled="busy === r.id"
               data-testid="app-access-approve"
               @click="decide(r, 'approve')"
             >
               Approve
-            </button>
-            <button
-              type="button"
-              class="px-3 py-1.5 text-sm font-semibold rounded-md border border-line text-fg disabled:opacity-50"
+            </AppButton>
+            <AppButton
               :disabled="busy === r.id"
               data-testid="app-access-decline"
               @click="decide(r, 'decline')"
             >
               Decline
-            </button>
+            </AppButton>
           </template>
           <template v-else>
-            <span class="text-xs font-semibold uppercase text-fg-muted">{{
-              r.status
-            }}</span>
-            <button
+            <StatusBadge>{{ r.status }}</StatusBadge>
+            <AppButton
               v-if="
                 r.platform === 'ios' &&
                 r.status === 'approved' &&
-                r.testflight_status !== 'added' &&
-                r.testflight_status !== 'removed'
+                (!r.testflight_status || canRetryTestflight(r))
               "
-              type="button"
-              class="px-3 py-1.5 text-sm font-semibold rounded-md border border-line text-fg disabled:opacity-50"
               :disabled="busy === r.id"
               data-testid="app-access-retry"
               @click="decide(r, 'testflight/retry')"
             >
               Retry TestFlight
-            </button>
+            </AppButton>
           </template>
         </div>
       </li>
     </ul>
-
-    <p
-      v-if="actionError"
-      class="mt-3 text-sm text-red-600"
-      role="status"
-      data-testid="app-access-action-error"
-    >
-      {{ actionError }}
-    </p>
-  </div>
+  </AdminPage>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import AppSelect from '@/components/ui/AppSelect.vue';
+import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
 import { PLATFORM_LABELS } from '@/utils/appAccess';
+import { canRetryTestflight } from '@/utils/invites';
+import AdminPage from './AdminPage.vue';
+
+/**
+ * Signed-in users asking for the Android app or the iPhone beta from their
+ * profile (SB-1957). Approving Android turns on their install link; approving
+ * the iPhone beta adds their Apple Account email to TestFlight, whose outcome
+ * shows here, with a retry.
+ */
 
 const authStore = useAuthStore();
 const requests = ref([]);
@@ -189,5 +171,6 @@ const when = iso => {
     : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
+watch(statusFilter, load);
 onMounted(load);
 </script>

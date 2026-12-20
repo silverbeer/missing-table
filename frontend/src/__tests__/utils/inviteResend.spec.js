@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canResendInvite,
-  inviteStatusClass,
+  inviteStatusTone,
   resendConfirmText,
   resendLabel,
 } from '@/utils/inviteResend';
@@ -35,8 +35,6 @@ describe('inviteResend (SB-1962)', () => {
   });
 
   it('shows cancelled apart from expired', () => {
-    expect(inviteStatusClass('cancelled')).not.toBe(
-      inviteStatusClass('expired')
-    );
+    expect(inviteStatusTone('cancelled')).not.toBe(inviteStatusTone('expired'));
   });
 });

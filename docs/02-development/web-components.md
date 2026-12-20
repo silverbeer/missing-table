@@ -18,6 +18,10 @@ targets.
 | What an account may do                     | `profiles/RoleBadge`: takes both spellings of a role                            |
 | A tick box or a radio, with its words      | `AppCheck` (`type="radio"` for a radio); v-model as on a plain one              |
 | A row in a list: name, line, buttons       | `notifications/ListRow`                                                         |
+| "Are you sure?", or it worked, from a script | `ask()` and `tell()` in `useMessages`; never the browser's `confirm()` or `alert()` |
+| Where one thing stands, in a word          | `StatusBadge`, `tone` `neutral`, `info`, `success`, `warning` or `danger`       |
+| An admin screen                            | `admin/AdminPage`: name, filters, and why the list is empty, loading or broken  |
+| An admin list as a table                   | `admin/AdminTable` (`columns`); the rows go in the slot                         |
 | "Are you sure?"                            | `ConfirmModal`; `variant="danger"` only for what cannot be undone               |
 | A sign-in screen                           | `auth/AuthPanel`: logo, heading, form, links underneath                         |
 | Two to four views of the same thing        | `AppSegmented`: one joined control, such as List / Bracket / Tables             |

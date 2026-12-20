@@ -160,11 +160,8 @@ describe('SupportThreadView', () => {
     );
   });
 
-  it('emits set-status when a dropdown option is chosen', async () => {
+  it('emits set-status when a status is chosen', async () => {
     const wrapper = mountThread();
-    await wrapper
-      .find('[data-testid="thread-status-dropdown"]')
-      .trigger('click');
     await wrapper
       .find('[data-testid="thread-status-resolved"]')
       .trigger('click');

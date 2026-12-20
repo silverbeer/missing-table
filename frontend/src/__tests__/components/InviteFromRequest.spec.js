@@ -13,6 +13,8 @@ import { mount, shallowMount, flushPromises } from '@vue/test-utils';
 import AdminInvites from '@/components/admin/AdminInvites.vue';
 import AdminInviteRequests from '@/components/admin/AdminInviteRequests.vue';
 import AdminPanel from '@/components/AdminPanel.vue';
+import { ask } from '@/composables/useMessages';
+import { apiRequest } from '../helpers/api';
 import { openPicker } from '../helpers/picker';
 import {
   invitePrefillFromRequest,
@@ -25,6 +27,8 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => mockAuthStore }));
 vi.mock('@/config/api', () => ({
   getApiBaseUrl: () => 'http://localhost:8000',
 }));
+
+vi.mock('@/composables/useMessages', () => ({ ask: vi.fn(), tell: vi.fn() }));
 
 const REQUEST = {
   id: 'req-1',
@@ -81,6 +85,7 @@ beforeEach(() => {
     isAdmin: ref(true),
     isClubManager: ref(false),
     getAuthHeaders: () => ({ Authorization: 'Bearer t' }),
+    apiRequest,
   };
   installFetch();
 });
@@ -268,7 +273,9 @@ const LINKED = {
 
 const mountRequests = async requests => {
   installFetch(requests);
-  const wrapper = mount(AdminInviteRequests);
+  const wrapper = mount(AdminInviteRequests, {
+    global: { stubs: { teleport: true } },
+  });
   await flushPromises();
   return wrapper;
 };
@@ -278,8 +285,7 @@ const has = (wrapper, testid) =>
 
 describe('AdminInviteRequests', () => {
   beforeEach(() => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    ask.mockReset().mockResolvedValue(true);
   });
 
   it('offers only Approve and Reject on a pending request', async () => {
@@ -312,7 +318,7 @@ describe('AdminInviteRequests', () => {
 
     await wrapper.find('[data-testid="reject-request"]').trigger('click');
     await flushPromises();
-    expect(window.confirm.mock.calls[0][0]).toContain('pat@example.com');
+    expect(ask.mock.calls[0][0].message).toContain('pat@example.com');
     expect(put).toEqual([
       {
         url: 'http://localhost:8000/api/invite-requests/req-1/status',
@@ -328,7 +334,7 @@ describe('AdminInviteRequests', () => {
       .find('[data-testid="existing-user-request"]')
       .trigger('click');
     await flushPromises();
-    expect(window.confirm.mock.calls[0][0]).toContain('No email');
+    expect(ask.mock.calls[0][0].message).toContain('No email');
     expect(put).toEqual([
       {
         url: 'http://localhost:8000/api/invite-requests/req-1/status',
@@ -348,13 +354,23 @@ describe('AdminInviteRequests', () => {
     expect(has(wrapper, 'existing-user-request')).toBe(false);
   });
 
+  it('sends nothing when the question is answered no', async () => {
+    ask.mockResolvedValue(false);
+    const wrapper = await mountRequests([REQUEST]);
+    await wrapper.find('[data-testid="reject-request"]').trigger('click');
+    await flushPromises();
+    expect(put).toHaveLength(0);
+  });
+
   it('sends a test rejection email to the address given, touching no request', async () => {
-    vi.spyOn(window, 'prompt')
-      .mockReturnValueOnce('me@example.com')
-      .mockReturnValueOnce('Me');
     const wrapper = await mountRequests([REQUEST]);
 
     await wrapper.find('[data-testid="test-rejection-email"]').trigger('click');
+    await wrapper
+      .find('[data-testid="test-rejection-to"]')
+      .setValue('me@example.com');
+    await wrapper.find('[data-testid="test-rejection-name"]').setValue('Me');
+    await wrapper.find('[data-testid="test-rejection-form"]').trigger('submit');
     await flushPromises();
     expect(posted).toEqual([
       {
@@ -363,15 +379,7 @@ describe('AdminInviteRequests', () => {
       },
     ]);
     expect(put).toHaveLength(0);
-  });
-
-  it('test rejection email does nothing when the prompt is cancelled', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValueOnce(null);
-    const wrapper = await mountRequests([REQUEST]);
-
-    await wrapper.find('[data-testid="test-rejection-email"]').trigger('click');
-    await flushPromises();
-    expect(posted).toHaveLength(0);
+    expect(has(wrapper, 'test-rejection-form')).toBe(false);
   });
 
   it('an approved request resends its invite, and cannot be reset', async () => {
