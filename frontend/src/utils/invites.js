@@ -10,6 +10,28 @@ const TYPE_LABELS = {
 
 export const inviteTypeLabel = type => TYPE_LABELS[type] || type;
 
+/**
+ * The invite types a role may create, as the server allows them (SB-2273):
+ * an admin any, a club manager only fans of their own club. Offering more
+ * only produced an invite the server refused.
+ */
+const TYPES_BY_ROLE = {
+  admin: [
+    'club_manager',
+    'club_fan',
+    'team_manager',
+    'team_player',
+    'team_fan',
+  ],
+  club_manager: ['club_fan'],
+};
+
+export const inviteTypesFor = role =>
+  (TYPES_BY_ROLE[role] || []).map(value => ({
+    value,
+    label: TYPE_LABELS[value],
+  }));
+
 /** Club invites name a club; every other type names a team and an age group. */
 export const isClubInvite = type =>
   type === 'club_manager' || type === 'club_fan';

@@ -1149,6 +1149,8 @@ panel to the paged endpoint is a separate piece of work.
 
 ## Matches ingested from the scraper
 
+**Editing a match (admin, SB-2273).** `PUT /api/admin/tournaments/{id}/matches/{match_id}` leaves out what the request leaves out, and empties what it sends as `null`: the score, penalties, group, round, round order and kick-off time (`CLEARABLE_MATCH_FIELDS` in `dao/tournament_dao.py`). Date, status and teams are never emptied. The admin dialog sends every field, so emptying one clears it; the `mt` CLI and API client send only what they set, so they clear nothing. Clearing a score sends no full-time alert.
+
 Tournament matches can arrive from match-scraper as well as from the admin
 tools (SB-1747). A queue message carrying `tournament_id` is filed on the
 tournament with a null division and the sender's `source` (`match-scraper` or
