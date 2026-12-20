@@ -31,7 +31,7 @@ jobs:
         output: 'trivy-secret-results.txt'
 
     - name: Store secret scan results
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       if: always()
       with:
         name: trivy-secret-scan-results
@@ -94,7 +94,7 @@ jobs:
         category: 'trivy-config'
 
     - name: Store dependency scan results
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       if: always()
       with:
         name: dependency-scan-results
