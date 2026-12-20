@@ -8,7 +8,7 @@ targets.
 | ------------------------------------------ | ------------------------------------------------------------------------------- |
 | A button, or a link that looks like one    | `AppButton`: `primary` (one per view), `secondary` (default), `quiet`, `danger` |
 | A short row of choices, such as age groups | `AppChip`, inside a `role="group"` with an `aria-label`                         |
-| Tabs that each have an address             | `AppTabs`                                                                       |
+| Tabs that each have an address             | `AppTabs` (`tab` slot for a label with a chip)                                  |
 | A short list to pick from                  | `AppSelect` with `<option>`s in the slot                                        |
 | A club                                     | `ClubCombobox`                                                                  |
 | A team                                     | `TeamCombobox`                                                                  |
@@ -16,7 +16,7 @@ targets.
 | A box around one topic                     | `AppCard`                                                                       |
 | Nothing to list, loading, or failed        | `EmptyState`                                                                    |
 | A pop-up                                   | `ModalOverlay`                                                                  |
-| A win, draw or loss                        | `ResultBadge`                                                                   |
+| A win, draw or loss                        | `ResultBadge` (`small` inside a table row)                                      |
 | A club crest                               | `ClubLogo` (in `components/shared/`)                                            |
 
 ```vue

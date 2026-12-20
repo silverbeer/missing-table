@@ -169,9 +169,9 @@ describe('LeaderboardsPanel (SB-1785)', () => {
     const params = new URL(boardsCalls()[0]).searchParams;
     expect(params.get('age_group')).toBe('U17');
     expect(params.get('league')).toBe('Homegrown');
-    expect(w.find('[data-testid="age-group-U17"]').classes()).toContain(
-      'bg-brand-500'
-    );
+    expect(
+      w.find('[data-testid="age-group-U17"]').attributes('aria-pressed')
+    ).toBe('true');
   });
 
   it('ignores an age group or league it does not offer (SB-1933)', async () => {

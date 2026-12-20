@@ -5,21 +5,16 @@
       <!-- Age Group Links -->
       <div data-testid="age-group-filter">
         <h3 class="text-sm font-medium text-fg mb-3">Age Groups</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Age Groups">
+          <AppChip
             v-for="ageGroup in ageGroups"
             :key="ageGroup.id"
             @click="selectAgeGroup(ageGroup.id)"
-            :class="[
-              'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
-              selectedAgeGroupId === ageGroup.id
-                ? 'bg-brand-500 text-white shadow-xs'
-                : 'bg-surface-alt text-fg-muted hover:bg-line',
-            ]"
+            :selected="selectedAgeGroupId === ageGroup.id"
             :data-testid="`age-group-${ageGroup.name}`"
           >
             {{ ageGroup.name }}
-          </button>
+          </AppChip>
         </div>
       </div>
 
@@ -31,20 +26,15 @@
       -->
       <div data-testid="league-filter">
         <h3 class="text-sm font-medium text-fg mb-3">Division</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Division">
+          <AppChip
             v-for="league in leagues"
             :key="league.id"
             @click="selectLeague(league.id)"
-            :class="[
-              'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
-              selectedLeagueId === league.id
-                ? 'bg-brand-500 text-white shadow-xs'
-                : 'bg-surface-alt text-fg-muted hover:bg-line',
-            ]"
+            :selected="selectedLeagueId === league.id"
           >
             {{ league.name }}
-          </button>
+          </AppChip>
         </div>
       </div>
 
@@ -61,22 +51,17 @@
       -->
       <div v-if="competitionChips.length > 1">
         <h3 class="text-sm font-medium text-fg mb-3">Competition</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Competition">
+          <AppChip
             v-for="chip in competitionChips"
             :key="chip.key"
             @click="selectedMatchType = chip.value"
             :data-testid="`competition-${chip.key}`"
             :title="chip.title || null"
-            :class="[
-              'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
-              selectedMatchType === chip.value
-                ? 'bg-brand-500 text-white shadow-xs'
-                : 'bg-surface-alt text-fg-muted hover:bg-line',
-            ]"
+            :selected="selectedMatchType === chip.value"
           >
             {{ chip.label }}
-          </button>
+          </AppChip>
         </div>
       </div>
 
@@ -87,9 +72,10 @@
         <!-- Season Dropdown -->
         <div class="flex-1">
           <h3 class="text-sm font-medium text-fg mb-3">Season</h3>
-          <select
+          <AppSelect
             v-model="selectedSeasonId"
-            class="block w-full px-3 py-2 border border-line bg-card text-fg rounded-md shadow-xs focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+            class="w-full"
+            aria-label="Season"
             data-testid="season-filter"
           >
             <option
@@ -99,16 +85,17 @@
             >
               {{ season.name }} ({{ formatSeasonDates(season) }})
             </option>
-          </select>
+          </AppSelect>
         </div>
 
         <!-- Conference Dropdown: follows the competition (League → conferences
              incl. Pro Player Pathway; Flex → the Flex conferences) -->
         <div class="flex-1">
           <h3 class="text-sm font-medium text-fg mb-3">Conference</h3>
-          <select
+          <AppSelect
             v-model="selectedDivisionId"
-            class="block w-full px-3 py-2 border border-line bg-card text-fg rounded-md shadow-xs focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+            class="w-full"
+            aria-label="Conference"
             data-testid="division-filter"
           >
             <option
@@ -118,24 +105,16 @@
             >
               {{ division.name }}
             </option>
-          </select>
+          </AppSelect>
         </div>
       </div>
     </FilterPanel>
 
     <!-- Playoff bracket toggle -->
     <div v-if="bracketExists" class="mb-4 flex justify-end">
-      <button
-        @click="showBracket = !showBracket"
-        class="px-4 py-2 text-sm font-medium rounded-md transition-colors"
-        :class="
-          showBracket
-            ? 'bg-surface-alt text-fg hover:bg-line'
-            : 'bg-yellow-500 text-white hover:bg-yellow-600'
-        "
-      >
+      <AppButton @click="showBracket = !showBracket">
         {{ showBracket ? 'Show Table' : 'Show Play-off Bracket' }}
-      </button>
+      </AppButton>
     </div>
 
     <!-- Playoff Bracket View -->
@@ -182,211 +161,33 @@
 
     <div v-if="!showBracket" class="overflow-x-auto">
       <!-- Loading State -->
-      <div
-        v-if="loading"
-        class="text-center py-4"
-        data-testid="loading-indicator"
+      <EmptyState v-if="loading" role="status" data-testid="loading-indicator"
+        >Loading table data...</EmptyState
       >
-        Loading table data...
-      </div>
 
       <!-- Error State -->
-      <div
-        v-else-if="error"
-        class="text-center py-4 text-red-600"
-        data-testid="error-message"
+      <EmptyState v-else-if="error" role="alert" data-testid="error-message"
+        >Error: {{ error }}</EmptyState
       >
-        Error: {{ error }}
-      </div>
 
       <!--
         Empty table (SB-1043). A bare header is the loading-skeleton failure:
         it promises rows that are not coming. Say which of the two empties
         this is — fixtures exist and none are played, or there are none.
       -->
-      <div
-        v-else-if="sortedTableData.length === 0"
-        class="text-center py-6 text-fg-muted text-sm"
+      <EmptyState
+        v-else-if="tableData.length === 0"
         data-testid="empty-table"
+        >{{ emptyTableLabel }}</EmptyState
       >
-        {{ emptyTableLabel }}
-      </div>
 
-      <!-- Table -->
-      <table
+      <StandingsTable
         v-else
-        class="min-w-full divide-y divide-line"
-        data-testid="standings-table"
-      >
-        <thead class="bg-brand-500">
-          <tr>
-            <th
-              class="sticky left-0 z-20 bg-brand-500 md:static w-8 min-w-8 max-w-8 md:w-auto md:min-w-0 md:max-w-none px-1 sm:px-2 md:px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider"
-              title="Rank"
-            >
-              #
-            </th>
-            <th
-              class="hidden md:table-cell px-1 sm:px-2 md:px-3 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
-              title="Position change since last week"
-            >
-              +/-
-            </th>
-            <th
-              class="sticky left-8 z-20 bg-brand-500 pinned-edge md:static px-2 sm:px-4 md:px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider min-w-[100px] max-w-[100px] sm:min-w-[140px] sm:max-w-[140px] md:min-w-0 md:max-w-none"
-            >
-              Team
-            </th>
-            <th
-              v-for="col in statColumns"
-              :key="col.key"
-              class="px-2 sm:px-3 md:px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider whitespace-nowrap"
-              :class="col.headClass || 'text-slate-300'"
-              :title="col.title"
-              :aria-sort="ariaSort(col.key)"
-            >
-              <button
-                type="button"
-                class="sort-header"
-                :data-testid="`sort-${col.testid}`"
-                @click="toggleSort(col.key)"
-              >
-                {{ col.label
-                }}<span class="sort-caret" aria-hidden="true">{{
-                  sortCaret(col.key)
-                }}</span>
-              </button>
-            </th>
-            <th
-              class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
-              title="Last 5 results"
-            >
-              Form
-            </th>
-            <th
-              v-if="hasQopData"
-              class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
-            >
-              <span title="Quality of Play rank — updated weekly by MLS Next"
-                >QoP</span
-              >
-            </th>
-          </tr>
-        </thead>
-        <tbody
-          class="bg-card divide-y divide-line"
-          data-testid="standings-body"
-        >
-          <tr
-            v-for="team in sortedTableData"
-            :key="team.team"
-            class="group hover:bg-surface-alt transition-colors"
-            data-testid="standings-row"
-          >
-            <!-- League position, not row number: sorting by GF must not renumber
-                 the standings. -->
-            <td
-              class="sticky left-0 z-10 bg-card group-hover:bg-surface-alt md:static w-8 min-w-8 max-w-8 md:w-auto md:min-w-0 md:max-w-none px-1 sm:px-2 md:px-6 py-3 md:py-4 whitespace-nowrap text-sm text-fg-muted"
-            >
-              {{ team.standingsRank }}
-            </td>
-            <td
-              class="hidden md:table-cell px-1 sm:px-2 md:px-3 py-3 md:py-4 whitespace-nowrap text-xs text-center"
-            >
-              <span
-                v-if="team.position_change > 0"
-                class="text-green-600 font-medium"
-                :title="`Up ${team.position_change}`"
-              >
-                ▲ {{ team.position_change }}
-              </span>
-              <span
-                v-else-if="team.position_change < 0"
-                class="text-red-600 font-medium"
-                :title="`Down ${Math.abs(team.position_change)}`"
-              >
-                ▼ {{ Math.abs(team.position_change) }}
-              </span>
-              <span v-else class="text-fg-muted">—</span>
-            </td>
-            <td
-              class="sticky left-8 z-10 bg-card group-hover:bg-surface-alt pinned-edge md:static px-2 sm:px-4 md:px-6 py-3 md:py-4 text-xs sm:text-sm font-medium text-fg min-w-[100px] max-w-[100px] sm:min-w-[140px] sm:max-w-[140px] md:min-w-0 md:max-w-none md:whitespace-nowrap"
-            >
-              <div class="flex items-center gap-1.5">
-                <ClubLogo
-                  :logo-url="team.logo_url"
-                  :name="team.team"
-                  size="xs"
-                />
-                <button
-                  v-if="team.team_id"
-                  type="button"
-                  @click="handleTeamClick(team)"
-                  data-testid="standings-team-link"
-                  class="text-left text-brand-600 hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200 hover:underline focus:outline-hidden focus:underline"
-                >
-                  {{ getTeamDisplayName(team.team) }}
-                </button>
-                <span v-else>{{ getTeamDisplayName(team.team) }}</span>
-              </div>
-            </td>
-            <td
-              v-for="col in statColumns"
-              :key="col.key"
-              class="px-2 sm:px-3 md:px-4 py-3 md:py-4 whitespace-nowrap text-sm text-center tabular-nums"
-              :class="col.cellClass"
-              :data-testid="`cell-${col.testid}`"
-            >
-              {{ formatStat(team[col.key], col.format) }}
-            </td>
-            <td
-              class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 md:py-4 whitespace-nowrap text-center"
-            >
-              <div
-                class="flex items-center justify-center gap-1"
-                :role="team.form?.length ? 'img' : undefined"
-                :aria-label="formStripLabel(team.form || [])"
-              >
-                <span
-                  v-for="(result, rIdx) in team.form || []"
-                  :key="rIdx"
-                  class="inline-block w-5 h-5 rounded-full text-[10px] font-bold leading-5 text-white text-center"
-                  :class="{
-                    'bg-green-500': result === 'W',
-                    'bg-red-500': result === 'L',
-                    'bg-gray-400': result === 'D',
-                  }"
-                  :title="
-                    result === 'W' ? 'Win' : result === 'L' ? 'Loss' : 'Draw'
-                  "
-                >
-                  {{ result }}
-                </span>
-              </div>
-            </td>
-            <td
-              v-if="hasQopData"
-              class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 md:py-4 whitespace-nowrap text-sm text-center"
-            >
-              <template v-if="team.qop_rank != null">
-                <span class="font-medium">#{{ team.qop_rank }}</span>
-                <span
-                  v-if="team.qop_rank_change > 0"
-                  class="ml-1 text-xs text-green-600"
-                  >▲{{ team.qop_rank_change }}</span
-                >
-                <span
-                  v-else-if="team.qop_rank_change < 0"
-                  class="ml-1 text-xs text-red-600"
-                  >▼{{ Math.abs(team.qop_rank_change) }}</span
-                >
-                <span v-else class="ml-1 text-xs text-fg-muted">—</span>
-              </template>
-              <span v-else class="text-fg-muted">—</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+        :rows="tableData"
+        :show-qop="hasQopData"
+        :team-label="getTeamDisplayName"
+        @select-team="handleTeamClick"
+      />
     </div>
   </div>
 </template>
@@ -399,20 +200,26 @@ import { getApiBaseUrl } from '../config/api';
 import { pickDefaultAgeGroupId } from '../utils/defaultAgeGroup';
 import { useFilterMemory, knownId } from '../composables/useFilterMemory';
 import PlayoffBracket from './PlayoffBracket.vue';
-import ClubLogo from './shared/ClubLogo.vue';
+import StandingsTable from './table/StandingsTable.vue';
+import AppButton from './ui/AppButton.vue';
+import AppChip from './ui/AppChip.vue';
+import AppSelect from './ui/AppSelect.vue';
+import EmptyState from './ui/EmptyState.vue';
 import FilterPanel from './ui/FilterPanel.vue';
 import { filterSummary } from '../utils/filterSummary';
 import { teamDivisionFor } from '../utils/teamDivisions';
-import { formStripLabel } from '../utils/formStrip';
-import {
-  STAT_COLUMNS,
-  compareByColumn,
-  formatStat,
-} from '../utils/standingsFormat';
 
 export default {
   name: 'LeagueTable',
-  components: { PlayoffBracket, ClubLogo, FilterPanel },
+  components: {
+    AppButton,
+    AppChip,
+    AppSelect,
+    EmptyState,
+    FilterPanel,
+    PlayoffBracket,
+    StandingsTable,
+  },
   props: {
     initialAgeGroupId: {
       type: Number,
@@ -447,52 +254,6 @@ export default {
     const authStore = useAuthStore();
     const tableData = ref([]);
 
-    // Column sorting (SB-427). A null sortKey means league position — the
-    // default, so the standings still read as standings until asked otherwise.
-    const sortKey = ref(null);
-    const sortDir = ref('desc');
-
-    // Stamp league position before any re-ordering, so the rank column keeps
-    // showing where a team actually sits in the table.
-    const rankedTableData = computed(() =>
-      tableData.value.map((team, index) => ({
-        ...team,
-        standingsRank: index + 1,
-      }))
-    );
-
-    const sortedTableData = computed(() => {
-      if (!sortKey.value) return rankedTableData.value;
-      const key = sortKey.value;
-      const direction = sortDir.value === 'asc' ? 1 : -1;
-      // Ties fall back to league position, so equal rows never shuffle.
-      return [...rankedTableData.value].sort((a, b) =>
-        compareByColumn(a, b, key, direction)
-      );
-    });
-
-    // desc (answers "who has the most") -> asc -> back to league position.
-    const toggleSort = key => {
-      if (sortKey.value !== key) {
-        sortKey.value = key;
-        sortDir.value = 'desc';
-      } else if (sortDir.value === 'desc') {
-        sortDir.value = 'asc';
-      } else {
-        sortKey.value = null;
-        sortDir.value = 'desc';
-      }
-    };
-
-    const ariaSort = key => {
-      if (sortKey.value !== key) return 'none';
-      return sortDir.value === 'asc' ? 'ascending' : 'descending';
-    };
-
-    const sortCaret = key => {
-      if (sortKey.value !== key) return '';
-      return sortDir.value === 'asc' ? ' ▲' : ' ▼';
-    };
     const teams = ref([]); // Store all teams for name→id mapping
     const ageGroups = ref([]);
     const leagues = ref([]); // top-level divisions offered as chips
@@ -1279,17 +1040,8 @@ export default {
     );
 
     return {
-      formStripLabel,
       filterSummaryText,
       tableData,
-      sortedTableData,
-      sortKey,
-      sortDir,
-      toggleSort,
-      ariaSort,
-      sortCaret,
-      statColumns: STAT_COLUMNS,
-      formatStat,
       hasQopData,
       qopWeekOf,
       competitions,
@@ -1325,49 +1077,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-/* Header buttons inherit the th's type styling — the header must still look
-   like a header, not a form control. */
-.sort-header {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  font: inherit;
-  color: inherit;
-  text-transform: inherit;
-  letter-spacing: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-
-.sort-header:hover {
-  color: #fff;
-}
-
-.sort-header:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-/* Phones: # and Team stay put while the stats scroll under them (SB-1623).
-   A soft edge shows where the scrolling starts. md: and up drops it. */
-.pinned-edge {
-  box-shadow: 4px 0 4px -4px rgb(0 0 0 / 0.25);
-}
-
-@media (min-width: 768px) {
-  .pinned-edge {
-    box-shadow: none;
-  }
-}
-
-/* Reserve the caret's width so activating a sort doesn't nudge the columns. */
-.sort-caret {
-  display: inline-block;
-  min-width: 0.75em;
-}
-</style>

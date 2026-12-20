@@ -5,33 +5,24 @@
     while there is one entry.
   -->
   <div data-testid="ranking-view">
-    <nav
+    <AppTabs
       v-if="subTabs.length > 1"
-      class="flex flex-wrap gap-2 mb-4"
-      aria-label="Rating views"
+      v-model="activeSubTab"
+      :tabs="subTabs"
+      label="Rating views"
+      class="mb-4"
       data-testid="ranking-subnav"
     >
-      <button
-        v-for="tab in subTabs"
-        :key="tab.id"
-        type="button"
-        @click="activeSubTab = tab.id"
-        :class="[
-          'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
-          activeSubTab === tab.id
-            ? 'bg-brand-500 text-white shadow-xs'
-            : 'bg-surface-alt text-fg-muted hover:bg-line',
-        ]"
-      >
-        {{ tab.name }}
+      <template #tab="{ tab }">
+        {{ tab.label }}
         <span
           v-if="tab.preview"
           class="ml-1 inline-block rounded-sm px-1.5 py-0.5 align-[1px] text-[10px] font-semibold uppercase tracking-wide bg-accent-100 text-accent-800 dark:bg-accent-900/40 dark:text-accent-200"
           data-testid="power-rating-preview-chip"
           >Preview</span
         >
-      </button>
-    </nav>
+      </template>
+    </AppTabs>
     <!-- SB-1803: announce the Power Rating (SB-1784) before it ships. Wording
          promises only what the approved design commits to. Once it is public
          the same spot invites people to it (SB-2149). Neither shows on the
@@ -51,14 +42,14 @@
         academy from U16 to U19, built from League, Flex and MLS NEXT Fest
         results and the strength of every opponent. See where your team stands.
       </p>
-      <button
-        type="button"
-        class="shrink-0 rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white shadow-xs hover:bg-brand-600"
+      <AppButton
+        variant="primary"
+        class="shrink-0"
         data-testid="power-rating-launch-open"
         @click="activeSubTab = 'power-rating'"
       >
         See the Power Rating →
-      </button>
+      </AppButton>
     </aside>
     <aside
       v-else-if="activeSubTab !== 'power-rating'"
@@ -100,6 +91,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import AppButton from '../ui/AppButton.vue';
+import AppTabs from '../ui/AppTabs.vue';
 import LeaderboardsPanel from './LeaderboardsPanel.vue';
 import PowerRatingPanel from './PowerRatingPanel.vue';
 
@@ -133,12 +126,12 @@ const canSeePowerRating = computed(
 );
 
 const subTabs = computed(() => [
-  { id: 'leaderboards', name: 'Leaderboards' },
+  { id: 'leaderboards', label: 'Leaderboards' },
   ...(canSeePowerRating.value
     ? [
         {
           id: 'power-rating',
-          name: 'Power Rating',
+          label: 'Power Rating',
           preview: !isPublic.value,
         },
       ]

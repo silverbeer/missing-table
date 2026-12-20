@@ -17,7 +17,7 @@
       :data-testid="`tab-${tab.id}`"
       @click="$emit('update:modelValue', tab.id)"
     >
-      {{ tab.label }}
+      <slot name="tab" :tab="tab">{{ tab.label }}</slot>
     </button>
   </nav>
 </template>
@@ -25,7 +25,8 @@
 <script setup>
 /**
  * Tabs that each have their own address (SB-2225), so this is navigation and
- * not an ARIA tablist: the browser's Back button moves between them.
+ * not an ARIA tablist: the browser's Back button moves between them. The `tab`
+ * slot is for a label with a chip beside it.
  */
 defineProps({
   // [{ id, label }]

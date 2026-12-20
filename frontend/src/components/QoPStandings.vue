@@ -13,58 +13,48 @@
       <!-- Division -->
       <div>
         <h3 class="text-sm font-medium text-fg mb-2">Division</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Division">
+          <AppChip
             v-for="div in homegrownDivisions"
             :key="div.id"
             @click="selectedDivisionId = div.id"
-            :class="[
-              'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
-              selectedDivisionId === div.id
-                ? 'bg-brand-500 text-white shadow-xs'
-                : 'bg-surface-alt text-fg-muted hover:bg-line',
-            ]"
+            :selected="selectedDivisionId === div.id"
           >
             {{ div.name }}
-          </button>
+          </AppChip>
         </div>
       </div>
 
       <!-- Age Group -->
       <div>
         <h3 class="text-sm font-medium text-fg mb-2">Age Group</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Age Group">
+          <AppChip
             v-for="ag in qopAgeGroups"
             :key="ag.id"
             @click="selectedAgeGroupId = ag.id"
-            :class="[
-              'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
-              selectedAgeGroupId === ag.id
-                ? 'bg-brand-500 text-white shadow-xs'
-                : 'bg-surface-alt text-fg-muted hover:bg-line',
-            ]"
+            :selected="selectedAgeGroupId === ag.id"
           >
             {{ ag.name }}
-          </button>
+          </AppChip>
         </div>
       </div>
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="text-center py-8 text-fg-muted">
+    <EmptyState v-if="loading" role="status">
       Loading QoP rankings...
-    </div>
+    </EmptyState>
 
     <!-- Error -->
-    <div v-else-if="error" class="text-center py-8 text-red-600">
+    <EmptyState v-else-if="error" role="alert">
       {{ error }}
-    </div>
+    </EmptyState>
 
     <!-- No data -->
-    <div v-else-if="!rankings.length" class="text-center py-8 text-fg-muted">
+    <EmptyState v-else-if="!rankings.length">
       No QoP rankings available yet for this age group.
-    </div>
+    </EmptyState>
 
     <!-- Rankings Table -->
     <div v-else class="overflow-x-auto">
@@ -72,70 +62,66 @@
         v-if="weekOf"
         class="flex items-center gap-2 text-xs text-fg-muted mb-2"
       >
-        <button
+        <AppButton
           v-if="prevSnapshotId != null"
-          type="button"
           @click="goToSnapshot(prevSnapshotId)"
           :disabled="loading"
-          class="px-2 py-0.5 rounded-sm hover:bg-surface-alt text-fg-muted disabled:opacity-50 disabled:cursor-not-allowed"
           :title="`Previous week${priorWeekOf ? ' (' + priorWeekOf + ')' : ''}`"
           aria-label="Previous snapshot"
         >
           ◀
-        </button>
+        </AppButton>
         <span>
           Week of {{ weekOf
           }}<span v-if="priorWeekOf">
             &nbsp;·&nbsp; Prior week: {{ priorWeekOf }}</span
           >
         </span>
-        <button
+        <AppButton
           v-if="nextSnapshotId != null"
-          type="button"
           @click="goToSnapshot(nextSnapshotId)"
           :disabled="loading"
-          class="px-2 py-0.5 rounded-sm hover:bg-surface-alt text-fg-muted disabled:opacity-50 disabled:cursor-not-allowed"
           title="Next week"
           aria-label="Next snapshot"
         >
           ▶
-        </button>
+        </AppButton>
       </div>
 
       <table class="min-w-full divide-y divide-line">
         <thead class="bg-brand-500">
           <tr>
             <th
-              class="px-3 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              class="px-3 py-3 text-left text-xs font-semibold text-white/75 uppercase tracking-wider"
               title="Rank"
             >
               #
             </th>
             <th
-              class="px-3 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              class="px-3 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
               title="Rank change from prior week"
             >
               +/-
             </th>
             <th
-              class="px-4 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              class="px-4 py-3 text-left text-xs font-semibold text-white/75 uppercase tracking-wider"
             >
               Team
             </th>
             <th
-              class="px-4 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              class="px-4 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
               title="Matches Played"
             >
               P
             </th>
             <th
-              class="hidden sm:table-cell px-4 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              class="hidden sm:table-cell px-4 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
               title="Attacking Score"
             >
               ATT
             </th>
             <th
-              class="hidden sm:table-cell px-4 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              class="hidden sm:table-cell px-4 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
               title="Defensive Score"
             >
               DEF
@@ -168,21 +154,7 @@
                 {{ entry.rank }}
               </td>
               <td class="px-3 py-3 text-xs text-center">
-                <span
-                  v-if="entry.rank_change > 0"
-                  class="text-green-600 font-medium"
-                  :title="`Up ${entry.rank_change}`"
-                >
-                  ▲{{ entry.rank_change }}
-                </span>
-                <span
-                  v-else-if="entry.rank_change < 0"
-                  class="text-red-600 font-medium"
-                  :title="`Down ${Math.abs(entry.rank_change)}`"
-                >
-                  ▼{{ Math.abs(entry.rank_change) }}
-                </span>
-                <span v-else class="text-fg-muted">—</span>
+                <RankChange :change="entry.rank_change" class="font-medium" />
               </td>
               <td class="px-4 py-3 text-sm font-medium text-fg">
                 {{ entry.team_name }}
@@ -193,53 +165,29 @@
               <td
                 class="hidden sm:table-cell px-4 py-3 text-sm text-center text-fg-muted"
               >
-                {{ entry.att_score != null ? entry.att_score.toFixed(1) : '—' }}
-                <span
-                  v-if="entry.att_change != null && entry.att_change > 0"
-                  class="ml-1 text-xs font-normal text-green-600"
-                  :title="`ATT up ${entry.att_change} from prior week`"
-                  >+{{ entry.att_change.toFixed(1) }}</span
-                >
-                <span
-                  v-else-if="entry.att_change != null && entry.att_change < 0"
-                  class="ml-1 text-xs font-normal text-red-500"
-                  :title="`ATT down ${Math.abs(entry.att_change)} from prior week`"
-                  >{{ entry.att_change.toFixed(1) }}</span
-                >
+                <QopScore
+                  :score="entry.att_score"
+                  :change="entry.att_change"
+                  label="ATT"
+                />
               </td>
               <td
                 class="hidden sm:table-cell px-4 py-3 text-sm text-center text-fg-muted"
               >
-                {{ entry.def_score != null ? entry.def_score.toFixed(1) : '—' }}
-                <span
-                  v-if="entry.def_change != null && entry.def_change > 0"
-                  class="ml-1 text-xs font-normal text-green-600"
-                  :title="`DEF up ${entry.def_change} from prior week`"
-                  >+{{ entry.def_change.toFixed(1) }}</span
-                >
-                <span
-                  v-else-if="entry.def_change != null && entry.def_change < 0"
-                  class="ml-1 text-xs font-normal text-red-500"
-                  :title="`DEF down ${Math.abs(entry.def_change)} from prior week`"
-                  >{{ entry.def_change.toFixed(1) }}</span
-                >
+                <QopScore
+                  :score="entry.def_score"
+                  :change="entry.def_change"
+                  label="DEF"
+                />
               </td>
               <td
                 class="px-4 py-3 text-sm text-center font-bold text-brand-600 dark:text-brand-300"
               >
-                {{ entry.qop_score != null ? entry.qop_score.toFixed(1) : '—' }}
-                <span
-                  v-if="entry.qop_change != null && entry.qop_change > 0"
-                  class="ml-1 text-xs font-normal text-green-600"
-                  :title="`QoP up ${entry.qop_change} from prior week`"
-                  >+{{ entry.qop_change.toFixed(1) }}</span
-                >
-                <span
-                  v-else-if="entry.qop_change != null && entry.qop_change < 0"
-                  class="ml-1 text-xs font-normal text-red-500"
-                  :title="`QoP down ${Math.abs(entry.qop_change)} from prior week`"
-                  >{{ entry.qop_change.toFixed(1) }}</span
-                >
+                <QopScore
+                  :score="entry.qop_score"
+                  :change="entry.qop_change"
+                  label="QoP"
+                />
               </td>
             </tr>
             <!-- Championship Qualification cutoff: after rank 5 -->
@@ -259,10 +207,10 @@
             <tr v-if="entry.rank === 10" class="border-0">
               <td colspan="7" class="px-0 py-0">
                 <div
-                  class="flex items-center gap-2 border-t-2 border-red-400 pt-1 pb-1 px-3"
+                  class="flex items-center gap-2 border-t-2 border-danger/60 pt-1 pb-1 px-3"
                 >
                   <span
-                    class="text-xs font-semibold text-red-500 uppercase tracking-wide whitespace-nowrap"
+                    class="text-xs font-semibold text-danger uppercase tracking-wide whitespace-nowrap"
                     >Not Invited — MLS NEXT Cup Tournament · Salt Lake City,
                     UT</span
                   >
@@ -280,9 +228,15 @@
 import { ref, onMounted, watch } from 'vue';
 import { useAuthStore } from '../stores/auth';
 import { getApiBaseUrl } from '../config/api';
+import QopScore from './table/QopScore.vue';
+import RankChange from './table/RankChange.vue';
+import AppButton from './ui/AppButton.vue';
+import AppChip from './ui/AppChip.vue';
+import EmptyState from './ui/EmptyState.vue';
 
 export default {
   name: 'QoPStandings',
+  components: { AppButton, AppChip, EmptyState, QopScore, RankChange },
   setup() {
     const authStore = useAuthStore();
 
