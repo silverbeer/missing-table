@@ -1,340 +1,91 @@
 <template>
-  <div>
-    <div class="flex justify-between items-center mb-6">
-      <h3 class="text-lg font-semibold text-fg">Age Groups Management</h3>
-      <button
-        @click="showAddModal = true"
-        class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-md text-sm font-medium"
-      >
-        Add Age Group
-      </button>
-    </div>
+  <AdminPage
+    title="Age Groups Management"
+    testid="admin-age-groups"
+    :loading="loading"
+    :error="error"
+    :empty="!records.length"
+    empty-title="No age groups yet"
+    @retry="load"
+  >
+    <template #actions>
+      <AppButton variant="primary" @click="open()">Add Age Group</AppButton>
+    </template>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="flex justify-center py-8">
-      <div
-        class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"
-      ></div>
-    </div>
+    <AdminTable :columns="COLUMNS">
+      <tr v-for="ageGroup in records" :key="ageGroup.id">
+        <td class="font-semibold">{{ ageGroup.name }}</td>
+        <td class="text-fg-muted">{{ teamCount(ageGroup) ?? '—' }}</td>
+        <td class="text-fg-muted">{{ dayMonthYear(ageGroup.created_at) }}</td>
+        <AdminRowActions
+          :keep-because="whyKeep(teamCount(ageGroup), 'teams')"
+          @edit="open(ageGroup)"
+          @delete="remove(ageGroup)"
+        />
+      </tr>
+    </AdminTable>
+  </AdminPage>
 
-    <!-- Error State -->
-    <div
-      v-if="error"
-      class="bg-red-50 border border-red-200 rounded-md p-4 mb-4"
-    >
-      <div class="text-red-800">{{ error }}</div>
-    </div>
-
-    <!-- Age Groups Table -->
-    <div
-      v-else
-      class="overflow-x-auto shadow-sm ring-1 ring-black/5 md:rounded-lg"
-    >
-      <table class="min-w-full divide-y divide-line">
-        <thead class="bg-surface-alt">
-          <tr>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-fg-muted uppercase tracking-wider"
-            >
-              Name
-            </th>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-fg-muted uppercase tracking-wider"
-            >
-              Teams Count
-            </th>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-fg-muted uppercase tracking-wider"
-            >
-              Created
-            </th>
-            <th
-              class="px-6 py-3 text-right text-xs font-medium text-fg-muted uppercase tracking-wider"
-            >
-              Actions
-            </th>
-          </tr>
-        </thead>
-        <tbody class="bg-card divide-y divide-line">
-          <tr v-for="ageGroup in ageGroups" :key="ageGroup.id">
-            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-fg">
-              {{ ageGroup.name }}
-            </td>
-            <td class="px-6 py-4 whitespace-nowrap text-sm text-fg-muted">
-              {{ getTeamCount(ageGroup.id) }}
-            </td>
-            <td class="px-6 py-4 whitespace-nowrap text-sm text-fg-muted">
-              {{ formatDate(ageGroup.created_at) }}
-            </td>
-            <td
-              class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium"
-            >
-              <button
-                @click="editAgeGroup(ageGroup)"
-                class="text-brand-600 dark:text-brand-300 hover:text-brand-900 dark:hover:text-brand-200 mr-3"
-              >
-                Edit
-              </button>
-              <button
-                @click="deleteAgeGroup(ageGroup)"
-                class="text-red-600 hover:text-red-900"
-                :disabled="getTeamCount(ageGroup.id) > 0"
-                :class="{
-                  'opacity-50 cursor-not-allowed':
-                    getTeamCount(ageGroup.id) > 0,
-                }"
-              >
-                Delete
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Add/Edit Modal -->
-    <div
-      v-if="showAddModal || showEditModal"
-      class="modal-overlay"
-      @click="closeModals"
-    >
-      <div class="modal-content" @click.stop>
-        <div class="p-6">
-          <h3 class="text-lg font-medium text-fg mb-4">
-            {{ showEditModal ? 'Edit Age Group' : 'Add New Age Group' }}
-          </h3>
-
-          <form
-            @submit.prevent="
-              showEditModal ? updateAgeGroup() : createAgeGroup()
-            "
-          >
-            <div class="mb-4">
-              <label class="block text-sm font-medium text-fg mb-2">Name</label>
-              <input
-                v-model="formData.name"
-                type="text"
-                required
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-                placeholder="e.g., U13, U14, U15..."
-              />
-            </div>
-
-            <div class="flex justify-end space-x-3">
-              <button
-                type="button"
-                @click="closeModals"
-                class="px-4 py-2 text-sm font-medium text-fg bg-surface-alt hover:bg-line rounded-md"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                :disabled="formLoading"
-                class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-md disabled:opacity-50"
-              >
-                {{
-                  formLoading
-                    ? 'Saving...'
-                    : showEditModal
-                      ? 'Update'
-                      : 'Create'
-                }}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
+  <AdminRecordDialog
+    v-if="form"
+    :title="dialogTitle"
+    :saving="saving"
+    :error="formError"
+    @save="save"
+    @close="close"
+  >
+    <AppField label="Name" for="age-group-name">
+      <AppInput
+        id="age-group-name"
+        v-model="form.name"
+        required
+        placeholder="e.g., U13, U14, U15..."
+      />
+    </AppField>
+  </AdminRecordDialog>
 </template>
 
-<script>
-import { ref, onMounted } from 'vue';
-import { useAuthStore } from '@/stores/auth';
-import { getApiBaseUrl } from '../../config/api';
+<script setup>
+import { onMounted } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppField from '@/components/ui/AppField.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import { useAdminRecords } from '@/composables/useAdminRecords';
+import { useReferenceList } from '@/composables/useReferenceList';
+import { countWhere, whyKeep } from '@/utils/adminRecords';
+import { dayMonthYear } from '@/utils/dates';
+import AdminPage from './AdminPage.vue';
+import AdminRecordDialog from './AdminRecordDialog.vue';
+import AdminRowActions from './AdminRowActions.vue';
+import AdminTable from './AdminTable.vue';
 
-export default {
-  name: 'AdminAgeGroups',
-  setup() {
-    const authStore = useAuthStore();
-    const ageGroups = ref([]);
-    const teams = ref([]);
-    const loading = ref(true);
-    const formLoading = ref(false);
-    const error = ref(null);
-    const showAddModal = ref(false);
-    const showEditModal = ref(false);
-    const editingAgeGroup = ref(null);
+const COLUMNS = [
+  'Name',
+  'Teams Count',
+  'Created',
+  { label: 'Actions', hidden: true },
+];
 
-    const formData = ref({
-      name: '',
-    });
+const {
+  records,
+  loading,
+  error,
+  load,
+  form,
+  saving,
+  formError,
+  dialogTitle,
+  open,
+  close,
+  save,
+  remove,
+} = useAdminRecords('age-groups', { noun: 'age group', blank: { name: '' } });
 
-    const fetchAgeGroups = async () => {
-      try {
-        loading.value = true;
-        const response = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/age-groups`,
-          {
-            method: 'GET',
-          }
-        );
-        ageGroups.value = response;
-      } catch (err) {
-        error.value = err.message;
-      } finally {
-        loading.value = false;
-      }
-    };
+const { list: teams, load: loadTeams } = useReferenceList('teams');
+const teamCount = ageGroup =>
+  countWhere(teams.value, team =>
+    team.age_groups?.some(ag => ag.id === ageGroup.id)
+  );
 
-    const fetchTeams = async () => {
-      try {
-        const response = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/teams`,
-          {
-            method: 'GET',
-          }
-        );
-        teams.value = response;
-      } catch (err) {
-        console.error('Error fetching teams:', err);
-      }
-    };
-
-    const getTeamCount = ageGroupId => {
-      return teams.value.filter(team =>
-        team.age_groups.some(ag => ag.id === ageGroupId)
-      ).length;
-    };
-
-    const formatDate = dateString => {
-      return new Date(dateString).toLocaleDateString();
-    };
-
-    const createAgeGroup = async () => {
-      try {
-        formLoading.value = true;
-        await authStore.apiRequest(`${getApiBaseUrl()}/api/age-groups`, {
-          method: 'POST',
-          body: JSON.stringify(formData.value),
-        });
-
-        await fetchAgeGroups();
-        closeModals();
-        resetForm();
-      } catch (err) {
-        error.value = err.message;
-      } finally {
-        formLoading.value = false;
-      }
-    };
-
-    const editAgeGroup = ageGroup => {
-      editingAgeGroup.value = ageGroup;
-      formData.value = { ...ageGroup };
-      showEditModal.value = true;
-    };
-
-    const updateAgeGroup = async () => {
-      try {
-        formLoading.value = true;
-        await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/age-groups/${editingAgeGroup.value.id}`,
-          {
-            method: 'PUT',
-            body: JSON.stringify(formData.value),
-          }
-        );
-
-        await fetchAgeGroups();
-        closeModals();
-        resetForm();
-      } catch (err) {
-        error.value = err.message;
-      } finally {
-        formLoading.value = false;
-      }
-    };
-
-    const deleteAgeGroup = async ageGroup => {
-      if (getTeamCount(ageGroup.id) > 0) {
-        error.value = 'Cannot delete age group with associated teams';
-        return;
-      }
-
-      if (!confirm(`Are you sure you want to delete "${ageGroup.name}"?`))
-        return;
-
-      try {
-        await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/age-groups/${ageGroup.id}`,
-          {
-            method: 'DELETE',
-          }
-        );
-
-        await fetchAgeGroups();
-      } catch (err) {
-        error.value = err.message;
-      }
-    };
-
-    const closeModals = () => {
-      showAddModal.value = false;
-      showEditModal.value = false;
-      editingAgeGroup.value = null;
-      resetForm();
-    };
-
-    const resetForm = () => {
-      formData.value = { name: '' };
-    };
-
-    onMounted(async () => {
-      await Promise.all([fetchAgeGroups(), fetchTeams()]);
-    });
-
-    return {
-      ageGroups,
-      loading,
-      formLoading,
-      error,
-      showAddModal,
-      showEditModal,
-      formData,
-      getTeamCount,
-      formatDate,
-      createAgeGroup,
-      editAgeGroup,
-      updateAgeGroup,
-      deleteAgeGroup,
-      closeModals,
-    };
-  },
-};
+onMounted(() => Promise.all([load(), loadTeams()]));
 </script>
-
-<style scoped>
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: var(--z-overlay);
-}
-
-.modal-content {
-  background: rgb(var(--color-card));
-  border-radius: 8px;
-  max-width: 500px;
-  width: 90%;
-  max-height: 90vh;
-  overflow-y: auto;
-}
-</style>

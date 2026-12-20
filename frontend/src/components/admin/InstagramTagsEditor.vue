@@ -6,7 +6,7 @@
     blank anything else. Leagues take hashtags only.
   -->
   <section
-    class="mx-6 mb-4 rounded-md border border-line p-4 space-y-3"
+    class="space-y-3 rounded-xl border border-line p-4"
     data-testid="instagram-tags-editor"
   >
     <div>
@@ -23,24 +23,19 @@
     <p v-if="loading" class="text-xs text-fg-muted">Loading…</p>
     <template v-else>
       <div v-if="hasHandle">
-        <label
-          :for="`ig-handle-${kind}-${entityId}`"
-          class="block text-sm font-medium text-fg mb-1"
-          >Handle</label
-        >
-        <div class="flex items-center">
-          <span class="px-2 text-fg-muted">@</span>
-          <input
-            :id="`ig-handle-${kind}-${entityId}`"
-            v-model="handle"
-            type="text"
-            maxlength="31"
-            autocomplete="off"
-            :placeholder="handlePlaceholder"
-            class="flex-1 px-3 py-2 border border-line rounded-md bg-card text-fg"
-            data-testid="instagram-handle-input"
-          />
-        </div>
+        <AppField label="Handle" :for="`ig-handle-${kind}-${entityId}`">
+          <div class="flex items-center">
+            <span class="px-2 text-fg-muted">@</span>
+            <AppInput
+              :id="`ig-handle-${kind}-${entityId}`"
+              v-model="handle"
+              maxlength="31"
+              autocomplete="off"
+              :placeholder="handlePlaceholder"
+              data-testid="instagram-handle-input"
+            />
+          </div>
+        </AppField>
         <p
           v-if="kind === 'teams' && club"
           class="mt-1 text-xs text-fg-muted"
@@ -56,20 +51,15 @@
       </div>
 
       <div>
-        <label
-          :for="`ig-tags-${kind}-${entityId}`"
-          class="block text-sm font-medium text-fg mb-1"
-          >Hashtags</label
-        >
-        <input
-          :id="`ig-tags-${kind}-${entityId}`"
-          v-model="hashtags"
-          type="text"
-          autocomplete="off"
-          placeholder="ifanewengland, mlsnext"
-          class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg"
-          data-testid="instagram-hashtags-input"
-        />
+        <AppField label="Hashtags" :for="`ig-tags-${kind}-${entityId}`">
+          <AppInput
+            :id="`ig-tags-${kind}-${entityId}`"
+            v-model="hashtags"
+            autocomplete="off"
+            placeholder="ifanewengland, mlsnext"
+            data-testid="instagram-hashtags-input"
+          />
+        </AppField>
         <p class="mt-1 text-xs text-fg-muted">
           Comma-separated, without the #. Letters, digits and _ only.
           <template v-if="kind === 'teams' && club?.instagram_hashtags?.length">
@@ -80,36 +70,33 @@
       </div>
 
       <div class="flex items-center gap-3">
-        <button
-          type="button"
-          class="px-3 py-1.5 text-sm font-medium text-white bg-brand-600 rounded-md hover:bg-brand-700 disabled:opacity-50"
+        <AppButton
           :disabled="saving"
           data-testid="instagram-save"
           @click="save"
+          >{{ saving ? 'Saving…' : 'Save Instagram' }}</AppButton
         >
-          {{ saving ? 'Saving…' : 'Save Instagram' }}
-        </button>
         <span
           v-if="saved"
-          class="text-xs text-green-700 dark:text-green-400"
+          role="status"
+          class="text-xs text-success"
           data-testid="instagram-saved"
           >Saved</span
         >
       </div>
     </template>
-    <p
-      v-if="error"
-      class="text-sm text-red-600"
-      role="alert"
-      data-testid="instagram-error"
-    >
-      {{ error }}
-    </p>
+    <AppNotice v-if="error" data-testid="instagram-error">{{
+      error
+    }}</AppNotice>
   </section>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppField from '@/components/ui/AppField.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
 

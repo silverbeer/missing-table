@@ -1,438 +1,179 @@
 <template>
-  <div>
-    <div class="flex justify-between items-center mb-6">
-      <h3 class="text-lg font-semibold text-fg">Seasons Management</h3>
-      <button
-        @click="showAddModal = true"
-        class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+  <AdminPage
+    title="Seasons Management"
+    testid="admin-seasons"
+    :loading="loading"
+    :error="error"
+    :empty="!records.length"
+    empty-title="No seasons yet"
+    @retry="load"
+  >
+    <template #actions>
+      <AppButton variant="primary" @click="open()">Add Season</AppButton>
+    </template>
+
+    <AdminTable :columns="COLUMNS">
+      <tr
+        v-for="season in records"
+        :key="season.id"
+        :class="season.is_current && 'bg-surface-alt'"
       >
-        Add Season
-      </button>
-    </div>
-
-    <!-- Loading State -->
-    <div v-if="loading" class="flex justify-center py-8">
-      <div
-        class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"
-      ></div>
-    </div>
-
-    <!-- Error State -->
-    <div
-      v-if="error"
-      class="bg-red-50 border border-red-200 rounded-md p-4 mb-4"
-    >
-      <div class="text-red-800">{{ error }}</div>
-    </div>
-
-    <!-- Seasons Table -->
-    <div
-      v-else
-      class="overflow-x-auto shadow-sm ring-1 ring-black/5 md:rounded-lg"
-    >
-      <table class="min-w-full divide-y divide-line">
-        <thead class="bg-surface-alt">
-          <tr>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-fg-muted uppercase tracking-wider"
-            >
-              Name
-            </th>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-fg-muted uppercase tracking-wider"
-            >
-              Start Date
-            </th>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-fg-muted uppercase tracking-wider"
-            >
-              End Date
-            </th>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-fg-muted uppercase tracking-wider"
-              data-testid="matches-count-header"
-            >
-              Matches Count
-            </th>
-            <th
-              class="px-6 py-3 text-right text-xs font-medium text-fg-muted uppercase tracking-wider"
-            >
-              Actions
-            </th>
-          </tr>
-        </thead>
-        <tbody class="bg-card divide-y divide-line">
-          <tr
-            v-for="season in seasons"
-            :key="season.id"
-            :class="{ 'bg-brand-50': season.is_current }"
+        <td class="whitespace-nowrap font-semibold">
+          {{ season.name }}
+          <StatusBadge
+            v-if="season.is_current"
+            tone="info"
+            data-testid="current-season-badge"
+            >Current</StatusBadge
           >
-            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-fg">
-              {{ season.name }}
-              <span
-                v-if="season.is_current"
-                class="ml-2 inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-brand-100 text-brand-800"
-                data-testid="current-season-badge"
-              >
-                Current
-              </span>
-            </td>
-            <td class="px-6 py-4 whitespace-nowrap text-sm text-fg-muted">
-              {{ formatDate(season.start_date) }}
-            </td>
-            <td class="px-6 py-4 whitespace-nowrap text-sm text-fg-muted">
-              {{ formatDate(season.end_date) }}
-            </td>
-            <td
-              class="px-6 py-4 whitespace-nowrap text-sm text-fg-muted"
-              :data-testid="`matches-count-${season.id}`"
-            >
-              {{ getMatchesCount(season.id) }}
-            </td>
-            <td
-              class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium"
-            >
-              <button
-                v-if="!season.is_current"
-                @click="setCurrentSeason(season)"
-                class="text-green-600 hover:text-green-900 mr-3"
-                :data-testid="`set-current-${season.id}`"
-              >
-                Set current
-              </button>
-              <button
-                @click="editSeason(season)"
-                class="text-brand-600 dark:text-brand-300 hover:text-brand-900 dark:hover:text-brand-200 mr-3"
-              >
-                Edit
-              </button>
-              <button
-                @click="deleteSeason(season)"
-                class="text-red-600 hover:text-red-900"
-                :disabled="getMatchesCount(season.id) > 0"
-                :class="{
-                  'opacity-50 cursor-not-allowed':
-                    getMatchesCount(season.id) > 0,
-                }"
-              >
-                Delete
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Add/Edit Modal -->
-    <div
-      v-if="showAddModal || showEditModal"
-      class="modal-overlay"
-      @click="closeModals"
-    >
-      <div class="modal-content" @click.stop>
-        <div class="p-6">
-          <h3 class="text-lg font-medium text-fg mb-4">
-            {{ showEditModal ? 'Edit Season' : 'Add New Season' }}
-          </h3>
-
-          <form
-            @submit.prevent="showEditModal ? updateSeason() : createSeason()"
+        </td>
+        <td class="whitespace-nowrap text-fg-muted">
+          {{ calendarDay(season.start_date) }}
+        </td>
+        <td class="whitespace-nowrap text-fg-muted">
+          {{ calendarDay(season.end_date) }}
+        </td>
+        <td class="text-fg-muted" :data-testid="`matches-count-${season.id}`">
+          {{ matchCount(season) ?? '—' }}
+        </td>
+        <AdminRowActions
+          :keep-because="whyKeep(matchCount(season), 'matches')"
+          @edit="open(season)"
+          @delete="remove(season)"
+        >
+          <AppButton
+            v-if="!season.is_current"
+            variant="quiet"
+            :disabled="switching"
+            :data-testid="`set-current-${season.id}`"
+            @click="setCurrent(season)"
+            >Set current</AppButton
           >
-            <div class="mb-4">
-              <label class="block text-sm font-medium text-fg mb-2"
-                >Season Name</label
-              >
-              <input
-                v-model="formData.name"
-                type="text"
-                required
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-                placeholder="e.g., 2024-2025, 2025-2026..."
-              />
-            </div>
+        </AdminRowActions>
+      </tr>
+    </AdminTable>
+  </AdminPage>
 
-            <div class="grid grid-cols-2 gap-4 mb-4">
-              <div>
-                <label class="block text-sm font-medium text-fg mb-2"
-                  >Start Date</label
-                >
-                <input
-                  v-model="formData.start_date"
-                  type="date"
-                  required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-                />
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-fg mb-2"
-                  >End Date</label
-                >
-                <input
-                  v-model="formData.end_date"
-                  type="date"
-                  required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-                />
-              </div>
-            </div>
-
-            <div class="mb-4">
-              <label class="inline-flex items-center">
-                <input
-                  type="checkbox"
-                  v-model="formData.is_current"
-                  class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
-                  data-testid="season-is-current-checkbox"
-                />
-                <span class="ml-2 text-sm text-fg">Set as current season</span>
-              </label>
-              <p class="mt-1 text-xs text-fg-muted">
-                Season dropdowns across the app default to the current season.
-                Setting this clears the flag from any other season.
-              </p>
-            </div>
-
-            <div class="flex justify-end space-x-3">
-              <button
-                type="button"
-                @click="closeModals"
-                class="px-4 py-2 text-sm font-medium text-fg bg-surface-alt hover:bg-line rounded-md"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                :disabled="formLoading"
-                class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-md disabled:opacity-50"
-              >
-                {{
-                  formLoading
-                    ? 'Saving...'
-                    : showEditModal
-                      ? 'Update'
-                      : 'Create'
-                }}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
+  <AdminRecordDialog
+    v-if="form"
+    :title="dialogTitle"
+    :saving="saving"
+    :error="formError"
+    @save="save"
+    @close="close"
+  >
+    <AppField label="Season Name" for="season-name">
+      <AppInput
+        id="season-name"
+        v-model="form.name"
+        required
+        placeholder="e.g., 2024-2025, 2025-2026..."
+      />
+    </AppField>
+    <div class="grid grid-cols-2 gap-4">
+      <AppField label="Start Date" for="season-start">
+        <AppInput
+          id="season-start"
+          v-model="form.start_date"
+          type="date"
+          required
+        />
+      </AppField>
+      <AppField label="End Date" for="season-end">
+        <AppInput
+          id="season-end"
+          v-model="form.end_date"
+          type="date"
+          required
+        />
+      </AppField>
     </div>
-  </div>
+    <div>
+      <AppCheck
+        v-model="form.is_current"
+        data-testid="season-is-current-checkbox"
+        >Set as current season</AppCheck
+      >
+      <p class="text-xs text-fg-muted">
+        Season dropdowns across the app default to the current season. Setting
+        this clears the flag from any other season.
+      </p>
+    </div>
+  </AdminRecordDialog>
 </template>
 
-<script>
-import { ref, onMounted } from 'vue';
+<script setup>
+import { onMounted, ref } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppCheck from '@/components/ui/AppCheck.vue';
+import AppField from '@/components/ui/AppField.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import StatusBadge from '@/components/ui/StatusBadge.vue';
+import { useAdminRecords } from '@/composables/useAdminRecords';
+import { tell } from '@/composables/useMessages';
+import { useReferenceList } from '@/composables/useReferenceList';
+import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
-import { getApiBaseUrl } from '../../config/api';
+import { whyKeep } from '@/utils/adminRecords';
+import { calendarDay } from '@/utils/dates';
+import AdminPage from './AdminPage.vue';
+import AdminRecordDialog from './AdminRecordDialog.vue';
+import AdminRowActions from './AdminRowActions.vue';
+import AdminTable from './AdminTable.vue';
 
-export default {
-  name: 'AdminSeasons',
-  setup() {
-    const authStore = useAuthStore();
-    const seasons = ref([]);
-    // Map of season_id → match_count from /api/seasons/match-counts.
-    // Replaces the prior approach of fetching all matches and filtering
-    // client-side (capped at Supabase's 1000-row default — see SB-61).
-    const matchCountsBySeasonId = ref({});
-    const loading = ref(true);
-    const formLoading = ref(false);
-    const error = ref(null);
-    const showAddModal = ref(false);
-    const showEditModal = ref(false);
-    const editingSeason = ref(null);
-
-    const formData = ref({
-      name: '',
-      start_date: '',
-      end_date: '',
-      is_current: false,
-    });
-
-    const fetchSeasons = async () => {
-      try {
-        loading.value = true;
-        const response = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/seasons`,
-          {
-            method: 'GET',
-          }
-        );
-        seasons.value = response;
-      } catch (err) {
-        error.value = err.message;
-      } finally {
-        loading.value = false;
-      }
-    };
-
-    const setCurrentSeason = async season => {
-      try {
-        formLoading.value = true;
-        await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/seasons/${season.id}/current`,
-          { method: 'PUT' }
-        );
-        await fetchSeasons();
-      } catch (err) {
-        error.value = err.message;
-      } finally {
-        formLoading.value = false;
-      }
-    };
-
-    const fetchMatchCounts = async () => {
-      try {
-        const response = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/seasons/match-counts`,
-          { method: 'GET' }
-        );
-        const map = {};
-        for (const row of response || []) {
-          map[row.season_id] = row.match_count ?? 0;
-        }
-        matchCountsBySeasonId.value = map;
-      } catch (err) {
-        console.error('Error fetching match counts:', err);
-      }
-    };
-
-    const getMatchesCount = seasonId => {
-      return matchCountsBySeasonId.value[seasonId] ?? 0;
-    };
-
-    const formatDate = dateString => {
-      return new Date(dateString + 'T00:00:00').toLocaleDateString();
-    };
-
-    const createSeason = async () => {
-      try {
-        formLoading.value = true;
-        await authStore.apiRequest(`${getApiBaseUrl()}/api/seasons`, {
-          method: 'POST',
-          body: JSON.stringify(formData.value),
-        });
-
-        await fetchSeasons();
-        closeModals();
-        resetForm();
-      } catch (err) {
-        error.value = err.message;
-      } finally {
-        formLoading.value = false;
-      }
-    };
-
-    const editSeason = season => {
-      editingSeason.value = season;
-      formData.value = { ...season };
-      showEditModal.value = true;
-    };
-
-    const updateSeason = async () => {
-      try {
-        formLoading.value = true;
-        await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/seasons/${editingSeason.value.id}`,
-          {
-            method: 'PUT',
-            body: JSON.stringify(formData.value),
-          }
-        );
-
-        await fetchSeasons();
-        closeModals();
-        resetForm();
-      } catch (err) {
-        error.value = err.message;
-      } finally {
-        formLoading.value = false;
-      }
-    };
-
-    const deleteSeason = async season => {
-      if (getMatchesCount(season.id) > 0) {
-        error.value = 'Cannot delete season with associated matches';
-        return;
-      }
-
-      if (!confirm(`Are you sure you want to delete "${season.name}"?`)) return;
-
-      try {
-        await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/seasons/${season.id}`,
-          {
-            method: 'DELETE',
-          }
-        );
-
-        await fetchSeasons();
-      } catch (err) {
-        error.value = err.message;
-      }
-    };
-
-    const closeModals = () => {
-      showAddModal.value = false;
-      showEditModal.value = false;
-      editingSeason.value = null;
-      resetForm();
-    };
-
-    const resetForm = () => {
-      formData.value = {
-        name: '',
-        start_date: '',
-        end_date: '',
-        is_current: false,
-      };
-    };
-
-    onMounted(async () => {
-      await Promise.all([fetchSeasons(), fetchMatchCounts()]);
-    });
-
-    return {
-      seasons,
-      loading,
-      formLoading,
-      error,
-      showAddModal,
-      showEditModal,
-      formData,
-      getMatchesCount,
-      formatDate,
-      createSeason,
-      editSeason,
-      updateSeason,
-      deleteSeason,
-      setCurrentSeason,
-      closeModals,
-    };
+const COLUMNS = [
+  'Name',
+  'Start Date',
+  'End Date',
+  {
+    label: 'Matches Count',
+    attrs: { 'data-testid': 'matches-count-header' },
   },
+  { label: 'Actions', hidden: true },
+];
+
+const authStore = useAuthStore();
+const {
+  records,
+  loading,
+  error,
+  load,
+  form,
+  saving,
+  formError,
+  dialogTitle,
+  open,
+  close,
+  save,
+  remove,
+} = useAdminRecords('seasons', {
+  noun: 'season',
+  blank: { name: '', start_date: '', end_date: '', is_current: false },
+});
+
+// The server counts: the browser only ever saw the first 1,000 matches (SB-61).
+const { list: counts, load: loadCounts } = useReferenceList(
+  'seasons/match-counts'
+);
+const matchCount = season =>
+  counts.value &&
+  (counts.value.find(row => row.season_id === season.id)?.match_count ?? 0);
+
+const switching = ref(false);
+const setCurrent = async season => {
+  switching.value = true;
+  try {
+    await authStore.apiRequest(
+      `${getApiBaseUrl()}/api/seasons/${season.id}/current`,
+      { method: 'PUT' }
+    );
+    await load();
+  } catch (err) {
+    tell(err.message || 'Could not change the current season.', 'danger');
+  } finally {
+    switching.value = false;
+  }
 };
+
+onMounted(() => Promise.all([load(), loadCounts()]));
 </script>
-
-<style scoped>
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: var(--z-overlay);
-}
-
-.modal-content {
-  background: rgb(var(--color-card));
-  border-radius: 8px;
-  max-width: 500px;
-  width: 90%;
-  max-height: 90vh;
-  overflow-y: auto;
-}
-</style>

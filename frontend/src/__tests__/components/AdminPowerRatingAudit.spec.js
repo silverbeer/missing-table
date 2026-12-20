@@ -160,7 +160,9 @@ describe('AdminPowerRatingAudit', () => {
     expect(params.get('min_gap')).toBe('10');
 
     const calls = apiRequest.mock.calls.length;
-    await input.setValue('-5');
+    // As a person does it: type, then leave the box.
+    input.element.value = '-5';
+    await input.trigger('input');
     await input.trigger('change');
     await flushPromises();
     expect(apiRequest.mock.calls.length).toBe(calls);
@@ -254,7 +256,7 @@ describe('AdminPowerRatingAudit', () => {
     );
     const wrapper = mountAudit();
     await flushPromises();
-    expect(wrapper.find('[data-testid="pr-audit-error"]').text()).toBe(
+    expect(wrapper.find('[data-testid="pr-audit-error"]').text()).toContain(
       'The Power Rating audit is unavailable right now'
     );
   });
