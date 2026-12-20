@@ -19,7 +19,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
-from gotrue.errors import AuthApiError, AuthRetryableError
+from supabase_auth.errors import AuthApiError, AuthRetryableError
 
 import app as app_module
 

@@ -18,10 +18,10 @@ from __future__ import annotations
 
 import httpx
 from postgrest import SyncPostgrestClient
-
 from supabase import Client, ClientOptions
 
-# Connect retries (not request retries: a sent request is never repeated).
+# Connect retries. Separately, postgrest repeats a read (GET or HEAD) after a dropped
+# connection or a 503/520. It never repeats a write.
 CONNECT_RETRIES = 3
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 # The pool every DB call shares. Generous for one backend pod; a request

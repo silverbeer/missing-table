@@ -29,9 +29,8 @@ def test_postgrest_is_http1_with_the_intended_pool_and_timeout():
 
 def test_postgrest_points_at_the_rest_url_with_the_key():
     client = create_supabase_client(URL, KEY)
-    session = client.postgrest.session
-    assert str(session.base_url).rstrip("/").endswith("/rest/v1")
-    assert session.headers["apikey"] == KEY
+    assert str(client.postgrest.base_url).rstrip("/") == f"{URL}/rest/v1"
+    assert client.postgrest.headers["apikey"] == KEY
 
 
 def test_storage_does_not_share_the_postgrest_client():
