@@ -35,13 +35,11 @@ vi.mock('@/config/api', () => ({
   getApiBaseUrl: () => 'http://localhost:8000',
 }));
 
-// Mock html2canvas
-vi.mock('html2canvas', () => ({
-  default: vi.fn(() =>
-    Promise.resolve({
-      toBlob: callback => callback(new Blob(['test'], { type: 'image/png' })),
-    })
-  ),
+// Mock SnapDOM
+vi.mock('@zumer/snapdom', () => ({
+  snapdom: vi.fn(async () => ({
+    toBlob: async () => new Blob(['png'], { type: 'image/png' }),
+  })),
 }));
 
 // SB-66: stub the realtime subscription so the component can mount without
@@ -522,20 +520,15 @@ describe('MatchDetailView', () => {
       expect(capture.find('[data-testid="share-button"]').exists()).toBe(false);
       const tabBar = capture.find('[data-testid="preview-tab-bar"]');
       if (tabBar.exists())
-        expect(tabBar.attributes('data-html2canvas-ignore')).toBe('true');
+        expect(tabBar.attributes('data-capture')).toBe('exclude');
     });
 
-    it('draws the copy with the baseline fix in place (SB-2109)', async () => {
-      const html2canvas = (await import('html2canvas')).default;
-      let probe = null;
-      html2canvas.mockImplementationOnce(() => {
-        probe = document.querySelector('style[data-ig-capture]');
-        return Promise.resolve({
-          toBlob: cb => cb(new Blob(['x'], { type: 'image/png' })),
-        });
-      });
+    it('copies the scoreboard at twice its size, leaving out what is marked (SB-2274)', async () => {
+      const snapdom = (await import('@zumer/snapdom')).snapdom;
+      snapdom.mockClear();
+      const write = vi.fn();
       Object.defineProperty(navigator, 'clipboard', {
-        value: { write: vi.fn() },
+        value: { write },
         configurable: true,
       });
       globalThis.ClipboardItem = class {};
@@ -544,9 +537,13 @@ describe('MatchDetailView', () => {
       await flushPromises();
       await wrapper.find('[data-testid="share-button"]').trigger('click');
       await flushPromises();
-      expect(probe).not.toBeNull();
-      // And it is gone once the copy is drawn.
-      expect(document.querySelector('style[data-ig-capture]')).toBeNull();
+      expect(snapdom).toHaveBeenCalledTimes(1);
+      expect(snapdom.mock.calls[0][1]).toMatchObject({
+        scale: 2,
+        dpr: 1,
+        excludeMode: 'remove',
+      });
+      expect(write).toHaveBeenCalledTimes(1);
     });
 
     it('offers Follow for both squads, left out of the copied scoreboard (SB-1921)', async () => {
@@ -556,7 +553,7 @@ describe('MatchDetailView', () => {
       for (const side of ['home', 'away']) {
         const slot = wrapper.find(`[data-testid="${side}-follow"]`);
         expect(slot.exists()).toBe(true);
-        expect(slot.attributes('data-html2canvas-ignore')).toBe('true');
+        expect(slot.attributes('data-capture')).toBe('exclude');
         const button = slot.findComponent({ name: 'FollowButton' });
         expect(button.props('ageGroupId')).toBe(fest().age_group_id ?? null);
         expect(button.props('onClub')).toBe(false);

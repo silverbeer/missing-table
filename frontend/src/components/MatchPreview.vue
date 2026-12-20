@@ -20,11 +20,7 @@
     <!-- Content -->
     <div v-else-if="preview || scoutingTab" data-testid="preview-content">
       <!-- Tab bar. Left out of the copied scoreboard (SB-2109). -->
-      <div
-        class="mb-4"
-        data-html2canvas-ignore="true"
-        data-testid="preview-tab-bar"
-      >
+      <div class="mb-4" data-capture="exclude" data-testid="preview-tab-bar">
         <AppTabs
           :model-value="activeTab"
           :tabs="tabs"

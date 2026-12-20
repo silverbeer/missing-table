@@ -26,13 +26,11 @@ vi.mock('@/config/api', () => ({
   getApiBaseUrl: () => 'http://localhost:8000',
 }));
 
-// html2canvas mock: returns a fake canvas whose toBlob yields a PNG blob.
-vi.mock('html2canvas', () => ({
-  default: vi.fn(() =>
-    Promise.resolve({
-      toBlob: cb => cb(new Blob(['fake-png'], { type: 'image/png' })),
-    })
-  ),
+// SnapDOM mock: a capture whose toBlob yields a PNG blob.
+vi.mock('@zumer/snapdom', () => ({
+  snapdom: vi.fn(async () => ({
+    toBlob: async () => new Blob(['png'], { type: 'image/png' }),
+  })),
 }));
 
 // Stub URL.createObjectURL/revokeObjectURL — happy-dom doesn't implement them.
@@ -511,8 +509,8 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
 
   beforeEach(async () => {
     mockAuthStore = createMockAuthStore();
-    const html2canvas = (await import('html2canvas')).default;
-    html2canvas.mockClear();
+    const snapdom = (await import('@zumer/snapdom')).snapdom;
+    snapdom.mockClear();
   });
 
   it('is not offered for a match outside the Fest', () => {
@@ -579,24 +577,22 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
   });
 
   it('captures the Fest Story at 1080×1920', async () => {
-    const html2canvas = (await import('html2canvas')).default;
+    const snapdom = (await import('@zumer/snapdom')).snapdom;
     const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
     await flushPromises();
 
     await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
 
-    expect(html2canvas).toHaveBeenCalledTimes(1);
-    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+    expect(snapdom).toHaveBeenCalledTimes(1);
+    expect(snapdom.mock.calls[0][1]).toMatchObject({
       width: 1080,
       height: 1920,
-      windowWidth: 1080,
-      windowHeight: 1920,
     });
   });
 
   it('captures the Fest Post square', async () => {
-    const html2canvas = (await import('html2canvas')).default;
+    const snapdom = (await import('@zumer/snapdom')).snapdom;
     const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
     await flushPromises();
     await wrapper
@@ -606,7 +602,7 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
 
-    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+    expect(snapdom.mock.calls[0][1]).toMatchObject({
       width: 1080,
       height: 1080,
     });
@@ -658,7 +654,7 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
   });
 
   it('Fest Photo asks for a photo and captures at 1080×1920', async () => {
-    const html2canvas = (await import('html2canvas')).default;
+    const snapdom = (await import('@zumer/snapdom')).snapdom;
     const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
     await flushPromises();
     expect(wrapper.find('[data-testid="ig-photo-hint"]').exists()).toBe(false);
@@ -670,7 +666,7 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
 
     await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
-    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+    expect(snapdom.mock.calls[0][1]).toMatchObject({
       width: 1080,
       height: 1920,
     });
@@ -739,7 +735,7 @@ describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
 
   beforeEach(async () => {
     mockAuthStore = createMockAuthStore();
-    (await import('html2canvas')).default.mockClear();
+    (await import('@zumer/snapdom')).snapdom.mockClear();
   });
 
   it('loads the home team schedule at the match age group', async () => {
@@ -859,7 +855,7 @@ describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
   });
 
   it('captures the Schedule Post at 1080×1350 and the Story at 1080×1920', async () => {
-    const html2canvas = (await import('html2canvas')).default;
+    const snapdom = (await import('@zumer/snapdom')).snapdom;
     const fn = api({
       schedules: { 1: [row(1, blue, red, '2026-12-08T22:15:00Z')] },
     });
@@ -869,7 +865,7 @@ describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
     );
     await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
-    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+    expect(snapdom.mock.calls[0][1]).toMatchObject({
       width: 1080,
       height: 1350,
     });
@@ -880,7 +876,7 @@ describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
     await flushPromises();
     await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
-    expect(html2canvas.mock.calls[1][1]).toMatchObject({
+    expect(snapdom.mock.calls[1][1]).toMatchObject({
       width: 1080,
       height: 1920,
     });
@@ -934,7 +930,7 @@ describe("IgShareModal — Team's Path (SB-1918)", () => {
 
   beforeEach(async () => {
     mockAuthStore = createMockAuthStore();
-    (await import('html2canvas')).default.mockClear();
+    (await import('@zumer/snapdom')).snapdom.mockClear();
   });
 
   const open = async apiRequest => {
@@ -993,7 +989,7 @@ describe("IgShareModal — Team's Path (SB-1918)", () => {
   });
 
   it('captures the post at 1080×1350 and the Story at 1080×1920', async () => {
-    const html2canvas = (await import('html2canvas')).default;
+    const snapdom = (await import('@zumer/snapdom')).snapdom;
     const wrapper = await open(
       vi.fn(() =>
         Promise.resolve({ matches: [row(2, 'round_of_16', 'P', [2, 0])] })
@@ -1001,14 +997,14 @@ describe("IgShareModal — Team's Path (SB-1918)", () => {
     );
     await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
-    expect(html2canvas.mock.calls[0][1]).toMatchObject({ height: 1350 });
+    expect(snapdom.mock.calls[0][1]).toMatchObject({ height: 1350 });
     await wrapper
       .find('[data-testid="ig-template-team-path-story"]')
       .trigger('click');
     await flushPromises();
     await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
-    expect(html2canvas.mock.calls[1][1]).toMatchObject({ height: 1920 });
+    expect(snapdom.mock.calls[1][1]).toMatchObject({ height: 1920 });
   });
 });
 
@@ -1078,8 +1074,8 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
       name: 'NotAllowedError',
     });
     share.mockImplementationOnce(() => Promise.reject(tooLate));
-    const html2canvas = (await import('html2canvas')).default;
-    html2canvas.mockClear();
+    const snapdom = (await import('@zumer/snapdom')).snapdom;
+    snapdom.mockClear();
 
     const wrapper = mountModal();
     const button = () => wrapper.find('[data-testid="ig-save"]');
@@ -1095,7 +1091,7 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
     await flushPromises();
 
     // Not redrawn: the share runs inside the second tap.
-    expect(html2canvas).toHaveBeenCalledTimes(1);
+    expect(snapdom).toHaveBeenCalledTimes(1);
     expect(share).toHaveBeenCalledTimes(2);
     expect(share.mock.calls[1][0].files[0]).toBe(
       share.mock.calls[0][0].files[0]
@@ -1176,7 +1172,7 @@ describe('IgShareModal — Fest Match of the Day (SB-1930)', () => {
 
   beforeEach(async () => {
     mockAuthStore = createMockAuthStore();
-    (await import('html2canvas')).default.mockClear();
+    (await import('@zumer/snapdom')).snapdom.mockClear();
   });
 
   it("looks up the day's picks for the match's tournament and date", async () => {
@@ -1267,7 +1263,7 @@ describe('IgShareModal — Fest Match of the Day (SB-1930)', () => {
   });
 
   it('captures the card at 1080×1920', async () => {
-    const html2canvas = (await import('html2canvas')).default;
+    const snapdom = (await import('@zumer/snapdom')).snapdom;
     mockAuthStore.apiRequest = api([pick(501)]);
     const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
     await flushPromises();
@@ -1275,12 +1271,10 @@ describe('IgShareModal — Fest Match of the Day (SB-1930)', () => {
     await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
 
-    expect(html2canvas).toHaveBeenCalledTimes(1);
-    expect(html2canvas.mock.calls[0][1]).toMatchObject({
+    expect(snapdom).toHaveBeenCalledTimes(1);
+    expect(snapdom.mock.calls[0][1]).toMatchObject({
       width: 1080,
       height: 1920,
-      windowWidth: 1080,
-      windowHeight: 1920,
     });
     expect(wrapper.find('[data-template="fest-motd"]').exists()).toBe(true);
   });

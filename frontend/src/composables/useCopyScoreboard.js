@@ -1,10 +1,6 @@
-import html2canvas from 'html2canvas';
 import { ref } from 'vue';
-import {
-  paintedBackground,
-  plainColours,
-  withHtml2canvasBaselineFix,
-} from '../utils/igCapture';
+import { captureBlob } from '../utils/captureImage';
+import { paintedBackground } from '../utils/igCapture';
 
 /**
  * Copies a part of the page to the clipboard as a picture (SB-2109).
@@ -25,27 +21,19 @@ export function useCopyScoreboard(target) {
     if (!target.value) return;
     shareStatus.value = 'copying';
     try {
-      const canvas = await withHtml2canvasBaselineFix(() =>
-        html2canvas(target.value, {
-          backgroundColor: paintedBackground(target.value),
-          scale: 2, // Higher resolution
-          logging: false,
-          useCORS: true, // Enable CORS for cross-origin images (logos)
-          allowTaint: false, // Don't taint canvas (safer)
-          onclone: (_doc, clonedEl) => plainColours(clonedEl),
-        })
-      );
-      canvas.toBlob(async blob => {
-        try {
-          await navigator.clipboard.write([
-            new ClipboardItem({ 'image/png': blob }),
-          ]);
-          finish('success');
-        } catch (err) {
-          console.error('Failed to copy to clipboard:', err);
-          finish('error');
-        }
-      }, 'image/png');
+      const blob = await captureBlob(target.value, {
+        backgroundColor: paintedBackground(target.value),
+        scale: 2, // Higher resolution
+      });
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'image/png': blob }),
+        ]);
+        finish('success');
+      } catch (err) {
+        console.error('Failed to copy to clipboard:', err);
+        finish('error');
+      }
     } catch (err) {
       console.error('Failed to capture scoreboard:', err);
       finish('error');

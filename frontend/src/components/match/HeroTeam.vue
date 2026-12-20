@@ -39,7 +39,7 @@
           'mt-2 flex justify-center',
           side === 'home' ? 'sm:justify-start' : 'sm:justify-end',
         ]"
-        data-html2canvas-ignore="true"
+        data-capture="exclude"
         :data-testid="`${side}-follow`"
       >
         <FollowButton

@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { config, mount } from '@vue/test-utils';
 
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({}) }));
-vi.mock('html2canvas', () => ({ default: vi.fn() }));
+vi.mock('@zumer/snapdom', () => ({ snapdom: vi.fn() }));
 
 import IgClubDayFixtures, {
   fixturesTitle,

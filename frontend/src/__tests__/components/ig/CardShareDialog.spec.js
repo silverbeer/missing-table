@@ -10,9 +10,9 @@ const { shareFile, downloadBlob, phone } = vi.hoisted(() => ({
   downloadBlob: vi.fn(),
   phone: { value: false },
 }));
-vi.mock('html2canvas', () => ({
-  default: vi.fn(async () => ({
-    toBlob: cb => cb(new Blob(['png'], { type: 'image/png' })),
+vi.mock('@zumer/snapdom', () => ({
+  snapdom: vi.fn(async () => ({
+    toBlob: async () => new Blob(['png'], { type: 'image/png' }),
   })),
 }));
 vi.mock('@/utils/saveImage', () => ({
@@ -21,7 +21,7 @@ vi.mock('@/utils/saveImage', () => ({
   prefersShareSheet: () => phone.value,
 }));
 
-import html2canvas from 'html2canvas';
+import { snapdom } from '@zumer/snapdom';
 import CardShareDialog from '@/components/ig/CardShareDialog.vue';
 
 config.global.stubs = { teleport: true };
@@ -71,10 +71,10 @@ describe('CardShareDialog', () => {
   it('draws the chosen design at its own size and names a Story as one', async () => {
     const w = open();
     await save(w);
-    expect(html2canvas.mock.calls[0][1]).toMatchObject({ height: 1350 });
+    expect(snapdom.mock.calls[0][1]).toMatchObject({ height: 1350 });
     await find(w, 'design-b').trigger('click');
     await save(w);
-    expect(html2canvas.mock.calls[1][1]).toMatchObject({ height: 1920 });
+    expect(snapdom.mock.calls[1][1]).toMatchObject({ height: 1920 });
     expect(downloadBlob.mock.calls.map(c => c[1])).toEqual([
       'x.png',
       'x-story.png',
@@ -88,7 +88,7 @@ describe('CardShareDialog', () => {
     await save(w);
     expect(find(w, 'share-save').text()).toBe('Ready — tap to save');
     await save(w);
-    expect(html2canvas).toHaveBeenCalledTimes(1);
+    expect(snapdom).toHaveBeenCalledTimes(1);
     expect(shareFile.mock.calls[1][0]).toBe(shareFile.mock.calls[0][0]);
     expect(find(w, 'share-save').text()).toBe('Save image');
   });
@@ -101,11 +101,11 @@ describe('CardShareDialog', () => {
     await find(w, 'design-b').trigger('click');
     expect(find(w, 'share-save').text()).toBe('Save image');
     await save(w);
-    expect(html2canvas).toHaveBeenCalledTimes(2);
+    expect(snapdom).toHaveBeenCalledTimes(2);
   });
 
   it('says when the drawing fails, and can be tried again', async () => {
-    html2canvas.mockRejectedValueOnce(new Error('boom'));
+    snapdom.mockRejectedValueOnce(new Error('boom'));
     const w = open();
     await save(w);
     expect(find(w, 'share-error').text()).toContain('Failed to generate');

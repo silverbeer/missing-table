@@ -5,9 +5,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { config, mount, flushPromises } from '@vue/test-utils';
 
-vi.mock('html2canvas', () => ({
-  default: vi.fn(async () => ({
-    toBlob: cb => cb(new Blob(['png'], { type: 'image/png' })),
+vi.mock('@zumer/snapdom', () => ({
+  snapdom: vi.fn(async () => ({
+    toBlob: async () => new Blob(['png'], { type: 'image/png' }),
   })),
 }));
 vi.mock('@/utils/saveImage', () => ({

@@ -6,12 +6,11 @@
  * that an iPhone files away in the Files app (SB-1923).
  */
 import { computed, ref, shallowRef, watch } from 'vue';
-import html2canvas from 'html2canvas';
-import { plainColours, withHtml2canvasBaselineFix } from '@/utils/igCapture';
+import { captureBlob } from '@/utils/captureImage';
 import { downloadBlob, prefersShareSheet, shareFile } from '@/utils/saveImage';
 
-// html2canvas reads computed styles as it draws: a font still loading leaves
-// the preview right and the PNG set in a fallback face.
+// A font still loading when the card is drawn leaves the preview right and
+// the PNG set in a fallback face.
 const loadFonts = async fonts => {
   if (!document.fonts) return;
   try {
@@ -52,24 +51,12 @@ export function useCardImage({
     if (!el) throw new Error('Capture card not mounted');
     await loadFonts(fonts());
     const { width, height } = size();
-    const canvas = await withHtml2canvasBaselineFix(() =>
-      html2canvas(el, {
-        backgroundColor: background(),
-        scale: 1, // Already full size.
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        width,
-        height,
-        windowWidth: width,
-        windowHeight: height,
-        onclone: async (_doc, clonedEl) => {
-          plainColours(clonedEl);
-          await onclone?.(clonedEl);
-        },
-      })
-    );
-    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    return captureBlob(el, {
+      width,
+      height,
+      backgroundColor: background(),
+      onclone,
+    });
   };
   const prepare = async () => {
     await before?.();

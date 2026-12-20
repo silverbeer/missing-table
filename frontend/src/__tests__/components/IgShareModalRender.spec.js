@@ -15,7 +15,7 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => mockAuthStore }));
 vi.mock('@/config/api', () => ({
   getApiBaseUrl: () => 'http://localhost:8000',
 }));
-vi.mock('html2canvas', () => ({ default: vi.fn() }));
+vi.mock('@zumer/snapdom', () => ({ snapdom: vi.fn() }));
 
 const festMatch = (over = {}) =>
   createMockMatch({
