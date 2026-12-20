@@ -201,10 +201,10 @@ describe('MotwHero', () => {
       const wrapper = await mountOpen({ match: played(3, 1) });
 
       expect(wrapper.find('[data-testid="motw-home"]').classes()).not.toContain(
-        'motw-team--beaten'
+        'text-fg-muted'
       );
       expect(wrapper.find('[data-testid="motw-away"]').classes()).toContain(
-        'motw-team--beaten'
+        'text-fg-muted'
       );
     });
 
@@ -398,13 +398,13 @@ describe('MotwHero', () => {
       await wrapper.find('[data-testid="motw-blurb-add"]').trigger('click');
 
       const count = () => wrapper.find('[data-testid="motw-blurb-count"]');
-      expect(count().classes()).not.toContain('motw-editor-count--near');
+      expect(count().classes()).not.toContain('text-warning');
 
       await wrapper
         .find('[data-testid="motw-blurb-input"]')
         .setValue('x'.repeat(250));
 
-      expect(count().classes()).toContain('motw-editor-count--near');
+      expect(count().classes()).toContain('text-warning');
     });
 
     it('cancel abandons the draft and leaves the line alone', async () => {

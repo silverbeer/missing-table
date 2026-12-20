@@ -6,9 +6,6 @@
  */
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
 import TournamentMotdBanner from '@/components/TournamentMotdBanner.vue';
 
 const match = (over = {}) => ({
@@ -104,7 +101,9 @@ describe('TournamentMotdBanner — toggling', () => {
     expect(toggle(w).attributes('aria-expanded')).toBe('true');
     expect(panel(w).exists()).toBe(true);
     expect(panel(w).attributes('id')).toBe(id);
-    expect(w.find('.motd-chevron').classes()).toContain('motd-chevron--open');
+    expect(w.find('[data-testid="motd-chevron"]').classes()).toContain(
+      'rotate-180'
+    );
     expect(panel(w).text()).toContain('Cedar Stars');
     expect(panel(w).text()).toContain('Group decider');
     expect(w.findAll('[data-testid="motd-reason"]')).toHaveLength(1);
@@ -163,36 +162,25 @@ describe('TournamentMotdBanner — toggling', () => {
   });
 });
 
-// happy-dom applies no SFC styles, so the one-line rule is read off the
-// component's own stylesheet, as IgShareModal.theme.spec.js does.
+// happy-dom applies no styles, so the one-line rule is read off the classes.
 describe('TournamentMotdBanner — one line on a phone', () => {
-  const source = readFileSync(
-    resolve(
-      dirname(fileURLToPath(import.meta.url)),
-      '../../components/TournamentMotdBanner.vue'
-    ),
-    'utf8'
-  );
-  const css = source.split('<style scoped>')[1] ?? '';
-  const rule = selector => {
-    const at = css.indexOf(`${selector} {`);
-    expect(at, selector).toBeGreaterThan(-1);
-    return css.slice(at, css.indexOf('}', at));
-  };
+  const classesOf = (w, id) => w.find(`[data-testid="${id}"]`).classes();
 
-  it('never wraps the strip, and truncates the teaser with an ellipsis', () => {
-    expect(rule('.motd-toggle')).toContain('white-space: nowrap');
-    const teaserRule = rule('.motd-teaser,\n.motd-teaser-short');
-    expect(teaserRule).toContain('white-space: nowrap');
-    expect(teaserRule).toContain('text-overflow: ellipsis');
-    expect(teaserRule).toContain('overflow: hidden');
-    expect(teaserRule).toContain('min-width: 0');
+  it('truncates the teaser rather than wrapping the strip', () => {
+    const w = mount(TournamentMotdBanner, { props: { pick: pick() } });
+    for (const id of ['motd-teaser', 'motd-teaser-short']) {
+      expect(classesOf(w, id)).toEqual(
+        expect.arrayContaining(['truncate', 'min-w-0'])
+      );
+    }
   });
 
   it('drops the age group and the day first on narrow screens', () => {
-    const narrow = css.slice(css.indexOf('@media (max-width: 400px)'));
-    expect(narrow).toMatch(
-      /\.motd-age,\s*\.motd-day,\s*\.motd-eyebrow-long,\s*\.motd-teaser\s*\{\s*display: none;/
-    );
+    const w = mount(TournamentMotdBanner, {
+      props: { pick: pick(), dayLabel: 'Today' },
+    });
+    for (const id of ['motd-age', 'motd-day', 'motd-teaser']) {
+      expect(classesOf(w, id), id).toContain('max-[401px]:hidden');
+    }
   });
 });

@@ -8,6 +8,8 @@ targets.
 | ------------------------------------------ | ------------------------------------------------------------------------------- |
 | A button, or a link that looks like one    | `AppButton`: `primary` (one per view), `secondary` (default), `quiet`, `danger` |
 | A short row of choices, such as age groups | `AppChip`, inside a `role="group"` with an `aria-label`                         |
+| Two to four views of the same thing        | `AppSegmented`: one joined control, such as List / Bracket / Tables             |
+| A filter that is on, with a way to clear it | `ClearChip` with an `aria-label` such as "Clear stage filter: Showcase"         |
 | Tabs that each have an address             | `AppTabs` (`tab` slot for a label with a chip)                                  |
 | A short list to pick from                  | `AppSelect` with `<option>`s in the slot                                        |
 | A club                                     | `ClubCombobox`                                                                  |
@@ -25,6 +27,9 @@ targets.
 
 `type`, `disabled`, `data-testid`, `aria-*` and listeners pass through to the real
 element. A submit button needs `type="submit"`.
+
+A component used without its import is drawn as an unknown tag, with no error and
+passing tests. `npm run lint` fails on it (`vue/no-undef-components`).
 
 ## Choosing a club or a team
 

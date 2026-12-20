@@ -112,8 +112,8 @@ param directly (`playerId`, `selectedLiveMatchId`, `openMatchId`). The roster
 stays mounted under a player (`v-show`), so Back returns to the same team.
 
 TournamentMatchCenter predates this pattern and has its own equivalent
-(SB-2170). It serialises its navigations through `navQueue`, counts them in
-`ownNavigations`, and follows any route change it didn't make.
+(SB-2170). `useTabAddress` runs its navigations one after another and tells it about
+any route change it didn't make.
 
 ## Scroll
 

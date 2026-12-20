@@ -252,7 +252,7 @@ const BracketCell = {
           class: [
             'w-full text-left rounded-md border bg-card px-2 py-1.5 shadow-xs hover:border-brand-400 transition-colors',
             live ? 'border-brand-400 animate-pulse' : 'border-line',
-            motd ? 'ring-2 ring-amber-400 dark:ring-amber-500' : '',
+            motd ? 'ring-2 ring-accent-400' : '',
             isMine('home') || isMine('away')
               ? 'border-brand-500 dark:border-brand-400'
               : '',
@@ -329,9 +329,9 @@ const BracketCell = {
                       class: live
                         ? 'text-brand-600 font-semibold'
                         : statusLabel.value === 'FT'
-                          ? 'text-green-600 font-semibold'
+                          ? 'text-success font-semibold'
                           : statusLabel.value === 'Cancelled'
-                            ? 'text-red-500'
+                            ? 'text-danger'
                             : '',
                     },
                     statusLabel.value

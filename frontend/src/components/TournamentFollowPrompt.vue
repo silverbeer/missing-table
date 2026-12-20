@@ -63,14 +63,12 @@
         :age-group-id="ageGroupId"
         variant="surface"
       />
-      <button
-        type="button"
-        class="min-h-11 inline-flex items-center text-xs font-semibold text-brand-700 dark:text-brand-300 underline underline-offset-2 hover:no-underline"
+      <AppButton
+        variant="quiet"
         data-testid="follow-prompt-settings"
         @click="openNotificationSettings"
+        >Notification settings</AppButton
       >
-        Notification settings
-      </button>
     </div>
   </section>
 </template>
@@ -78,6 +76,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import FollowButton from './notifications/FollowButton.vue';
+import AppButton from './ui/AppButton.vue';
 import { useTeamFollows } from '../composables/useTeamFollows';
 import { useAuthStore } from '../stores/auth';
 import { openNotificationSettings } from '../utils/notificationSettings';

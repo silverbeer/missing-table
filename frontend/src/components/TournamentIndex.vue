@@ -18,7 +18,7 @@
           :class="[
             'w-full h-full text-left bg-card rounded-xl border p-4 flex items-start gap-3 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-0',
             card.state === 'live'
-              ? 'border-red-400 ring-1 ring-red-400 dark:border-red-500 dark:ring-red-500 hover:border-red-500'
+              ? 'border-danger ring-1 ring-danger'
               : 'border-line hover:border-brand-400',
           ]"
           data-testid="tournament-card"
@@ -73,7 +73,7 @@
               >
                 <span
                   v-if="card.state === 'live'"
-                  class="w-1.5 h-1.5 rounded-full bg-red-500"
+                  class="w-1.5 h-1.5 rounded-full bg-current"
                   aria-hidden="true"
                 ></span>
                 {{ card.chip }}
@@ -157,7 +157,7 @@ const CHIPS = {
   // progress on a rest day.
   live: {
     label: 'Happening today',
-    cls: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-100',
+    cls: 'bg-danger/10 text-danger',
   },
   soon: {
     label: 'Upcoming',

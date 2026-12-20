@@ -45,7 +45,7 @@
           'day-chip relative snap-start shrink-0 flex flex-col items-center justify-center min-w-14 h-14 px-2 rounded-xl border text-center transition-colors',
           'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 focus-visible:ring-offset-surface',
           d.date === selected
-            ? 'bg-brand-600 border-brand-600 text-white shadow-xs'
+            ? 'bg-fg border-fg text-card shadow-xs'
             : 'bg-card border-line text-fg hover:border-brand-400',
         ]"
         @click="emit('update:day', d.date)"
@@ -54,7 +54,7 @@
           :class="[
             'text-[10px] font-semibold uppercase tracking-wider leading-none',
             d.date === selected
-              ? 'text-brand-100'
+              ? 'opacity-80'
               : d.isToday
                 ? 'text-accent-600 dark:text-accent-400'
                 : 'text-fg-muted',
@@ -68,7 +68,7 @@
           v-if="d.count != null"
           :class="[
             'text-[10px] leading-none tabular-nums',
-            d.date === selected ? 'text-brand-100' : 'text-fg-muted',
+            d.date === selected ? 'opacity-80' : 'text-fg-muted',
           ]"
           >{{ d.count }}</span
         >

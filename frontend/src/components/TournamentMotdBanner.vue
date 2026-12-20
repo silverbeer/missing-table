@@ -1,78 +1,52 @@
 <template>
-  <section
+  <FeaturedStrip
+    v-model:open="expanded"
     class="motd"
-    :class="{ 'motd--open': expanded }"
+    name="motd"
     data-testid="motd-banner"
-    :data-has-reasons="hasReasons ? 'true' : 'false'"
+    :data-has-reasons="hasReasons(pick.reasons) ? 'true' : 'false'"
     :data-state="state"
   >
-    <!--
-      Tournament Match of the Day (SB-1560).
-
-      One pick per tournament, day, age group (SB-1750) and stage (SB-1927),
-      shown only on the day it is for; the page passes the picks for the age
-      group and Stage chip being viewed, one banner each, labelled with the
-      stage ("AD Cup") so two banners in one age group are told apart.
-
-      Since SB-1935 it is a strip like the Match of the Week (SB-1010): one
-      line, closed until asked, so a stack of one banner per stage costs a few
-      rows of a phone screen rather than the whole first screen. Each banner
-      opens on its own.
-
-      Three states, by design (CLAUDE.md): no pick renders nothing at all — no
-      placeholder, no skeleton; a pick without reasons is the fixture and its
-      headline; reasons add the "Why" list.
-    -->
-    <div class="motd-rail" aria-hidden="true"></div>
-
+    <template #title
+      ><span :class="WIDE">Match of the Day</span
+      ><span :class="NARROW">MOTD</span></template
+    >
     <!--
       One line at any width. Narrow screens give up the age group (the filter
       above already says it) and the day first, then the teaser truncates; the
-      eyebrow, stage and chevron always stay.
+      title, stage and chevron always stay.
     -->
-    <button
-      type="button"
-      class="motd-toggle"
-      data-testid="motd-disclosure"
-      :aria-expanded="expanded"
-      :aria-controls="panelId"
-      @click="expanded = !expanded"
-    >
-      <span class="motd-eyebrow">
-        <span class="motd-diamond" aria-hidden="true">◆</span>
-        <span class="motd-eyebrow-long">Match of the Day</span
-        ><span class="motd-eyebrow-short">MOTD</span>
-      </span>
-      <span v-if="dayLabel" class="motd-day" data-testid="motd-day"
+    <template #summary>
+      <span
+        v-if="dayLabel"
+        :class="['-ml-1.5 shrink-0 text-xs text-fg-muted', WIDE]"
+        data-testid="motd-day"
         >· {{ dayLabel }}</span
       >
-      <span v-if="ageGroupName" class="motd-age" data-testid="motd-age">{{
+      <AgeTag v-if="ageGroupName" :class="WIDE" data-testid="motd-age">{{
         ageGroupName
-      }}</span>
-      <span v-if="stageLabel" class="motd-stage" data-testid="motd-stage">{{
-        stageLabel
-      }}</span>
-      <span class="motd-teaser" data-testid="motd-teaser">{{
-        teaser
-      }}</span><span class="motd-teaser-short">{{ shortTeaser }}</span>
+      }}</AgeTag>
+      <!-- The stage is what tells one strip from the next, so it gives way
+           only after the teaser has. -->
       <span
-        class="motd-chevron"
-        :class="{ 'motd-chevron--open': expanded }"
-        aria-hidden="true"
+        v-if="stageLabel"
+        class="min-w-0 truncate text-[13px] font-semibold text-fg"
+        data-testid="motd-stage"
+        >{{ stageLabel }}</span
       >
-        ▾
-      </span>
-    </button>
+      <span :class="[TEASER, WIDE]" data-testid="motd-teaser">{{
+        TEASERS[state].long
+      }}</span><span
+        :class="[TEASER, NARROW, state === 'upcoming' && 'max-[401px]:hidden']"
+        data-testid="motd-teaser-short"
+        >{{ TEASERS[state].short }}</span
+      >
+    </template>
 
-    <div
-      v-if="expanded"
-      :id="panelId"
-      class="motd-body"
-      data-testid="motd-panel"
-    >
+    <div class="min-w-0 wrap-anywhere pb-3.5 pl-5 pr-3.5 max-[401px]:px-4">
       <button
         type="button"
-        class="w-full text-left group"
+        class="group w-full text-left"
         data-testid="motd-fixture"
         @click="$emit('select-match', match)"
       >
@@ -94,90 +68,49 @@
         </p>
       </button>
 
-      <!--
-        SB-1943: both teams side by side — table place, record, points per
-        game and last 5 — from the matchup endpoint the Match Preview reads,
-        so every screen shows the same form. Fetched on first open; while it
-        loads, or if it fails, the panel is simply not there.
-      -->
-      <div v-if="tape" class="motd-tape" data-testid="motd-tape">
-        <p
-          v-if="tapeHeadline"
-          class="motd-tape-headline"
-          data-testid="motd-tape-headline"
-        >
-          {{ tapeHeadline }}
-        </p>
-        <div class="motd-tape-grid">
-          <div
-            v-for="(s, i) in [tape.home, tape.away]"
-            :key="i"
-            class="motd-side"
-            :class="{ 'motd-side--away': i === 1 }"
-            :data-testid="i === 0 ? 'motd-tape-home' : 'motd-tape-away'"
-          >
-            <span class="motd-side-name">{{
-              i === 0 ? homeName : awayName
-            }}</span>
-            <span v-if="s.position" class="motd-side-rank"
-              >{{ ordinal(s.position)
-              }}<small
-                >{{ s.tableSize ? ` of ${s.tableSize}` : ''
-                }}{{ s.conference ? ` · ${s.conference}` : '' }}</small
-              ></span
-            >
-            <span v-else class="motd-side-rank motd-side-rank--none"
-              >—<small> not in a table</small></span
-            >
-            <span v-if="s.record || s.ppg" class="motd-side-stats"
-              >{{ s.record }}{{ s.record && s.ppg ? ' · ' : ''
-              }}{{ s.ppg ? `${s.ppg} pts/match` : '' }}</span
-            >
-            <ScoutingFormStrip
-              v-if="s.form.length"
-              :form="s.form"
-              :align="i === 1 ? 'end' : 'start'"
-            />
-          </div>
-        </div>
-      </div>
+      <!-- Fetched on first open; while it loads, or if it fails, the panel is
+           simply not there. -->
+      <MotdTape
+        v-if="tape"
+        :tape="tape"
+        :headline="motdTapeHeadline(tape) || ''"
+        :home-name="homeName"
+        :away-name="awayName"
+      />
 
-      <div
-        v-if="reasons.length"
-        class="mt-2.5"
-        :class="{ 'motd-reasons--all': allReasons }"
-        data-testid="motd-reasons"
-      >
+      <div v-if="reasons.length" class="mt-2.5" data-testid="motd-reasons">
         <h4
-          class="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200 mb-1"
+          class="mb-1 text-xs font-semibold uppercase tracking-wide text-warning"
         >
           Why this match
         </h4>
+        <!-- Phones show the first reason; the rest are one tap away. -->
         <ul class="space-y-0.5">
           <li
             v-for="(reason, i) in reasons"
             :key="i"
-            class="motd-reason flex gap-2 text-sm text-fg"
+            :class="[
+              'flex gap-2 text-sm text-fg',
+              i > 0 && !allReasons && 'max-sm:hidden',
+            ]"
             data-testid="motd-reason"
           >
             <span
-              class="text-amber-600 dark:text-amber-400 shrink-0"
+              class="shrink-0 text-accent-600 dark:text-accent-400"
               aria-hidden="true"
               >▸</span
             >
             <span>{{ reason }}</span>
           </li>
         </ul>
-        <!-- Phones show the first reason; the rest are one tap away. -->
-        <button
+        <AppButton
           v-if="reasons.length > 1 && !allReasons"
-          type="button"
-          class="motd-more text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline"
+          variant="quiet"
+          class="sm:hidden"
           data-testid="motd-more-reasons"
           @click="allReasons = true"
+          >{{ reasons.length - 1 }} more ▾</AppButton
         >
-          {{ reasons.length - 1 }} more ▾
-        </button>
       </div>
 
       <!-- SB-1930: the Fest Match of the Day card. Opens the match with the
@@ -187,36 +120,39 @@
            and comes back to it. -->
       <div
         v-if="rankingHref || (canShare && isFest)"
-        class="mt-2.5 flex flex-wrap items-center justify-end gap-x-4 gap-y-1"
+        class="mt-2.5 flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
       >
-        <a
+        <AppButton
           v-if="rankingHref"
+          variant="quiet"
           :href="rankingHref"
-          @click="openRanking"
-          class="text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline"
           data-testid="motd-ranking-link"
-          >See the cross-conference leaders →</a
+          @click="openRanking"
+          >See the cross-conference leaders →</AppButton
         >
-        <button
+        <AppButton
           v-if="canShare && isFest"
-          type="button"
-          class="text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline"
+          variant="quiet"
           data-testid="motd-share"
           @click="$emit('share', match)"
+          >Share to Instagram</AppButton
         >
-          Share to Instagram
-        </button>
       </div>
     </div>
-  </section>
+  </FeaturedStrip>
 </template>
 
 <script setup>
-import { computed, getCurrentInstance, ref, useId, watch } from 'vue';
-import ScoutingFormStrip from '@/components/match/ScoutingFormStrip.vue';
+import { computed, getCurrentInstance, ref, watch } from 'vue';
+import AgeTag from '@/components/featured/AgeTag.vue';
+import FeaturedStrip from '@/components/featured/FeaturedStrip.vue';
+import MotdTape from '@/components/featured/MotdTape.vue';
+import AppButton from '@/components/ui/AppButton.vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
-import { isFestTournament, ordinal } from '@/utils/festCard';
+import { featuredState } from '@/utils/featuredMatch';
+import { hasReasons } from '@/utils/featuredReasons';
+import { isFestTournament } from '@/utils/festCard';
 import {
   motdBannerReasons,
   motdTape,
@@ -225,6 +161,17 @@ import {
 } from '@/utils/festMotd';
 import { rankingPath } from '@/utils/rankingRoute';
 
+/**
+ * Tournament Match of the Day (SB-1560).
+ *
+ * One pick per tournament, day, age group (SB-1750) and stage (SB-1927), shown
+ * only on the day it is for; the page passes the picks for the age group and
+ * Stage chip being viewed, one banner each, labelled with the stage ("AD Cup")
+ * so two banners in one age group are told apart.
+ *
+ * Three states, by design (CLAUDE.md): no pick renders nothing at all; a pick
+ * without reasons is the fixture and its headline; reasons add the "Why" list.
+ */
 const props = defineProps({
   // `{ match_date, stage, stage_label, blurb, reasons, match }` from
   // GET /api/tournaments/{id}/motd.
@@ -240,10 +187,22 @@ const props = defineProps({
 
 defineEmits(['select-match', 'share']);
 
-// Closed until asked (SB-1935), each banner on its own; the id ties the
-// toggle to its own panel when several stages' banners share the page.
+// Narrow screens, up to 400px, take the short forms.
+const WIDE = 'max-[401px]:hidden';
+const NARROW = 'min-[401px]:hidden';
+const TEASER =
+  'min-w-0 flex-1 truncate text-[13px] text-fg-muted group-hover:text-fg';
+
+// Closed, the strip says there is a pick without giving the fixture away. The
+// stage sits right beside the teaser, so it is not said twice (SB-1943).
+const TEASERS = {
+  live: { long: 'Being played right now — see it', short: 'Live — see it' },
+  final: { long: 'Played — see the result', short: 'See result' },
+  upcoming: { long: 'See the pick', short: 'See pick' },
+};
+
+// Closed until asked (SB-1935), each banner on its own.
 const expanded = ref(false);
-const panelId = `motd-panel-${useId()}`;
 
 const match = computed(() => props.liveMatch || props.pick.match || {});
 
@@ -263,29 +222,7 @@ const ageGroupName = computed(
   () => match.value.age_group?.name || match.value.age_group_name || ''
 );
 
-// The page's own reading of a status (TournamentMatchCenter counts
-// in_progress as live too).
-const state = computed(() => {
-  const status = match.value.match_status;
-  if (['live', 'in_progress'].includes(status)) return 'live';
-  if (['completed', 'forfeit'].includes(status)) return 'final';
-  return 'upcoming';
-});
-
-// Closed-state copy, after the Match of the Week's: says there is a pick,
-// and for which competition, without giving the fixture away. The short
-// form stands in on narrow screens, where the stage is already beside it.
-const teaser = computed(() => {
-  if (state.value === 'live') return 'Being played right now — see it';
-  if (state.value === 'final') return 'Played — see the result';
-  // The stage sits right beside the teaser; it is not said twice (SB-1943).
-  return 'See the pick';
-});
-const shortTeaser = computed(() => {
-  if (state.value === 'live') return 'Live — see it';
-  if (state.value === 'final') return 'See result';
-  return 'See pick';
-});
+const state = computed(() => featuredState(match.value.match_status));
 
 // Absent is not zero: an unplayed match shows "vs", never 0–0.
 const hasScore = computed(
@@ -335,12 +272,6 @@ const openRanking = event => {
   router.push(rankingHref.value);
 };
 
-// null (never written) and [] (written, empty) both render no "Why" section;
-// the distinction lives in the data for the adoption funnel, not on screen.
-const hasReasons = computed(
-  () => Array.isArray(props.pick.reasons) && props.pick.reasons.length > 0
-);
-
 // SB-1943: the stats panel. Loaded the first time the banner opens, once per
 // match; a failure leaves it null and the banner reads as before.
 const matchup = ref(null);
@@ -369,7 +300,6 @@ watch(
 const tape = computed(() =>
   motdTape(matchup.value, props.pick.stage || match.value.stage_key)
 );
-const tapeHeadline = computed(() => motdTapeHeadline(tape.value));
 
 // The copy without what the header and panel already say: no stage tails or
 // "<Stage> MOTD:" prefix, no slot-only reason, no table-place or last-N line
@@ -388,269 +318,8 @@ const allReasons = ref(false);
 </script>
 
 <style scoped>
-/* The Match of the Week strip's look (MotwHero, SB-1010), copied rather than
-   shared: a card-coloured row with an amber rail, amber-bordered when open. */
-.motd {
-  position: relative;
-  overflow: hidden;
-  border-radius: 10px;
-  border: 1px solid rgb(var(--color-line));
-  background: rgb(var(--color-card));
-  margin-bottom: 16px;
-}
-
 /* One banner per stage stacks as a tight list, not a column of cards. */
 .motd:has(+ .motd) {
   margin-bottom: 6px;
-}
-
-.motd--open {
-  border-color: #f59e0b;
-}
-
-.motd-rail {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 6px;
-  background: #f59e0b;
-}
-
-.motd-toggle {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 14px 10px 20px;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.motd-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #b45309;
-  white-space: nowrap;
-}
-
-:global(.dark) .motd-eyebrow {
-  color: #f59e0b;
-}
-
-.motd-diamond {
-  font-size: 10px;
-}
-
-.motd-eyebrow-short,
-.motd-teaser-short {
-  display: none;
-}
-
-.motd-day {
-  flex-shrink: 0;
-  margin-left: -6px;
-  font-size: 12px;
-  color: rgb(var(--color-fg-muted));
-}
-
-.motd-age {
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  padding: 3px 9px;
-  border-radius: 5px;
-  background: #b45309;
-  color: #ffffff;
-}
-
-:global(.dark) .motd-age {
-  background: #f59e0b;
-  color: #1f1300;
-}
-
-/* The stage is what tells one strip from the next, so it gives way only
-   after the teaser has. */
-.motd-stage {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
-  color: rgb(var(--color-fg));
-}
-
-.motd-teaser,
-.motd-teaser-short {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  color: rgb(var(--color-fg-muted));
-}
-
-.motd-toggle:hover .motd-teaser,
-.motd-toggle:hover .motd-teaser-short {
-  color: rgb(var(--color-fg));
-}
-
-.motd-chevron {
-  flex-shrink: 0;
-  margin-left: auto;
-  font-size: 12px;
-  color: rgb(var(--color-fg-muted));
-  transition: transform 0.15s ease;
-}
-
-.motd-chevron--open {
-  transform: rotate(180deg);
-}
-
-.motd-body {
-  position: relative;
-  min-width: 0;
-  padding: 0 14px 14px 20px;
-  overflow-wrap: anywhere;
-}
-
-/* SB-1943: the two teams' stats panel. */
-.motd-tape {
-  margin-top: 10px;
-  padding: 8px 0;
-  border-top: 1px solid rgb(var(--color-line));
-  border-bottom: 1px solid rgb(var(--color-line));
-}
-
-.motd-tape-headline {
-  margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #b45309;
-}
-
-:global(.dark .motd-tape-headline) {
-  color: #f59e0b;
-}
-
-.motd-tape-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-}
-
-.motd-side {
-  display: grid;
-  gap: 3px;
-  align-content: start;
-  min-width: 0;
-}
-
-.motd-side--away {
-  justify-items: end;
-  text-align: right;
-}
-
-.motd-side-name {
-  font-size: 13px;
-  font-weight: 700;
-  color: rgb(var(--color-fg));
-}
-
-.motd-side-rank {
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.15;
-  color: rgb(var(--color-fg));
-}
-
-.motd-side-rank small {
-  font-size: 12px;
-  font-weight: 600;
-  color: rgb(var(--color-fg-muted));
-}
-
-.motd-side-rank--none {
-  color: rgb(var(--color-fg-muted));
-}
-
-.motd-side-stats {
-  font-size: 12px;
-  color: rgb(var(--color-fg-muted));
-  white-space: nowrap;
-}
-
-/* The "more" link is for phones only; wider screens list every reason. */
-.motd-more {
-  display: none;
-  margin-top: 4px;
-}
-
-/* Phones: the age group (the filter above already says it) and the day go
-   first, the eyebrow and teaser take their short forms. */
-@media (max-width: 400px) {
-  .motd-toggle {
-    gap: 8px;
-    padding-right: 12px;
-    padding-left: 16px;
-  }
-
-  .motd-eyebrow {
-    letter-spacing: 0.08em;
-  }
-
-  .motd-age,
-  .motd-day,
-  .motd-eyebrow-long,
-  .motd-teaser {
-    display: none;
-  }
-
-  .motd-eyebrow-short {
-    display: inline;
-  }
-
-  .motd-teaser-short {
-    display: block;
-  }
-
-  .motd-body {
-    padding-left: 16px;
-    padding-right: 12px;
-  }
-
-  .motd-side-rank {
-    font-size: 17px;
-  }
-
-  /* The stage is the strip's label: it keeps its full name ("Pro Player
-     Pathway") and an upcoming pick's teaser gives way to it; "Live" and
-     "See result" stay. */
-  .motd[data-state='upcoming'] .motd-teaser-short {
-    display: none;
-  }
-}
-
-/* Phones (SB-1943): the first reason, the rest behind "more". */
-@media (max-width: 640px) {
-  div:not(.motd-reasons--all) > ul > .motd-reason:nth-child(n + 2) {
-    display: none;
-  }
-
-  .motd-more {
-    display: inline;
-  }
 }
 </style>

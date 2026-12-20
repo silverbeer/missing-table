@@ -19,7 +19,7 @@ const props = defineProps({
 });
 
 const classes = computed(() => [
-  'min-h-[44px] border text-sm transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400',
+  'min-h-[44px] border text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400',
   props.block
     ? 'flex flex-col justify-center rounded-xl px-4 py-2 text-left'
     : 'min-w-[52px] rounded-full px-4 font-bold',

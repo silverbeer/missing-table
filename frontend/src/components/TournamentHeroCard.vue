@@ -18,7 +18,7 @@
       <span
         class="w-1.5 h-1.5 rounded-full shrink-0"
         :class="
-          status.state === 'live' ? 'bg-red-400 animate-pulse' : 'bg-accent-400'
+          status.state === 'live' ? 'bg-current animate-pulse' : 'bg-accent-400'
         "
       ></span>
       <span class="uppercase">{{ status.label }}</span>

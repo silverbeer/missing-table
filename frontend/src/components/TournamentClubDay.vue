@@ -10,39 +10,25 @@
       class="sticky top-0 z-sticky -mx-2 sm:-mx-4 px-2 sm:px-4 pt-1 pb-2 mb-3 bg-card border-b border-line space-y-1.5"
     >
       <div class="flex flex-wrap items-center gap-2 min-w-0 pt-1">
-        <button
-          type="button"
-          class="max-sm:basis-full flex-1 sm:flex-initial min-w-0 inline-flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
+        <ClearChip
+          class="flex-1 max-sm:basis-full sm:flex-initial"
           :aria-label="`Showing ${shown.name}, all teams. Clear to go back`"
           data-testid="club-day-chip"
           @click="$emit('close')"
         >
-          <ClubLogo
-            v-if="shown.logo_url"
-            :logo-url="shown.logo_url"
-            :name="shown.name"
-            size="xs"
-            class="bg-white rounded-full"
-          />
-          <span class="truncate"
-            ><span class="font-normal opacity-80">Showing</span>
-            {{ shown.name }} · all teams</span
-          >
-          <span
-            aria-hidden="true"
-            class="ml-auto text-lg leading-none opacity-80"
-            >×</span
-          >
-        </button>
-        <button
+          <template v-if="shown.logo_url" #start>
+            <ClubLogo :logo-url="shown.logo_url" :name="shown.name" size="xs" />
+          </template>
+          <span class="font-normal opacity-80">Showing</span>
+          {{ shown.name }} · all teams
+        </ClearChip>
+        <AppButton
           v-if="rows.length"
-          type="button"
-          class="shrink-0 h-11 px-4 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400"
+          class="shrink-0"
           data-testid="club-day-share"
           @click="shareOpen = true"
+          >Share day</AppButton
         >
-          Share day
-        </button>
       </div>
       <TournamentDayStrip
         v-if="days.length"
@@ -53,23 +39,13 @@
       />
     </div>
 
-    <p v-if="loading" class="text-sm text-fg-muted py-6 text-center">
-      Loading…
-    </p>
-    <p
-      v-else-if="error"
-      class="text-sm text-fg-muted py-6 text-center"
-      data-testid="club-day-error"
-    >
+    <EmptyState v-if="loading" role="status">Loading…</EmptyState>
+    <EmptyState v-else-if="error" role="alert" data-testid="club-day-error">
       Couldn't load {{ shown.name }}'s matches. Try again.
-    </p>
-    <p
-      v-else-if="!rows.length"
-      class="text-sm text-fg-muted py-6 text-center"
-      data-testid="club-day-empty"
-    >
+    </EmptyState>
+    <EmptyState v-else-if="!rows.length" data-testid="club-day-empty">
       No matches for {{ shown.name }} on {{ dayText }}.
-    </p>
+    </EmptyState>
     <div v-else class="space-y-4">
       <div v-for="section in sections" :key="section.key">
         <h3
@@ -136,6 +112,9 @@ import { computed, ref, watch } from 'vue';
 import ClubLogo from './shared/ClubLogo.vue';
 import TournamentDayStrip from './TournamentDayStrip.vue';
 import IgClubDayModal from './IgClubDayModal.vue';
+import AppButton from './ui/AppButton.vue';
+import ClearChip from './ui/ClearChip.vue';
+import EmptyState from './ui/EmptyState.vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
 import {
@@ -224,12 +203,12 @@ const statusText = row => {
   return row.time || 'TBD';
 };
 const statusClass = row => {
-  if (row.status === 'live') return 'text-red-600';
+  if (row.status === 'live') return 'text-danger';
   if (row.status !== 'final') return 'text-fg-muted';
   return (
     {
-      W: 'text-green-700 dark:text-green-400',
-      L: 'text-red-600 dark:text-red-400',
+      W: 'text-success',
+      L: 'text-danger',
     }[row.result.letter] || 'text-fg'
   );
 };
