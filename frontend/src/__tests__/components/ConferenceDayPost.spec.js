@@ -3,7 +3,7 @@
  * schedule, then the results — to the Instagram Story, previewed first.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 
 const apiRequest = vi.hoisted(() => vi.fn());
 const fetchCardPreview = vi.hoisted(() => vi.fn());
@@ -12,6 +12,8 @@ vi.mock('@/config/api', () => ({ getApiBaseUrl: () => 'http://api' }));
 vi.mock('@/utils/cardPreview', () => ({ fetchCardPreview }));
 
 import ConferenceDayPost from '@/components/ConferenceDayPost.vue';
+
+config.global.stubs = { teleport: true };
 
 const OPEN = {
   available: true,
@@ -119,7 +121,7 @@ describe('ConferenceDayPost', () => {
     const w = await mountWith({ results: OPEN });
     await find(w, 'conf-day-post-open').trigger('click');
     await flushPromises();
-    expect(find(w, 'conf-day-mode-results').attributes('aria-selected')).toBe(
+    expect(find(w, 'conf-day-mode-results').attributes('aria-pressed')).toBe(
       'true'
     );
     expect(fetchCardPreview.mock.calls[0][1].mode).toBe('result');

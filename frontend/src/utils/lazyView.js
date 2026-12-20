@@ -18,6 +18,7 @@
  * than a blank pane.
  */
 import { defineAsyncComponent, h } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
 
 // Session-scoped guard so a genuinely broken chunk can't reload-loop the tab.
 const RELOAD_KEY = 'mt:chunk-reload-at';
@@ -70,7 +71,7 @@ function renderLoading() {
   return h('div', { class: 'flex items-center justify-center py-16' }, [
     h('div', {
       class:
-        'h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-blue-500',
+        'h-10 w-10 animate-spin rounded-full border-4 border-line border-t-brand-400',
       role: 'status',
       'aria-label': 'Loading',
     }),
@@ -82,34 +83,30 @@ function renderError(name) {
     'div',
     {
       class:
-        'mx-auto my-10 max-w-md rounded-lg border border-gray-200 bg-gray-50 p-6 text-center dark:border-gray-700 dark:bg-gray-800',
+        'mx-auto my-10 max-w-md rounded-lg border border-line bg-surface-alt p-6 text-center',
       'data-testid': 'lazy-view-error',
     },
     [
       h(
         'h3',
         {
-          class: 'mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100',
+          class: 'mb-2 text-lg font-semibold text-fg',
         },
         "This section didn't load"
       ),
       h(
         'p',
-        { class: 'mb-4 text-sm text-gray-600 dark:text-gray-300' },
+        { class: 'mb-4 text-sm text-fg-muted' },
         'The app was updated or the connection dropped. Reloading usually fixes it.'
       ),
       h(
-        'button',
-        {
-          class:
-            'rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700',
-          onClick: () => window.location.reload(),
-        },
-        'Reload page'
+        AppButton,
+        { variant: 'primary', onClick: () => window.location.reload() },
+        () => 'Reload page'
       ),
       h(
         'p',
-        { class: 'mt-3 text-xs text-gray-400' },
+        { class: 'mt-3 text-xs text-fg-muted' },
         `Failed to load: ${name}`
       ),
     ]

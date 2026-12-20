@@ -4,7 +4,9 @@
     data-testid="oauth-consent"
   >
     <div v-if="status === 'loading'" class="text-center py-6">
-      <div class="loading-spinner mx-auto"></div>
+      <div
+        class="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-line border-t-brand-400"
+      ></div>
       <p class="mt-3 text-fg-muted">Checking the request…</p>
     </div>
 
@@ -48,24 +50,23 @@
       </p>
 
       <div class="flex gap-3">
-        <button
-          type="button"
-          class="flex-1 rounded-lg px-4 py-2 font-semibold bg-brand-500 text-white disabled:opacity-50"
+        <AppButton
+          variant="primary"
+          class="flex-1"
           data-testid="oauth-consent-approve"
           :disabled="busy"
           @click="decide('approve')"
         >
           Allow
-        </button>
-        <button
-          type="button"
-          class="flex-1 rounded-lg px-4 py-2 font-semibold ring-1 ring-line disabled:opacity-50"
+        </AppButton>
+        <AppButton
+          class="flex-1"
           data-testid="oauth-consent-deny"
           :disabled="busy"
           @click="decide('deny')"
         >
           Deny
-        </button>
+        </AppButton>
       </div>
     </div>
   </section>
@@ -82,6 +83,7 @@
  * read/my/self (OAUTH_CAP) and RLS denies them on PostgREST.
  */
 import { computed, onMounted, ref } from 'vue';
+import AppButton from './ui/AppButton.vue';
 import { useAuthStore } from '@/stores/auth';
 import { supabaseConfig } from '@/config/supabase';
 import {

@@ -3,13 +3,15 @@
  * card, exactly as the modal drew it — to the Instagram Story.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 
 const apiRequest = vi.hoisted(() => vi.fn());
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ apiRequest }) }));
 vi.mock('@/config/api', () => ({ getApiBaseUrl: () => 'http://api' }));
 
 import InstagramStoryPost from '@/components/InstagramStoryPost.vue';
+
+config.global.stubs = { teleport: true };
 
 const URL_ = 'http://api/api/matches/501/instagram-story/image';
 const PNG = new Blob(['png'], { type: 'image/png' });
@@ -58,9 +60,9 @@ describe('InstagramStoryPost', () => {
   it('confirms, then posts the drawn card with its name', async () => {
     const post = vi.fn(() => ({ posted_at: '2026-12-10T15:00:00Z' }));
     const { w, capture } = await mountWith({ post });
-    await find(w, 'ig-story-open').trigger('click');
+    await find(w, 'ig-story-post-open').trigger('click');
     expect(capture).not.toHaveBeenCalled();
-    await find(w, 'ig-story-confirm').trigger('click');
+    await find(w, 'ig-story-post-confirm').trigger('click');
     await flushPromises();
     expect(capture).toHaveBeenCalledTimes(1);
     const [url, opts] = apiRequest.mock.calls.at(-1);
@@ -68,8 +70,8 @@ describe('InstagramStoryPost', () => {
     expect(opts.body).toBeInstanceOf(FormData);
     expect(opts.body.get('template')).toBe('fest-photo');
     expect(opts.body.get('file')).toBeInstanceOf(Blob);
-    expect(find(w, 'ig-story-posted').exists()).toBe(true);
-    expect(find(w, 'ig-story-open').text()).toBe(
+    expect(find(w, 'ig-story-post-posted').exists()).toBe(true);
+    expect(find(w, 'ig-story-post-open').text()).toBe(
       'Post to Instagram Story again'
     );
   });
@@ -77,8 +79,8 @@ describe('InstagramStoryPost', () => {
   it('cancel draws and posts nothing', async () => {
     const post = vi.fn();
     const { w, capture } = await mountWith({ post });
-    await find(w, 'ig-story-open').trigger('click');
-    await find(w, 'ig-story-cancel').trigger('click');
+    await find(w, 'ig-story-post-open').trigger('click');
+    await find(w, 'ig-story-post-cancel').trigger('click');
     expect(capture).not.toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
   });
@@ -93,11 +95,11 @@ describe('InstagramStoryPost', () => {
         }),
       },
     });
-    await find(w, 'ig-story-open').trigger('click');
-    await find(w, 'ig-story-confirm').trigger('click');
+    await find(w, 'ig-story-post-open').trigger('click');
+    await find(w, 'ig-story-post-confirm').trigger('click');
     await flushPromises();
     expect(post).not.toHaveBeenCalled();
-    expect(find(w, 'ig-story-error').exists()).toBe(true);
+    expect(find(w, 'ig-story-post-error').exists()).toBe(true);
   });
 
   it("shows the server's reason when it fails", async () => {
@@ -108,17 +110,17 @@ describe('InstagramStoryPost', () => {
         );
       },
     });
-    await find(w, 'ig-story-open').trigger('click');
-    await find(w, 'ig-story-confirm').trigger('click');
+    await find(w, 'ig-story-post-open').trigger('click');
+    await find(w, 'ig-story-post-confirm').trigger('click');
     await flushPromises();
-    expect(find(w, 'ig-story-error').text()).toBe(
+    expect(find(w, 'ig-story-post-error').text()).toBe(
       'This card was just posted. Try again in a few minutes.'
     );
   });
 
   it('is disabled while the card is not ready', async () => {
     const { w } = await mountWith({ props: { disabled: true } });
-    expect(find(w, 'ig-story-open').attributes('disabled')).toBeDefined();
+    expect(find(w, 'ig-story-post-open').attributes('disabled')).toBeDefined();
   });
 
   it('asks again when the card changes', async () => {

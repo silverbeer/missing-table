@@ -2,7 +2,9 @@
  * InstagramDayPost (SB-2019): post a club's or team's Fest day to Stories.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
+
+config.global.stubs = { teleport: true };
 
 const apiRequest = vi.hoisted(() => vi.fn());
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ apiRequest }) }));
@@ -119,11 +121,11 @@ describe('InstagramDayPost', () => {
     const post = vi.fn();
     const w = await mountWith({ teamId: 12 }, { get: AVAILABLE, post });
     await open(w);
-    for (const b of w.findAll('[data-testid="ig-day-story-choice"]'))
-      await b.setValue(false);
-    const confirm = w.find('[data-testid="ig-day-confirm"]');
-    expect(confirm.attributes('disabled')).toBeDefined();
-    await confirm.trigger('click');
+    const boxes = () => w.findAll('[data-testid="ig-day-story-choice"]');
+    for (let i = 0; i < boxes().length; i++) await boxes()[i].setValue(false);
+    const confirm = () => w.find('[data-testid="ig-day-confirm"]');
+    expect(confirm().attributes('disabled')).toBeDefined();
+    await confirm().trigger('click');
     await flushPromises();
     expect(post).not.toHaveBeenCalled();
   });
@@ -201,13 +203,13 @@ describe('InstagramDayPost', () => {
       { get: { ...AVAILABLE, stories: [AVAILABLE.stories[0]] }, post }
     );
     await w.find('[data-testid="ig-day-post-open"]').trigger('click');
-    const confirm = w.find('[data-testid="ig-day-confirm"]');
-    expect(confirm.attributes('disabled')).toBeDefined();
-    await confirm.trigger('click');
+    const confirm = () => w.find('[data-testid="ig-day-confirm"]');
+    expect(confirm().attributes('disabled')).toBeDefined();
+    await confirm().trigger('click');
     expect(post).not.toHaveBeenCalled();
     finish();
     await flushPromises();
-    expect(confirm.attributes('disabled')).toBeUndefined();
+    expect(confirm().attributes('disabled')).toBeUndefined();
   });
 
   it('a table that cannot be drawn shows as skipped and is unticked', async () => {

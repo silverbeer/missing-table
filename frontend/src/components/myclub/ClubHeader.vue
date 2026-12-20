@@ -61,14 +61,12 @@
           role="img"
           :aria-label="formStripLabel(form.map(f => f.result))"
         >
-          <span
+          <ResultBadge
             v-for="f in form"
             :key="f.id"
-            class="club-chip"
-            :class="`club-chip--${f.result}`"
+            :result="f.result"
             :title="formChipTitle(f)"
-            >{{ f.result }}</span
-          >
+          />
         </span>
       </div>
     </div>
@@ -78,6 +76,7 @@
 <script setup>
 import { computed } from 'vue';
 import ClubLogo from '@/components/shared/ClubLogo.vue';
+import ResultBadge from '@/components/ui/ResultBadge.vue';
 import FollowButton from '@/components/notifications/FollowButton.vue';
 import { formChipTitle, formStripLabel } from '@/utils/formStrip';
 import { heroKickoff } from '@/utils/matchHero';
@@ -237,11 +236,7 @@ const nextWhen = computed(() => {
 }
 
 .club-live {
-  color: #b91c1c;
-}
-
-:global(.dark .club-live) {
-  color: #f87171;
+  color: rgb(var(--color-danger));
 }
 
 .club-opponent {
@@ -257,33 +252,12 @@ const nextWhen = computed(() => {
   gap: 6px;
 }
 
+.club-chips {
+  gap: 4px;
+}
+
 .club-form {
   gap: 10px;
-}
-
-.club-chip {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.club-chip--W {
-  background: #146c43;
-  color: #ffffff;
-}
-
-.club-chip--D {
-  background: #cbd5e1;
-  color: #0f172a;
-}
-
-.club-chip--L {
-  background: #b42318;
-  color: #ffffff;
 }
 
 @media (max-width: 640px) {

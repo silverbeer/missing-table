@@ -4,24 +4,20 @@
     <div class="flex items-center justify-between gap-2 mb-3">
       <h2 class="text-lg font-semibold text-fg">Ask Missing Table</h2>
       <div class="flex items-center gap-2">
-        <button
-          type="button"
-          class="px-3 py-1.5 text-sm border border-line rounded-md text-fg-muted hover:bg-surface-alt"
+        <AppButton
           data-testid="ai-chat-recent-toggle"
           :aria-expanded="showRecent"
           @click="toggleRecent"
         >
           Recent
-        </button>
-        <button
-          type="button"
-          class="px-3 py-1.5 text-sm bg-surface-alt hover:bg-line rounded-md text-fg disabled:opacity-50"
+        </AppButton>
+        <AppButton
           data-testid="ai-chat-new"
           :disabled="sending"
           @click="newChat"
         >
           New chat
-        </button>
+        </AppButton>
       </div>
     </div>
 
@@ -70,16 +66,14 @@
           Ask about matches, teams, standings and rules.
         </p>
         <div class="flex flex-wrap justify-center gap-2">
-          <button
+          <AppChip
             v-for="q in EXAMPLE_QUESTIONS"
             :key="q"
-            type="button"
-            class="px-3 py-2 text-sm rounded-full border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 dark:border-brand-700 dark:bg-brand-900 dark:text-brand-100"
             data-testid="ai-chat-example"
             @click="send(q)"
           >
             {{ q }}
-          </button>
+          </AppChip>
         </div>
       </div>
 
@@ -106,7 +100,7 @@
           <!-- Limit / error / budget: the text, muted, as a warning -->
           <p
             v-if="msg.warning"
-            class="text-amber-800 dark:text-amber-200 italic"
+            class="text-warning italic"
             data-testid="ai-chat-warning"
           >
             {{ msg.warning }}
@@ -211,14 +205,9 @@
     </div>
 
     <!-- Request error -->
-    <p
-      v-if="error"
-      class="mt-2 rounded-md bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-800 dark:text-red-200"
-      role="alert"
-      data-testid="ai-chat-error"
-    >
+    <AppNotice v-if="error" class="mt-2" data-testid="ai-chat-error">
       {{ error }}
-    </p>
+    </AppNotice>
 
     <!-- Composer -->
     <form
@@ -227,26 +216,27 @@
       @submit.prevent="send()"
     >
       <label for="ai-chat-input" class="sr-only">Your question</label>
-      <textarea
+      <AppInput
         id="ai-chat-input"
         ref="input"
         v-model="draft"
+        multiline
         rows="2"
         :maxlength="MAX_MESSAGE"
         :disabled="sending"
         placeholder="Ask about a team, match or standings…"
-        class="flex-1 resize-none px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 text-base sm:text-sm disabled:opacity-60"
+        class="flex-1 resize-none"
         data-testid="ai-chat-input"
         @keydown.enter="onEnter"
-      ></textarea>
-      <button
+      />
+      <AppButton
         type="submit"
-        class="px-4 py-2 text-sm bg-brand-600 text-white rounded-md hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed"
+        variant="primary"
         data-testid="ai-chat-send"
         :disabled="sending || !draft.trim()"
       >
         Send
-      </button>
+      </AppButton>
     </form>
   </div>
 </template>
@@ -255,6 +245,10 @@
 import { ref, nextTick, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import AppButton from '../ui/AppButton.vue';
+import AppChip from '../ui/AppChip.vue';
+import AppInput from '../ui/AppInput.vue';
+import AppNotice from '../ui/AppNotice.vue';
 import {
   renderMarkdown,
   renderInline,

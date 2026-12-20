@@ -3,7 +3,9 @@
  * cross-conference table to the Instagram Story with one conference lit.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
+
+config.global.stubs = { teleport: true };
 
 const apiRequest = vi.hoisted(() => vi.fn());
 const fetchCardPreview = vi.hoisted(() => vi.fn());

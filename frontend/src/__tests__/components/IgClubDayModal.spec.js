@@ -3,7 +3,7 @@
  * card, and an admin's Post only on the Story card it previews.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 
 vi.mock('html2canvas', () => ({
   default: vi.fn(async () => ({
@@ -18,6 +18,8 @@ vi.mock('@/utils/saveImage', () => ({
 
 import IgClubDayModal from '@/components/IgClubDayModal.vue';
 import { downloadBlob } from '@/utils/saveImage';
+
+config.global.stubs = { teleport: true };
 
 const mountModal = (props = {}) =>
   mount(IgClubDayModal, {

@@ -3,13 +3,15 @@
  * the share modal.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 
 const apiRequest = vi.hoisted(() => vi.fn());
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ apiRequest }) }));
 vi.mock('@/config/api', () => ({ getApiBaseUrl: () => 'http://api' }));
 
 import BracketStoryPost from '@/components/BracketStoryPost.vue';
+
+config.global.stubs = { teleport: true };
 
 const URL_ = 'http://api/api/tournaments/9/instagram-bracket';
 const GROUP = 'GA Cup Qualifier Bracket C';
@@ -72,7 +74,7 @@ describe('BracketStoryPost', () => {
     const [url, opts] = post.mock.calls[0];
     expect(url).toBe(URL_);
     expect(JSON.parse(opts.body)).toEqual({ age_group_id: 4, group: GROUP });
-    expect(find(w, 'bracket-posted').exists()).toBe(true);
+    expect(find(w, 'bracket-post-posted').exists()).toBe(true);
     // A bracket can go out again as results come in.
     expect(find(w, 'bracket-post-open').exists()).toBe(true);
   });
@@ -91,7 +93,7 @@ describe('BracketStoryPost', () => {
       ...AVAILABLE,
       last_posted_at: '2026-12-05T15:00:00+00:00',
     });
-    expect(find(w, 'bracket-posted').exists()).toBe(true);
+    expect(find(w, 'bracket-post-posted').exists()).toBe(true);
   });
 
   it("shows the server's reason when it does not post", async () => {

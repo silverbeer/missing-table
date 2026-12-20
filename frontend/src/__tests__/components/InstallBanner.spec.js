@@ -15,10 +15,12 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 import InstallBanner from '@/components/InstallBanner.vue';
 import * as setup from '@/composables/useNotificationSetup';
 import { _resetNotificationSetupForTest } from '@/composables/useNotificationSetup';
+
+config.global.stubs = { teleport: true };
 
 const PROMPT_KEY = 'mt.notificationSetup.promptDismissedAt';
 const DAY_MS = 1000 * 60 * 60 * 24;
@@ -194,9 +196,7 @@ describe('InstallBanner — dismissal', () => {
     const wrapper = await mountBanner();
     expect(banner(wrapper).exists()).toBe(true);
 
-    await wrapper
-      .find('[data-testid="install-banner-dismiss"]')
-      .trigger('click');
+    await wrapper.find('[data-testid="banner-close"]').trigger('click');
     await nextTick();
 
     expect(banner(wrapper).exists()).toBe(false);

@@ -5,17 +5,13 @@
       <span
         v-for="(code, index) in selected"
         :key="code"
-        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-medium bg-brand-100 text-brand-800"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-semibold bg-surface-alt border border-line"
       >
         {{ code }}
-        <span
-          v-if="index === 0"
-          class="px-1 rounded-sm bg-brand-600 text-white text-[10px] uppercase"
-          >Primary</span
-        >
+        <span v-if="index === 0" class="text-fg-muted">Primary</span>
         <button
           type="button"
-          class="ml-0.5 text-brand-600 hover:text-brand-900"
+          class="-my-1 px-2 py-1 text-base leading-none text-fg-muted hover:text-fg"
           :aria-label="`Remove ${code}`"
           @click="toggle(code)"
         >
@@ -33,21 +29,15 @@
         <div class="text-xs font-semibold text-fg-muted uppercase mb-1">
           {{ groupNames[group] }}
         </div>
-        <div class="flex flex-wrap gap-1">
-          <button
+        <div class="flex flex-wrap gap-1.5">
+          <AppChip
             v-for="code in codes"
             :key="code"
-            type="button"
-            class="px-2 py-1 rounded-sm text-xs border"
-            :class="
-              selected.includes(code)
-                ? 'bg-brand-600 text-white border-brand-600'
-                : 'bg-card text-fg border-line hover:bg-surface-alt'
-            "
+            :selected="selected.includes(code)"
             @click="toggle(code)"
           >
             {{ code }}
-          </button>
+          </AppChip>
         </div>
       </div>
     </div>
@@ -56,6 +46,7 @@
 
 <script>
 import { ref, watch } from 'vue';
+import AppChip from '../ui/AppChip.vue';
 import {
   GROUP_NAMES,
   POSITION_GROUPS,
@@ -64,6 +55,7 @@ import {
 
 export default {
   name: 'PositionPicker',
+  components: { AppChip },
   props: {
     // Ordered array of position codes; index 0 = primary. A JSON string is
     // tolerated (user_profiles.positions is a TEXT column) and parsed.

@@ -77,8 +77,7 @@ export const competitionOfLeague = (leagues, matchTypes, leagueId) => {
 const COMPETITION_TINTS = {
   league: 'bg-brand-100 text-brand-700 dark:bg-brand-700 dark:text-brand-100',
   flex: 'bg-accent-100 text-accent-700 dark:bg-accent-700 dark:text-accent-100',
-  tournament:
-    'bg-purple-100 text-purple-700 dark:bg-purple-800 dark:text-purple-100',
+  tournament: 'bg-success/15 text-success',
   friendly: 'bg-surface-alt text-fg-muted',
 };
 

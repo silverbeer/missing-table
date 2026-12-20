@@ -44,6 +44,13 @@ targets.
 | Nothing to list, loading, or failed        | `EmptyState`                                                                    |
 | A pop-up                                   | `ModalOverlay`                                                                  |
 | A win, draw or loss                        | `ResultBadge` (`small` inside a table row)                                      |
+| A bar along the bottom with one thing to do | `AppBanner`: install the app, take the new version                             |
+| A colour                                   | `shared/ColorInput`                                                             |
+| Positions a player plays                   | `shared/PositionPicker`                                                         |
+| Share a card to Instagram                  | `ig/CardShareDialog` (`designs`); for a match, `IgShareModal`                   |
+| Turn a card into a PNG                     | `useCardImage` (composables): copy, download, share sheet, Safari's second tap  |
+| Show a 1080-wide card on screen            | `ig/CardPreview`: scales it to the width there is                               |
+| An admin posts the card shown to the Story | `ig/StoryPost`; with a preview sheet of its own, `ig/StoryPostSheet`            |
 | A club crest                               | `ClubLogo` (in `components/shared/`)                                            |
 
 ```vue
