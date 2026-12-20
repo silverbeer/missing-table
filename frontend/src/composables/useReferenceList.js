@@ -10,12 +10,18 @@ import { useAuthStore } from '@/stores/auth';
 export function useReferenceList(path) {
   const authStore = useAuthStore();
   const list = ref(null);
-  const load = async () => {
+  // `query`, if given, goes after a ?. Resolves to whether the list arrived;
+  // a failure keeps the list it had.
+  const load = async (query = null) => {
+    const q = query ? `?${query}` : '';
     try {
       list.value =
-        (await authStore.apiRequest(`${getApiBaseUrl()}/api/${path}`)) || [];
+        (await authStore.apiRequest(`${getApiBaseUrl()}/api/${path}${q}`)) ||
+        [];
+      return true;
     } catch (err) {
       console.error(`Could not load ${path}:`, err);
+      return false;
     }
   };
   return { list, load };

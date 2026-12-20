@@ -127,6 +127,7 @@
 </template>
 
 <script setup>
+import { seasonYears } from '@/utils/referenceLists';
 import { computed } from 'vue';
 import AppChip from '@/components/ui/AppChip.vue';
 import AppSelect from '@/components/ui/AppSelect.vue';
@@ -171,7 +172,4 @@ const toggleDivision = id => {
     ? divisionIds.value.filter(d => d !== id)
     : [...divisionIds.value, id];
 };
-
-const seasonYears = season =>
-  `${new Date(season.start_date).getFullYear()}-${new Date(season.end_date).getFullYear()}`;
 </script>

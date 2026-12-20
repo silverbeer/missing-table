@@ -52,6 +52,7 @@ import { getApiBaseUrl } from '@/config/api';
 import AppCard from '@/components/ui/AppCard.vue';
 import AppSelect from '@/components/ui/AppSelect.vue';
 import { useFilterMemory } from '@/composables/useFilterMemory';
+import { byName } from '@/utils/referenceLists';
 
 const authStore = useAuthStore();
 
@@ -112,7 +113,7 @@ onMounted(async () => {
     const data = await authStore.apiRequest(
       `${getApiBaseUrl()}/api/age-groups`
     );
-    ageGroups.value = [...data].sort((a, b) => a.name.localeCompare(b.name));
+    ageGroups.value = byName(data);
   } catch (err) {
     console.error('Error fetching age groups:', err);
     loadFailed.value = true;

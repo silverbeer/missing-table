@@ -157,6 +157,7 @@ import AppChip from '@/components/ui/AppChip.vue';
 import AppSelect from '@/components/ui/AppSelect.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BootPodium from '@/components/myclub/BootPodium.vue';
+import { currentSeason } from '@/utils/referenceLists';
 
 // Minutes are deliberately absent. They are recorded, but a substitution nobody
 // logged silently understates a player, and a column that is quietly wrong is
@@ -340,9 +341,8 @@ export default {
       seasons.value = seasonList || [];
       matchTypes.value = typeList || [];
 
-      const currentSeason =
-        seasons.value.find(s => s.is_current) || seasons.value[0];
-      selectedSeasonId.value = currentSeason?.id ?? null;
+      const current = currentSeason(seasons.value);
+      selectedSeasonId.value = current?.id ?? null;
 
       const league = matchTypes.value.find(
         t => (t.name || '').toLowerCase() === 'league'
@@ -355,7 +355,7 @@ export default {
           : (league?.id ?? ALL_COMPETITIONS);
 
       filtersReady.value = true;
-      return !!currentSeason;
+      return !!current;
     };
 
     const isYou = row =>

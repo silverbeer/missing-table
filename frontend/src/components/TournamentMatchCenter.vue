@@ -598,6 +598,8 @@ import {
   isLargeTournament as isLargeSummary,
   useTournamentMatches,
 } from '../composables/useTournamentMatches';
+import { useSeasons } from '../composables/useFilterLists';
+import { seasonYears } from '../utils/referenceLists';
 import { useTournamentMotd } from '../composables/useTournamentMotd';
 import {
   conferenceDisplayName,
@@ -649,7 +651,7 @@ const error = ref(null);
 // Tournaments are scoped to a season; the view defaults to the newest
 // season and lets the user switch back to prior seasons (same idiom as
 // the Table / Matches tabs).
-const seasons = ref([]);
+const { seasons, load: loadSeasons } = useSeasons();
 const selectedSeasonId = ref(null);
 
 // How the matches are fetched — one detail call, or paged and filtered
@@ -720,33 +722,15 @@ const viewMatch = match =>
 const shareMatch = match =>
   openMatch(router, match.id, { share: true, backLabel: BACK_LABEL });
 
-const formatSeasonDates = season => {
-  if (!season?.start_date || !season?.end_date) return '';
-  const startYear = new Date(season.start_date).getFullYear();
-  const endYear = new Date(season.end_date).getFullYear();
-  return `${startYear}-${endYear}`;
-};
+const formatSeasonDates = seasonYears;
 
+// Seasons are a secondary filter; a failure here does not blank the view: the
+// tournament list comes unfiltered, with no season selector.
 const fetchSeasons = async () => {
-  try {
-    const data = await authStore.apiRequest(`${getApiBaseUrl()}/api/seasons`, {
-      method: 'GET',
-    });
-    // Newest first, so seasons[0] is the fallback default.
-    const sorted = (data || []).sort(
-      (a, b) => new Date(b.start_date) - new Date(a.start_date)
-    );
-    seasons.value = sorted;
-    // Default to the admin-set current season, else newest.
-    const current = sorted.find(s => s.is_current) || sorted[0];
-    if (current && selectedSeasonId.value == null) {
-      selectedSeasonId.value = current.id;
-    }
-  } catch (err) {
-    // Seasons are a secondary filter; a failure here should not blank the
-    // whole view. Fall back to the unfiltered tournament list (no season
-    // selector) rather than surfacing a page-level error.
-    console.error('Error fetching seasons:', err);
+  // The admin-set current season, else newest; a season from a link stays.
+  const current = await loadSeasons();
+  if (current && selectedSeasonId.value == null) {
+    selectedSeasonId.value = current.id;
   }
 };
 

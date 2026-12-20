@@ -144,6 +144,7 @@ import AdminTable from './AdminTable.vue';
 import EditTeamDialog from './teams/EditTeamDialog.vue';
 import NewTeamDialog from './teams/NewTeamDialog.vue';
 import TeamLeaguesDialog from './teams/TeamLeaguesDialog.vue';
+import { currentSeason } from '@/utils/referenceLists';
 
 const COLUMNS = [
   'Name',
@@ -203,8 +204,7 @@ const { list: matchTypes, load: loadMatchTypes } =
 const { list: seasons, load: loadSeasons } = useReferenceList('seasons');
 // The current season, else the newest: the list is newest first.
 const currentSeasonId = computed(
-  () =>
-    (seasons.value?.find(s => s.is_current) || seasons.value?.[0])?.id ?? null
+  () => currentSeason(seasons.value)?.id ?? null
 );
 
 // The dialog that is open, and the team it is about.

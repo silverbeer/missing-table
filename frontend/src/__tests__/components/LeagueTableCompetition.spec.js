@@ -854,7 +854,7 @@ describe('LeagueTable linked Flex conference (SB-2178)', () => {
   // still League; its conference list arrived after the address was applied,
   // had no 304, and moved the selection — to Northeast, then, once the Flex
   // list came back without that id, to its first conference: Empire.
-  it.each([0, 5, 20])(
+  it.each([0, 1, 5, 20])(
     'keeps New England when a League conference list arrives %ims late',
     async lateMs => {
       const { wrapper, calls } = mountTable({
