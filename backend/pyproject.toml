@@ -69,7 +69,7 @@ sb-notify = { git = "https://github.com/silverbeer/sb-notify", tag = "v0.4.0" }
 # MT AI against a local Ollama model (mt_ai/models.py). Never in the prod image.
 # Pinned exactly: litellm 1.82.7/1.82.8 were malicious PyPI releases (March 2026).
 local-ai = [
-    "litellm==1.100.4",  # first 1.100 with the fix for CVE-2026-114612
+    "litellm==1.113.3",  # first 1.100 with the fix for CVE-2026-114612
 ]
 dev = [
     "pytest>=8.3.3",
