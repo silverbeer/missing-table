@@ -286,7 +286,7 @@ describe('the conference the viewer never chose (SB-1116)', () => {
     const wrapper = mountMatches(NAVIGATION);
     await flushPromises();
 
-    wrapper.vm.toggleDivision(1);
+    wrapper.vm.selectedDivisionIds = [...wrapper.vm.selectedDivisionIds, 1];
     await flushPromises();
 
     expect(chipCount(wrapper.vm, 'All')).toBe(19);

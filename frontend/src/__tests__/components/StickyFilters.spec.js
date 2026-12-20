@@ -190,8 +190,8 @@ describe('Matches tab — filters survive the round trip', () => {
     await visitMatches(vm => {
       vm.selectAgeGroup(3);
       vm.selectedSeasonId = 100;
-      vm.toggleDivision(1);
-      vm.toggleDivision(9);
+      vm.selectedDivisionIds = [...vm.selectedDivisionIds, 1];
+      vm.selectedDivisionIds = [...vm.selectedDivisionIds, 9];
       vm.selectedMatchTypeId = 2;
     });
 
@@ -228,7 +228,7 @@ describe('Matches tab — filters survive the round trip', () => {
   it('yields to an explicit team navigation — that team, not where you were', async () => {
     await visitMatches(vm => {
       vm.selectAgeGroup(3);
-      vm.toggleDivision(9);
+      vm.selectedDivisionIds = [...vm.selectedDivisionIds, 9];
     });
 
     const wrapper = mountMatches({
@@ -296,7 +296,7 @@ describe('Matches tab — filters survive the round trip', () => {
   it('does not inherit another viewer’s filters', async () => {
     await visitMatches(vm => {
       vm.selectAgeGroup(3);
-      vm.toggleDivision(9);
+      vm.selectedDivisionIds = [...vm.selectedDivisionIds, 9];
     });
 
     mockAuthStore = adminStore();
@@ -388,7 +388,7 @@ describe('Matches tab — filters from the address', () => {
     await visitMatches(vm => {
       vm.selectAgeGroup(3);
       vm.selectedSeasonId = 100;
-      vm.toggleDivision(9);
+      vm.selectedDivisionIds = [...vm.selectedDivisionIds, 9];
       vm.selectedMatchTypeId = 2;
     });
 
@@ -404,7 +404,7 @@ describe('Matches tab — filters from the address', () => {
 
   it('a full address reloads exactly: divisions, competition, view', async () => {
     await visitMatches(vm => {
-      vm.toggleDivision(9);
+      vm.selectedDivisionIds = [...vm.selectedDivisionIds, 9];
       vm.selectedMatchTypeId = 2;
     });
 
@@ -429,7 +429,7 @@ describe('Matches tab — filters from the address', () => {
     const first = wrapper.emitted('filters-changed').at(-1)[0];
     expect(first).toMatchObject({ ageGroupId: 3, divisionIds: [] });
 
-    wrapper.vm.toggleDivision(9);
+    wrapper.vm.selectedDivisionIds = [...wrapper.vm.selectedDivisionIds, 9];
     await flushPromises();
     expect(wrapper.emitted('filters-changed').at(-1)[0].divisionIds).toEqual([
       9,

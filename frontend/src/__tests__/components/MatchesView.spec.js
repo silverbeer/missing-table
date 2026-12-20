@@ -186,9 +186,9 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      const allMatchesTab = wrapper.find('[data-testid="all-matches-tab"]');
+      const allMatchesTab = wrapper.find('[data-testid="tab-all"]');
       expect(allMatchesTab.exists()).toBe(true);
-      expect(allMatchesTab.classes()).toContain('border-brand-600');
+      expect(allMatchesTab.attributes('aria-current')).toBe('page');
     });
 
     it('renders My Club tab', async () => {
@@ -196,7 +196,7 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      expect(wrapper.find('[data-testid="my-club-tab"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="tab-myclub"]').exists()).toBe(true);
     });
 
     it('shows error state when fetch fails', async () => {
@@ -412,11 +412,11 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
-      const myClubTab = wrapper.find('[data-testid="my-club-tab"]');
-      expect(myClubTab.classes()).toContain('border-brand-600');
+      const myClubTab = wrapper.find('[data-testid="tab-myclub"]');
+      expect(myClubTab.attributes('aria-current')).toBe('page');
     });
 
     it('switches back to All Matches tab', async () => {
@@ -425,15 +425,15 @@ describe('MatchesView', () => {
       await flushPromises();
 
       // Switch to My Club
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
       // Switch back to All Matches
-      await wrapper.find('[data-testid="all-matches-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-all"]').trigger('click');
       await flushPromises();
 
-      const allMatchesTab = wrapper.find('[data-testid="all-matches-tab"]');
-      expect(allMatchesTab.classes()).toContain('border-brand-600');
+      const allMatchesTab = wrapper.find('[data-testid="tab-all"]');
+      expect(allMatchesTab.attributes('aria-current')).toBe('page');
     });
 
     it('shows club selector only on My Club tab', async () => {
@@ -447,7 +447,7 @@ describe('MatchesView', () => {
       );
 
       // Switch to My Club tab
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
       // My Club tab - has club selector
@@ -463,7 +463,7 @@ describe('MatchesView', () => {
       expect(wrapper.find('[data-testid="week-prev"]').exists()).toBe(true);
 
       // Switch to My Club tab
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
       // My Club tab - no week navigation
@@ -478,7 +478,7 @@ describe('MatchesView', () => {
       // All Matches tab should show week navigation
       expect(wrapper.find('[data-testid="week-prev"]').exists()).toBe(true);
 
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
       // My Club tab should not show week navigation (different content)
@@ -501,7 +501,7 @@ describe('MatchesView', () => {
       if (ageGroup3.exists()) {
         await ageGroup3.trigger('click');
         await flushPromises();
-        expect(ageGroup3.classes()).toContain('bg-brand-600');
+        expect(ageGroup3.attributes('aria-pressed')).toBe('true');
       }
     });
 
@@ -520,7 +520,7 @@ describe('MatchesView', () => {
       if (ageGroup2.exists()) {
         await ageGroup2.trigger('click');
         await flushPromises();
-        expect(ageGroup2.classes()).toContain('bg-brand-600');
+        expect(ageGroup2.attributes('aria-pressed')).toBe('true');
       }
     });
   });
@@ -544,11 +544,13 @@ describe('MatchesView', () => {
       await flushPromises();
 
       expect(
-        wrapper.find('[data-testid="match-type-all"]').classes()
-      ).toContain('bg-brand-600');
+        wrapper
+          .find('[data-testid="match-type-all"]')
+          .attributes('aria-pressed')
+      ).toBe('true');
       expect(
-        wrapper.find('[data-testid="match-type-1"]').classes()
-      ).not.toContain('bg-brand-600');
+        wrapper.find('[data-testid="match-type-1"]').attributes('aria-pressed')
+      ).toBe('false');
     });
 
     it('switches to Friendly match type', async () => {
@@ -565,7 +567,7 @@ describe('MatchesView', () => {
       await flushPromises();
 
       const friendlyButton = wrapper.find('[data-testid="match-type-3"]');
-      expect(friendlyButton.classes()).toContain('bg-brand-600');
+      expect(friendlyButton.attributes('aria-pressed')).toBe('true');
     });
 
     it('switches to All Matches type', async () => {
@@ -585,7 +587,7 @@ describe('MatchesView', () => {
       await flushPromises();
 
       const allButton = wrapper.find('[data-testid="match-type-all"]');
-      expect(allButton.classes()).toContain('bg-brand-600');
+      expect(allButton.attributes('aria-pressed')).toBe('true');
     });
   });
 
@@ -616,9 +618,9 @@ describe('MatchesView', () => {
       const wrapper = await mountWithDivisions();
 
       expect(wrapper.vm.selectedDivisionIds).toEqual([]);
-      expect(wrapper.find('[data-testid="division-all"]').classes()).toContain(
-        'bg-brand-600'
-      );
+      expect(
+        wrapper.find('[data-testid="division-all"]').attributes('aria-pressed')
+      ).toBe('true');
       expect(shownMatchIds(wrapper)).toEqual([1, 2, 3]);
     });
 
@@ -631,17 +633,17 @@ describe('MatchesView', () => {
 
       expect(wrapper.vm.selectedDivisionIds).toEqual([2, 3]);
       expect(shownMatchIds(wrapper)).toEqual([2, 3]);
-      expect(wrapper.find('[data-testid="division-2"]').classes()).toContain(
-        'bg-brand-600'
-      );
-      expect(wrapper.find('[data-testid="division-3"]').classes()).toContain(
-        'bg-brand-600'
-      );
+      expect(
+        wrapper.find('[data-testid="division-2"]').attributes('aria-pressed')
+      ).toBe('true');
+      expect(
+        wrapper.find('[data-testid="division-3"]').attributes('aria-pressed')
+      ).toBe('true');
       // "All Divisions" is the empty selection, so it deselects once any
       // division is picked.
       expect(
-        wrapper.find('[data-testid="division-all"]').classes()
-      ).not.toContain('bg-brand-600');
+        wrapper.find('[data-testid="division-all"]').attributes('aria-pressed')
+      ).toBe('false');
     });
 
     it('clicking a selected division removes it', async () => {
@@ -996,7 +998,7 @@ describe('MatchesView', () => {
       await flushPromises();
 
       const currentButton = wrapper.find('[data-testid="week-current"]');
-      expect(currentButton.classes()).toContain('bg-brand-600');
+      expect(currentButton.attributes('aria-pressed')).toBe('true');
     });
 
     it('Previous button navigates to previous week', async () => {
@@ -1016,7 +1018,7 @@ describe('MatchesView', () => {
 
       // This Week button should no longer be highlighted
       const currentButton = wrapper.find('[data-testid="week-current"]');
-      expect(currentButton.classes()).not.toContain('bg-brand-600');
+      expect(currentButton.attributes('aria-pressed')).toBe('false');
     });
 
     it('Next button navigates to next week', async () => {
@@ -1029,7 +1031,7 @@ describe('MatchesView', () => {
 
       // This Week button should no longer be highlighted
       const currentButton = wrapper.find('[data-testid="week-current"]');
-      expect(currentButton.classes()).not.toContain('bg-brand-600');
+      expect(currentButton.attributes('aria-pressed')).toBe('false');
     });
 
     it('This Week button resets offset', async () => {
@@ -1046,7 +1048,7 @@ describe('MatchesView', () => {
       await flushPromises();
 
       const currentButton = wrapper.find('[data-testid="week-current"]');
-      expect(currentButton.classes()).toContain('bg-brand-600');
+      expect(currentButton.attributes('aria-pressed')).toBe('true');
     });
   });
 
@@ -1060,7 +1062,7 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
       expect(wrapper.text()).toContain('Please select a club');
@@ -1071,7 +1073,7 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
       // Select a club using the type-and-search combobox
@@ -1089,7 +1091,7 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
       await selectClub(wrapper, 'Blue Stars FC');
 
@@ -1126,7 +1128,7 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
       const clubInput = wrapper.find('[data-testid="club-selector"] input');
@@ -1259,7 +1261,7 @@ describe('MatchesView', () => {
       expect(wrapper.find('[data-testid="season-stats"]').exists()).toBe(false);
 
       // Switch to My Club tab
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
       // Without team selection, season stats still not visible
@@ -1532,7 +1534,7 @@ describe('MatchesView', () => {
       setupMockApiResponses({ leagues: hierarchyLeagues() });
       const wrapper = mountMatchesView();
       await flushPromises();
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
       expect(wrapper.text()).not.toContain('League:');
     });
@@ -1544,7 +1546,7 @@ describe('MatchesView', () => {
 
   describe('follow button (SB-56)', () => {
     const selectClubAndTeam = async wrapper => {
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
       // Age group filters teams; U14 (id=3) is needed so mock team #1
       // (Blue Stars U14) appears in the team dropdown.
@@ -1570,7 +1572,7 @@ describe('MatchesView', () => {
       const wrapper = mountMatchesView();
       await flushPromises();
 
-      await wrapper.find('[data-testid="my-club-tab"]').trigger('click');
+      await wrapper.find('[data-testid="tab-myclub"]').trigger('click');
       await flushPromises();
 
       expect(wrapper.find('[data-testid="follow-button-mock"]').exists()).toBe(

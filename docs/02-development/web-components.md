@@ -16,6 +16,7 @@ targets.
 | A box around one topic                     | `AppCard`                                                                       |
 | Nothing to list, loading, or failed        | `EmptyState`                                                                    |
 | A pop-up                                   | `ModalOverlay`                                                                  |
+| A win, draw or loss                        | `ResultBadge`                                                                   |
 | A club crest                               | `ClubLogo` (in `components/shared/`)                                            |
 
 ```vue

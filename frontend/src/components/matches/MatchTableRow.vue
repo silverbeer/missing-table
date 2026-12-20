@@ -2,20 +2,23 @@
   <tr
     :class="[
       { 'bg-surface-alt': striped },
-      motw ? 'motw-row' : '',
+      motw && 'motw-row',
       'cursor-pointer hover:bg-brand-50 dark:hover:bg-brand-500/10',
     ]"
     data-testid="match-table-row"
     :data-match-id="match.id"
     @click="$emit('view', match)"
   >
-    <td v-if="mode === 'myclub'" class="border-b text-right text-fg-muted">
+    <td
+      v-if="mode === 'myclub'"
+      class="border-b border-line text-right text-fg-muted"
+    >
       {{ index + 1 }}
     </td>
 
     <!-- Sun 6 / Sep. The weekday is what a parent is looking for; the ISO
          date it replaces was not something anyone reads off a fixture list. -->
-    <td class="border-b text-center leading-tight py-2">
+    <td class="border-b border-line text-center leading-tight py-2">
       <template v-if="date">
         <div class="font-semibold text-fg tabular-nums">{{ date.day }}</div>
         <div class="text-[11px] uppercase tracking-wide text-fg-muted">
@@ -25,11 +28,13 @@
       <span v-else class="text-fg-muted">—</span>
     </td>
 
-    <td class="border-b text-center text-sm text-fg-muted tabular-nums">
+    <td
+      class="border-b border-line text-center text-sm text-fg-muted tabular-nums"
+    >
       {{ kickoff || '—' }}
     </td>
 
-    <td class="border-b text-left px-2">
+    <td class="border-b border-line text-left px-2">
       <div class="flex items-center flex-wrap gap-x-2 gap-y-1">
         <!-- All Matches names both clubs; My Club names the opponent, since
              one of the two is always the team you are looking at. -->
@@ -87,7 +92,7 @@
 
     <!-- The score is the point of the row, so it is the loudest thing in it.
          "Not played" and "No score" are different states and say so. -->
-    <td class="border-b text-center">
+    <td class="border-b border-line text-center">
       <span
         :class="[
           'tabular-nums',
@@ -100,44 +105,18 @@
       >
     </td>
 
-    <td v-if="mode === 'myclub'" class="border-b text-center">
-      <span
+    <td v-if="mode === 'myclub'" class="border-b border-line text-center">
+      <ResultBadge
         v-if="result && result !== '-'"
-        class="px-2 py-1 rounded-full text-sm font-bold"
-        :class="{
-          'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300':
-            result === 'W',
-          'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300':
-            result === 'T',
-          'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300':
-            result === 'L',
-        }"
+        :result="result"
         data-testid="row-result"
-        >{{ result }}</span
-      >
+      />
       <span v-else class="text-fg-muted">—</span>
     </td>
 
-    <td class="border-b text-center">
+    <td class="border-b border-line text-center">
       <span
-        :class="{
-          'px-2 py-1 rounded-sm text-xs font-medium': true,
-          'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300':
-            match.match_status === 'completed',
-          'bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200':
-            match.match_status === 'scheduled',
-          'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300':
-            match.match_status === 'postponed',
-          'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300':
-            match.match_status === 'cancelled',
-          'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300':
-            match.match_status === 'forfeit',
-          'bg-red-600 text-white font-extrabold text-sm px-4 py-2 animate-pulse shadow-lg whitespace-nowrap':
-            status.live,
-          'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200 font-semibold whitespace-nowrap':
-            status.inProgress && !status.live,
-          'bg-surface-alt text-fg': !match.match_status,
-        }"
+        :class="['whitespace-nowrap rounded-sm px-2 py-1 text-xs', statusTone]"
         >{{ status.label }}</span
       >
     </td>
@@ -147,7 +126,7 @@
          inside Edit Match, and Edit Match has carried them all along. -->
     <td
       v-if="isAuthenticated"
-      class="border-b text-center space-x-2"
+      class="border-b border-line text-center space-x-2"
       @click.stop
     >
       <button
@@ -185,6 +164,7 @@
 <script setup>
 import { computed } from 'vue';
 import ClubLogo from '../shared/ClubLogo.vue';
+import ResultBadge from '../ui/ResultBadge.vue';
 import { competitionChip } from '../../utils/competitions';
 import { formatRowDate, scoreCell } from '../../utils/matchRow';
 
@@ -212,7 +192,7 @@ const props = defineProps({
     type: Object,
     default: () => ({ label: '', live: false, inProgress: false }),
   },
-  /** 'W' | 'L' | 'T' | '-' from the parent, My Club only. */
+  /** 'W' | 'D' | 'L' | '-' from the parent, My Club only. */
   result: { type: String, default: '' },
   /** Local kickoff time, already formatted. */
   kickoff: { type: String, default: '' },
@@ -226,5 +206,36 @@ defineEmits(['view', 'edit', 'toggle-motw']);
 
 const date = computed(() => formatRowDate(props.match.match_date));
 const score = computed(() => scoreCell(props.match, props.mode));
+const STATUS_TONES = {
+  completed: 'bg-success/10 font-medium text-success',
+  scheduled:
+    'bg-brand-100 font-medium text-brand-800 dark:bg-brand-500/20 dark:text-brand-200',
+  postponed: 'bg-warning/10 font-medium text-warning',
+  cancelled: 'bg-danger/10 font-medium text-danger',
+  forfeit: 'bg-warning/10 font-medium text-warning',
+};
+const statusTone = computed(() => {
+  if (props.status.live)
+    return 'animate-pulse bg-danger-solid px-4 py-2 text-sm font-extrabold text-white shadow-lg';
+  if (props.status.inProgress)
+    return 'bg-warning/10 font-semibold text-warning';
+  return (
+    STATUS_TONES[props.match.match_status] ??
+    'bg-surface-alt font-medium text-fg'
+  );
+});
 const competition = computed(() => competitionChip(props.match));
 </script>
+
+<style scoped>
+/* The Match of the Week (SB-1010): an amber bar and a faint wash. Repeated with
+   the zebra class, which sets its own background. */
+.motw-row,
+.motw-row.bg-surface-alt {
+  background-color: --alpha(var(--color-accent-400) / 9%);
+}
+
+.motw-row td:first-child {
+  box-shadow: inset 4px 0 0 0 var(--color-accent-400);
+}
+</style>
