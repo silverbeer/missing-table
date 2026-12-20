@@ -113,7 +113,11 @@ def _dao(match_rows, division_rows):
     matches_chain = MagicMock()
     matches_chain.select.return_value = matches_chain
     matches_chain.eq.return_value = matches_chain
-    matches_chain.execute.return_value = MagicMock(data=match_rows)
+    matches_chain.order.return_value = matches_chain
+    # Served the way PostgREST does: one slice per .range(), empty past the end.
+    matches_chain.range.side_effect = lambda start, end: MagicMock(
+        execute=MagicMock(return_value=MagicMock(data=match_rows[start : end + 1]))
+    )
 
     divisions_chain = MagicMock()
     divisions_chain.select.return_value = divisions_chain
@@ -181,5 +185,13 @@ class TestLeaguesPresent:
     def test_a_database_error_degrades_to_empty(self):
         """Empty means "offer the active leagues" — never an error page over a filter."""
         dao = _dao([{"division_id": 1}], DIVISIONS)
-        dao._matches.execute.side_effect = RuntimeError("boom")
+        dao._matches.range.side_effect = RuntimeError("boom")
         assert dao.get_leagues_present(season_id=184) == []
+
+    def test_a_season_past_the_row_cap_is_counted_in_full(self):
+        """PostgREST returns at most 1,000 rows a response, silently (SB-2266)."""
+        dao = _dao([{"division_id": 1}] * 1700 + [{"division_id": 309}] * 300, DIVISIONS)
+        assert dao.get_leagues_present(season_id=184) == [
+            {"league_id": 1, "matches": 1700},
+            {"league_id": 290, "matches": 300},
+        ]
