@@ -1,258 +1,203 @@
 <template>
-  <section class="notifications-card" data-testid="notifications-card">
-    <header class="notifications-header">
-      <h3>Notifications</h3>
-      <p class="notifications-subhead">
-        Get a push when a team you follow scores, kicks off, hits halftime, or
-        finishes.
-      </p>
-    </header>
+  <AppCard class="mt-3 sm:mt-6" data-testid="notifications-card">
+    <h3 class="text-lg font-bold">Notifications</h3>
+    <p class="mb-4 mt-1 text-sm text-fg-muted">
+      Get a push when a team you follow scores, kicks off, hits halftime, or
+      finishes.
+    </p>
 
     <!-- iOS-not-standalone gate. This used to be the end of the road: it told
          users to install but pointed at nothing, and the install banner it
          referred to wasn't clickable either (SB-810). Now it opens the guide. -->
-    <div v-if="isIosBlocked" class="notifications-banner banner-warn">
-      <strong>Add Missing Table to your home screen first.</strong>
-      <span>
-        iPhones only allow notifications from apps on the home screen — a
-        browser tab can't receive them. It's a one-time setup and takes about 15
-        seconds.
-      </span>
-      <button
-        class="banner-action"
+    <AppNotice v-if="isIosBlocked" tone="warning">
+      <strong class="block">
+        Add Missing Table to your home screen first.
+      </strong>
+      iPhones only allow notifications from apps on the home screen — a browser
+      tab can't receive them. It's a one-time setup and takes about 15 seconds.
+      <AppButton
+        variant="primary"
+        class="my-2 w-full"
         data-testid="notifications-ios-guide"
         @click="openGuide"
       >
         Show me how
-      </button>
-    </div>
+      </AppButton>
+    </AppNotice>
 
-    <!-- Permission denied -->
-    <div v-else-if="isBlocked" class="notifications-banner banner-error">
-      <strong>Notifications blocked.</strong>
-      <span>
-        Open your browser's site settings for missingtable.com and allow
-        notifications, then refresh.
-      </span>
-    </div>
+    <AppNotice v-else-if="isBlocked">
+      <strong class="block">Notifications blocked.</strong>
+      Open your browser's site settings for missingtable.com and allow
+      notifications, then refresh.
+    </AppNotice>
 
-    <!-- Unsupported browser -->
-    <div v-else-if="!isSupported" class="notifications-banner banner-muted">
-      <strong>Not supported on this browser.</strong>
-      <span>Try Chrome, Edge, Firefox, or Safari 16.4+.</span>
-    </div>
+    <AppNotice v-else-if="!isSupported" tone="info">
+      <strong class="block">Not supported on this browser.</strong>
+      Try Chrome, Edge, Firefox, or Safari 16.4+.
+    </AppNotice>
 
-    <!-- Main control: enable / enabled state -->
-    <div v-else class="notifications-body">
-      <button
+    <div v-else class="flex flex-col items-start gap-2.5">
+      <AppButton
         v-if="!isEnabled"
-        class="enable-button"
+        variant="primary"
+        class="w-full"
         :disabled="loading"
         @click="onEnable"
       >
         {{ loading ? 'Enabling…' : 'Enable push notifications on this device' }}
-      </button>
-
-      <div v-else class="enabled-block">
-        <div class="enabled-pill">
-          <span class="enabled-dot" aria-hidden="true"></span>
+      </AppButton>
+      <template v-else>
+        <p
+          class="inline-flex items-center gap-2 rounded-full bg-success/15 px-3 py-1.5 text-[13px] font-semibold text-success"
+        >
+          <span
+            class="h-2 w-2 rounded-full bg-success"
+            aria-hidden="true"
+          ></span>
           Notifications enabled on this device
-        </div>
-        <button class="test-button" :disabled="loading" @click="onTest">
+        </p>
+        <AppButton :disabled="loading" @click="onTest">
           {{ loading ? 'Sending…' : 'Send test notification' }}
-        </button>
+        </AppButton>
+      </template>
+
+      <AppNotice v-if="lastError" class="w-full">{{ lastError }}</AppNotice>
+      <AppNotice v-if="lastMessage" tone="success" class="w-full">
+        {{ lastMessage }}
+      </AppNotice>
+    </div>
+
+    <template v-if="isSupported">
+      <div v-if="subscriptions.length" :class="SECTION">
+        <h4 :class="HEADING">Devices receiving notifications</h4>
+        <ul class="space-y-2">
+          <ListRow
+            v-for="sub in subscriptions"
+            :key="sub.id"
+            :title="sub.device_label || 'Unknown device'"
+            :note="`Last seen ${formatDate(sub.last_seen_at)}`"
+          >
+            <AppButton :disabled="loading" @click="onRevoke(sub.id)">
+              Revoke
+            </AppButton>
+          </ListRow>
+        </ul>
       </div>
 
-      <p v-if="lastError" class="notifications-error">{{ lastError }}</p>
-      <p v-if="lastMessage" class="notifications-success">{{ lastMessage }}</p>
-    </div>
+      <!-- Notification preferences (SB-57) -->
+      <div :class="SECTION">
+        <h4 :class="HEADING">What to notify me about</h4>
+        <ul>
+          <li v-for="pref in PREFERENCES" :key="pref.id">
+            <AppCheck
+              class="w-full rounded-lg px-3 font-medium hover:bg-surface-alt"
+              :model-value="
+                pref.id === 'cards' ? cardsEnabled : preferences[pref.id]
+              "
+              :disabled="!preferencesLoaded"
+              :data-testid="`pref-toggle-${pref.id}`"
+              @update:model-value="onTogglePref(pref.id, $event)"
+            >
+              {{ pref.label }}
+            </AppCheck>
+          </li>
+        </ul>
+        <AppNotice v-if="preferencesError">
+          Couldn't save preference: {{ preferencesError }}
+        </AppNotice>
+      </div>
 
-    <!-- Manage devices -->
-    <div v-if="isSupported && subscriptions.length" class="manage-section">
-      <h4>Devices receiving notifications</h4>
-      <ul class="device-list">
-        <li v-for="sub in subscriptions" :key="sub.id" class="device-item">
-          <div>
-            <div class="device-label">
-              {{ sub.device_label || 'Unknown device' }}
-            </div>
-            <div class="device-meta">
-              Last seen {{ formatDate(sub.last_seen_at) }}
-            </div>
-          </div>
-          <button
-            class="revoke-button"
-            :disabled="loading"
-            @click="onRevoke(sub.id)"
-          >
-            Revoke
-          </button>
-        </li>
-      </ul>
-    </div>
-
-    <!-- Notification preferences (SB-57) -->
-    <div v-if="isSupported" class="preferences-section">
-      <h4>What to notify me about</h4>
-      <ul class="preferences-list">
-        <li class="preference-item">
-          <label class="preference-label">
-            <input
-              type="checkbox"
-              class="preference-checkbox"
-              :checked="preferences.kickoff"
-              :disabled="!preferencesLoaded"
-              data-testid="pref-toggle-kickoff"
-              @change="onTogglePref('kickoff', $event.target.checked)"
-            />
-            <span class="preference-name">Kick-off</span>
-          </label>
-        </li>
-        <li class="preference-item">
-          <label class="preference-label">
-            <input
-              type="checkbox"
-              class="preference-checkbox"
-              :checked="preferences.goal"
-              :disabled="!preferencesLoaded"
-              data-testid="pref-toggle-goal"
-              @change="onTogglePref('goal', $event.target.checked)"
-            />
-            <span class="preference-name">Goals</span>
-          </label>
-        </li>
-        <li class="preference-item">
-          <label class="preference-label">
-            <input
-              type="checkbox"
-              class="preference-checkbox"
-              :checked="preferences.halftime"
-              :disabled="!preferencesLoaded"
-              data-testid="pref-toggle-halftime"
-              @change="onTogglePref('halftime', $event.target.checked)"
-            />
-            <span class="preference-name">Half-time</span>
-          </label>
-        </li>
-        <li class="preference-item">
-          <label class="preference-label">
-            <input
-              type="checkbox"
-              class="preference-checkbox"
-              :checked="preferences.fulltime"
-              :disabled="!preferencesLoaded"
-              data-testid="pref-toggle-fulltime"
-              @change="onTogglePref('fulltime', $event.target.checked)"
-            />
-            <span class="preference-name">Full-time</span>
-          </label>
-        </li>
-        <li class="preference-item">
-          <label class="preference-label">
-            <input
-              type="checkbox"
-              class="preference-checkbox"
-              :checked="cardsEnabled"
-              :disabled="!preferencesLoaded"
-              data-testid="pref-toggle-cards"
-              @change="onToggleCards($event.target.checked)"
-            />
-            <span class="preference-name">Cards (yellow + red)</span>
-          </label>
-        </li>
-      </ul>
-      <p v-if="preferencesError" class="notifications-error">
-        Couldn't save preference: {{ preferencesError }}
-      </p>
-    </div>
-
-    <!-- Match alerts (read-only summary; same follows as the profile card).
-         Hidden on the fan profile, whose Match alerts card sits just above. -->
-    <div
-      v-if="isSupported && showFollows"
-      class="follows-section"
-      data-testid="your-match-alerts"
-    >
-      <h4>Your match alerts</h4>
-      <p v-if="!follows.length" class="follows-empty">
-        No match alerts yet. Tap "Follow" on a match, on a team in a tournament,
-        or on a team's page in the Fixtures tab, or choose squads on your
-        profile.
-      </p>
-      <ul v-else class="follows-list">
-        <li
-          v-for="f in follows"
-          :key="`${f.team_id}:${f.age_group_id ?? 'all'}`"
-          class="follow-item"
-          :data-testid="
-            f.age_group_id
-              ? `follow-item-${f.team_id}-${f.age_group_id}`
-              : `follow-item-${f.team_id}`
-          "
-        >
-          <div class="follow-item-main">
-            <span class="follow-team" data-testid="follow-label-primary">{{
-              followPrimaryLabel(f)
-            }}</span>
-            <span class="follow-item-sub" data-testid="follow-label-sub">
-              {{
-                f.age_group?.name
-                  ? `${f.age_group.name} only`
-                  : 'Showing all age groups'
-              }}
-            </span>
-          </div>
-          <span
-            v-if="
-              f.team?.club?.name && f.team.club.name !== (f.team?.name || '')
+      <!-- Match alerts (read-only summary; same follows as the profile card).
+           Hidden on the fan profile, whose Match alerts card sits just above. -->
+      <div v-if="showFollows" :class="SECTION" data-testid="your-match-alerts">
+        <h4 :class="HEADING">Your match alerts</h4>
+        <p v-if="!follows.length" class="text-sm text-fg-muted">
+          No match alerts yet. Tap "Follow" on a match, on a team in a
+          tournament, or on a team's page in the Fixtures tab, or choose squads
+          on your profile.
+        </p>
+        <ul v-else class="space-y-2">
+          <ListRow
+            v-for="f in follows"
+            :key="`${f.team_id}:${f.age_group_id ?? 'all'}`"
+            :title="followPrimaryLabel(f)"
+            :note="
+              f.age_group?.name
+                ? `${f.age_group.name} only`
+                : 'Showing all age groups'
             "
-            class="follow-club"
+            :data-testid="
+              f.age_group_id
+                ? `follow-item-${f.team_id}-${f.age_group_id}`
+                : `follow-item-${f.team_id}`
+            "
           >
-            {{ f.team.club.name }}
-          </span>
-        </li>
-      </ul>
-    </div>
+            <template
+              v-if="
+                f.team?.club?.name && f.team.club.name !== (f.team?.name || '')
+              "
+              #default
+            >
+              <span class="text-xs text-fg-muted" data-testid="follow-club">
+                {{ f.team.club.name }}
+              </span>
+            </template>
+          </ListRow>
+        </ul>
+      </div>
 
-    <!-- Followed brackets (tournament + group + age group) -->
-    <div v-if="isSupported" class="follows-section">
-      <h4>Brackets you follow</h4>
-      <p v-if="!bracketFollows.length" class="follows-empty">
-        You aren't following any tournament brackets yet. Open a tournament's
-        Bracket or Standings view and tap "Follow this bracket" to get a push at
-        full time for every match in it.
-      </p>
-      <ul v-else class="follows-list">
-        <li
-          v-for="b in bracketFollows"
-          :key="`${b.tournament_id}:${b.tournament_group}:${b.age_group_id}`"
-          class="follow-item"
-          :data-testid="`bracket-follow-item-${b.tournament_id}-${b.age_group_id}`"
-        >
-          <div class="follow-item-main">
-            <span class="follow-team">{{ bracketPrimaryLabel(b) }}</span>
-            <span class="follow-item-sub">Full-time scores only</span>
-          </div>
-          <button
-            class="revoke-button"
-            :disabled="bracketLoading"
-            @click="onUnfollowBracket(b)"
+      <!-- Followed brackets (tournament + group + age group) -->
+      <div :class="SECTION">
+        <h4 :class="HEADING">Brackets you follow</h4>
+        <p v-if="!bracketFollows.length" class="text-sm text-fg-muted">
+          You aren't following any tournament brackets yet. Open a tournament's
+          Bracket or Standings view and tap "Follow this bracket" to get a push
+          at full time for every match in it.
+        </p>
+        <ul v-else class="space-y-2">
+          <ListRow
+            v-for="b in bracketFollows"
+            :key="`${b.tournament_id}:${b.tournament_group}:${b.age_group_id}`"
+            :title="bracketPrimaryLabel(b)"
+            note="Full-time scores only"
+            :data-testid="`bracket-follow-item-${b.tournament_id}-${b.age_group_id}`"
           >
-            Unfollow
-          </button>
-        </li>
-      </ul>
-    </div>
-  </section>
+            <AppButton
+              :disabled="bracketLoading"
+              data-testid="unfollow-bracket"
+              @click="onUnfollowBracket(b)"
+            >
+              Unfollow
+            </AppButton>
+          </ListRow>
+        </ul>
+      </div>
+    </template>
+  </AppCard>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue';
+import AppButton from '../ui/AppButton.vue';
+import AppCard from '../ui/AppCard.vue';
+import AppCheck from '../ui/AppCheck.vue';
+import AppNotice from '../ui/AppNotice.vue';
+import ListRow from './ListRow.vue';
 import { usePushNotifications } from '../../composables/usePushNotifications';
 import { useTeamFollows } from '../../composables/useTeamFollows';
 import { useBracketFollows } from '../../composables/useBracketFollows';
 import { useNotificationPreferences } from '../../composables/useNotificationPreferences';
 import { openSetupGuide } from '../../composables/useNotificationSetup';
+
+const SECTION = 'mt-5 border-t border-line pt-4';
+const HEADING = 'mb-2.5 text-sm font-semibold text-fg-muted';
+const PREFERENCES = [
+  { id: 'kickoff', label: 'Kick-off' },
+  { id: 'goal', label: 'Goals' },
+  { id: 'halftime', label: 'Half-time' },
+  { id: 'fulltime', label: 'Full-time' },
+  { id: 'cards', label: 'Cards (yellow + red)' },
+];
 
 defineProps({
   // SB-1678: false where a Match alerts card already lists the follows.
@@ -326,12 +271,10 @@ async function onUnfollowBracket(b) {
   await unfollowBracket(b.tournament_id, b.tournament_group, b.age_group_id);
 }
 
-async function onTogglePref(eventType, enabled) {
-  await setPreference(eventType, enabled);
-}
-
-async function onToggleCards(enabled) {
-  await setCards(enabled);
+// Cards is one box for two events.
+async function onTogglePref(id, enabled) {
+  if (id === 'cards') await setCards(enabled);
+  else await setPreference(id, enabled);
 }
 
 // SB-65: disambiguate follow rows. For MLS Next teams the team name often
@@ -397,398 +340,3 @@ function formatDate(iso) {
 
 onMounted(refresh);
 </script>
-
-<style scoped>
-.notifications-card {
-  background: rgb(var(--color-card));
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 12px;
-  padding: 20px;
-  margin-top: 24px;
-}
-
-.notifications-header h3 {
-  margin: 0 0 4px;
-  font-size: 18px;
-  font-weight: 700;
-  color: rgb(var(--color-fg));
-}
-
-.notifications-subhead {
-  margin: 0 0 16px;
-  font-size: 14px;
-  color: rgb(var(--color-fg-muted));
-  line-height: 1.4;
-}
-
-.notifications-banner {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.4;
-  margin-bottom: 12px;
-}
-
-.notifications-banner strong {
-  font-weight: 700;
-}
-
-.banner-action {
-  display: block;
-  margin-top: 10px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 8px;
-  background: #92400e;
-  color: white;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.banner-action:hover,
-.banner-action:focus-visible {
-  background: #78350f;
-  outline: none;
-}
-
-.banner-warn {
-  background: #fffbeb;
-  color: #92400e;
-  border: 1px solid #fde68a;
-}
-
-.banner-error {
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
-}
-
-.banner-muted {
-  background: rgb(var(--color-surface-alt));
-  color: rgb(var(--color-fg-muted));
-  border: 1px solid rgb(var(--color-line));
-}
-
-.notifications-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.enable-button {
-  background: #1e40af;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  padding: 12px 18px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  min-height: 44px;
-  transition: background-color 0.15s ease;
-}
-
-.enable-button:hover:not(:disabled) {
-  background: #1a3793;
-}
-
-.enable-button:disabled {
-  background: #93c5fd;
-  cursor: not-allowed;
-}
-
-.enabled-block {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.enabled-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: #ecfdf5;
-  color: #065f46;
-  border: 1px solid #a7f3d0;
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  align-self: flex-start;
-}
-
-.enabled-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
-}
-
-.test-button {
-  background: transparent;
-  color: #1e40af;
-  border: 1.5px solid #1e40af;
-  border-radius: 8px;
-  padding: 10px 14px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  align-self: flex-start;
-  min-height: 40px;
-  transition: background-color 0.15s ease;
-}
-
-.test-button:hover:not(:disabled) {
-  background: rgba(30, 64, 175, 0.08);
-}
-
-.test-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.notifications-error {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: #991b1b;
-}
-
-.notifications-success {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: #065f46;
-}
-
-.manage-section,
-.follows-section,
-.preferences-section {
-  margin-top: 20px;
-  border-top: 1px solid rgb(var(--color-line));
-  padding-top: 16px;
-}
-
-/* Notification preferences (SB-57) */
-.preferences-section h4 {
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: rgb(var(--color-fg-muted));
-}
-
-.preferences-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.preference-item {
-  padding: 0;
-}
-
-.preference-label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  min-height: 44px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 0.12s ease;
-}
-
-.preference-label:hover {
-  background: rgb(var(--color-surface-alt));
-}
-
-.preference-checkbox {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  cursor: pointer;
-  accent-color: #1e40af;
-  flex-shrink: 0;
-}
-
-.preference-checkbox:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.preference-name {
-  font-size: 14px;
-  font-weight: 500;
-  color: rgb(var(--color-fg));
-}
-
-.manage-section h4,
-.follows-section h4 {
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: rgb(var(--color-fg-muted));
-}
-
-.device-list,
-.follows-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.device-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  background: rgb(var(--color-surface-alt));
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
-}
-
-.device-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: rgb(var(--color-fg));
-}
-
-.device-meta {
-  font-size: 12px;
-  color: rgb(var(--color-fg-muted));
-  margin-top: 2px;
-}
-
-.revoke-button {
-  background: transparent;
-  color: #b91c1c;
-  border: 1.5px solid #b91c1c;
-  border-radius: 6px;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  min-height: 36px;
-}
-
-.revoke-button:hover:not(:disabled) {
-  background: rgba(185, 28, 28, 0.08);
-}
-
-.revoke-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.follows-empty {
-  margin: 0;
-  font-size: 13px;
-  color: rgb(var(--color-fg-muted));
-  line-height: 1.4;
-}
-
-.follow-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  background: rgb(var(--color-surface-alt));
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
-  font-size: 14px;
-}
-
-.follow-item-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.follow-team {
-  font-weight: 600;
-  color: rgb(var(--color-fg));
-  /* Allow the primary label (which now includes league + division) to wrap
-     on narrow viewports instead of overflowing. */
-  word-break: break-word;
-}
-
-.follow-item-sub {
-  font-size: 12px;
-  color: rgb(var(--color-fg-muted));
-  font-weight: 400;
-}
-
-.follow-club {
-  font-size: 12px;
-  color: rgb(var(--color-fg-muted));
-  flex-shrink: 0;
-}
-
-/* Dark-mode overrides for tinted banners, pills, and outline buttons whose
-   light-mode hex values have no readable dark equivalent via tokens. */
-:global(.dark .banner-warn) {
-  background: rgba(245, 158, 11, 0.12);
-  color: #fcd34d;
-  border-color: rgba(245, 158, 11, 0.35);
-}
-
-:global(.dark .banner-error) {
-  background: rgba(239, 68, 68, 0.12);
-  color: #fca5a5;
-  border-color: rgba(239, 68, 68, 0.35);
-}
-
-:global(.dark .enabled-pill) {
-  background: rgba(16, 185, 129, 0.12);
-  color: #6ee7b7;
-  border-color: rgba(16, 185, 129, 0.35);
-}
-
-:global(.dark .test-button) {
-  color: #779edb;
-  border-color: #779edb;
-}
-
-:global(.dark .test-button:hover:not(:disabled)) {
-  background: rgba(119, 158, 219, 0.12);
-}
-
-:global(.dark .notifications-error) {
-  color: #fca5a5;
-}
-
-:global(.dark .notifications-success) {
-  color: #6ee7b7;
-}
-
-:global(.dark .revoke-button) {
-  color: #f87171;
-  border-color: #f87171;
-}
-
-:global(.dark .enable-button:disabled) {
-  background: #152c75;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-/* Phones (SB-1675) */
-@media (max-width: 640px) {
-  .notifications-card {
-    padding: 16px;
-    margin-top: 12px;
-  }
-}
-</style>

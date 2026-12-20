@@ -16,6 +16,8 @@ targets.
 | One number and what it counts              | `profiles/StatTile`; pass "—" for what nobody recorded                          |
 | A team's results this season               | `profiles/TeamRecord`: loads and counts them, and says when there are none      |
 | What an account may do                     | `profiles/RoleBadge`: takes both spellings of a role                            |
+| A tick box or a radio, with its words      | `AppCheck` (`type="radio"` for a radio); v-model as on a plain one              |
+| A row in a list: name, line, buttons       | `notifications/ListRow`                                                         |
 | "Are you sure?"                            | `ConfirmModal`; `variant="danger"` only for what cannot be undone               |
 | A sign-in screen                           | `auth/AuthPanel`: logo, heading, form, links underneath                         |
 | Two to four views of the same thing        | `AppSegmented`: one joined control, such as List / Bracket / Tables             |

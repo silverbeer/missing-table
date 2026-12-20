@@ -29,6 +29,7 @@
         </div>
       </div>
       <FollowButton
+        on-club
         :key="`${team.id}-${ageGroup?.id}`"
         :team-id="team.id"
         :team-name="team.name"

@@ -1,27 +1,28 @@
 <template>
-  <section class="channel-manager" data-testid="channel-manager">
-    <header class="mb-3">
+  <section data-testid="channel-manager">
+    <header class="mb-3 space-y-1 text-sm text-fg-muted">
       <h3 v-if="heading" class="text-lg font-semibold text-fg">
         {{ heading }}
       </h3>
-      <p class="text-sm text-fg-muted mt-1">
+      <p>
         Missing Table posts live match updates to these chat channels. A webhook
         URL or chat ID works like a password, so once saved only its last four
         characters are shown.
       </p>
-      <p class="text-sm text-fg-muted mt-1" data-testid="manager-owns-note">
+      <p data-testid="manager-owns-note">
         These channels are community-run: you own and moderate them, and Missing
         Table does not. Invite links can be passed on, so treat a channel as
         open to anyone who has its link.
       </p>
-      <button
+      <AppButton
         v-if="scopeType !== 'global'"
-        class="link-btn mt-1"
+        variant="quiet"
+        class="-ml-2"
         data-testid="open-guide"
         @click="openGuide()"
       >
         Setup guide: Slack, Telegram and Discord
-      </button>
+      </AppButton>
     </header>
 
     <ChannelSetupGuide
@@ -30,24 +31,38 @@
       :initial-platform="guide.platform"
       @close="guide = null"
     />
+    <ConfirmModal
+      :show="Boolean(removing)"
+      variant="danger"
+      title="Remove this channel?"
+      :message="
+        removing &&
+        `Missing Table stops posting to &quot;${channelName(removing)}&quot;, and people who joined through it lose the link.`
+      "
+      confirm-text="Remove"
+      loading-text="Removing…"
+      :loading="busyId !== null"
+      @confirm="remove"
+      @cancel="removing = null"
+    />
 
-    <div
+    <AppNotice
       v-if="flash"
-      :class="['flash', flash.kind]"
+      :tone="flash.kind === 'error' ? 'danger' : 'success'"
+      class="mb-3"
       :data-testid="`flash-${flash.kind}`"
-      role="status"
     >
       {{ flash.text }}
-    </div>
+    </AppNotice>
 
     <p v-if="loading" class="text-sm text-fg-muted" data-testid="loading">
       Loading channels…
     </p>
 
-    <div v-else-if="loadError" class="flash error" data-testid="load-error">
+    <AppNotice v-else-if="loadError" data-testid="load-error">
       Channels could not be loaded.
-      <button class="link-btn" @click="load">Retry</button>
-    </div>
+      <button class="ml-2 font-semibold underline" @click="load">Retry</button>
+    </AppNotice>
 
     <template v-else>
       <p
@@ -61,131 +76,41 @@
         get goals, kickoff and full time as they happen.
       </p>
 
-      <ul v-if="channels.length" class="flex flex-col gap-3">
-        <li
+      <ul v-if="channels.length" class="space-y-3">
+        <ChannelRow
           v-for="channel in channels"
           :key="channel.id"
-          class="channel-row"
-          :data-testid="`channel-${channel.id}`"
+          :channel="channel"
+          :name="channelName(channel)"
+          :platform="platformOf(channel.platform)"
+          :event-types="eventTypes"
+          :busy="busyId === channel.id"
+          @toggle="setEnabled(channel, $event)"
+          @test="sendTest(channel)"
+          @edit="openEdit(channel)"
+          @remove="removing = channel"
         >
-          <div class="flex items-start justify-between gap-2 flex-wrap">
-            <div class="min-w-0">
-              <p class="font-medium text-fg wrap-break-word">
-                {{
-                  channel.label || `${platformLabel(channel.platform)} channel`
-                }}
-              </p>
-              <p class="text-xs text-fg-muted">
-                {{ platformIcon(channel.platform) }}
-                {{ platformLabel(channel.platform) }} ·
-                {{ channel.audience === 'players' ? 'Players' : 'Fans' }} · ends
-                in {{ channel.hint }}
-              </p>
-            </div>
-            <span
-              v-if="!channel.enabled"
-              class="pill paused"
-              :data-testid="`paused-${channel.id}`"
-            >
-              Paused
-            </span>
-            <span
-              v-if="channel.post_as_threads"
-              class="pill threads"
-              :data-testid="`threads-${channel.id}`"
-            >
-              Match threads
-            </span>
-          </div>
-
-          <dl class="details">
-            <dt>Posts</dt>
-            <dd :data-testid="`events-${channel.id}`">
-              {{ eventsSummary(channel.event_types) }}
-            </dd>
-            <dt>Invite link</dt>
-            <dd :data-testid="`invite-${channel.id}`">
-              <a
-                v-if="channel.invite_url"
-                :href="channel.invite_url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="link"
-                >{{ channel.invite_url }}</a
-              >
-              <span v-else class="warn-text">
-                None yet. People can't join from Missing Table until you add
-                one.
-              </span>
-            </dd>
-            <dt>Last post</dt>
-            <dd
-              :data-testid="`delivery-${channel.id}`"
-              :class="{
-                'warn-text': channel.last_delivery?.status === 'failed',
-              }"
-            >
-              {{ deliverySummary(channel) }}
-            </dd>
-          </dl>
-
-          <div
-            v-if="formMode !== channel.id"
-            class="flex items-center gap-2 flex-wrap mt-3"
-          >
-            <label class="inline-flex items-center gap-1.5 text-sm text-fg">
-              <input
-                type="checkbox"
-                :checked="channel.enabled"
-                :disabled="busyId === channel.id"
-                :data-testid="`toggle-${channel.id}`"
-                @change="setEnabled(channel, $event.target.checked)"
-              />
-              Enabled
-            </label>
-            <button
-              class="btn secondary"
-              :disabled="busyId === channel.id || !channel.enabled"
-              :data-testid="`test-${channel.id}`"
-              @click="sendTest(channel)"
-            >
-              Send test
-            </button>
-            <button
-              class="btn secondary"
-              :disabled="busyId === channel.id"
-              :data-testid="`edit-${channel.id}`"
-              @click="openEdit(channel)"
-            >
-              Edit
-            </button>
-            <button
-              class="btn danger"
-              :disabled="busyId === channel.id"
-              :data-testid="`remove-${channel.id}`"
-              @click="remove(channel)"
-            >
-              Remove
-            </button>
-          </div>
-
-          <ChannelForm
-            v-else
-            v-model="form"
-            :platforms="platforms"
-            :event-types="eventTypes"
-            :scope-type="scopeType"
-            :editing="true"
-            :busy="busyId === channel.id"
-            @submit="saveEdit(channel)"
-            @cancel="closeForm"
-            @open-guide="openGuide"
-          />
-        </li>
+          <template v-if="formMode === channel.id" #default>
+            <ChannelForm
+              v-model="form"
+              :platforms="platforms"
+              :event-types="eventTypes"
+              :scope-type="scopeType"
+              :editing="true"
+              :busy="busyId === channel.id"
+              @submit="saveEdit(channel)"
+              @cancel="closeForm"
+              @open-guide="openGuide"
+            />
+          </template>
+        </ChannelRow>
       </ul>
 
-      <div v-if="formMode === 'add'" class="channel-row mt-3">
-        <p class="font-medium text-fg mb-2">New channel</p>
+      <div
+        v-if="formMode === 'add'"
+        class="mt-3 rounded-lg border border-line bg-card p-4"
+      >
+        <p class="font-semibold text-fg">New channel</p>
         <ChannelForm
           v-model="form"
           :platforms="platforms"
@@ -198,14 +123,15 @@
           @open-guide="openGuide"
         />
       </div>
-      <button
+      <AppButton
         v-else-if="formMode === null"
-        class="btn primary mt-3"
+        variant="primary"
+        class="mt-3"
         data-testid="add-channel"
         @click="openAdd"
       >
         Add a channel
-      </button>
+      </AppButton>
     </template>
   </section>
 </template>
@@ -214,8 +140,13 @@
 import { onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import ConfirmModal from '@/components/ConfirmModal.vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
 import ChannelForm from '@/components/notifications/ChannelForm.vue';
+import ChannelRow from '@/components/notifications/ChannelRow.vue';
 import ChannelSetupGuide from '@/components/notifications/ChannelSetupGuide.vue';
+import { inEventOrder } from '@/utils/channelText';
 
 /**
  * Set up the chat channels for one scope (SB-1605): a squad (team + age
@@ -305,51 +236,9 @@ const load = async () => {
 };
 
 const platformOf = id => platforms.value.find(p => p.id === id);
-const platformLabel = id => platformOf(id)?.label || id;
-const platformIcon = id => platformOf(id)?.icon || '';
-
-// Event ids in the server's order, whatever order they were ticked in.
-const inEventOrder = types => {
-  const order = eventTypes.value.map(e => e.id);
-  const rank = t => (order.includes(t) ? order.indexOf(t) : order.length);
-  return [...types].sort((a, b) => rank(a) - rank(b));
-};
-
-const eventsSummary = types => {
-  if (types === null || types === undefined) return 'Every match event';
-  if (!types.length) return 'Nothing: no events are selected';
-  const names = Object.fromEntries(eventTypes.value.map(e => [e.id, e.label]));
-  return inEventOrder(types)
-    .map(t => names[t] || t)
-    .join(', ');
-};
-
-const timeAgo = iso => {
-  const seconds = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
-  if (Number.isNaN(seconds)) return '';
-  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-  const units = [
-    ['day', 86400],
-    ['hour', 3600],
-    ['minute', 60],
-  ];
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size)
-      return rtf.format(Math.round(seconds / size), unit);
-  }
-  return 'just now';
-};
-
-const deliverySummary = channel => {
-  if (!channel.last_delivery_known) return 'Delivery history unavailable';
-  const last = channel.last_delivery;
-  if (!last) return 'Nothing posted yet';
-  const when = last.at ? ` ${timeAgo(last.at)}` : '';
-  if (last.status === 'failed')
-    return `Failed${when}${last.error ? `: ${last.error}` : ''}`;
-  if (last.status === 'pending') return `Sending${when}`;
-  return `Posted${when}`;
-};
+const channelName = channel =>
+  channel.label ||
+  `${platformOf(channel.platform)?.label || channel.platform} channel`;
 
 const blankForm = () => ({
   platform: platforms.value[0]?.id || '',
@@ -388,7 +277,7 @@ const closeForm = () => {
 
 // null = every event; [] = none. Never collapse the two.
 const eventTypesOf = f =>
-  f.eventsMode === 'all' ? null : inEventOrder(f.events);
+  f.eventsMode === 'all' ? null : inEventOrder(f.events, eventTypes.value);
 
 const run = async (id, fn) => {
   busyId.value = id;
@@ -487,19 +376,16 @@ const sendTest = async channel => {
   else showFlash('error', `Test failed: ${result.error || 'unknown error'}`);
 };
 
-const remove = async channel => {
-  const name = channel.label || `${platformLabel(channel.platform)} channel`;
-  if (
-    !confirm(
-      `Remove "${name}"? Missing Table stops posting there, and people who joined through it lose the link.`
-    )
-  )
-    return;
+// The channel "Remove" was pressed on, while its question is open.
+const removing = ref(null);
+const remove = async () => {
+  const channel = removing.value;
   const ok = await run(channel.id, () =>
     authStore.apiRequest(`${api()}/notification-channels/${channel.id}`, {
       method: 'DELETE',
     })
   );
+  removing.value = null;
   if (ok) {
     showFlash('success', 'Channel removed.');
     await changed();
@@ -516,126 +402,3 @@ watch(
 
 onMounted(load);
 </script>
-
-<style scoped>
-.channel-row {
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 0.5rem;
-  padding: 1rem;
-  background: rgb(var(--color-card));
-}
-.details {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.25rem 0.75rem;
-  margin-top: 0.75rem;
-  font-size: 0.8125rem;
-}
-.details dt {
-  color: rgb(var(--color-fg-muted));
-}
-.details dd {
-  color: rgb(var(--color-fg));
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.warn-text {
-  color: #b45309;
-}
-.pill {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
-}
-.pill.paused {
-  background: #fef3c7;
-  color: #92400e;
-}
-.pill.threads {
-  background: #e0e7ff;
-  color: #3730a3;
-}
-.link {
-  color: #2563eb;
-  text-decoration: underline;
-}
-.link-btn {
-  margin-left: 0.5rem;
-  color: #2563eb;
-  text-decoration: underline;
-}
-.btn {
-  padding: 0.4rem 0.8rem;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  border: 1px solid transparent;
-}
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.btn.primary {
-  background: #2563eb;
-  color: #fff;
-}
-.btn.secondary {
-  background: rgb(var(--color-surface-alt));
-  color: rgb(var(--color-fg));
-  border-color: rgb(var(--color-line));
-}
-.btn.danger {
-  background: transparent;
-  color: #b91c1c;
-  border-color: #fecaca;
-}
-.flash {
-  padding: 0.625rem 0.875rem;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  margin-bottom: 0.75rem;
-  border: 1px solid transparent;
-}
-.flash.success {
-  background: #ecfdf5;
-  color: #065f46;
-  border-color: #a7f3d0;
-}
-.flash.error {
-  background: #fef2f2;
-  color: #991b1b;
-  border-color: #fecaca;
-}
-
-/* `:global(.dark .x)`, never `:global(.dark) .x`, which compiles to `.dark`. */
-:global(.dark .channel-manager .warn-text) {
-  color: #fcd34d;
-}
-:global(.dark .channel-manager .pill.paused) {
-  background: rgb(245 158 11 / 0.15);
-  color: #fcd34d;
-}
-:global(.dark .channel-manager .pill.threads) {
-  background: rgb(99 102 241 / 0.18);
-  color: #c7d2fe;
-}
-:global(.dark .channel-manager .link),
-:global(.dark .channel-manager .link-btn) {
-  color: #93c5fd;
-}
-:global(.dark .channel-manager .btn.danger) {
-  color: #fca5a5;
-  border-color: rgb(248 113 113 / 0.4);
-}
-:global(.dark .channel-manager .flash.success) {
-  background: rgb(16 185 129 / 0.15);
-  color: #6ee7b7;
-  border-color: rgb(16 185 129 / 0.35);
-}
-:global(.dark .channel-manager .flash.error) {
-  background: rgb(248 113 113 / 0.12);
-  color: #fca5a5;
-  border-color: rgb(248 113 113 / 0.35);
-}
-</style>

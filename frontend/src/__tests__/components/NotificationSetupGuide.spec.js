@@ -122,7 +122,7 @@ beforeEach(() => {
 
 async function mountGuide({ open = true, reason = 'manual' } = {}) {
   const wrapper = mount(NotificationSetupGuide, {
-    global: { stubs: { transition: false } },
+    global: { stubs: { teleport: true } },
   });
   if (open) {
     openSetupGuide(reason);
@@ -168,7 +168,7 @@ describe('NotificationSetupGuide — install step (iOS)', () => {
   it('calls out the below-the-fold share-sheet item users give up on', async () => {
     const wrapper = await mountGuide();
     expect(wrapper.text()).toContain('Add to Home Screen');
-    expect(wrapper.find('.is-emphasis').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="setup-emphasis"]').exists()).toBe(true);
   });
 
   it('names the browser the instructions are for', async () => {
@@ -254,12 +254,12 @@ describe('NotificationSetupGuide — checklist', () => {
     pwa.ios = true;
     pwa.standalone = true;
     const wrapper = await mountGuide();
+    expect(wrapper.find('[data-testid="setup-step-install"]').text()).toContain(
+      'Done'
+    );
     expect(
-      wrapper.find('[data-testid="setup-step-install"]').classes()
-    ).toContain('is-done');
-    expect(
-      wrapper.find('[data-testid="setup-step-enable"]').classes()
-    ).not.toContain('is-done');
+      wrapper.find('[data-testid="setup-step-enable"]').text()
+    ).not.toContain('Done');
   });
 });
 

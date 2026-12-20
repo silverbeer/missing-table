@@ -110,7 +110,6 @@
             :team-id="Number(selectedTeam)"
             :team-name="getSelectedTeamName()"
             :age-group-id="selectedAgeGroupId"
-            variant="light"
           />
         </div>
         <p v-if="selectedTeamLeagueInfo" class="text-sm text-fg-muted">

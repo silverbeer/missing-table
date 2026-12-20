@@ -2,103 +2,119 @@
   <AppCard
     v-if="loaded"
     id="team-channels"
-    class="team-channels-card"
+    class="mt-3 sm:mt-6"
     data-testid="team-channels-card"
   >
-    <h3 class="card-title" data-testid="channels-title">
+    <h3 class="text-base font-bold" data-testid="channels-title">
       Community channels{{ clubName ? ` for ${clubName}` : '' }}
     </h3>
-    <p class="card-note" data-testid="channels-community-note">
+    <p
+      class="mb-3 mt-1 text-[13px] text-fg-muted"
+      data-testid="channels-community-note"
+    >
       Run by your club's managers, not by Missing Table. MT only posts match
       updates. Invite links can be passed on, so anyone with one can join.
     </p>
 
-    <p v-if="loadError" class="card-msg" data-testid="channels-error">
+    <p
+      v-if="loadError"
+      class="text-sm text-fg-muted"
+      data-testid="channels-error"
+    >
       Channels are unavailable right now.
     </p>
 
-    <ul v-else-if="channels.length" class="channel-list">
-      <li
+    <ul
+      v-else-if="channels.length"
+      class="space-y-2.5"
+      data-testid="channel-list"
+    >
+      <ListRow
         v-for="channel in channels"
         :key="channel.id"
-        class="channel-row"
+        :title="scopeLabel(channel)"
+        :note="`${audienceLabel(channel)} · ${channel.platform_label}`"
         :data-testid="`channel-${channel.id}`"
       >
-        <div class="channel-info">
-          <span class="channel-name">{{ scopeLabel(channel) }}</span>
-          <span class="channel-meta">
-            {{ audienceLabel(channel) }} · {{ channel.platform_label }}
-          </span>
-          <span
-            v-if="channel.age_note"
-            class="channel-age"
+        <template v-if="channel.age_note" #more>
+          <p
+            class="text-xs italic text-fg-muted"
             data-testid="channel-age-note"
           >
             {{ channel.age_note }}
-          </span>
-        </div>
-
-        <div class="channel-action">
-          <!-- MT cannot tell whether someone used the link, so this is never
+          </p>
+        </template>
+        <!-- MT cannot tell whether someone used the link, so this is never
                "Joined": only that the link is theirs to open. -->
-          <AppButton
-            v-if="channel.state === 'member' && channel.invite_url"
-            :href="channel.invite_url"
-            target="_blank"
-            rel="noopener noreferrer"
-            variant="primary"
-            data-testid="open-link"
-          >
-            Open in {{ channel.platform_label }}
-          </AppButton>
-          <AppButton
-            v-else-if="channel.state === 'can_join'"
-            variant="primary"
-            :disabled="busyId === channel.id"
-            data-testid="join-btn"
-            @click="act(channel, 'join')"
-          >
-            Join
-          </AppButton>
-          <AppButton
-            v-else-if="channel.state === 'can_request'"
-            variant="primary"
-            :disabled="busyId === channel.id"
-            data-testid="request-btn"
-            @click="act(channel, 'request')"
-          >
-            Request invite
-          </AppButton>
-          <template v-else-if="channel.state === 'requested'">
-            <span class="status-text" data-testid="pending">
-              Request pending
-            </span>
-            <AppButton
-              variant="quiet"
-              :disabled="busyId === channel.id"
-              data-testid="withdraw-btn"
-              @click="withdraw(channel)"
-            >
-              Withdraw
-            </AppButton>
-          </template>
-          <span v-else class="status-text" data-testid="ask-manager">
-            Ask a manager about this channel
+        <AppButton
+          v-if="channel.state === 'member' && channel.invite_url"
+          :href="channel.invite_url"
+          target="_blank"
+          rel="noopener noreferrer"
+          variant="primary"
+          data-testid="open-link"
+        >
+          Open in {{ channel.platform_label }}
+        </AppButton>
+        <AppButton
+          v-else-if="channel.state === 'can_join'"
+          variant="primary"
+          :disabled="busyId === channel.id"
+          data-testid="join-btn"
+          @click="act(channel, 'join')"
+        >
+          Join
+        </AppButton>
+        <AppButton
+          v-else-if="channel.state === 'can_request'"
+          variant="primary"
+          :disabled="busyId === channel.id"
+          data-testid="request-btn"
+          @click="act(channel, 'request')"
+        >
+          Request invite
+        </AppButton>
+        <template v-else-if="channel.state === 'requested'">
+          <span class="text-[13px] text-fg-muted" data-testid="pending">
+            Request pending
           </span>
-        </div>
-      </li>
+          <AppButton
+            variant="quiet"
+            :disabled="busyId === channel.id"
+            data-testid="withdraw-btn"
+            @click="withdraw(channel)"
+          >
+            Withdraw
+          </AppButton>
+        </template>
+        <span
+          v-else
+          class="text-[13px] text-fg-muted"
+          data-testid="ask-manager"
+        >
+          Ask a manager about this channel
+        </span>
+      </ListRow>
     </ul>
 
-    <p v-else-if="!hasTeam" class="card-msg" data-testid="no-team">
+    <p v-else-if="!hasTeam" class="text-sm text-fg-muted" data-testid="no-team">
       Channels show up here once you belong to a club or team.
     </p>
 
-    <p v-else-if="managed === false" class="card-msg" data-testid="unclaimed">
+    <p
+      v-else-if="managed === false"
+      class="text-sm text-fg-muted"
+      data-testid="unclaimed"
+    >
       No one manages this team on MissingTable yet, so it has no chat channels.
       If you are its manager, ask for an invite to claim it.
     </p>
 
-    <p v-else-if="canManage" class="card-msg" data-testid="manager-empty">
+    <p
+      v-else-if="canManage"
+      class="text-sm text-fg-muted"
+      data-testid="manager-empty"
+    >
       No chat channels to join yet. A channel appears here once it has an invite
       link{{
         canSetUp
@@ -109,20 +125,24 @@
       }}
     </p>
 
-    <p v-else-if="awaitingLink" class="card-msg" data-testid="awaiting-link">
+    <p
+      v-else-if="awaitingLink"
+      class="text-sm text-fg-muted"
+      data-testid="awaiting-link"
+    >
       Your club's chat channels are being set up. Check back soon.
     </p>
 
-    <p v-else class="card-msg" data-testid="member-empty">
+    <p v-else class="text-sm text-fg-muted" data-testid="member-empty">
       No chat channels yet. Ask your team manager to set one up.
     </p>
 
-    <p v-if="actionError" class="error-msg" data-testid="action-error">
+    <AppNotice v-if="actionError" class="mt-2.5" data-testid="action-error">
       {{ actionError }}
-    </p>
+    </AppNotice>
 
     <!-- SB-1605: the team manager's way in. The server says who may manage. -->
-    <div v-if="canSetUp" class="manage-block">
+    <div v-if="canSetUp" class="mt-4 border-t border-line pt-4">
       <AppButton
         v-if="!managing"
         variant="secondary"
@@ -132,21 +152,29 @@
         Manage chat channels
         <span
           v-if="pendingCount"
-          class="pending-badge"
+          class="rounded-full bg-danger-solid px-2 py-0.5 text-xs text-white"
           data-testid="pending-badge"
         >
           {{ pendingCount }} {{ pendingCount === 1 ? 'request' : 'requests' }}
         </span>
       </AppButton>
       <template v-else>
-        <label v-if="squads.length > 1" class="squad-picker">
-          Squad
-          <select v-model.number="squadId" data-testid="squad-picker">
+        <AppField
+          v-if="squads.length > 1"
+          label="Squad"
+          :for="squadPickerId"
+          class="mb-3"
+        >
+          <AppSelect
+            :id="squadPickerId"
+            v-model="squadId"
+            data-testid="squad-picker"
+          >
             <option v-for="s in squads" :key="s.id" :value="s.id">
               {{ s.name }}
             </option>
-          </select>
-        </label>
+          </AppSelect>
+        </AppField>
         <ChannelAccessPanel
           :team-id="teamId"
           :fan-channels="squadFanChannels"
@@ -173,11 +201,15 @@
 </template>
 
 <script>
-import { computed, ref, watch, onMounted } from 'vue';
+import { computed, ref, useId, watch, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
 import AppButton from '@/components/ui/AppButton.vue';
 import AppCard from '@/components/ui/AppCard.vue';
+import AppField from '@/components/ui/AppField.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import AppSelect from '@/components/ui/AppSelect.vue';
+import ListRow from '@/components/notifications/ListRow.vue';
 import ChannelManager from '@/components/notifications/ChannelManager.vue';
 import ChannelAccessPanel from '@/components/notifications/ChannelAccessPanel.vue';
 
@@ -196,7 +228,16 @@ import ChannelAccessPanel from '@/components/notifications/ChannelAccessPanel.vu
  */
 export default {
   name: 'TeamChannelsCard',
-  components: { AppButton, AppCard, ChannelManager, ChannelAccessPanel },
+  components: {
+    AppButton,
+    AppCard,
+    AppField,
+    AppNotice,
+    AppSelect,
+    ChannelManager,
+    ChannelAccessPanel,
+    ListRow,
+  },
   props: {
     teamId: { type: Number, default: null },
     ageGroupId: { type: Number, default: null },
@@ -220,6 +261,7 @@ export default {
     // link, and the manager's pending request count.
     const awaitingLink = ref(0);
     const pendingCount = ref(0);
+    const squadPickerId = useId();
     const squadId = ref(null);
     const squadName = computed(
       () => squads.value?.find(s => s.id === squadId.value)?.name || 'Squad'
@@ -344,6 +386,7 @@ export default {
       actionError,
       managing,
       squads,
+      squadPickerId,
       squadId,
       squadName,
       canSetUp,
@@ -359,134 +402,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.squad-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: rgb(var(--color-fg));
-  margin-bottom: 12px;
-}
-
-.squad-picker select {
-  padding: 4px 8px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 6px;
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-}
-
-.pending-badge {
-  margin-left: 6px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  background: rgb(220 38 38);
-  color: #fff;
-}
-
-.manage-block {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid rgb(var(--color-line));
-}
-
-.team-channels-card {
-  margin-top: 24px;
-}
-
-.card-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: rgb(var(--color-fg));
-  margin: 0 0 12px;
-}
-
-.card-note {
-  font-size: 13px;
-  color: rgb(var(--color-fg-muted));
-  margin: -6px 0 12px;
-  line-height: 1.4;
-}
-
-.channel-age {
-  font-size: 12px;
-  color: rgb(var(--color-fg-muted));
-  font-style: italic;
-}
-
-.card-msg {
-  font-size: 14px;
-  color: rgb(var(--color-fg-muted));
-  margin: 0;
-  line-height: 1.5;
-}
-
-.channel-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.channel-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 14px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
-  background: rgb(var(--color-surface-alt));
-}
-
-.channel-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.channel-name {
-  font-weight: 600;
-  font-size: 14px;
-  color: rgb(var(--color-fg));
-}
-
-.channel-meta {
-  font-size: 12px;
-  color: rgb(var(--color-fg-muted));
-}
-
-.channel-action {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.status-text {
-  font-size: 13px;
-  color: rgb(var(--color-fg-muted));
-}
-
-.error-msg {
-  font-size: 13px;
-  color: #dc2626;
-  margin: 10px 0 0;
-}
-
-:global(.dark .team-channels-card .error-msg) {
-  color: #fca5a5;
-}
-
-/* Phones (SB-1675) */
-@media (max-width: 640px) {
-  .team-channels-card {
-    margin-top: 12px;
-  }
-}
-</style>

@@ -1,7 +1,7 @@
 <template>
   <select
     v-model="value"
-    class="min-h-[44px] min-w-0 max-w-full cursor-pointer text-ellipsis rounded-lg border-line bg-card py-2 pl-3 pr-9 text-base text-fg sm:text-sm hover:border-fg-muted focus:border-brand-400 focus:ring-brand-400"
+    class="min-h-[44px] min-w-0 max-w-full cursor-pointer text-ellipsis rounded-lg border-line bg-card py-2 pl-3 pr-9 text-base text-fg sm:text-sm hover:border-fg-muted focus:border-brand-400 focus:ring-brand-400 disabled:cursor-not-allowed disabled:opacity-60"
   >
     <slot />
   </select>

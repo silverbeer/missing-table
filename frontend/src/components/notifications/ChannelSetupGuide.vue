@@ -4,129 +4,129 @@
     max-width="max-w-3xl"
     @close="$emit('close')"
   >
-    <div class="guide" data-testid="channel-guide">
-      <header class="guide-head">
-        <h2 id="channel-guide-title">Chat channel setup guide</h2>
-      </header>
+    <div class="p-5 text-sm text-fg" data-testid="channel-guide">
+      <h2 class="mb-3 pr-10 text-lg font-bold">Chat channel setup guide</h2>
+      <AppSegmented
+        v-model="tab"
+        :options="tabs"
+        label="Part of the guide"
+        class="mb-4"
+      />
 
-      <nav class="tabs" role="tablist">
-        <button
-          v-for="t in TABS"
-          :key="t.id"
-          role="tab"
-          :aria-selected="tab === t.id"
-          :class="['tab', { active: tab === t.id }]"
-          :data-testid="`guide-tab-${t.id}`"
-          @click="tab = t.id"
-        >
-          {{ t.label }}
-        </button>
-      </nav>
+      <section v-if="tab === 'start'" data-testid="guide-start">
+        <p class="mb-3">{{ START.lead }}</p>
+        <div class="grid gap-2.5 sm:grid-cols-2">
+          <button
+            v-for="d in START.decisions"
+            :key="d.tab"
+            type="button"
+            class="flex flex-col rounded-xl border border-line bg-card px-3.5 py-3 text-left transition-colors hover:border-fg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400"
+            :data-testid="`guide-decision-${d.tab}`"
+            @click="go(d.tab, d.platform)"
+          >
+            <span class="block text-xs uppercase tracking-wide text-fg-muted">{{
+              d.who
+            }}</span>
+            <span class="block text-xl font-bold">{{ d.pick }}</span>
+            <span class="block text-[13px]">{{ d.why }}</span>
+          </button>
+        </div>
+        <p class="mb-1 mt-3" data-testid="guide-both">{{ START.both }}</p>
+        <p class="text-fg-muted">{{ START.example }}</p>
 
-      <div class="guide-body">
-        <!-- Start here -->
-        <section v-if="tab === 'start'" data-testid="guide-start">
-          <p class="lead">{{ START.lead }}</p>
-          <div class="decisions">
+        <h3 :class="HEADING">Then set up</h3>
+        <ol :class="STEPS">
+          <li v-for="n in START.next" :key="n.tab">
             <button
-              v-for="d in START.decisions"
-              :key="d.tab"
-              class="decision"
-              :data-testid="`guide-decision-${d.tab}`"
-              @click="go(d.tab, d.platform)"
+              type="button"
+              class="font-semibold underline hover:no-underline"
+              @click="go(n.tab)"
             >
-              <span class="who">{{ d.who }}</span>
-              <span class="pick">{{ d.pick }}</span>
-              <span class="why">{{ d.why }}</span>
+              {{ tabLabel(n.tab) }}
             </button>
-          </div>
-          <p class="both" data-testid="guide-both">{{ START.both }}</p>
-          <p class="example">{{ START.example }}</p>
+            — {{ n.text }}
+          </li>
+        </ol>
 
-          <h3>Then set up</h3>
-          <ol>
-            <li v-for="n in START.next" :key="n.tab">
-              <button class="link-btn" @click="go(n.tab)">
-                {{ tabLabel(n.tab) }}
-              </button>
-              — {{ n.text }}
-            </li>
+        <details class="mt-4" data-testid="guide-good-to-know">
+          <summary class="cursor-pointer font-bold">Good to know</summary>
+          <ul class="ml-5 mt-1.5 list-disc space-y-1">
+            <li v-for="(line, i) in START.goodToKnow" :key="i">{{ line }}</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- One channel type, per platform -->
+      <section v-else :data-testid="`guide-${tab}`">
+        <div
+          class="mb-3 flex flex-wrap gap-2"
+          role="group"
+          aria-label="Platform"
+        >
+          <AppChip
+            v-for="p in PLATFORMS"
+            :key="p.id"
+            :selected="platform === p.id"
+            :data-testid="`guide-platform-${p.id}`"
+            @click="platform = p.id"
+          >
+            {{ p.label }}
+          </AppChip>
+        </div>
+
+        <p class="font-medium" data-testid="guide-summary">
+          {{ entry.summary }}
+        </p>
+
+        <AppButton
+          v-if="entry.unavailable"
+          class="mt-2.5"
+          data-testid="guide-use-discord"
+          @click="platform = 'discord'"
+        >
+          Show the Discord steps
+        </AppButton>
+
+        <template v-else>
+          <h3 :class="HEADING">1. Create the channels</h3>
+          <div
+            v-for="(c, ci) in entry.channels"
+            :key="ci"
+            :data-testid="`guide-channel-${ci}`"
+          >
+            <h4 class="mb-1 mt-2.5 text-[13px] font-semibold text-fg-muted">
+              {{ c.title }}
+            </h4>
+            <ol :class="STEPS">
+              <li v-for="(s, i) in c.steps" :key="i">{{ s }}</li>
+            </ol>
+          </div>
+
+          <h3 :class="HEADING">2. Connect Missing Table</h3>
+          <ol :class="STEPS">
+            <li v-for="(s, i) in entry.connect" :key="i">{{ s }}</li>
           </ol>
 
-          <details class="good" data-testid="guide-good-to-know">
-            <summary>Good to know</summary>
-            <ul>
-              <li v-for="(line, i) in START.goodToKnow" :key="i">{{ line }}</li>
-            </ul>
-          </details>
-        </section>
+          <h3 :class="HEADING">3. Make an invite link</h3>
+          <ol :class="STEPS">
+            <li v-for="(s, i) in entry.invite" :key="i">{{ s }}</li>
+          </ol>
 
-        <!-- One channel type, per platform -->
-        <section v-else :data-testid="`guide-${tab}`">
-          <div class="platforms" role="tablist">
-            <button
-              v-for="p in PLATFORMS"
-              :key="p.id"
-              role="tab"
-              :aria-selected="platform === p.id"
-              :class="['pill', { active: platform === p.id }]"
-              :data-testid="`guide-platform-${p.id}`"
-              @click="platform = p.id"
-            >
-              {{ p.label }}
-            </button>
-          </div>
+          <h3 :class="HEADING">4. Add them in Missing Table</h3>
+          <ol :class="STEPS" data-testid="guide-register">
+            <li v-for="(s, i) in registerSteps(tab)" :key="i">{{ s }}</li>
+          </ol>
 
-          <p class="summary" data-testid="guide-summary">{{ entry.summary }}</p>
-
-          <button
-            v-if="entry.unavailable"
-            class="link-btn use-instead"
-            data-testid="guide-use-discord"
-            @click="platform = 'discord'"
+          <AppNotice
+            v-if="entry.notes?.length"
+            tone="warning"
+            class="mt-4 space-y-1"
+            data-testid="guide-notes"
           >
-            Show the Discord steps
-          </button>
-
-          <template v-else>
-            <h3>1. Create the channels</h3>
-            <div
-              v-for="(c, ci) in entry.channels"
-              :key="ci"
-              class="channel"
-              :data-testid="`guide-channel-${ci}`"
-            >
-              <h4>{{ c.title }}</h4>
-              <ol>
-                <li v-for="(s, i) in c.steps" :key="i">{{ s }}</li>
-              </ol>
-            </div>
-
-            <h3>2. Connect Missing Table</h3>
-            <ol>
-              <li v-for="(s, i) in entry.connect" :key="i">{{ s }}</li>
-            </ol>
-
-            <h3>3. Make an invite link</h3>
-            <ol>
-              <li v-for="(s, i) in entry.invite" :key="i">{{ s }}</li>
-            </ol>
-
-            <h3>4. Add them in Missing Table</h3>
-            <ol data-testid="guide-register">
-              <li v-for="(s, i) in registerSteps(tab)" :key="i">{{ s }}</li>
-            </ol>
-
-            <div
-              v-if="entry.notes?.length"
-              class="notes"
-              data-testid="guide-notes"
-            >
-              <p v-for="(n, i) in entry.notes" :key="i">{{ n }}</p>
-            </div>
-          </template>
-        </section>
-      </div>
+            <p v-for="(n, i) in entry.notes" :key="i">{{ n }}</p>
+          </AppNotice>
+        </template>
+      </section>
     </div>
   </ModalOverlay>
 </template>
@@ -139,6 +139,10 @@
  * channelGuide.js.
  */
 import { computed, ref } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppChip from '@/components/ui/AppChip.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import AppSegmented from '@/components/ui/AppSegmented.vue';
 import ModalOverlay from '@/components/ui/ModalOverlay.vue';
 import {
   GUIDE,
@@ -147,6 +151,13 @@ import {
   TABS,
   registerSteps,
 } from './channelGuide.js';
+
+const HEADING = 'mb-1.5 mt-4 font-bold';
+const STEPS = 'ml-5 list-decimal space-y-1';
+const tabs = TABS.map(t => ({
+  ...t,
+  attrs: { 'data-testid': `guide-tab-${t.id}` },
+}));
 
 const props = defineProps({
   initialTab: { type: String, default: 'start' },
@@ -172,202 +183,3 @@ function go(nextTab, nextPlatform) {
   if (nextPlatform) platform.value = nextPlatform;
 }
 </script>
-
-<style scoped>
-.guide {
-  color: rgb(var(--color-fg));
-}
-
-.guide-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px 8px;
-}
-
-.guide-head h2 {
-  font-size: 18px;
-  font-weight: 700;
-  margin: 0;
-}
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  padding: 0 20px;
-  border-bottom: 1px solid rgb(var(--color-line));
-  overflow-x: auto;
-}
-
-.tab {
-  padding: 8px 12px;
-  font-size: 14px;
-  white-space: nowrap;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: rgb(var(--color-fg-muted));
-  cursor: pointer;
-}
-
-.tab.active {
-  color: rgb(var(--color-fg));
-  border-bottom-color: rgb(37 99 235);
-  font-weight: 600;
-}
-
-.guide-body {
-  padding: 16px 20px 20px;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.guide-body h3 {
-  font-size: 14px;
-  font-weight: 700;
-  margin: 16px 0 6px;
-}
-
-.guide-body ol,
-.guide-body ul {
-  padding-left: 20px;
-  margin: 0;
-}
-
-.guide-body ol {
-  list-style: decimal;
-}
-
-.guide-body ul {
-  list-style: disc;
-}
-
-.guide-body li {
-  margin: 4px 0;
-}
-
-.lead {
-  margin: 0 0 12px;
-}
-
-.decisions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-}
-
-.decision {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: left;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid rgb(var(--color-line));
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  cursor: pointer;
-}
-
-.decision:hover {
-  border-color: rgb(37 99 235);
-}
-
-.who {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: rgb(var(--color-fg-muted));
-}
-
-.pick {
-  font-size: 20px;
-  font-weight: 700;
-  color: rgb(37 99 235);
-}
-
-.why {
-  font-size: 13px;
-}
-
-.both {
-  margin: 12px 0 4px;
-}
-
-.example {
-  margin: 0;
-  color: rgb(var(--color-fg-muted));
-}
-
-.good {
-  margin-top: 16px;
-}
-
-.good summary {
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.good ul {
-  margin-top: 6px;
-}
-
-.channel h4 {
-  font-size: 13px;
-  font-weight: 600;
-  margin: 10px 0 4px;
-  color: rgb(var(--color-fg-muted));
-}
-
-.use-instead {
-  margin-top: 10px;
-}
-
-.platforms {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.pill {
-  padding: 4px 12px;
-  font-size: 13px;
-  border-radius: 999px;
-  border: 1px solid rgb(var(--color-line));
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  cursor: pointer;
-}
-
-.pill.active {
-  background: rgb(37 99 235);
-  border-color: rgb(37 99 235);
-  color: #fff;
-}
-
-.summary {
-  font-weight: 500;
-  margin: 0;
-}
-
-.notes {
-  margin-top: 16px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: rgb(234 179 8 / 0.12);
-  font-size: 13px;
-}
-
-.notes p {
-  margin: 2px 0;
-}
-
-.link-btn {
-  background: none;
-  border: none;
-  padding: 0;
-  color: rgb(37 99 235);
-  font-weight: 600;
-  cursor: pointer;
-}
-</style>
