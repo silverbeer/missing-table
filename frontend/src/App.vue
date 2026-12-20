@@ -134,14 +134,14 @@
               <h1 class="text-3xl sm:text-4xl font-bold mb-3 tracking-tight">
                 The table you've been missing.
               </h1>
-              <p class="text-lg text-slate-300 max-w-xl mx-auto">
+              <p class="text-lg text-white/80 max-w-xl mx-auto">
                 Community-built standings for the top youth soccer leagues in
                 the US. Invite-only.
               </p>
               <div class="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
                 <button
                   @click="showInviteRequestModal = true"
-                  class="bg-white text-brand-700 px-8 py-3 rounded-lg font-semibold hover:bg-slate-100 transition-colors text-base shadow-xs"
+                  class="dark bg-fg text-card px-8 py-3 rounded-lg font-semibold hover:bg-fg/90 transition-colors text-base shadow-xs"
                 >
                   Request Invite
                 </button>

@@ -2,7 +2,7 @@
  * Club Day "Fixtures" card (SB-2034): the light second design.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({}) }));
 vi.mock('html2canvas', () => ({ default: vi.fn() }));
@@ -13,6 +13,8 @@ import IgClubDayFixtures, {
 } from '@/components/ig/IgClubDayFixtures.vue';
 import IgClubDayModal from '@/components/IgClubDayModal.vue';
 import { clubDayRows, clubDaySchedule } from '@/utils/clubDay';
+
+config.global.stubs = { teleport: true };
 
 const IFA = { id: 44, name: 'IFA', logo_url: null };
 let n = 1;
@@ -99,14 +101,16 @@ describe('IgClubDayModal design picker', () => {
       props: { open: true, schedule: scheduleOf([match()]) },
     });
     const preview = () =>
-      w.find('.cd-preview [data-testid="club-day-preview-card"]');
+      w.find(
+        '[data-testid="card-preview"] [data-testid="club-day-preview-card"]'
+      );
     expect(preview().attributes('data-template')).toBe('fest-schedule');
     await w.find('[data-testid="club-day-design-fixtures"]').trigger('click');
     expect(preview().attributes('data-template')).toBe('club-day-fixtures');
     expect(
       w
         .find('[data-testid="club-day-design-fixtures"]')
-        .attributes('aria-checked')
+        .attributes('aria-pressed')
     ).toBe('true');
   });
 });

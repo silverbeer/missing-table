@@ -11,17 +11,14 @@
     :aria-label="label"
     data-testid="scouting-form"
   >
-    <span
+    <ResultBadge
       v-for="f in results"
       :key="f.match_id"
+      :result="f.result"
+      small
       :title="formChipTitle(f)"
-      :class="[
-        'w-6 h-6 rounded-sm text-xs font-bold flex items-center justify-center',
-        resultClass(f.result),
-      ]"
       data-testid="scouting-form-result"
-      >{{ f.result }}</span
-    >
+    />
   </div>
 </template>
 
@@ -32,6 +29,7 @@ import {
   formStripLabel,
   oldestFirst,
 } from '../../utils/formStrip';
+import ResultBadge from '../ui/ResultBadge.vue';
 
 const props = defineProps({
   /** The dossier's `form`, newest first, as the API sends it. */
@@ -42,10 +40,4 @@ const props = defineProps({
 
 const results = computed(() => oldestFirst(props.form));
 const label = computed(() => formStripLabel(results.value.map(f => f.result)));
-
-const resultClass = r => {
-  if (r === 'W') return 'bg-green-700 text-white';
-  if (r === 'L') return 'bg-red-600 text-white';
-  return 'bg-surface-alt text-fg border border-line';
-};
 </script>

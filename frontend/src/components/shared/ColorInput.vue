@@ -1,115 +1,42 @@
 <template>
-  <div class="color-input">
-    <label v-if="label" class="color-label">{{ label }}</label>
-    <div class="color-controls">
+  <AppField :label="label" :for="id" :hint="helpText">
+    <div class="flex items-center gap-2">
       <input
         :value="modelValue"
         type="color"
-        class="color-picker"
+        class="h-11 w-11 shrink-0 cursor-pointer rounded-lg border border-line bg-card p-1"
+        :aria-label="`${label}: pick`"
         @input="$emit('update:modelValue', $event.target.value)"
       />
-      <input
-        :value="modelValue"
-        type="text"
-        class="color-text"
+      <AppInput
+        :id="id"
+        :model-value="modelValue"
+        class="font-mono uppercase"
         placeholder="#3B82F6"
         maxlength="7"
-        @input="handleTextInput"
+        @update:model-value="type"
       />
     </div>
-    <p v-if="helpText" class="color-help">{{ helpText }}</p>
-  </div>
+  </AppField>
 </template>
 
-<script>
-export default {
-  name: 'ColorInput',
-  props: {
-    modelValue: {
-      type: String,
-      default: '#3B82F6',
-    },
-    label: {
-      type: String,
-      default: '',
-    },
-    helpText: {
-      type: String,
-      default: '',
-    },
-  },
-  emits: ['update:modelValue'],
-  setup(props, { emit }) {
-    const handleTextInput = event => {
-      let value = event.target.value;
-      // Ensure it starts with #
-      if (value && !value.startsWith('#')) {
-        value = '#' + value;
-      }
-      // Only emit if it's a valid hex color or partial
-      if (/^#[0-9A-Fa-f]{0,6}$/.test(value)) {
-        emit('update:modelValue', value);
-      }
-    };
+<script setup>
+import { useId } from 'vue';
+import AppField from '../ui/AppField.vue';
+import AppInput from '../ui/AppInput.vue';
 
-    return {
-      handleTextInput,
-    };
-  },
+/** A colour, picked or typed as a hex code. */
+defineProps({
+  modelValue: { type: String, default: '#3B82F6' },
+  label: { type: String, required: true },
+  helpText: { type: String, default: null },
+});
+const emit = defineEmits(['update:modelValue']);
+const id = useId();
+
+// Only a hex colour, whole or half typed, gets out.
+const type = text => {
+  const value = text && !text.startsWith('#') ? `#${text}` : text;
+  if (/^#[0-9A-Fa-f]{0,6}$/.test(value)) emit('update:modelValue', value);
 };
 </script>
-
-<style scoped>
-.color-input {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.color-label {
-  font-weight: 600;
-  color: #374151;
-  font-size: 14px;
-}
-
-.color-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.color-picker {
-  width: 40px;
-  height: 40px;
-  border-radius: 6px;
-  cursor: pointer;
-  border: 2px solid #e5e7eb;
-  padding: 2px;
-}
-
-.color-picker:hover {
-  border-color: #9ca3af;
-}
-
-.color-text {
-  flex: 1;
-  padding: 8px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-family: monospace;
-  font-size: 14px;
-  text-transform: uppercase;
-}
-
-.color-text:focus {
-  outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.color-help {
-  font-size: 12px;
-  color: #6b7280;
-  margin: 0;
-}
-</style>

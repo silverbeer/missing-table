@@ -1,61 +1,15 @@
 <template>
-  <!--
-    SB-2088: an admin posts the bracket Story card, as previewed above in
-    the share modal, to @getmissingtable's Story. Hidden for everyone else.
-    A bracket can be posted again as results come in, so "posted" is shown,
-    not locked.
-  -->
-  <div v-if="state?.available" class="mt-3" data-testid="bracket-post">
-    <template v-if="confirming">
-      <p class="text-sm text-fg text-center">
-        Post this card to the MissingTable Instagram Story?
-      </p>
-      <div class="mt-2 grid grid-cols-2 gap-2">
-        <AppButton
-          data-testid="bracket-post-cancel"
-          :disabled="busy"
-          @click="confirming = false"
-          >Cancel</AppButton
-        >
-        <AppButton
-          variant="primary"
-          data-testid="bracket-post-confirm"
-          :disabled="busy"
-          @click="post"
-          >{{ busy ? 'Posting…' : 'Post' }}</AppButton
-        >
-      </div>
-    </template>
-    <AppButton
-      v-else
-      class="w-full"
-      data-testid="bracket-post-open"
-      @click="open"
-      >Post to Instagram Story</AppButton
-    >
-
-    <p
-      v-if="postedText"
-      class="mt-2 text-xs text-fg-muted text-center"
-      data-testid="bracket-posted"
-    >
-      Posted to the Story at {{ postedText }}.
-    </p>
-    <p
-      v-if="error"
-      class="mt-2 text-sm text-danger text-center"
-      data-testid="bracket-post-error"
-    >
-      {{ error }}
-    </p>
-  </div>
+  <!-- The bracket Story card (SB-2088). -->
+  <StoryPost
+    id="bracket-post"
+    :path="`/api/tournaments/${tournamentId}/instagram-bracket`"
+    :query="{ age_group_id: ageGroupId, group }"
+    :body="body"
+  />
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
-import AppButton from './ui/AppButton.vue';
-import { useAuthStore } from '@/stores/auth';
-import { getApiBaseUrl } from '../config/api';
+import StoryPost from './ig/StoryPost.vue';
 
 const props = defineProps({
   tournamentId: { type: Number, required: true },
@@ -63,72 +17,6 @@ const props = defineProps({
   group: { type: String, required: true },
 });
 
-const authStore = useAuthStore();
-const state = ref(null);
-const confirming = ref(false);
-const busy = ref(false);
-const error = ref('');
-
-const url = () =>
-  `${getApiBaseUrl()}/api/tournaments/${props.tournamentId}/instagram-bracket`;
-
-let request = 0;
-const load = async () => {
-  const mine = ++request;
-  state.value = null;
-  confirming.value = false;
-  error.value = '';
-  try {
-    const q = new URLSearchParams({
-      age_group_id: String(props.ageGroupId),
-      group: props.group,
-    });
-    const data = await authStore.apiRequest(`${url()}?${q}`);
-    if (mine === request) state.value = data?.available ? data : null;
-  } catch {
-    // No button is the safe answer; it is an admin extra, not the card.
-    if (mine === request) state.value = null;
-  }
-};
-watch(() => [props.tournamentId, props.ageGroupId, props.group], load, {
-  immediate: true,
-});
-
-const postedText = computed(() => {
-  const at = state.value?.last_posted_at;
-  if (!at) return null;
-  const d = new Date(at);
-  return Number.isNaN(d.getTime())
-    ? null
-    : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-});
-
-const open = () => {
-  error.value = '';
-  confirming.value = true;
-};
-
-const post = async () => {
-  if (busy.value) return;
-  busy.value = true;
-  error.value = '';
-  try {
-    const result = await authStore.apiRequest(url(), {
-      method: 'POST',
-      body: JSON.stringify({
-        age_group_id: props.ageGroupId,
-        group: props.group,
-      }),
-    });
-    state.value = {
-      ...state.value,
-      last_posted_at: result?.posted_at || new Date().toISOString(),
-    };
-    confirming.value = false;
-  } catch (err) {
-    error.value = err?.message || 'Could not post to Instagram. Try again.';
-  } finally {
-    busy.value = false;
-  }
-};
+const body = () =>
+  JSON.stringify({ age_group_id: props.ageGroupId, group: props.group });
 </script>

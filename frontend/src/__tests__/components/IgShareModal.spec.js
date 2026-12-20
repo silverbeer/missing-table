@@ -6,13 +6,15 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 import IgShareModal from '@/components/IgShareModal.vue';
 import {
   createMockMatch,
   createCompletedMatch,
   createMockAuthStore,
 } from '../helpers/matchFactories';
+
+config.global.stubs = { teleport: true };
 
 let mockAuthStore;
 
@@ -118,13 +120,13 @@ describe('IgShareModal', () => {
 
     it('emits close when the close button is clicked', async () => {
       const wrapper = mountModal();
-      await wrapper.find('[data-testid="ig-close-button"]').trigger('click');
+      await wrapper.find('[data-testid="modal-close"]').trigger('click');
       expect(wrapper.emitted('close')).toBeTruthy();
     });
 
     it('emits close when clicking the backdrop', async () => {
       const wrapper = mountModal();
-      await wrapper.find('[data-testid="ig-share-modal"]').trigger('click');
+      await wrapper.find('[data-testid="modal-overlay"]').trigger('click');
       expect(wrapper.emitted('close')).toBeTruthy();
     });
   });
@@ -159,7 +161,7 @@ describe('IgShareModal', () => {
       });
       const opt = wrapper.find('[data-testid="ig-template-tournament-round"]');
       expect(opt.exists()).toBe(true);
-      expect(opt.attributes('aria-checked')).toBe('true');
+      expect(opt.attributes('aria-pressed')).toBe('true');
     });
 
     it('defaults to overlay when no tournament round', () => {
@@ -167,7 +169,7 @@ describe('IgShareModal', () => {
       expect(
         wrapper
           .find('[data-testid="ig-template-overlay"]')
-          .attributes('aria-checked')
+          .attributes('aria-pressed')
       ).toBe('true');
     });
 
@@ -177,7 +179,7 @@ describe('IgShareModal', () => {
       expect(
         wrapper
           .find('[data-testid="ig-template-split"]')
-          .attributes('aria-checked')
+          .attributes('aria-pressed')
       ).toBe('true');
     });
   });
@@ -198,7 +200,7 @@ describe('IgShareModal', () => {
       expect(
         wrapper
           .find('[data-testid="ig-mode-result"]')
-          .attributes('aria-selected')
+          .attributes('aria-pressed')
       ).toBe('true');
     });
 
@@ -208,7 +210,7 @@ describe('IgShareModal', () => {
       expect(
         wrapper
           .find('[data-testid="ig-mode-preview"]')
-          .attributes('aria-selected')
+          .attributes('aria-pressed')
       ).toBe('true');
     });
   });
@@ -283,7 +285,7 @@ describe('IgShareModal', () => {
       const wrapper = mountModal();
       await attachFile(wrapper);
 
-      await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+      await wrapper.find('[data-testid="ig-save"]').trigger('click');
       await flushPromises();
 
       expect(mockAuthStore.apiRequest).toHaveBeenCalledTimes(1);
@@ -303,7 +305,7 @@ describe('IgShareModal', () => {
       const wrapper = mountModal();
       await attachFile(wrapper);
 
-      await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+      await wrapper.find('[data-testid="ig-save"]').trigger('click');
       await flushPromises();
 
       expect(wrapper.find('[data-testid="ig-upload-error"]').text()).toMatch(
@@ -320,7 +322,7 @@ describe('IgShareModal', () => {
       const wrapper = mountModal();
       await attachFile(wrapper);
 
-      await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+      await wrapper.find('[data-testid="ig-save"]').trigger('click');
       await flushPromises();
 
       expect(wrapper.find('[data-testid="ig-upload-error"]').text()).toMatch(
@@ -347,7 +349,7 @@ describe('IgShareModal — photo persistence permission (SB-659)', () => {
       configurable: true,
     });
     await input.trigger('change');
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
 
     expect(mockAuthStore.apiRequest).not.toHaveBeenCalled();
@@ -355,7 +357,7 @@ describe('IgShareModal — photo persistence permission (SB-659)', () => {
 
   it('still lets that viewer generate a card', async () => {
     const wrapper = mountModal({ canPersistPhoto: false });
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
 
     // No upload error surfaced — skipping persistence is normal here, not
@@ -480,7 +482,7 @@ describe('IgShareModal — accent picker (SB-659)', () => {
 
       const option = wrapper.find('[data-testid="ig-template-motw"]');
       expect(option.exists()).toBe(true);
-      expect(option.attributes('aria-checked')).toBe('true');
+      expect(option.attributes('aria-pressed')).toBe('true');
     });
 
     it('lets the admin switch to another template anyway', async () => {
@@ -493,7 +495,7 @@ describe('IgShareModal — accent picker (SB-659)', () => {
       expect(
         wrapper
           .find('[data-testid="ig-template-stadium"]')
-          .attributes('aria-checked')
+          .attributes('aria-pressed')
       ).toBe('true');
     });
   });
@@ -530,7 +532,7 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     const wrapper = mountModal({ match: festMatch() });
     const option = wrapper.find('[data-testid="ig-template-fest"]');
     expect(option.exists()).toBe(true);
-    expect(option.attributes('aria-checked')).toBe('true');
+    expect(option.attributes('aria-pressed')).toBe('true');
     expect(wrapper.find('[data-testid="ig-hint"]').text()).toContain(
       '1080×1920'
     );
@@ -541,7 +543,7 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     expect(
       wrapper
         .find('[data-testid="ig-template-motw"]')
-        .attributes('aria-checked')
+        .attributes('aria-pressed')
     ).toBe('true');
   });
 
@@ -581,7 +583,7 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
     await flushPromises();
 
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
 
     expect(html2canvas).toHaveBeenCalledTimes(1);
@@ -601,7 +603,7 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
       .find('[data-testid="ig-template-fest-post"]')
       .trigger('click');
 
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
 
     expect(html2canvas.mock.calls[0][1]).toMatchObject({
@@ -666,7 +668,7 @@ describe('IgShareModal — Fest Story (SB-1883)', () => {
     expect(wrapper.find('[data-testid="ig-photo-hint"]').exists()).toBe(true);
     expect(wrapper.find('[data-template="fest-photo"]').exists()).toBe(true);
 
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
     expect(html2canvas.mock.calls[0][1]).toMatchObject({
       width: 1080,
@@ -783,7 +785,7 @@ describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
     expect(
       wrapper
         .find('[data-testid="ig-schedule-team-away"]')
-        .attributes('aria-checked')
+        .attributes('aria-pressed')
     ).toBe('true');
   });
 
@@ -852,7 +854,7 @@ describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
       "Couldn't load"
     );
     expect(
-      wrapper.find('[data-testid="ig-download-button"]').attributes('disabled')
+      wrapper.find('[data-testid="ig-save"]').attributes('disabled')
     ).toBeDefined();
   });
 
@@ -865,7 +867,7 @@ describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
     expect(wrapper.find('[data-testid="ig-hint"]').text()).toContain(
       '1080×1350'
     );
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
     expect(html2canvas.mock.calls[0][1]).toMatchObject({
       width: 1080,
@@ -876,7 +878,7 @@ describe('IgShareModal — Fest Team Schedule (SB-1917)', () => {
       .find('[data-testid="ig-template-fest-schedule-story"]')
       .trigger('click');
     await flushPromises();
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
     expect(html2canvas.mock.calls[1][1]).toMatchObject({
       width: 1080,
@@ -986,7 +988,7 @@ describe("IgShareModal — Team's Path (SB-1918)", () => {
       'No matches found'
     );
     expect(
-      wrapper.find('[data-testid="ig-download-button"]').attributes('disabled')
+      wrapper.find('[data-testid="ig-save"]').attributes('disabled')
     ).toBeDefined();
   });
 
@@ -997,14 +999,14 @@ describe("IgShareModal — Team's Path (SB-1918)", () => {
         Promise.resolve({ matches: [row(2, 'round_of_16', 'P', [2, 0])] })
       )
     );
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
     expect(html2canvas.mock.calls[0][1]).toMatchObject({ height: 1350 });
     await wrapper
       .find('[data-testid="ig-template-team-path-story"]')
       .trigger('click');
     await flushPromises();
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
     expect(html2canvas.mock.calls[1][1]).toMatchObject({ height: 1920 });
   });
@@ -1042,7 +1044,7 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
   it('desktop: downloads, and keeps the blob URL alive past the click', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     const wrapper = mountModal();
-    const button = wrapper.find('[data-testid="ig-download-button"]');
+    const button = wrapper.find('[data-testid="ig-save"]');
     expect(button.text()).toBe('Download PNG');
 
     await button.trigger('click');
@@ -1057,7 +1059,7 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
   it('phone: opens the share sheet with the PNG instead of downloading', async () => {
     asPhone();
     const wrapper = mountModal();
-    const button = wrapper.find('[data-testid="ig-download-button"]');
+    const button = wrapper.find('[data-testid="ig-save"]');
     expect(button.text()).toBe('Save image');
 
     await button.trigger('click');
@@ -1080,16 +1082,16 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
     html2canvas.mockClear();
 
     const wrapper = mountModal();
-    const button = wrapper.find('[data-testid="ig-download-button"]');
-    await button.trigger('click');
+    const button = () => wrapper.find('[data-testid="ig-save"]');
+    await button().trigger('click');
     await flushPromises();
 
-    expect(button.text()).toBe('Ready — tap to save');
+    expect(button().text()).toBe('Ready — tap to save');
     expect(wrapper.find('[data-testid="ig-upload-error"]').exists()).toBe(
       false
     );
 
-    await button.trigger('click');
+    await button().trigger('click');
     await flushPromises();
 
     // Not redrawn: the share runs inside the second tap.
@@ -1098,7 +1100,7 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
     expect(share.mock.calls[1][0].files[0]).toBe(
       share.mock.calls[0][0].files[0]
     );
-    expect(button.text()).toBe('Save image');
+    expect(button().text()).toBe('Save image');
   });
 
   it('phone: closing the share sheet is not an error', async () => {
@@ -1107,15 +1109,13 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
       Promise.reject(Object.assign(new Error('x'), { name: 'AbortError' }))
     );
     const wrapper = mountModal();
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
 
     expect(wrapper.find('[data-testid="ig-upload-error"]').exists()).toBe(
       false
     );
-    expect(wrapper.find('[data-testid="ig-download-button"]').text()).toBe(
-      'Save image'
-    );
+    expect(wrapper.find('[data-testid="ig-save"]').text()).toBe('Save image');
   });
 
   it('copy hands the clipboard a promise, inside the tap', async () => {
@@ -1134,7 +1134,7 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
       }
     };
     const wrapper = mountModal();
-    await wrapper.find('[data-testid="ig-copy-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-copy"]').trigger('click');
 
     // write() was called before the card finished drawing.
     expect(write).toHaveBeenCalledTimes(1);
@@ -1142,9 +1142,7 @@ describe('IgShareModal — getting the PNG off an iPhone (SB-1923)', () => {
     const blob = await item.data['image/png'];
     expect(blob.type).toBe('image/png');
     await flushPromises();
-    expect(wrapper.find('[data-testid="ig-copy-button"]').text()).toBe(
-      'Copied!'
-    );
+    expect(wrapper.find('[data-testid="ig-copy"]').text()).toBe('Copied!');
   });
 });
 
@@ -1198,7 +1196,7 @@ describe('IgShareModal — Fest Match of the Day (SB-1930)', () => {
 
     const option = wrapper.find('[data-testid="ig-template-fest-motd"]');
     expect(option.exists()).toBe(true);
-    expect(option.attributes('aria-checked')).toBe('true');
+    expect(option.attributes('aria-pressed')).toBe('true');
     const card = wrapper.findComponent({ name: 'IgFestMotd' });
     expect(card.props('motd').match.id).toBe(501);
     expect(wrapper.find('[data-testid="ig-hint"]').text()).toContain(
@@ -1214,7 +1212,7 @@ describe('IgShareModal — Fest Match of the Day (SB-1930)', () => {
     expect(
       wrapper
         .find('[data-testid="ig-template-fest"]')
-        .attributes('aria-checked')
+        .attributes('aria-pressed')
     ).toBe('true');
   });
 
@@ -1264,7 +1262,7 @@ describe('IgShareModal — Fest Match of the Day (SB-1930)', () => {
     expect(
       wrapper
         .find('[data-testid="ig-template-fest-post"]')
-        .attributes('aria-checked')
+        .attributes('aria-pressed')
     ).toBe('true');
   });
 
@@ -1274,7 +1272,7 @@ describe('IgShareModal — Fest Match of the Day (SB-1930)', () => {
     const wrapper = mountModal({ match: festMatch(), canPersistPhoto: false });
     await flushPromises();
 
-    await wrapper.find('[data-testid="ig-download-button"]').trigger('click');
+    await wrapper.find('[data-testid="ig-save"]').trigger('click');
     await flushPromises();
 
     expect(html2canvas).toHaveBeenCalledTimes(1);

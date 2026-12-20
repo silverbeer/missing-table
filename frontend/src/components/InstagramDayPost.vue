@@ -7,144 +7,106 @@
     to post.
   -->
   <div v-if="state?.available" class="shrink-0" data-testid="ig-day-post">
-    <button
-      type="button"
-      class="h-11 px-4 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
-      data-testid="ig-day-post-open"
-      @click="openSheet"
-    >
+    <AppButton data-testid="ig-day-post-open" @click="openSheet">
       Post to Instagram
-    </button>
+    </AppButton>
 
-    <div
+    <AppDialog
       v-if="sheetOpen"
-      class="fixed inset-0 z-overlay flex items-end sm:items-center justify-center bg-black/60 p-3"
-      @click.self="closeSheet"
+      title="Post to Instagram"
+      max-width="max-w-sm"
+      data-testid="ig-day-post-sheet"
+      @close="closeSheet"
     >
-      <div
-        class="w-full max-w-sm max-h-full overflow-y-auto rounded-xl bg-card text-fg shadow-xl p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Post to Instagram"
-        data-testid="ig-day-post-sheet"
+      <p
+        v-if="state.subject"
+        class="text-sm font-semibold"
+        data-testid="ig-day-subject"
       >
-        <h2 class="text-base font-bold">Post to Instagram</h2>
-        <p
-          v-if="state.subject"
-          class="mt-1 text-sm font-semibold"
-          data-testid="ig-day-subject"
-        >
-          {{ state.subject }}
-        </p>
-        <p class="mt-1 text-sm text-fg-muted">
-          Posts publicly to @getmissingtable Stories:
-        </p>
-        <!-- SB-2039: every IG post is previewed. Each Story is drawn here
+        {{ state.subject }}
+      </p>
+      <p class="text-sm text-fg-muted">
+        Posts publicly to @getmissingtable Stories:
+      </p>
+      <!-- SB-2039: every IG post is previewed. Each Story is drawn here
              exactly as it will post; several can each be left out (SB-2031). -->
-        <ul class="mt-3 grid grid-cols-2 gap-3" data-testid="ig-day-stories">
-          <li
-            v-for="s in state.stories"
-            :key="s.template"
-            class="flex flex-col gap-1.5"
-            data-testid="ig-day-story"
-            :data-template="s.template"
+      <ul class="grid grid-cols-2 gap-3" data-testid="ig-day-stories">
+        <li
+          v-for="s in state.stories"
+          :key="s.template"
+          class="flex flex-col gap-1.5"
+          data-testid="ig-day-story"
+          :data-template="s.template"
+        >
+          <div
+            class="aspect-9/16 w-full overflow-hidden rounded-lg bg-surface-alt flex items-center justify-center text-center"
           >
-            <div
-              class="aspect-9/16 w-full overflow-hidden rounded-lg bg-surface-alt flex items-center justify-center text-center"
+            <img
+              v-if="previews[s.template]?.status === 'ok'"
+              :src="previews[s.template].url"
+              :alt="`${s.label} Story preview`"
+              class="w-full h-full object-cover"
+              data-testid="ig-day-preview"
+            />
+            <p
+              v-else-if="previews[s.template]?.status === 'none'"
+              class="px-2 text-xs text-fg-muted"
+              data-testid="ig-day-preview-none"
             >
-              <img
-                v-if="previews[s.template]?.status === 'ok'"
-                :src="previews[s.template].url"
-                :alt="`${s.label} Story preview`"
-                class="w-full h-full object-cover"
-                data-testid="ig-day-preview"
-              />
-              <p
-                v-else-if="previews[s.template]?.status === 'none'"
-                class="px-2 text-xs text-fg-muted"
-                data-testid="ig-day-preview-none"
-              >
-                Nothing to post here; skipped.
-              </p>
-              <p
-                v-else-if="previews[s.template]?.status === 'error'"
-                class="px-2 text-xs text-fg-muted"
-                data-testid="ig-day-preview-error"
-              >
-                Couldn't draw it.
-                <button
-                  type="button"
-                  class="underline"
-                  @click="loadPreview(s.template)"
-                >
-                  Try again
-                </button>
-              </p>
-              <p v-else class="px-2 text-xs text-fg-muted">Drawing…</p>
-            </div>
-            <label
-              v-if="state.stories.length > 1"
-              class="flex items-center gap-2 min-h-9 text-sm cursor-pointer"
+              Nothing to post here; skipped.
+            </p>
+            <p
+              v-else-if="previews[s.template]?.status === 'error'"
+              class="px-2 text-xs text-fg-muted"
+              data-testid="ig-day-preview-error"
             >
-              <input
-                v-model="chosen"
-                type="checkbox"
-                class="w-5 h-5"
-                :value="s.template"
-                :disabled="
-                  busy || !!done || previews[s.template]?.status === 'none'
-                "
-                data-testid="ig-day-story-choice"
-              />
-              {{ s.label }}
-            </label>
-            <p v-else class="text-sm">{{ s.label }}</p>
-          </li>
-        </ul>
-        <p
-          v-if="lastPostedText"
-          class="mt-2 text-xs text-fg-muted"
-          data-testid="ig-day-last"
-        >
-          Last posted {{ lastPostedText }}.
-        </p>
-        <p
-          v-if="error"
-          class="mt-2 text-sm text-red-600"
-          role="alert"
-          data-testid="ig-day-error"
-        >
-          {{ error }}
-        </p>
-        <p
-          v-if="done"
-          class="mt-2 text-sm text-green-700 dark:text-green-400"
-          data-testid="ig-day-done"
-        >
-          {{ done }}
-        </p>
-        <div class="mt-4 flex gap-2">
-          <button
-            type="button"
-            class="flex-1 h-11 rounded-lg border border-line font-semibold"
-            data-testid="ig-day-cancel"
-            @click="closeSheet"
+              Couldn't draw it.
+              <AppButton variant="quiet" @click="loadPreview(s.template)">
+                Try again
+              </AppButton>
+            </p>
+            <p v-else class="px-2 text-xs text-fg-muted">Drawing…</p>
+          </div>
+          <AppCheck
+            v-if="state.stories.length > 1"
+            v-model="chosen"
+            :value="s.template"
+            :disabled="
+              busy || !!done || previews[s.template]?.status === 'none'
+            "
+            data-testid="ig-day-story-choice"
           >
-            {{ done ? 'Close' : 'Cancel' }}
-          </button>
-          <button
-            v-if="!done"
-            type="button"
-            class="flex-1 h-11 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-60"
-            :disabled="!canPost"
-            data-testid="ig-day-confirm"
-            @click="post"
-          >
-            {{ busy ? 'Posting…' : 'Post' }}
-          </button>
-        </div>
-      </div>
-    </div>
+            {{ s.label }}
+          </AppCheck>
+          <p v-else class="text-sm">{{ s.label }}</p>
+        </li>
+      </ul>
+      <p
+        v-if="state.last_posted_at"
+        class="text-xs text-fg-muted"
+        data-testid="ig-day-last"
+      >
+        Last posted {{ clock(state.last_posted_at) }}.
+      </p>
+      <AppNotice v-if="error" data-testid="ig-day-error">{{ error }}</AppNotice>
+      <AppNotice v-if="done" tone="success" data-testid="ig-day-done">
+        {{ done }}
+      </AppNotice>
+      <template #footer>
+        <AppButton data-testid="ig-day-cancel" @click="closeSheet">
+          {{ done ? 'Close' : 'Cancel' }}
+        </AppButton>
+        <AppButton
+          v-if="!done"
+          variant="primary"
+          :disabled="!canPost"
+          data-testid="ig-day-confirm"
+          @click="post"
+        >
+          {{ busy ? 'Posting…' : 'Post' }}
+        </AppButton>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -153,6 +115,11 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
 import { fetchCardPreview } from '@/utils/cardPreview';
+import { clock } from '@/utils/dates';
+import AppButton from './ui/AppButton.vue';
+import AppCheck from './ui/AppCheck.vue';
+import AppDialog from './ui/AppDialog.vue';
+import AppNotice from './ui/AppNotice.vue';
 
 const props = defineProps({
   tournamentId: { type: Number, required: true },
@@ -211,16 +178,6 @@ watch(
   ],
   load,
   { immediate: true }
-);
-
-const timeText = iso => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? null
-    : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-};
-const lastPostedText = computed(() =>
-  state.value?.last_posted_at ? timeText(state.value.last_posted_at) : null
 );
 
 const revokePreviews = () => {
@@ -287,7 +244,7 @@ const post = async () => {
       body: JSON.stringify({ ...subject(), templates: chosen.value }),
     });
     const n = result?.posted?.length || 0;
-    const at = timeText(new Date().toISOString());
+    const at = clock(new Date().toISOString());
     // A team with no conference table posts one Story, and that is whole.
     done.value = result?.incomplete
       ? `Posted ${n} ${n === 1 ? 'Story' : 'Stories'} at ${at}; the rest did not post.`

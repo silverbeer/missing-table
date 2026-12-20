@@ -3,7 +3,7 @@
  * and an admin's Post only on the Story card it previews.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 
 vi.mock('html2canvas', () => ({
   default: vi.fn(async () => ({
@@ -18,6 +18,8 @@ vi.mock('@/utils/saveImage', () => ({
 
 import IgBracketModal from '@/components/IgBracketModal.vue';
 import { downloadBlob } from '@/utils/saveImage';
+
+config.global.stubs = { teleport: true };
 
 const GROUP = 'GA Cup Qualifier Bracket C';
 const mountModal = (props = {}) =>
@@ -63,7 +65,7 @@ describe('IgBracketModal', () => {
 
   it('opens on the Story, with Post for the same bracket', () => {
     const w = mountModal();
-    expect(find(w, 'bracket-design-story').attributes('aria-checked')).toBe(
+    expect(find(w, 'bracket-design-story').attributes('aria-pressed')).toBe(
       'true'
     );
     const post = w.findComponent({ name: 'BracketStoryPost' });

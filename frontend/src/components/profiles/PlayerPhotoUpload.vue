@@ -125,6 +125,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import { ask } from '@/composables/useMessages';
 import { getApiBaseUrl } from '@/config/api';
 import AppButton from '@/components/ui/AppButton.vue';
 import AppNotice from '@/components/ui/AppNotice.vue';
@@ -223,7 +224,12 @@ const handleFileSelect = async (event, slot) => {
 };
 
 const deletePhoto = async slot => {
-  if (!confirm('Delete this photo?')) return;
+  const yes = await ask({
+    title: 'Delete this photo?',
+    confirmText: 'Delete',
+    danger: true,
+  });
+  if (!yes) return;
 
   try {
     uploadingSlot.value = slot;

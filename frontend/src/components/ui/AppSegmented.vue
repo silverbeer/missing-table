@@ -9,7 +9,7 @@
       :key="option.id ?? 'all'"
       type="button"
       v-bind="option.attrs"
-      :disabled="disabled"
+      :disabled="disabled || option.disabled"
       :aria-pressed="option.id === modelValue"
       :class="[
         'inline-flex min-h-[40px] min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5',
@@ -34,7 +34,7 @@
  * row on a phone. For a longer or growing list of choices use `AppChip`s.
  */
 defineProps({
-  // [{ id, label, attrs? }]. `attrs` go on the button: a test id, an aria-label.
+  // [{ id, label, disabled?, attrs? }]. `attrs` go on the button: a test id, an aria-label.
   options: { type: Array, required: true },
   modelValue: { type: [String, Number], default: null },
   // What is being chosen, read to a screen reader.

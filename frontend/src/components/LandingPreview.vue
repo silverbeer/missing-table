@@ -17,41 +17,41 @@
           <thead class="bg-brand-500">
             <tr>
               <th
-                class="px-2 sm:px-4 md:px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider"
+                class="px-2 sm:px-4 md:px-6 py-3 text-left text-xs font-semibold text-white/75 uppercase tracking-wider"
               >
                 #
               </th>
               <th
-                class="px-2 sm:px-4 md:px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider"
+                class="px-2 sm:px-4 md:px-6 py-3 text-left text-xs font-semibold text-white/75 uppercase tracking-wider"
               >
                 Team
               </th>
               <th
-                class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+                class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
                 title="Played"
               >
                 P
               </th>
               <th
-                class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+                class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
                 title="Wins"
               >
                 W
               </th>
               <th
-                class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+                class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
                 title="Draws"
               >
                 D
               </th>
               <th
-                class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+                class="px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
                 title="Losses"
               >
                 L
               </th>
               <th
-                class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+                class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
                 title="Goal Difference"
               >
                 GD
@@ -63,7 +63,7 @@
                 Pts
               </th>
               <th
-                class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-slate-300 uppercase tracking-wider"
+                class="hidden md:table-cell px-2 sm:px-4 md:px-6 py-3 text-center text-xs font-semibold text-white/75 uppercase tracking-wider"
                 title="Last 5 results"
               >
                 Form
@@ -124,18 +124,12 @@
                   role="img"
                   :aria-label="formStripLabel(team.form)"
                 >
-                  <span
+                  <ResultBadge
                     v-for="(result, rIdx) in team.form"
                     :key="rIdx"
-                    class="inline-block w-5 h-5 rounded-full text-[10px] font-bold leading-5 text-white text-center"
-                    :class="{
-                      'bg-green-500': result === 'W',
-                      'bg-red-500': result === 'L',
-                      'bg-gray-400': result === 'D',
-                    }"
-                  >
-                    {{ result }}
-                  </span>
+                    :result="result"
+                    small
+                  />
                 </div>
               </td>
             </tr>
@@ -181,6 +175,7 @@
 
 <script setup>
 import { formStripLabel } from '../utils/formStrip';
+import ResultBadge from './ui/ResultBadge.vue';
 
 // Feature grid (SB-2013). Icons are single stroke paths, 24x24.
 const features = [

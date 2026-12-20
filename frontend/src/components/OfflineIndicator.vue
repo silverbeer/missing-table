@@ -1,17 +1,24 @@
 <template>
-  <transition name="offline-fade">
+  <!-- `dark`: the same dark pill in both themes, so it stands off the page. -->
+  <Transition
+    enter-active-class="transition duration-200"
+    leave-active-class="transition duration-200"
+    enter-from-class="-translate-y-2 opacity-0"
+    leave-to-class="-translate-y-2 opacity-0"
+  >
     <div
       v-if="!isOnline"
-      class="offline-indicator"
+      class="dark pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+8px)] z-toast mx-auto flex w-fit items-center gap-2 rounded-full border border-line bg-card px-3.5 py-2 text-sm text-fg shadow-lg"
       role="status"
       aria-live="polite"
     >
-      <span class="offline-dot" aria-hidden="true"></span>
-      <span class="offline-text">
-        <strong>Offline</strong> — showing last-loaded data
-      </span>
+      <span
+        class="h-2 w-2 shrink-0 rounded-full bg-warning"
+        aria-hidden="true"
+      ></span>
+      <span><strong>Offline</strong> — showing last-loaded data</span>
     </div>
-  </transition>
+  </Transition>
 </template>
 
 <script setup>
@@ -43,51 +50,3 @@ onBeforeUnmount(() => {
   window.removeEventListener('offline', handleOffline);
 });
 </script>
-
-<style scoped>
-.offline-indicator {
-  position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-toast);
-  background: #1f2937;
-  color: white;
-  font-size: 13px;
-  line-height: 1.2;
-  padding: 8px 14px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
-  max-width: calc(100vw - 24px);
-}
-
-.offline-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
-  flex-shrink: 0;
-}
-
-.offline-text strong {
-  font-weight: 700;
-}
-
-.offline-fade-enter-active,
-.offline-fade-leave-active {
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-
-.offline-fade-enter-from,
-.offline-fade-leave-to {
-  opacity: 0;
-  transform: translate(-50%, -8px);
-}
-</style>

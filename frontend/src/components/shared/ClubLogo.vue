@@ -1,9 +1,5 @@
 <template>
-  <div
-    v-if="hasLogo || showInitials"
-    :class="containerClass"
-    :style="containerStyle"
-  >
+  <div v-if="hasLogo || showInitials" :class="containerClass">
     <!-- Logo image (sized variant with fallback to base) -->
     <img
       v-if="hasLogo"
@@ -100,15 +96,9 @@ const sizeConfig = computed(() => {
 const containerClass = computed(() => {
   const base =
     'rounded-full flex items-center justify-center overflow-hidden shrink-0';
-  return `${base} ${sizeConfig.value.container}`;
-});
-
-const containerStyle = computed(() => {
-  // Only add background for visible content (logo or initials)
-  if (hasLogo.value || showInitials.value) {
-    return { backgroundColor: 'rgba(255, 255, 255, 0.1)' };
-  }
-  return {};
+  // A faint plate behind a logo or initials; nothing behind nothing.
+  const plate = hasLogo.value || showInitials.value ? 'bg-white/10' : '';
+  return `${base} ${sizeConfig.value.container} ${plate}`;
 });
 
 const imgClass = computed(() => {

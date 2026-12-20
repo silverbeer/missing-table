@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 import { ref } from 'vue';
 
 const loadMock = vi.fn().mockResolvedValue();
@@ -23,6 +23,8 @@ vi.mock('@/composables/useChangelog', () => ({
 }));
 
 import WhatsNewView from '@/components/WhatsNewView.vue';
+
+config.global.stubs = { teleport: true };
 
 beforeEach(() => {
   loadMock.mockClear();
@@ -74,7 +76,7 @@ describe('WhatsNewView', () => {
   it('emits close on the close button', async () => {
     const wrapper = mount(WhatsNewView);
     await flushPromises();
-    await wrapper.find('[data-testid="whats-new-close"]').trigger('click');
+    await wrapper.find('[data-testid="modal-close"]').trigger('click');
     expect(wrapper.emitted('close')).toBeTruthy();
   });
 });

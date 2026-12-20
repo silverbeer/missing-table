@@ -3,13 +3,15 @@
  * the share modal, through SB-2019's day post.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 
 const apiRequest = vi.hoisted(() => vi.fn());
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ apiRequest }) }));
 vi.mock('@/config/api', () => ({ getApiBaseUrl: () => 'http://api' }));
 
 import ClubDayStoryPost from '@/components/ClubDayStoryPost.vue';
+
+config.global.stubs = { teleport: true };
 
 const URL_ = 'http://api/api/tournaments/9/instagram-day';
 const AVAILABLE = {
@@ -77,7 +79,7 @@ describe('ClubDayStoryPost', () => {
       date: '2026-12-05',
       templates: ['club-day-story'],
     });
-    expect(find(w, 'club-day-posted').exists()).toBe(true);
+    expect(find(w, 'club-day-post-posted').exists()).toBe(true);
     // A day can go out again as its record changes.
     expect(find(w, 'club-day-post-open').exists()).toBe(true);
   });
@@ -96,7 +98,7 @@ describe('ClubDayStoryPost', () => {
       ...AVAILABLE,
       last_posted_at: '2026-12-05T15:00:00+00:00',
     });
-    expect(find(w, 'club-day-posted').exists()).toBe(true);
+    expect(find(w, 'club-day-post-posted').exists()).toBe(true);
   });
 
   it("shows the server's reason when it does not post", async () => {

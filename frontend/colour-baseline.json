@@ -1,13 +1,5 @@
 {
-  "src/App.vue": 3,
-  "src/components/InstallBanner.vue": 3,
-  "src/components/LandingPreview.vue": 11,
-  "src/components/OfflineIndicator.vue": 3,
-  "src/components/PrivacyPolicy.vue": 1,
-  "src/components/UpdateAvailablePrompt.vue": 5,
-  "src/components/WhatsNewView.vue": 4,
   "src/components/admin/AdminClubs.vue": 2,
-  "src/components/ai/AiChat.vue": 6,
   "src/components/live/ActivityStream.vue": 51,
   "src/components/live/ChatSafetyDialog.vue": 8,
   "src/components/live/FormationField.vue": 14,
@@ -22,13 +14,9 @@
   "src/components/live/ShootoutTally.vue": 11,
   "src/components/live/SubsPanel.vue": 27,
   "src/components/match/CardIcon.vue": 4,
-  "src/components/match/ScoutingFormStrip.vue": 2,
   "src/components/myclub/BootPodium.vue": 5,
-  "src/components/myclub/ClubHeader.vue": 9,
+  "src/components/myclub/ClubHeader.vue": 1,
   "src/components/myclub/SquadCard.vue": 1,
   "src/components/profiles/PlayerPhotoOverlay.vue": 3,
-  "src/components/shared/ClubLogo.vue": 1,
-  "src/components/shared/ColorInput.vue": 9,
-  "src/utils/competitions.js": 4,
-  "src/utils/lazyView.js": 13
+  "src/components/shared/ColorInput.vue": 2
 }

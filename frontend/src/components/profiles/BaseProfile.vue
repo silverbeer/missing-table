@@ -43,6 +43,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import { ask } from '@/composables/useMessages';
 import AppButton from '@/components/ui/AppButton.vue';
 import AppCard from '@/components/ui/AppCard.vue';
 import AppNotice from '@/components/ui/AppNotice.vue';
@@ -74,7 +75,7 @@ const memberSince = computed(() =>
 );
 
 const handleLogout = async () => {
-  if (confirm('Are you sure you want to log out?')) {
+  if (await ask({ title: 'Log out?', confirmText: 'Log out' })) {
     await authStore.logout();
     emit('logout');
   }

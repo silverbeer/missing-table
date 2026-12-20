@@ -145,6 +145,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import { ask } from '@/composables/useMessages';
 import { getApiBaseUrl } from '@/config/api';
 import { parsePositions, profilePhoto } from '@/utils/playerProfile';
 import ColorInput from '@/components/shared/ColorInput.vue';
@@ -262,13 +263,16 @@ const handlePhotoUpdate = profile => {
 };
 
 // Handle cancel
-const handleCancel = () => {
+const handleCancel = async () => {
   if (hasChanges.value) {
-    if (
-      !confirm('You have unsaved changes. Are you sure you want to cancel?')
-    ) {
-      return;
-    }
+    const yes = await ask({
+      title: 'Leave without saving?',
+      message: 'Your changes will be lost.',
+      confirmText: 'Leave',
+      cancelText: 'Keep editing',
+      danger: true,
+    });
+    if (!yes) return;
   }
   emit('close');
 };

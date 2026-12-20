@@ -409,7 +409,7 @@ describe('the header', () => {
     const w = await open();
     const next = w.find('[data-testid="next-match"]');
     expect(next.text()).toContain('v NEFC');
-    expect(w.findAll('.club-chip').map(c => c.text())).toEqual(['W']);
+    expect(w.findAll('.club-chips > *').map(c => c.text())).toEqual(['W']);
     await next.trigger('click');
     expect(w.emitted('open-match')).toEqual([[2]]);
   });

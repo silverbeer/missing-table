@@ -50,7 +50,10 @@
     <p><SupportEmailLink subject="Privacy question" /></p>
 
     <p class="mt-8">
-      <a href="/" class="privacy-back-link" data-testid="privacy-home-link"
+      <a
+        href="/"
+        class="font-medium text-brand-600 hover:underline dark:text-brand-200"
+        data-testid="privacy-home-link"
         >← Back to Missing Table</a
       >
     </p>
@@ -89,14 +92,5 @@ export default {
 
 .privacy-policy p {
   margin-bottom: 0.75rem;
-}
-
-.privacy-back-link {
-  color: #2563eb;
-  font-weight: 500;
-}
-
-.privacy-back-link:hover {
-  text-decoration: underline;
 }
 </style>
