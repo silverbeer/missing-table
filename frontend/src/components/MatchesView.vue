@@ -186,13 +186,22 @@
 </template>
 
 <script>
-import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue';
+import { ref, onMounted, computed, watch, nextTick } from 'vue';
 import {
-  combinedLabel,
-  combinedTitle,
-  competitionOfLeague,
-  topLevelLeagueName,
-} from '@/utils/competitions';
+  byTopLeague,
+  conferenceGroupsOf,
+  matchInType,
+  matchTypeChipsFor,
+  qualifyingTypeIdsOf,
+  visibleDivisionsOf,
+} from '@/utils/matchFilters';
+import {
+  ageGroupsWithTeams,
+  clubsSharingLeagues,
+  sortTeamsByLeague as sortByLeague,
+  teamLabelFor,
+  teamLeagueInfo,
+} from '@/utils/teamPicker';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import { pickDefaultAgeGroupId } from '../utils/defaultAgeGroup';
@@ -216,7 +225,7 @@ import {
   useSeasons,
 } from '@/composables/useFilterLists';
 import { useMatchOfTheWeek } from '@/composables/useMatchOfTheWeek';
-import { subscribeToMatch } from '@/composables/useMatchRealtime';
+import { useLiveRows } from '@/composables/useLiveRows';
 import { canEditMatch } from '@/utils/matchPermissions';
 import {
   useFilterMemory,
@@ -326,34 +335,11 @@ export default {
     // the next qualifying competition needs one flag in one row, not an edit
     // here, in the CLI and in the standings (SB-849).
     const qualifyingTypeIds = computed(() =>
-      (matchTypes.value || [])
-        .filter(t => t.counts_for_qualification)
-        .map(t => t.id)
+      qualifyingTypeIdsOf(matchTypes.value)
     );
-    const selectedMatchTypeIds = computed(() => {
-      const selection = selectedMatchTypeId.value;
-      if (selection === null) return null;
-      if (selection === 'qualifying' || selection === 'rating') {
-        return qualifyingTypeIds.value;
-      }
-      return [selection];
-    });
-
-    // 'rating' is what the MT Power Rating reads: the qualifying
-    // competitions plus the tournaments flagged counts_for_power_rating
-    // (MLS NEXT Fest; SB-2141). The API marks those matches
-    // `in_rated_tournament`, so the next rated event needs one flag in one
-    // row, not an edit here (SB-2186).
-    const countsForRating = match =>
-      qualifyingTypeIds.value.includes(match.match_type_id) ||
-      Boolean(match.in_rated_tournament);
-
     // One predicate for the match list and the season summary.
-    const matchInSelectedType = match => {
-      if (selectedMatchTypeId.value === 'rating') return countsForRating(match);
-      const ids = selectedMatchTypeIds.value;
-      return ids === null || ids.includes(match.match_type_id);
-    };
+    const matchInSelectedType = match =>
+      matchInType(match, selectedMatchTypeId.value, qualifyingTypeIds.value);
 
     // Matches for the current team/age/season, before any competition filter —
     // the population the chip counts describe.
@@ -364,79 +350,10 @@ export default {
       );
     });
 
-    // One chip per competition actually present, in display_order, plus the
-    // synthetic Qualifying and All.
-    //
-    // Competitions with no matches get no chip. U13 plays no Flex, and a Flex
-    // chip that always returns nothing is the empty state CLAUDE.md warns
-    // about — it promises data that is not coming.
-    const matchTypeChips = computed(() => {
-      const rows = matchesBeforeTypeFilter.value;
-      const counts = new Map();
-      for (const m of rows) {
-        counts.set(m.match_type_id, (counts.get(m.match_type_id) || 0) + 1);
-      }
-
-      const present = (matchTypes.value || [])
-        .filter(t => counts.get(t.id))
-        .map(t => ({
-          key: String(t.id),
-          label: t.name,
-          value: t.id,
-          count: counts.get(t.id),
-          qualifies: Boolean(t.counts_for_qualification),
-        }));
-
-      const chips = [...present];
-
-      // Qualifying sits immediately after the types it combines, and only
-      // when it says something they do not: with a single qualifying
-      // competition present it would just restate that chip.
-      const qualifying = present.filter(c => c.qualifies);
-      if (qualifying.length > 1) {
-        const total = qualifying.reduce((sum, c) => sum + c.count, 0);
-        const lastIndex = chips.map(c => c.qualifies).lastIndexOf(true);
-        const names = qualifying.map(c => c.label);
-        chips.splice(lastIndex + 1, 0, {
-          key: 'qualifying',
-          label: combinedLabel(names),
-          title: combinedTitle(names),
-          value: 'qualifying',
-          count: total,
-          qualifies: true,
-        });
-      }
-
-      // Power Rating: League + Flex + the rated tournaments. Only when a
-      // rated tournament match is here beside League or Flex — otherwise it
-      // restates the Qualifying (or League, or Tournament) chip.
-      const ratedTournament = rows.filter(
-        m =>
-          m.in_rated_tournament &&
-          !qualifyingTypeIds.value.includes(m.match_type_id)
-      ).length;
-      if (ratedTournament > 0 && qualifying.length > 0) {
-        const lastIndex = chips.map(c => c.qualifies).lastIndexOf(true);
-        chips.splice(lastIndex + 1, 0, {
-          key: 'rating',
-          label: 'Power Rating',
-          title:
-            'The matches the MT Power Rating counts: League, Flex and rated tournaments such as MLS NEXT Fest',
-          value: 'rating',
-          count: rows.filter(countsForRating).length,
-          qualifies: false,
-        });
-      }
-
-      chips.push({
-        key: 'all',
-        label: 'All',
-        value: null,
-        count: rows.length,
-        qualifies: false,
-      });
-      return chips;
-    });
+    // One chip per competition present, plus Qualifying, Power Rating and All.
+    const matchTypeChips = computed(() =>
+      matchTypeChipsFor(matchesBeforeTypeFilter.value, matchTypes.value)
+    );
 
     const isChipSelected = chip => selectedMatchTypeId.value === chip.value;
 
@@ -446,7 +363,6 @@ export default {
     const loading = ref(true);
     const showEditModal = ref(false);
     const editingMatch = ref(null);
-    let liveMatchRefreshInterval = null; // Auto-refresh interval for live matches
 
     const fetchAgeGroups = () => loadAgeGroups();
 
@@ -490,57 +406,17 @@ export default {
       return leagueIds.some(id => availableLeagueIds.value.has(Number(id)));
     };
 
-    // Compute visible divisions from loaded matches (only shows divisions with matches in current view)
-    const visibleDivisions = computed(() => {
-      if (!matches.value || !Array.isArray(matches.value)) return [];
-      const seen = new Map();
-      for (const match of matches.value) {
-        if (
-          match.division &&
-          match.division_id &&
-          !seen.has(match.division_id)
-        ) {
-          seen.set(match.division_id, {
-            id: match.division_id,
-            name: match.division.name || match.division_name,
-            league_id:
-              match.division.league_id ?? match.division.leagues?.id ?? null,
-          });
-        }
-      }
-      return Array.from(seen.values()).sort((a, b) =>
-        a.name.localeCompare(b.name)
-      );
-    });
+    // The conferences of the matches on screen.
+    const visibleDivisions = computed(() => visibleDivisionsOf(matches.value));
 
-    // Conferences grouped by the competition their tables belong to — League
-    // conferences, then Flex conferences — in match_types.display_order. A
-    // league that does not say (an API predating leagues.match_type_id)
-    // groups as "Other", and with a single group no label is shown.
-    const conferenceGroups = computed(() => {
-      const order = new Map(
-        (matchTypes.value || []).map((t, i) => [t.name, t.display_order ?? i])
-      );
-      const groups = new Map();
-      for (const conference of visibleDivisions.value) {
-        const competition = competitionOfLeague(
-          leagues.value,
-          matchTypes.value,
-          conference.league_id
-        );
-        const key = competition ?? 'other';
-        if (!groups.has(key)) {
-          groups.set(key, {
-            key: key.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-            label: competition ?? 'Other',
-            order: competition ? (order.get(competition) ?? 99) : 999,
-            conferences: [],
-          });
-        }
-        groups.get(key).conferences.push(conference);
-      }
-      return Array.from(groups.values()).sort((a, b) => a.order - b.order);
-    });
+    // Conferences by competition, League first (utils/matchFilters).
+    const conferenceGroups = computed(() =>
+      conferenceGroupsOf(
+        visibleDivisions.value,
+        leagues.value,
+        matchTypes.value
+      )
+    );
 
     // Drop divisions that the new age group / season does not play. Without
     // this a selection carried over from U15 leaves U13 showing an empty list
@@ -572,24 +448,7 @@ export default {
     const filteredClubs = computed(() => {
       const clubId = authStore.userClubId.value;
       if (authStore.isAdmin.value || !clubId) return clubs.value;
-
-      // Find league IDs where the user's club has teams
-      const userLeagueIds = new Set(
-        teams.value
-          .filter(t => t.club_id === clubId && t.league_id)
-          .map(t => t.league_id)
-      );
-
-      if (userLeagueIds.size === 0) return clubs.value;
-
-      // Find club IDs that have teams in those same leagues
-      const sharedClubIds = new Set(
-        teams.value
-          .filter(t => t.league_id && userLeagueIds.has(t.league_id))
-          .map(t => t.club_id)
-      );
-
-      return clubs.value.filter(c => sharedClubIds.has(c.id));
+      return clubsSharingLeagues(clubs.value, teams.value, clubId);
     });
 
     const fetchTeams = async () => {
@@ -721,18 +580,9 @@ export default {
     };
 
     // Filter age groups to only show those that have teams
-    const filteredAgeGroups = computed(() => {
-      // Get unique age group IDs from teams
-      const teamAgeGroupIds = new Set();
-      teams.value.forEach(team => {
-        if (team.age_groups && Array.isArray(team.age_groups)) {
-          team.age_groups.forEach(ag => teamAgeGroupIds.add(ag.id));
-        }
-      });
-
-      // Filter age groups to only those with teams
-      return ageGroups.value.filter(ag => teamAgeGroupIds.has(ag.id));
-    });
+    const filteredAgeGroups = computed(() =>
+      ageGroupsWithTeams(ageGroups.value, teams.value)
+    );
 
     // Filter teams based on selected age group
     const filteredTeams = computed(() => {
@@ -753,34 +603,12 @@ export default {
     });
 
     // Get rich team display with context (Division - Conference)
-    const getTeamDisplayWithContext = team => {
-      const division = teamDivisionFor(team, selectedAgeGroupId.value, {
-        leagueId: selectedLeagueId.value,
-      });
-
-      if (division) {
-        return `${team.name} (${division.league_name || 'Unknown'} - ${division.name})`;
-      }
-      return team.name;
-    };
+    const getTeamDisplayWithContext = team =>
+      teamLabelFor(team, selectedAgeGroupId.value, selectedLeagueId.value);
 
     // Sort teams by league name, then by team name
-    const sortTeamsByLeague = teams => {
-      return [...teams].sort((a, b) => {
-        const opts = { leagueId: selectedLeagueId.value };
-        const divA = teamDivisionFor(a, selectedAgeGroupId.value, opts);
-        const divB = teamDivisionFor(b, selectedAgeGroupId.value, opts);
-        const leagueA = divA?.league_name || 'ZZZ'; // Put teams without league at end
-        const leagueB = divB?.league_name || 'ZZZ';
-
-        // First sort by league name
-        const leagueCompare = leagueA.localeCompare(leagueB);
-        if (leagueCompare !== 0) return leagueCompare;
-
-        // Then sort by team name within the same league
-        return a.name.localeCompare(b.name);
-      });
-    };
+    const sortTeamsByLeague = list =>
+      sortByLeague(list, selectedAgeGroupId.value, selectedLeagueId.value);
 
     // Filter teams by selected league (for My Club tab)
     const filteredTeamsByLeague = computed(() => {
@@ -826,30 +654,15 @@ export default {
     });
 
     // Get league information for selected team
-    const selectedTeamLeagueInfo = computed(() => {
-      if (!selectedTeam.value) return null;
-
-      const team = teams.value.find(t => t.id === parseInt(selectedTeam.value));
-      if (!team) return null;
-
-      const ageGroup = team.age_groups.find(
-        ag => ag.id === selectedAgeGroupId.value
-      );
-      const division = teamDivisionFor(team, selectedAgeGroupId.value, {
-        leagueId: selectedLeagueId.value,
-      });
-
-      if (ageGroup && division) {
-        return {
-          ageGroup: ageGroup.name,
-          division: division.name,
-          league: division.league_name || 'Unknown League',
-          sportType: division.sport_type || 'soccer',
-        };
-      }
-
-      return null;
-    });
+    const selectedTeamLeagueInfo = computed(() =>
+      selectedTeam.value
+        ? teamLeagueInfo(
+            teams.value.find(t => t.id === parseInt(selectedTeam.value)),
+            selectedAgeGroupId.value,
+            selectedLeagueId.value
+          )
+        : null
+    );
 
     // Get selected season name
     const selectedSeasonName = computed(() => {
@@ -884,32 +697,14 @@ export default {
     };
 
     // League-grouped matches for "All Matches" view
-    const homegrownMatches = computed(() => {
-      if (selectedViewTab.value !== 'all') return [];
-      // The top-level division: a Flex fixture's conference belongs to the
-      // Flex league, whose parent is Homegrown, so it files here (SB-1040).
-      const filtered = getFilteredGames().filter(
-        match => topLevelLeagueName(leagues.value, match) === 'Homegrown'
-      );
-      return filtered.sort(liveFirst);
-    });
-
-    const academyMatches = computed(() => {
-      if (selectedViewTab.value !== 'all') return [];
-      const filtered = getFilteredGames().filter(
-        match => topLevelLeagueName(leagues.value, match) === 'Academy'
-      );
-      return filtered.sort(liveFirst);
-    });
-
-    const otherMatches = computed(() => {
-      if (selectedViewTab.value !== 'all') return [];
-      const filtered = getFilteredGames().filter(match => {
-        const name = topLevelLeagueName(leagues.value, match);
-        return name !== 'Homegrown' && name !== 'Academy';
-      });
-      return filtered.sort(liveFirst);
-    });
+    const leagueGroups = computed(() =>
+      selectedViewTab.value === 'all'
+        ? byTopLeague(getFilteredGames(), leagues.value)
+        : { homegrown: [], academy: [], other: [] }
+    );
+    const homegrownMatches = computed(() => leagueGroups.value.homegrown);
+    const academyMatches = computed(() => leagueGroups.value.academy);
+    const otherMatches = computed(() => leagueGroups.value.other);
 
     // Combined sorted games (used for My Club view and as fallback)
     const sortedGames = computed(() => {
@@ -1141,28 +936,8 @@ export default {
       }
     };
 
-    // Watch for live matches and set up auto-refresh
-    watch(hasLiveMatches, newValue => {
-      // Clear any existing interval
-      if (liveMatchRefreshInterval) {
-        clearInterval(liveMatchRefreshInterval);
-        liveMatchRefreshInterval = null;
-      }
-
-      // If there are live matches, set up auto-refresh every 10 seconds
-      if (newValue && selectedTeam.value) {
-        console.log(
-          'Live match detected - enabling auto-refresh every 10 seconds'
-        );
-        liveMatchRefreshInterval = setInterval(() => {
-          console.log('Auto-refreshing match data for live matches...');
-          fetchMatches();
-        }, 10000); // Refresh every 10 seconds
-      } else {
-        console.log('No live matches - auto-refresh disabled');
-      }
-    });
-
+    // Polling and realtime while a match is on (composables/useLiveRows).
+    useLiveRows({ matches, hasLiveMatches, selectedTeam, fetchMatches });
     // Cold loads can resolve the profile after this component mounts, so re-apply
     // the personalized age group when it lands — never over the viewer's own pick.
     watch(
@@ -1423,57 +1198,6 @@ export default {
       },
       { deep: true }
     );
-
-    // ── SB-66: Realtime updates for in-progress match rows ──
-    // The existing 10s polling fallback (above) is kept for safety, but
-    // realtime gives instant updates when another device posts a goal /
-    // card / clock event, so a second device showing the schedule no
-    // longer needs a manual refresh during a live game.
-    const realtimeMatchSubs = new Map(); // matchId → handle
-
-    function applyMatchUpdate(newRow) {
-      const idx = matches.value.findIndex(m => m.id === newRow.id);
-      if (idx !== -1) {
-        // Preserve joined display fields (home_team_name etc.) — the
-        // payload only carries raw `matches` row columns.
-        matches.value[idx] = { ...matches.value[idx], ...newRow };
-      }
-    }
-
-    function reconcileRealtimeSubs(currentMatches) {
-      const liveIds = new Set(
-        (currentMatches || [])
-          .filter(m => m.match_status === 'in_progress' && m.id)
-          .map(m => m.id)
-      );
-      // Drop subscriptions for matches no longer live or no longer in view.
-      for (const [id, handle] of realtimeMatchSubs) {
-        if (!liveIds.has(id)) {
-          handle.unsubscribe();
-          realtimeMatchSubs.delete(id);
-        }
-      }
-      // Add subscriptions for newly-live matches.
-      for (const id of liveIds) {
-        if (!realtimeMatchSubs.has(id)) {
-          realtimeMatchSubs.set(id, subscribeToMatch(id, applyMatchUpdate));
-        }
-      }
-    }
-
-    watch(matches, reconcileRealtimeSubs, { deep: false });
-
-    // Clean up interval + realtime subs on component unmount
-    onUnmounted(() => {
-      if (liveMatchRefreshInterval) {
-        clearInterval(liveMatchRefreshInterval);
-        liveMatchRefreshInterval = null;
-      }
-      for (const handle of realtimeMatchSubs.values()) {
-        handle.unsubscribe();
-      }
-      realtimeMatchSubs.clear();
-    });
 
     // The closed filter panel's one line (SB-1714): only what narrows the
     // list. "All" competitions and no conference picked narrow nothing.
