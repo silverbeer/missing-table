@@ -44,7 +44,7 @@ updates:
       - dependency-name: opentelemetry-sdk
         versions: ['>1.45.2']
       - dependency-name: 'opentelemetry-instrumentation-*'
-        versions: ['>=0.67b0']
+        versions: ['>0.66b2']
     groups:
       python:
         update-types: [minor, patch]
