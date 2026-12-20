@@ -27,6 +27,10 @@ updates:
     cooldown:
       default-days: 7
     labels: ['version:patch']
+    ignore:
+      # 0.137 and later crash the metrics package; see pyproject.toml.
+      - dependency-name: fastapi
+        versions: ['>=0.137']
     groups:
       python:
         update-types: [minor, patch]
