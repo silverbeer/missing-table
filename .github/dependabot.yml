@@ -37,6 +37,14 @@ updates:
       # celery 5.7 needs exactly 2.9.0.post0, so 4.x would downgrade celery.
       - dependency-name: python-dateutil
         versions: ['>=3']
+      # google-adk allows OpenTelemetry up to 1.45.2, and its 0.66 add-ons go with that.
+      # Raise these when google-adk does.
+      - dependency-name: opentelemetry-api
+        versions: ['>1.45.2']
+      - dependency-name: opentelemetry-sdk
+        versions: ['>1.45.2']
+      - dependency-name: 'opentelemetry-instrumentation-*'
+        versions: ['>=0.67b0']
     groups:
       python:
         update-types: [minor, patch]
