@@ -10,6 +10,12 @@ targets.
 | A short row of choices, such as age groups | `AppChip`, inside a `role="group"` with an `aria-label`                         |
 | A text box, with its label                 | `AppField` (`label`, `for`) around `AppInput`; `multiline` for a paragraph      |
 | It worked, or it failed                    | `AppNotice`, `tone` `danger` or `success`                                       |
+| A pop-up with a title, fields and buttons  | `AppDialog` (`title`, `footer` slot); `ModalOverlay` for anything else          |
+| The top of a profile                       | `profiles/ProfileHero` with `HeroButton`s, in the club's colours                |
+| A section of a profile                     | `profiles/ProfileSection` (`title`, `action` slot); `ProfileField` for label and value |
+| One number and what it counts              | `profiles/StatTile`; pass "—" for what nobody recorded                          |
+| A team's results this season               | `profiles/TeamRecord`: loads and counts them, and says when there are none      |
+| What an account may do                     | `profiles/RoleBadge`: takes both spellings of a role                            |
 | "Are you sure?"                            | `ConfirmModal`; `variant="danger"` only for what cannot be undone               |
 | A sign-in screen                           | `auth/AuthPanel`: logo, heading, form, links underneath                         |
 | Two to four views of the same thing        | `AppSegmented`: one joined control, such as List / Bracket / Tables             |

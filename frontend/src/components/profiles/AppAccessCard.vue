@@ -5,63 +5,65 @@
     here and in the footer. The iPhone beta goes through TestFlight, so it
     asks for the Apple Account email Apple will invite.
   -->
-  <section class="access-card" data-testid="app-access-card">
+  <AppCard data-testid="app-access-card">
     <header>
-      <h3>App access</h3>
-      <p class="help">
+      <h3 class="text-lg font-bold">App access</h3>
+      <p class="text-sm text-fg-muted">
         Missing Table on your phone. An admin approves each request.
       </p>
     </header>
 
-    <p v-if="loadFailed" class="help is-error" data-testid="app-access-error">
+    <p
+      v-if="loadFailed"
+      class="mt-2 text-sm text-danger"
+      data-testid="app-access-error"
+    >
       Couldn't load your app access.
-      <button type="button" class="link-button" @click="load">Retry</button>
+      <AppButton variant="quiet" @click="load">Retry</AppButton>
     </p>
 
-    <ul v-else class="rows">
+    <ul v-else class="mt-3 divide-y divide-line">
       <li
         v-for="p in platforms"
         :key="p"
-        class="row"
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3"
         :data-testid="`app-access-${p}`"
         :data-state="rows[p].state"
       >
-        <div class="row-main">
-          <span class="row-title">{{ PLATFORM_LABELS[p] }}</span>
-          <span v-if="rows[p].text" class="help">{{ rows[p].text }}</span>
+        <div class="min-w-0 flex-1 basis-[200px]">
+          <span class="font-semibold">{{ PLATFORM_LABELS[p] }}</span>
+          <span v-if="rows[p].text" class="block text-sm text-fg-muted">{{
+            rows[p].text
+          }}</span>
         </div>
 
-        <button
+        <AppButton
           v-if="p === 'android' && rows[p].state === 'has'"
-          type="button"
-          class="action"
           :disabled="downloading"
           data-testid="app-access-android-install"
           @click="installAndroid"
         >
           {{ downloading ? 'Preparing…' : 'Install' }}
-        </button>
-        <button
+        </AppButton>
+        <AppButton
           v-else-if="rows[p].canRequest && !(p === 'ios' && iosFormOpen)"
-          type="button"
-          class="action"
           :disabled="!loaded || sending === p"
           :data-testid="`app-access-request-${p}`"
           @click="p === 'ios' ? openIosForm() : send('android')"
         >
           {{ sending === p ? 'Sending…' : 'Request' }}
-        </button>
+        </AppButton>
 
         <form
           v-if="p === 'ios' && iosFormOpen"
-          class="ios-form"
+          class="grid basis-full gap-2"
           data-testid="app-access-ios-form"
           @submit.prevent="send('ios')"
         >
-          <label :for="emailId" class="help">
+          <label :for="emailId" class="text-sm text-fg-muted">
             Apple Account email (the one on your iPhone)
           </label>
-          <input
+          <AppInput
             :id="emailId"
             v-model="testflightEmail"
             type="email"
@@ -69,17 +71,13 @@
             autocomplete="email"
             data-testid="app-access-ios-email"
           />
-          <div class="form-actions">
-            <button type="submit" class="action" :disabled="sending === 'ios'">
+          <div class="flex items-center gap-4">
+            <AppButton type="submit" :disabled="sending === 'ios'">
               {{ sending === 'ios' ? 'Sending…' : 'Send request' }}
-            </button>
-            <button
-              type="button"
-              class="link-button"
-              @click="iosFormOpen = false"
-            >
+            </AppButton>
+            <AppButton variant="quiet" @click="iosFormOpen = false">
               Cancel
-            </button>
+            </AppButton>
           </div>
         </form>
       </li>
@@ -87,20 +85,25 @@
 
     <p
       v-if="message"
-      class="help"
-      :class="{ 'is-error': messageIsError }"
+      :class="[
+        'mt-2 text-sm',
+        messageIsError ? 'text-danger' : 'text-fg-muted',
+      ]"
       role="status"
       data-testid="app-access-message"
     >
       {{ message }}
     </p>
-  </section>
+  </AppCard>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, useId } from 'vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppCard from '@/components/ui/AppCard.vue';
+import AppInput from '@/components/ui/AppInput.vue';
 import { PLATFORM_LABELS, appAccessRow } from '@/utils/appAccess';
 
 const authStore = useAuthStore();
@@ -182,109 +185,3 @@ async function installAndroid() {
 
 onMounted(load);
 </script>
-
-<style scoped>
-.access-card {
-  background: rgb(var(--color-card));
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 12px;
-  padding: 20px;
-  margin-top: 24px;
-}
-
-h3 {
-  margin: 0 0 4px;
-  font-size: 18px;
-  font-weight: 700;
-  color: rgb(var(--color-fg));
-}
-
-.help {
-  display: block;
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: rgb(var(--color-fg-muted));
-}
-
-.help.is-error {
-  color: #b91c1c;
-  margin-top: 8px;
-}
-
-.rows {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid rgb(var(--color-line));
-}
-
-.row:last-child {
-  border-bottom: none;
-}
-
-.row-main {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
-.row-title {
-  font-weight: 600;
-  color: rgb(var(--color-fg));
-}
-
-.action {
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 8px;
-  border: 1px solid rgb(var(--color-line));
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.action:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.ios-form {
-  flex-basis: 100%;
-  display: grid;
-  gap: 6px;
-}
-
-.ios-form input {
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  font-size: 16px;
-}
-
-.form-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.link-button {
-  background: none;
-  border: none;
-  padding: 8px 0;
-  color: #2563eb;
-  font-weight: 600;
-  cursor: pointer;
-}
-</style>

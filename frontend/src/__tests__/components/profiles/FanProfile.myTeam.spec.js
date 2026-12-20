@@ -82,6 +82,7 @@ const mountProfile = async () => {
   const wrapper = mount(FanProfile, {
     global: {
       stubs: {
+        teleport: true,
         LiveUpdatesTeaser: true,
         TeamChannelsCard: true,
         NotificationsCard: true,
@@ -223,7 +224,7 @@ describe('FanProfile Match alerts card (SB-1608, SB-1618)', () => {
     );
     expect(wrapper.find('[data-testid="choose-squads"]').exists()).toBe(false);
     // The rest of the profile still renders.
-    expect(wrapper.find('.hero-card').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="profile-hero"]').exists()).toBe(true);
   });
 
   it('does not ask for options for a role that cannot pick', async () => {
@@ -241,7 +242,9 @@ describe('FanProfile Match alerts card (SB-1608, SB-1618)', () => {
     const wrapper = await mountProfile();
     await wrapper.find('[data-testid="choose-squads"]').trigger('click');
 
-    const legends = wrapper.findAll('.squad-group legend').map(l => l.text());
+    const legends = wrapper
+      .findAll('[data-testid="squad-picker"] legend')
+      .map(l => l.text());
     expect(legends).toEqual(['Academy', 'Homegrown', 'Kick Futsal']);
     expect(wrapper.find('[data-testid="squad-19-3"]').element.checked).toBe(
       true

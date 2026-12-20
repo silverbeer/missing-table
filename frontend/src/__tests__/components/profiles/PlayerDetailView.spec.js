@@ -12,8 +12,9 @@ import { flushPromises, mount } from '@vue/test-utils';
 import PlayerDetailView from '@/components/profiles/PlayerDetailView.vue';
 import { getApiBaseUrl } from '@/config/api';
 
+const apiRequest = vi.fn();
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ accessToken: 'tok', state: { profile: null } }),
+  useAuthStore: () => ({ apiRequest, state: { profile: null } }),
 }));
 vi.mock('@/components/profiles/PlayerPhotoOverlay.vue', () => ({
   default: { template: '<div />' },
@@ -21,50 +22,78 @@ vi.mock('@/components/profiles/PlayerPhotoOverlay.vue', () => ({
 
 const PLAYER = '0b6f3c1e-2a4d-4e8f-9c1b-7d5e3f2a1b0c';
 
-const respond = (status, body = {}) =>
-  vi.fn().mockResolvedValue({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  });
+const refused = status => Object.assign(new Error('no'), { status });
 
-const mountView = () =>
-  mount(PlayerDetailView, { props: { playerId: PLAYER } });
+const mountView = async () => {
+  const wrapper = mount(PlayerDetailView, { props: { playerId: PLAYER } });
+  await flushPromises();
+  return wrapper;
+};
 
-describe('PlayerDetailView fetch (SB-2176)', () => {
+describe('PlayerDetailView', () => {
   beforeEach(() => {
-    global.fetch = respond(404);
+    apiRequest.mockReset();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('fetches the profile from the API base URL, not the page host', async () => {
-    mountView();
-    await flushPromises();
+  // Through the store, which adds the login. It used to send a token the store
+  // does not have, so every page was refused (SB-2250).
+  it("asks the API base URL with the store's request helper", async () => {
+    apiRequest.mockRejectedValue(refused(404));
+    await mountView();
 
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    const [url, opts] = global.fetch.mock.calls[0];
-    expect(url).toBe(`${getApiBaseUrl()}/api/players/${PLAYER}/profile`);
-    expect(url.startsWith('http')).toBe(true);
-    expect(opts.headers.Authorization).toBe('Bearer tok');
+    expect(apiRequest).toHaveBeenCalledExactlyOnceWith(
+      `${getApiBaseUrl()}/api/players/${PLAYER}/profile`
+    );
   });
 
-  it('says the player was not found on a 404', async () => {
-    const wrapper = mountView();
-    await flushPromises();
+  it.each([
+    [404, 'Player not found'],
+    [403, 'You can only view profiles of your teammates'],
+    [500, 'Failed to load player profile'],
+    [undefined, 'Unable to connect to server'],
+  ])('words a %s failure', async (status, words) => {
+    apiRequest.mockRejectedValue(refused(status));
+    const wrapper = await mountView();
 
-    expect(wrapper.text()).toContain('Player not found');
-    expect(wrapper.text()).not.toContain('Unable to connect');
+    expect(wrapper.text()).toContain(words);
+    expect(wrapper.text()).toContain('Try Again');
   });
 
-  it('says it cannot connect only when the request itself fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
-    const wrapper = mountView();
-    await flushPromises();
+  it('shows the player, and only the details and networks they gave', async () => {
+    apiRequest.mockResolvedValue({
+      success: true,
+      player: {
+        display_name: 'Sam',
+        player_number: 9,
+        positions: '["ST","LW"]',
+        tiktok_handle: 'sam9',
+      },
+      recent_games: [
+        {
+          id: 1,
+          match_date: '2026-11-21',
+          home_team: { name: 'IFA' },
+          away_team: { name: 'Bayside' },
+          home_score: null,
+          away_score: null,
+        },
+      ],
+    });
+    const wrapper = await mountView();
 
-    expect(wrapper.text()).toContain('Unable to connect to server');
+    expect(wrapper.findAll('dt').map(d => d.text())).toEqual([
+      'Number',
+      'Positions',
+    ]);
+    expect(wrapper.text()).toContain('ST, LW');
+    expect(wrapper.findAll('a').map(a => a.attributes('href'))).toEqual([
+      'https://tiktok.com/@sam9',
+    ]);
+    expect(wrapper.text()).toContain('- - -');
   });
 });

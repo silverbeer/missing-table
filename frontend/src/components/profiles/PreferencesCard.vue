@@ -1,50 +1,56 @@
 <template>
-  <section class="preferences-card" data-testid="preferences-card">
-    <header class="preferences-header">
-      <h3>Preferences</h3>
-      <p class="preferences-subhead">
+  <AppCard data-testid="preferences-card">
+    <header class="mb-4">
+      <h3 class="text-lg font-bold">Preferences</h3>
+      <p class="text-sm text-fg-muted">
         Saved to your account, so they follow you to every device.
       </p>
     </header>
 
-    <div class="preference-row">
-      <label for="default-age-group" class="preference-label">
+    <div>
+      <label for="default-age-group" class="block font-semibold">
         Default age group
       </label>
-      <p class="preference-help">
+      <p class="mb-3 mt-1 text-sm text-fg-muted">
         Table and Matches open on this age group. Picking a different one on
         those pages still sticks there.
       </p>
-      <select
-        id="default-age-group"
-        v-model="selected"
-        class="preference-select"
-        data-testid="default-age-group-select"
-        :disabled="saving || loadFailed"
-        @change="save"
-      >
-        <option value="">{{ automaticLabel }}</option>
-        <option v-for="ag in ageGroups" :key="ag.id" :value="String(ag.id)">
-          {{ ag.name }}
-        </option>
-      </select>
+      <div class="max-w-[320px]">
+        <AppSelect
+          id="default-age-group"
+          v-model="selected"
+          class="w-full"
+          data-testid="default-age-group-select"
+          :disabled="saving || loadFailed"
+          @change="save"
+        >
+          <option value="">{{ automaticLabel }}</option>
+          <option v-for="ag in ageGroups" :key="ag.id" :value="String(ag.id)">
+            {{ ag.name }}
+          </option>
+        </AppSelect>
+      </div>
       <p
         v-if="status"
-        class="preference-status"
-        :class="{ 'is-error': statusIsError }"
+        :class="[
+          'mt-2 text-sm',
+          statusIsError ? 'text-danger' : 'text-fg-muted',
+        ]"
         role="status"
         data-testid="preference-status"
       >
         {{ status }}
       </p>
     </div>
-  </section>
+  </AppCard>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import AppCard from '@/components/ui/AppCard.vue';
+import AppSelect from '@/components/ui/AppSelect.vue';
 import { useFilterMemory } from '@/composables/useFilterMemory';
 
 const authStore = useAuthStore();
@@ -115,63 +121,3 @@ onMounted(async () => {
   }
 });
 </script>
-
-<style scoped>
-.preferences-card {
-  background: rgb(var(--color-card));
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 12px;
-  padding: 20px;
-  margin-top: 24px;
-}
-
-.preferences-header h3 {
-  margin: 0 0 4px;
-  font-size: 18px;
-  font-weight: 700;
-  color: rgb(var(--color-fg));
-}
-
-.preferences-subhead {
-  margin: 0 0 16px;
-  font-size: 14px;
-  color: rgb(var(--color-fg-muted));
-  line-height: 1.4;
-}
-
-.preference-label {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
-  color: rgb(var(--color-fg));
-}
-
-.preference-help {
-  margin: 4px 0 10px;
-  font-size: 13px;
-  color: rgb(var(--color-fg-muted));
-  line-height: 1.4;
-}
-
-.preference-select {
-  width: 100%;
-  max-width: 320px;
-  min-height: 44px; /* touch target */
-  padding: 0 12px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  font-size: 16px; /* 16px stops iOS zooming on focus */
-}
-
-.preference-status {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: rgb(var(--color-fg-muted));
-}
-
-.preference-status.is-error {
-  color: #b91c1c;
-}
-</style>

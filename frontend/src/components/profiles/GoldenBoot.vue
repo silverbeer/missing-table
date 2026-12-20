@@ -3,7 +3,11 @@
     <header class="gb-header">
       <h3 class="gb-title">
         Golden Boot
-        <span class="gb-beta-tag" data-testid="gb-beta-tag">Beta</span>
+        <span
+          class="gb-beta-tag ml-1 inline-block rounded-full border border-warning/40 bg-warning/15 px-1.5 py-px align-middle text-[10px] font-bold uppercase tracking-wide text-warning"
+          data-testid="gb-beta-tag"
+          >Beta</span
+        >
       </h3>
       <!-- Rendered only once the options exist. A <select> whose v-model is set
            before its v-for options have arrived keeps displaying the option that
@@ -492,7 +496,8 @@ export default {
 }
 
 .gb-row-you td {
-  box-shadow: inset 0 0 0 999px rgb(242 201 76 / 0.18);
+  box-shadow: inset 0 0 0 999px
+    color-mix(in srgb, var(--color-accent-400) 18%, transparent);
 }
 
 .gb-you {
@@ -603,22 +608,6 @@ export default {
   cursor: pointer;
 }
 
-/* Same amber as the nav's Beta badge. Fixed colours: the tint stays light in both
-   themes, so the text on it stays dark. */
-.gb-beta-tag {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 1px 6px;
-  font-size: 0.625rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  vertical-align: middle;
-  color: #92400e;
-  background-color: #fef3c7;
-  border-radius: 9999px;
-}
-
 .gb-beta-note {
   margin: 10px 0 0;
   font-size: 0.78rem;
@@ -633,13 +622,8 @@ export default {
 /* Active sort column: shaded body cells and an accent rule under the header,
    the way a league stats table marks what it is ordered by. */
 .gb-table thead th.gb-col-active {
-  color: #b91c1c;
-  box-shadow: inset 0 -2px 0 0 #b91c1c;
-}
-
-:global(.dark .gb-table thead th.gb-col-active) {
-  color: #f87171;
-  box-shadow: inset 0 -2px 0 0 #f87171;
+  color: rgb(var(--color-danger));
+  box-shadow: inset 0 -2px 0 0 rgb(var(--color-danger));
 }
 
 .gb-row td.gb-col-active {
@@ -652,27 +636,27 @@ export default {
   background: rgb(var(--color-line));
 }
 
-/* The tints stay light in both themes, so the text on them stays dark. Needs
-   .gb-row td specificity, or the themed row colour lands on the tint. */
+/* Needs .gb-row td specificity, or the themed row colour lands on the tint. */
 .gb-row td.gb-medal-gold,
 .gb-row td.gb-medal-silver,
 .gb-row td.gb-medal-bronze {
   font-weight: 700;
-  color: #78350f;
   border-radius: 4px;
 }
 
 .gb-row td.gb-medal-gold {
-  background: #fde68a;
+  background: var(--color-accent-200);
+  color: var(--color-accent-900);
 }
 
 .gb-row td.gb-medal-silver {
-  background: #e5e7eb;
-  color: #374151;
+  background: rgb(var(--color-line));
+  color: rgb(var(--color-fg));
 }
 
 .gb-row td.gb-medal-bronze {
-  background: #f5d0a9;
+  background: color-mix(in srgb, var(--color-accent-600) 30%, transparent);
+  color: rgb(var(--color-fg));
 }
 
 @media (max-width: 480px) {

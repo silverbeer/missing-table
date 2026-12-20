@@ -100,6 +100,13 @@
 <script>
 import { computed } from 'vue';
 
+/** The number's and position's colours, until the player picks some. */
+export const DEFAULT_KIT = {
+  primary: '#3B82F6',
+  text: '#FFFFFF',
+  accent: '#1D4ED8',
+};
+
 export default {
   name: 'PlayerPhotoOverlay',
   props: {
@@ -123,15 +130,15 @@ export default {
     },
     primaryColor: {
       type: String,
-      default: '#3B82F6',
+      default: DEFAULT_KIT.primary,
     },
     textColor: {
       type: String,
-      default: '#FFFFFF',
+      default: DEFAULT_KIT.text,
     },
     accentColor: {
       type: String,
-      default: '#1D4ED8',
+      default: DEFAULT_KIT.accent,
     },
     altText: {
       type: String,

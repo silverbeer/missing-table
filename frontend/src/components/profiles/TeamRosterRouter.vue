@@ -1,67 +1,30 @@
 <template>
-  <div class="team-roster-router">
-    <!-- Loading state -->
-    <div v-if="authStore.state.loading" class="loading-state">
-      <div class="loading-spinner"></div>
-      <p>Loading...</p>
-    </div>
+  <div class="min-h-screen">
+    <EmptyState v-if="authStore.state.loading" class="m-5" role="status">
+      Loading...
+    </EmptyState>
 
-    <!-- Not authenticated -->
-    <div v-else-if="!authStore.isAuthenticated" class="not-authenticated">
-      <h3>Authentication Required</h3>
-      <p>Please log in to view your team.</p>
-    </div>
+    <EmptyState
+      v-else-if="!isAuthenticated"
+      class="m-5"
+      title="Authentication Required"
+    >
+      Please log in to view your team.
+    </EmptyState>
 
     <!-- No stake in any squad -->
-    <div v-else-if="!canSeeTeamPage" class="not-player">
-      <div class="info-icon">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-      </div>
-      <h3>No Squad Access</h3>
-      <p>
-        The team page is available to players, team and club managers, and fans
-        of a club.
-      </p>
-    </div>
+    <EmptyState v-else-if="!canSeeTeamPage" class="m-5" title="No Squad Access">
+      The team page is available to players, team and club managers, and fans of
+      a club.
+    </EmptyState>
 
-    <!-- No team assigned -->
-    <div v-else-if="!hasTeam" class="no-team">
-      <div class="info-icon">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-          />
-        </svg>
-      </div>
-      <h3>No Team Assigned</h3>
+    <EmptyState v-else-if="!hasTeam" class="m-5" title="No Team Assigned">
       <p>You need to be assigned to a team to view the squad.</p>
-      <p class="sub-text">
-        Contact your team manager or administrator to get assigned.
-      </p>
-    </div>
+      <p>Contact your team manager or administrator to get assigned.</p>
+    </EmptyState>
 
     <!-- Router content -->
-    <div v-else class="router-content">
+    <div v-else class="min-h-screen">
       <!-- Player Detail View -->
       <PlayerDetailView
         v-if="selectedPlayerId"
@@ -85,15 +48,17 @@
 </template>
 
 <script>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, unref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { hasAnyRole, TEAM_PAGE_ROLES } from '@/utils/roles';
+import EmptyState from '@/components/ui/EmptyState.vue';
 import TeamRosterPage from './TeamRosterPage.vue';
 import PlayerDetailView from './PlayerDetailView.vue';
 
 export default {
   name: 'TeamRosterRouter',
   components: {
+    EmptyState,
     TeamRosterPage,
     PlayerDetailView,
   },
@@ -111,6 +76,7 @@ export default {
   emits: ['player-changed', 'navigate', 'open-match'],
   setup(props, { emit }) {
     const authStore = useAuthStore();
+    const isAuthenticated = computed(() => unref(authStore.isAuthenticated));
     const selectedPlayerId = ref(props.playerId);
     watch(
       () => props.playerId,
@@ -166,6 +132,7 @@ export default {
 
     return {
       authStore,
+      isAuthenticated,
       selectedPlayerId,
       closePlayer,
       userRole,
@@ -177,133 +144,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.team-roster-router {
-  min-height: 100vh;
-}
-
-.loading-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 20px;
-  text-align: center;
-}
-
-.loading-spinner {
-  width: 40px;
-  height: 40px;
-  border: 4px solid #e5e7eb;
-  border-top: 4px solid #3b82f6;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin-bottom: 20px;
-}
-
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-.loading-state p {
-  color: rgb(var(--color-fg-muted));
-  font-size: 16px;
-  margin: 0;
-}
-
-.not-authenticated,
-.not-player,
-.no-team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 20px;
-  text-align: center;
-  background-color: rgb(var(--color-surface-alt));
-  border-radius: 12px;
-  margin: 20px;
-}
-
-.info-icon {
-  width: 64px;
-  height: 64px;
-  background-color: #dbeafe;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 20px;
-}
-
-.info-icon svg {
-  width: 32px;
-  height: 32px;
-  color: #3b82f6;
-}
-
-.not-authenticated h3,
-.not-player h3,
-.no-team h3 {
-  color: rgb(var(--color-fg));
-  margin: 0 0 12px 0;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.not-authenticated p,
-.not-player p,
-.no-team p {
-  color: rgb(var(--color-fg-muted));
-  margin: 0;
-  font-size: 15px;
-}
-
-.sub-text {
-  margin-top: 8px !important;
-  font-size: 14px !important;
-  color: rgb(var(--color-fg-muted)) !important;
-}
-
-.router-content {
-  min-height: 100vh;
-}
-
-/* Responsive */
-@media (max-width: 480px) {
-  .not-authenticated,
-  .not-player,
-  .no-team {
-    padding: 40px 16px;
-    margin: 12px;
-  }
-
-  .info-icon {
-    width: 56px;
-    height: 56px;
-  }
-
-  .info-icon svg {
-    width: 28px;
-    height: 28px;
-  }
-
-  .not-authenticated h3,
-  .not-player h3,
-  .no-team h3 {
-    font-size: 18px;
-  }
-
-  .not-authenticated p,
-  .not-player p,
-  .no-team p {
-    font-size: 14px;
-  }
-}
-</style>
