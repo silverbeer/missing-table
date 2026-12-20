@@ -1,7 +1,9 @@
 // SB-288+: Auto-fill XI, grouped bench, and out-of-position flagging.
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 import LineupManager from '@/components/live/LineupManager.vue';
+
+config.global.stubs = { teleport: true };
 
 const ROSTER = [
   { id: 1, jersey_number: 1, display_name: 'Keeper One', positions: ['GK'] },
@@ -28,7 +30,7 @@ const posFor = (change, slot) =>
 describe('LineupManager auto-fill (SB-288+)', () => {
   it('fills open slots best-fit-first: GK slot gets the keeper, DEF slots get defenders', async () => {
     const wrapper = mountLineup();
-    await wrapper.find('.suggest-button').trigger('click');
+    await wrapper.find('[data-testid="lineup-auto-fill"]').trigger('click');
 
     const change = lastChange(wrapper);
     // Keeper claims GK; a defender (primary DEF) claims a back-line slot.
@@ -45,17 +47,17 @@ describe('LineupManager auto-fill (SB-288+)', () => {
       .findComponent({ name: 'FormationField' })
       .vm.$emit('position-clicked', 'GK');
     await wrapper.vm.$nextTick();
-    await wrapper.find('.jersey-input').setValue('4'); // Def Two (id 2)
-    await wrapper.find('.jersey-add').trigger('click');
+    await wrapper.find('[data-testid="slot-number"]').setValue('4'); // Def Two (id 2)
+    await wrapper.find('form').trigger('submit');
 
     const before = posFor(lastChange(wrapper), 'GK').player_id;
-    await wrapper.find('.suggest-button').trigger('click');
+    await wrapper.find('[data-testid="lineup-auto-fill"]').trigger('click');
     expect(posFor(lastChange(wrapper), 'GK').player_id).toBe(before);
   });
 
   it('flags out-of-position assignments (group mismatch) but not players with no positions set', async () => {
     const wrapper = mountLineup();
-    await wrapper.find('.suggest-button').trigger('click');
+    await wrapper.find('[data-testid="lineup-auto-fill"]').trigger('click');
 
     const warn = wrapper
       .findComponent({ name: 'FormationField' })
@@ -78,7 +80,9 @@ describe('LineupManager auto-fill (SB-288+)', () => {
 
   it('groups the bench by position category with an "No position set" bucket', () => {
     const wrapper = mountLineup();
-    const labels = wrapper.findAll('.bench-group-label').map(el => el.text());
+    const labels = wrapper
+      .findAll('[data-testid="bench-group"]')
+      .map(el => el.text());
     expect(labels).toEqual([
       'Goalkeepers',
       'Defenders',

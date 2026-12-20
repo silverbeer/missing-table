@@ -79,6 +79,7 @@
           </p>
           <LineupManager
             v-if="activeLineupTab === 'home'"
+            class="dark"
             :team-id="matchState.home_team_id"
             :team-name="matchState.home_team_name"
             :age-group-name="matchState.age_group_name"
@@ -90,6 +91,7 @@
           />
           <LineupManager
             v-else
+            class="dark"
             :team-id="matchState.away_team_id"
             :team-name="matchState.away_team_name"
             :age-group-name="matchState.age_group_name"
