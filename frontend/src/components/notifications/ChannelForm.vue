@@ -1,66 +1,63 @@
 <template>
   <form
     v-if="form"
-    class="channel-form"
+    class="mt-3 space-y-4"
     data-testid="channel-form"
     @submit.prevent="submit"
   >
-    <div class="grid gap-3 sm:grid-cols-2">
-      <label class="field">
-        <span>Platform</span>
-        <select
+    <div class="grid gap-4 sm:grid-cols-2">
+      <AppField label="Platform" :for="`${id}-platform`">
+        <AppSelect
+          :id="`${id}-platform`"
           v-model="form.platform"
+          class="w-full"
           :disabled="editing || busy"
           data-testid="form-platform"
         >
           <option v-for="p in platforms" :key="p.id" :value="p.id">
             {{ p.icon }} {{ p.label }}
           </option>
-        </select>
-      </label>
+        </AppSelect>
+      </AppField>
 
-      <fieldset v-if="scopeType !== 'global'" class="field">
-        <legend>Who it's for</legend>
-        <div class="flex gap-4 text-sm text-fg pt-1">
-          <label class="inline-flex items-center gap-1.5">
-            <input
-              v-model="form.audience"
-              type="radio"
-              value="fans"
-              :disabled="editing || busy"
-              data-testid="form-audience-fans"
-            />
-            Fans
-          </label>
-          <label class="inline-flex items-center gap-1.5">
-            <input
-              v-model="form.audience"
-              type="radio"
-              value="players"
-              :disabled="editing || busy"
-              data-testid="form-audience-players"
-            />
-            Players
-          </label>
+      <fieldset v-if="scopeType !== 'global'">
+        <legend :class="LEGEND">Who it's for</legend>
+        <div class="flex gap-5">
+          <AppCheck
+            v-for="a in AUDIENCES"
+            :key="a.id"
+            v-model="form.audience"
+            type="radio"
+            :name="`${id}-audience`"
+            :value="a.id"
+            :disabled="editing || busy"
+            :data-testid="`form-audience-${a.id}`"
+          >
+            {{ a.label }}
+          </AppCheck>
         </div>
       </fieldset>
     </div>
 
-    <label class="field">
-      <span>Name <em>(optional)</em></span>
-      <input
+    <AppField
+      label="Name"
+      optional
+      hint="Only managers see this. It tells your channels apart."
+      :for="`${id}-label`"
+    >
+      <AppInput
+        :id="`${id}-label`"
         v-model="form.label"
         maxlength="80"
         :disabled="busy"
         placeholder="e.g. #ifa-announcements or #ifa-hg-u15"
         data-testid="form-label"
       />
-      <small>Only managers see this. It tells your channels apart.</small>
-    </label>
+    </AppField>
 
-    <label class="field">
-      <span>{{ destinationLabel }}</span>
-      <input
+    <AppField :label="destinationLabel" :for="`${id}-destination`">
+      <AppInput
+        :id="`${id}-destination`"
         v-model="form.destination"
         :disabled="busy"
         :placeholder="
@@ -71,112 +68,98 @@
         autocomplete="off"
         data-testid="form-destination"
       />
-      <small
+      <p
         v-if="destinationError"
-        class="error"
+        :class="ERROR"
         data-testid="form-destination-error"
       >
         {{ destinationError }}
-      </small>
-    </label>
+      </p>
+    </AppField>
 
-    <label class="field">
-      <span>Invite link <em>(optional)</em></span>
-      <input
+    <AppField
+      label="Invite link"
+      optional
+      :hint="
+        inviteError
+          ? null
+          : 'Shown only to people you approve, or who qualify to join. Anyone who has the link can pass it on, so treat the channel as open to them.'
+      "
+      :for="`${id}-invite`"
+    >
+      <AppInput
+        :id="`${id}-invite`"
         v-model="form.invite_url"
         :disabled="busy"
         placeholder="The link people use to join"
         autocomplete="off"
         data-testid="form-invite"
       />
-      <small v-if="inviteError" class="error" data-testid="form-invite-error">
+      <p v-if="inviteError" :class="ERROR" data-testid="form-invite-error">
         {{ inviteError }}
-      </small>
-      <small v-else>
-        Shown only to people you approve, or who qualify to join. Anyone who has
-        the link can pass it on, so treat the channel as open to them.
-      </small>
-    </label>
+      </p>
+    </AppField>
 
-    <label
+    <AppCheck
       v-if="threadsOffered"
-      class="field inline-flex items-start gap-2 text-sm text-fg"
+      v-model="form.post_as_threads"
+      :disabled="busy"
+      data-testid="form-threads"
     >
-      <input
-        v-model="form.post_as_threads"
-        type="checkbox"
-        :disabled="busy"
-        data-testid="form-threads"
-      />
-      <span>
-        One post per match
-        <small class="block">
-          For a Discord forum channel: each match gets its own post and its
-          updates go into it. Point the webhook at the forum channel itself.
-        </small>
+      <span class="font-semibold">One post per match</span>
+      <span class="block text-xs text-fg-muted">
+        For a Discord forum channel: each match gets its own post and its
+        updates go into it. Point the webhook at the forum channel itself.
       </span>
-    </label>
+    </AppCheck>
 
-    <fieldset class="field">
-      <legend>What to post</legend>
-      <div class="flex gap-4 text-sm text-fg pt-1">
-        <label class="inline-flex items-center gap-1.5">
-          <input
-            v-model="form.eventsMode"
-            type="radio"
-            value="all"
-            :disabled="busy"
-            data-testid="form-events-all"
-          />
-          Every match event
-        </label>
-        <label class="inline-flex items-center gap-1.5">
-          <input
-            v-model="form.eventsMode"
-            type="radio"
-            value="some"
-            :disabled="busy"
-            data-testid="form-events-some"
-          />
-          Only these
-        </label>
+    <fieldset>
+      <legend :class="LEGEND">What to post</legend>
+      <div class="flex flex-wrap gap-x-5">
+        <AppCheck
+          v-for="m in EVENT_MODES"
+          :key="m.id"
+          v-model="form.eventsMode"
+          type="radio"
+          :name="`${id}-events`"
+          :value="m.id"
+          :disabled="busy"
+          :data-testid="`form-events-${m.id}`"
+        >
+          {{ m.label }}
+        </AppCheck>
       </div>
-      <div
-        v-if="form.eventsMode === 'some'"
-        class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg mt-2"
-      >
-        <label
+      <div v-if="form.eventsMode === 'some'" class="flex flex-wrap gap-x-5">
+        <AppCheck
           v-for="e in offeredEvents"
           :key="e.id"
-          class="inline-flex items-center gap-1.5"
+          v-model="form.events"
+          :value="e.id"
+          :disabled="busy"
+          :data-testid="`form-event-${e.id}`"
         >
-          <input
-            v-model="form.events"
-            type="checkbox"
-            :value="e.id"
-            :disabled="busy"
-            :data-testid="`form-event-${e.id}`"
-          />
           {{ e.label }}
-        </label>
+        </AppCheck>
       </div>
-      <small
+      <p
         v-if="form.eventsMode === 'some' && !form.events.length"
-        class="warn"
+        class="mt-1 text-xs text-warning"
         data-testid="form-events-none"
       >
         Nothing is selected, so nothing will be posted.
-      </small>
+      </p>
     </fieldset>
 
     <details
       v-if="platform?.setup_steps?.length"
-      class="setup"
+      class="space-y-2 text-[13px] text-fg-muted"
       :open="!editing"
       data-testid="form-setup"
     >
-      <summary>How to set up {{ platform.label }}</summary>
-      <ol>
+      <summary class="cursor-pointer font-semibold text-fg">
+        How to set up {{ platform.label }}
+      </summary>
+      <ol :class="STEPS">
         <li v-for="(step, i) in platform.setup_steps" :key="i">{{ step }}</li>
       </ol>
       <template
@@ -184,27 +167,23 @@
           form.audience === 'players' && platform.player_setup_steps?.length
         "
       >
-        <p class="setup-sub">For a player channel</p>
-        <ol data-testid="form-player-setup">
+        <p class="font-semibold text-fg">For a player channel</p>
+        <ol :class="STEPS" data-testid="form-player-setup">
           <li v-for="(step, i) in platform.player_setup_steps" :key="i">
             {{ step }}
           </li>
         </ol>
       </template>
-      <p
-        v-if="platform.age_note"
-        class="setup-note"
-        data-testid="form-age-note"
-      >
+      <p v-if="platform.age_note" data-testid="form-age-note">
         {{ platform.age_note }}
       </p>
-      <p class="setup-note">
+      <p>
         You own and moderate this channel. Missing Table only posts match
         updates to it.
       </p>
-      <button
-        type="button"
-        class="guide-link"
+      <AppButton
+        variant="quiet"
+        class="-ml-2 text-left"
         data-testid="form-open-guide"
         @click="
           emit('open-guide', {
@@ -214,39 +193,55 @@
         "
       >
         Full guide: permissions, invite links and private channels
-      </button>
+      </AppButton>
     </details>
 
-    <div class="flex gap-2 mt-1">
-      <button
+    <div class="flex gap-2">
+      <AppButton
         type="submit"
-        class="btn primary"
+        variant="primary"
         :disabled="!valid || busy"
         data-testid="form-save"
       >
         {{ busy ? 'Saving…' : editing ? 'Save' : 'Add channel' }}
-      </button>
-      <button
-        type="button"
-        class="btn secondary"
+      </AppButton>
+      <AppButton
         :disabled="busy"
         data-testid="form-cancel"
         @click="emit('cancel')"
       >
         Cancel
-      </button>
+      </AppButton>
     </div>
   </form>
 </template>
 
 <script setup>
-import { computed, watch } from 'vue';
+import { computed, useId, watch } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppCheck from '@/components/ui/AppCheck.vue';
+import AppField from '@/components/ui/AppField.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import AppSelect from '@/components/ui/AppSelect.vue';
 
 /**
  * Add or edit one notification channel (SB-1605). The parent owns the form
  * object; validation patterns and setup steps come from the platform registry.
  * Platform and audience are fixed once a channel exists.
  */
+const LEGEND = 'mb-1 text-sm font-semibold text-fg';
+const ERROR = 'mt-1 text-xs text-danger';
+const STEPS = 'ml-5 list-decimal space-y-1';
+const AUDIENCES = [
+  { id: 'fans', label: 'Fans' },
+  { id: 'players', label: 'Players' },
+];
+const EVENT_MODES = [
+  { id: 'all', label: 'Every match event' },
+  { id: 'some', label: 'Only these' },
+];
+
+const id = useId();
 const form = defineModel({ type: Object, default: null });
 const props = defineProps({
   platforms: { type: Array, required: true },
@@ -330,110 +325,3 @@ const submit = () => {
   if (valid.value) emit('submit');
 };
 </script>
-
-<style scoped>
-.channel-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.8125rem;
-  color: rgb(var(--color-fg-muted));
-  min-width: 0;
-}
-.field > span,
-.field > legend {
-  color: rgb(var(--color-fg));
-  font-weight: 500;
-}
-.field em {
-  font-style: normal;
-  color: rgb(var(--color-fg-muted));
-  font-weight: 400;
-}
-.field input:not([type='radio']):not([type='checkbox']),
-.field select {
-  padding: 0.45rem 0.7rem;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  min-width: 0;
-}
-.field input::placeholder {
-  color: rgb(var(--color-fg-muted));
-}
-.error {
-  color: #b91c1c;
-}
-.warn {
-  color: #b45309;
-}
-.setup {
-  font-size: 0.8125rem;
-  color: rgb(var(--color-fg-muted));
-}
-.setup summary {
-  cursor: pointer;
-  color: rgb(var(--color-fg));
-  font-weight: 500;
-}
-.setup ol {
-  margin: 0.5rem 0 0 1.25rem;
-  list-style: decimal;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.setup-sub {
-  margin: 0.75rem 0 0;
-  color: rgb(var(--color-fg));
-  font-weight: 500;
-}
-.setup-note {
-  margin: 0.5rem 0 0;
-}
-.guide-link {
-  margin-top: 0.5rem;
-  padding: 0;
-  background: none;
-  border: none;
-  color: rgb(37 99 235);
-  font-weight: 600;
-  font-size: 0.8125rem;
-  cursor: pointer;
-}
-.btn {
-  padding: 0.4rem 0.8rem;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  border: 1px solid transparent;
-}
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.btn.primary {
-  background: #2563eb;
-  color: #fff;
-}
-.btn.secondary {
-  background: rgb(var(--color-surface-alt));
-  color: rgb(var(--color-fg));
-  border-color: rgb(var(--color-line));
-}
-
-:global(.dark .channel-form .error) {
-  color: #fca5a5;
-}
-:global(.dark .channel-form .warn) {
-  color: #fcd34d;
-}
-</style>

@@ -46,7 +46,6 @@
           :team-id="teamId"
           :team-name="name"
           :age-group-id="match.age_group_id || null"
-          variant="surface"
         />
       </div>
     </div>

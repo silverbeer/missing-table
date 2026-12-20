@@ -1,114 +1,100 @@
 <template>
-  <section class="access-panel" data-testid="access-panel">
-    <h4 class="panel-title">Who's in</h4>
+  <section
+    class="mb-4 space-y-4 rounded-lg border border-line p-3"
+    data-testid="access-panel"
+  >
+    <h4 class="text-[15px] font-semibold text-fg">Who's in</h4>
 
-    <p v-if="loadError" class="panel-msg" data-testid="access-error">
+    <p v-if="loadError" :class="NOTE" data-testid="access-error">
       Requests are unavailable right now.
     </p>
 
     <template v-else>
-      <!-- Requests -->
-      <div class="block" data-testid="requests-block">
-        <p class="block-title">
+      <div data-testid="requests-block">
+        <p :class="TITLE">
           Requests<span v-if="requests.length"> ({{ requests.length }})</span>
         </p>
-        <p v-if="!requests.length" class="panel-msg" data-testid="no-requests">
+        <p v-if="!requests.length" :class="NOTE" data-testid="no-requests">
           No one is waiting.
         </p>
-        <ul v-else class="people">
-          <li
+        <ul v-else class="space-y-2">
+          <ListRow
             v-for="r in requests"
             :key="`${r.channel_id}-${r.user_id}`"
-            class="person"
+            :title="r.display_name || 'Someone'"
+            :note="`${channelLabel(r)} · asked ${formatDate(r.requested_at)}`"
             :data-testid="`request-${r.user_id}`"
           >
-            <div class="who">
-              <span class="name">{{ r.display_name || 'Someone' }}</span>
-              <span class="meta">
-                {{ channelLabel(r) }} · asked {{ formatDate(r.requested_at) }}
-              </span>
-            </div>
-            <div class="actions">
-              <button
-                class="btn primary"
-                :disabled="busy"
-                data-testid="approve-btn"
-                @click="decide(r, 'active')"
-              >
-                Approve
-              </button>
-              <button
-                class="btn"
-                :disabled="busy"
-                data-testid="deny-btn"
-                @click="decide(r, 'denied')"
-              >
-                Deny
-              </button>
-            </div>
-          </li>
+            <AppButton
+              variant="primary"
+              :disabled="busy"
+              data-testid="approve-btn"
+              @click="decide(r, 'active')"
+            >
+              Approve
+            </AppButton>
+            <AppButton
+              :disabled="busy"
+              data-testid="deny-btn"
+              @click="decide(r, 'denied')"
+            >
+              Deny
+            </AppButton>
+          </ListRow>
         </ul>
       </div>
 
       <!-- What to do on the platform after a decision -->
-      <p v-if="notice" class="notice" data-testid="platform-notice">
+      <AppNotice v-if="notice" tone="warning" data-testid="platform-notice">
         {{ notice }}
-      </p>
-      <p v-if="actionError" class="error" data-testid="access-action-error">
+      </AppNotice>
+      <AppNotice v-if="actionError" data-testid="access-action-error">
         {{ actionError }}
-      </p>
+      </AppNotice>
 
-      <!-- Members -->
-      <div class="block" data-testid="members-block">
-        <p class="block-title">
+      <div data-testid="members-block">
+        <p :class="TITLE">
           Members<span v-if="members.length"> ({{ members.length }})</span>
         </p>
-        <p v-if="!members.length" class="panel-msg" data-testid="no-members">
+        <p v-if="!members.length" :class="NOTE" data-testid="no-members">
           No one has been given a link yet.
         </p>
-        <ul v-else class="people">
-          <li
+        <ul v-else class="space-y-2">
+          <ListRow
             v-for="m in members"
             :key="`${m.channel_id}-${m.user_id}`"
-            class="person"
+            :title="m.display_name || 'Someone'"
+            :note="`${channelLabel(m)} · ${sourceLabel(m.source)}`"
             :data-testid="`member-${m.user_id}`"
           >
-            <div class="who">
-              <span class="name">{{ m.display_name || 'Someone' }}</span>
-              <span class="meta">
-                {{ channelLabel(m) }} · {{ sourceLabel(m.source) }}
-              </span>
-            </div>
-            <div class="actions">
-              <button
-                class="btn danger"
-                :disabled="busy"
-                data-testid="revoke-btn"
-                @click="decide(m, 'revoked')"
-              >
-                Revoke
-              </button>
-            </div>
-          </li>
+            <AppButton
+              :disabled="busy"
+              data-testid="revoke-btn"
+              @click="decide(m, 'revoked')"
+            >
+              Revoke
+            </AppButton>
+          </ListRow>
         </ul>
       </div>
 
-      <!-- Invite a fan -->
-      <div v-if="fanChannels.length" class="block" data-testid="invite-block">
-        <p class="block-title">Invite a fan</p>
-        <div class="invite-row">
-          <select
+      <div v-if="fanChannels.length" data-testid="invite-block">
+        <p :class="TITLE">Invite a fan</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <AppSelect
             v-if="fanChannels.length > 1"
-            v-model.number="inviteChannelId"
+            v-model="inviteChannelId"
+            aria-label="Channel"
             data-testid="invite-channel"
           >
             <option v-for="c in fanChannels" :key="c.id" :value="c.id">
               {{ channelLabel(c) }}
             </option>
-          </select>
-          <select
+          </AppSelect>
+          <AppSelect
             v-model="inviteUserId"
             :disabled="!candidates.length"
+            aria-label="Fan"
             data-testid="invite-person"
           >
             <option value="">
@@ -117,17 +103,17 @@
             <option v-for="p in candidates" :key="p.user_id" :value="p.user_id">
               {{ p.display_name || 'Unnamed fan' }}
             </option>
-          </select>
-          <button
-            class="btn primary"
+          </AppSelect>
+          <AppButton
+            variant="primary"
             :disabled="busy || !inviteUserId"
             data-testid="invite-btn"
             @click="invite"
           >
             Invite
-          </button>
+          </AppButton>
         </div>
-        <p class="hint">
+        <p :class="[NOTE, 'mt-1.5']">
           They will see the invite link on their profile. Only fans of this club
           who don't have access yet are listed.
         </p>
@@ -148,6 +134,13 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import AppSelect from '@/components/ui/AppSelect.vue';
+import ListRow from './ListRow.vue';
+
+const TITLE = 'mb-1.5 text-[13px] font-semibold text-fg';
+const NOTE = 'text-[13px] text-fg-muted';
 
 const props = defineProps({
   teamId: { type: Number, required: true },
@@ -295,133 +288,3 @@ onMounted(() => {
   loadCandidates();
 });
 </script>
-
-<style scoped>
-.access-panel {
-  margin-bottom: 16px;
-  padding: 12px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
-}
-
-.panel-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: rgb(var(--color-fg));
-  margin: 0 0 8px;
-}
-
-.block {
-  margin-top: 12px;
-}
-
-.block-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: rgb(var(--color-fg));
-  margin: 0 0 6px;
-}
-
-.panel-msg,
-.hint {
-  font-size: 13px;
-  color: rgb(var(--color-fg-muted));
-  margin: 0;
-}
-
-.hint {
-  margin-top: 6px;
-}
-
-.people {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.person {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid rgb(var(--color-line));
-}
-
-.person:first-child {
-  border-top: none;
-}
-
-.who {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.name {
-  font-size: 14px;
-  color: rgb(var(--color-fg));
-}
-
-.meta {
-  font-size: 12px;
-  color: rgb(var(--color-fg-muted));
-}
-
-.actions,
-.invite-row {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.invite-row select {
-  padding: 4px 8px;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 6px;
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  max-width: 100%;
-}
-
-.btn {
-  padding: 4px 10px;
-  font-size: 13px;
-  border-radius: 6px;
-  border: 1px solid rgb(var(--color-line));
-  background: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  cursor: pointer;
-}
-
-.btn.primary {
-  background: rgb(37 99 235);
-  border-color: rgb(37 99 235);
-  color: #fff;
-}
-
-.btn.danger {
-  color: rgb(220 38 38);
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.notice {
-  margin: 10px 0 0;
-  padding: 8px 10px;
-  font-size: 13px;
-  border-radius: 6px;
-  background: rgb(37 99 235 / 0.08);
-  color: rgb(var(--color-fg));
-}
-
-.error {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: rgb(220 38 38);
-}
-</style>

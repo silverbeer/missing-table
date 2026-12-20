@@ -86,7 +86,7 @@ describe('empty states', () => {
 
   it('renders no channel list for an unclaimed team', async () => {
     const w = await mountCard(response({ managed: false }));
-    expect(w.find('.channel-list').exists()).toBe(false);
+    expect(w.find('[data-testid="channel-list"]').exists()).toBe(false);
   });
 });
 

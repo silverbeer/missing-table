@@ -189,7 +189,7 @@ describe('NotificationsCard "Teams you follow" labels (SB-65)', () => {
     const wrapper = mount(NotificationsCard);
     await flushPromises();
 
-    const primary = wrapper.find('[data-testid="follow-label-primary"]');
+    const primary = wrapper.find('[data-testid="row-title"]');
     expect(primary.text()).toBe('IFA · Homegrown · Northeast');
   });
 
@@ -207,7 +207,7 @@ describe('NotificationsCard "Teams you follow" labels (SB-65)', () => {
       true
     );
     expect(
-      wrapper.findAll('[data-testid="follow-label-sub"]').map(s => s.text())
+      wrapper.findAll('[data-testid="row-note"]').map(s => s.text())
     ).toEqual(['U15 only', 'U16 only']);
   });
 
@@ -250,7 +250,7 @@ describe('NotificationsCard "Teams you follow" labels (SB-65)', () => {
     const wrapper = mount(NotificationsCard);
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="follow-label-sub"]').text()).toBe(
+    expect(wrapper.find('[data-testid="row-note"]').text()).toBe(
       'Showing all age groups'
     );
   });
@@ -271,7 +271,7 @@ describe('NotificationsCard "Teams you follow" labels (SB-65)', () => {
     const wrapper = mount(NotificationsCard);
     await flushPromises();
 
-    const primary = wrapper.find('[data-testid="follow-label-primary"]');
+    const primary = wrapper.find('[data-testid="row-title"]');
     expect(primary.text()).toBe('Mystery Team');
     // No "undefined" leaks.
     expect(primary.text()).not.toMatch(/undefined/);
@@ -300,7 +300,7 @@ describe('NotificationsCard "Teams you follow" labels (SB-65)', () => {
     // IFA / IFA looked duplicative before SB-65. Now the club tag is hidden
     // when it would be redundant.
     const item = wrapper.find('[data-testid="follow-item-19"]');
-    expect(item.findAll('.follow-club').length).toBe(0);
+    expect(item.findAll('[data-testid="follow-club"]').length).toBe(0);
   });
 
   it('keeps the club name on the right when it differs from the team name', async () => {
@@ -324,7 +324,7 @@ describe('NotificationsCard "Teams you follow" labels (SB-65)', () => {
     await flushPromises();
 
     const item = wrapper.find('[data-testid="follow-item-7"]');
-    expect(item.find('.follow-club').text()).toBe('Bayside FC');
+    expect(item.find('[data-testid="follow-club"]').text()).toBe('Bayside FC');
   });
 });
 
@@ -355,7 +355,7 @@ describe('NotificationsCard "Brackets you follow" section', () => {
 
     const item = wrapper.find('[data-testid="bracket-follow-item-7-2"]');
     expect(item.exists()).toBe(true);
-    expect(item.find('.follow-team').text()).toBe(
+    expect(item.find('[data-testid="row-title"]').text()).toBe(
       'TSC Bracket Test Cup · Bracket A · U14'
     );
   });
@@ -375,7 +375,7 @@ describe('NotificationsCard "Brackets you follow" section', () => {
     await flushPromises();
 
     const item = wrapper.find('[data-testid="bracket-follow-item-7-2"]');
-    await item.find('.revoke-button').trigger('click');
+    await item.find('[data-testid="unfollow-bracket"]').trigger('click');
     await flushPromises();
 
     expect(unfollowBracketMock).toHaveBeenCalledWith(7, 'Bracket A', 2);

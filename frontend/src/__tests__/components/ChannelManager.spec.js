@@ -6,6 +6,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import ConfirmModal from '@/components/ConfirmModal.vue';
 import ChannelManager from '@/components/notifications/ChannelManager.vue';
 
 const apiRequest = vi.fn();
@@ -100,7 +101,6 @@ beforeEach(() => {
   writes = () => Promise.resolve({});
   apiRequest.mockReset();
   apiRequest.mockImplementation(route);
-  globalThis.confirm = vi.fn(() => true);
 });
 
 describe('states', () => {
@@ -429,6 +429,8 @@ describe('actions', () => {
     channelRows = [channel()];
     const w = await mountManager();
     await w.find('[data-testid="remove-7"]').trigger('click');
+    expect(calls('DELETE')).toHaveLength(0);
+    w.findComponent(ConfirmModal).vm.$emit('confirm');
     await flushPromises();
     expect(calls('DELETE')[0][0]).toBe(
       'http://test/api/notification-channels/7'
@@ -438,11 +440,12 @@ describe('actions', () => {
 
   it('does nothing when removal is declined', async () => {
     channelRows = [channel()];
-    globalThis.confirm = vi.fn(() => false);
     const w = await mountManager();
     await w.find('[data-testid="remove-7"]').trigger('click');
+    w.findComponent(ConfirmModal).vm.$emit('cancel');
     await flushPromises();
     expect(calls('DELETE')).toHaveLength(0);
+    expect(w.findComponent(ConfirmModal).props('show')).toBe(false);
   });
 });
 

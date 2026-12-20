@@ -2,29 +2,13 @@
   <div data-testid="admin-club-notifications">
     <div class="flex justify-between items-center gap-3 flex-wrap mb-6">
       <h2 class="text-xl font-bold text-fg">Live Match Notifications</h2>
-      <div
+      <AppSegmented
         v-if="isAdmin"
-        class="flex gap-1 text-sm"
-        role="tablist"
+        v-model="scope"
+        :options="scopeTabs"
+        label="Which matches"
         data-testid="admin-notifications-scope"
-      >
-        <button
-          v-for="tab in scopeTabs"
-          :key="tab.id"
-          role="tab"
-          :aria-selected="scope === tab.id"
-          :class="[
-            'px-3 py-1.5 rounded-md border',
-            scope === tab.id
-              ? 'bg-brand-600 text-white border-brand-600'
-              : 'bg-card text-fg border-line',
-          ]"
-          :data-testid="`scope-${tab.id}`"
-          @click="scope = tab.id"
-        >
-          {{ tab.label }}
-        </button>
-      </div>
+      />
     </div>
 
     <ChannelManager
@@ -52,14 +36,14 @@
         Loading clubs…
       </div>
 
-      <div
+      <AppNotice
         v-else-if="!isAdmin && !selectedClubId"
-        class="bg-yellow-50 border border-yellow-200 rounded-md p-4 text-sm text-yellow-800 dark:bg-yellow-500/10 dark:border-yellow-500/30 dark:text-yellow-200"
+        tone="warning"
         data-testid="no-club-assigned"
       >
         No club is assigned to your account. Contact an administrator to have
         one assigned before configuring notifications.
-      </div>
+      </AppNotice>
 
       <div v-else-if="selectedClubId">
         <ChannelManager scope-type="club" :club-id="selectedClubId" />
@@ -79,6 +63,8 @@
 import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import AppSegmented from '@/components/ui/AppSegmented.vue';
 import ClubCombobox from '@/components/ui/ClubCombobox.vue';
 import ChannelManager from '@/components/notifications/ChannelManager.vue';
 
@@ -92,8 +78,16 @@ const loadingClubs = ref(false);
 const selectedClubId = ref(null);
 
 const scopeTabs = [
-  { id: 'club', label: 'One club' },
-  { id: 'global', label: 'Every match' },
+  {
+    id: 'club',
+    label: 'One club',
+    attrs: { 'data-testid': 'scope-club' },
+  },
+  {
+    id: 'global',
+    label: 'Every match',
+    attrs: { 'data-testid': 'scope-global' },
+  },
 ];
 const scope = ref('club');
 

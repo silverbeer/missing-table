@@ -1603,16 +1603,5 @@ describe('MatchesView', () => {
       expect(btn.attributes('data-team-id')).toBe('1');
       expect(btn.attributes('data-team-name')).toBe('Blue Stars U14');
     });
-
-    it('uses the light variant so it reads on the page background', async () => {
-      setupMockApiResponses();
-      const wrapper = mountMatchesView();
-      await flushPromises();
-
-      await selectClubAndTeam(wrapper);
-
-      const btn = wrapper.find('[data-testid="follow-button-mock"]');
-      expect(btn.attributes('data-variant')).toBe('light');
-    });
   });
 });

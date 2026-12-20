@@ -559,7 +559,7 @@ describe('MatchDetailView', () => {
         expect(slot.attributes('data-html2canvas-ignore')).toBe('true');
         const button = slot.findComponent({ name: 'FollowButton' });
         expect(button.props('ageGroupId')).toBe(fest().age_group_id ?? null);
-        expect(button.props('variant')).toBe('surface');
+        expect(button.props('onClub')).toBe(false);
       }
     });
   });

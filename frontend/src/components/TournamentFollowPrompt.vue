@@ -61,7 +61,6 @@
         :team-id="team.team_id"
         :team-name="team.name"
         :age-group-id="ageGroupId"
-        variant="surface"
       />
       <AppButton
         variant="quiet"

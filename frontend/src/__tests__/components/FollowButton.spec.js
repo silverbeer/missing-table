@@ -72,7 +72,7 @@ describe('FollowButton label + state', () => {
 
     const btn = wrapper.find('[data-testid="follow-button"]');
     expect(btn.text()).toContain('Follow');
-    expect(btn.classes()).not.toContain('is-following');
+    expect(btn.attributes('aria-pressed')).toBe('false');
     expect(btn.attributes('aria-pressed')).toBe('false');
   });
 
@@ -85,7 +85,7 @@ describe('FollowButton label + state', () => {
 
     const btn = wrapper.find('[data-testid="follow-button"]');
     expect(btn.text()).toContain('Following');
-    expect(btn.classes()).toContain('is-following');
+    expect(btn.attributes('aria-pressed')).toBe('true');
     expect(btn.attributes('aria-pressed')).toBe('true');
   });
 });
@@ -111,7 +111,7 @@ describe('FollowButton click', () => {
     );
     const btn = wrapper.find('[data-testid="follow-button"]');
     expect(btn.text()).toContain('Following');
-    expect(btn.classes()).toContain('is-following');
+    expect(btn.attributes('aria-pressed')).toBe('true');
   });
 
   it('DELETEs and flips back to Follow when already following', async () => {
@@ -134,7 +134,7 @@ describe('FollowButton click', () => {
     );
     const btn = wrapper.find('[data-testid="follow-button"]');
     expect(btn.text()).toContain('Follow');
-    expect(btn.classes()).not.toContain('is-following');
+    expect(btn.attributes('aria-pressed')).toBe('false');
   });
 
   it('reverts to previous state when the toggle request fails', async () => {
@@ -149,7 +149,7 @@ describe('FollowButton click', () => {
 
     const btn = wrapper.find('[data-testid="follow-button"]');
     expect(btn.text()).toContain('Follow');
-    expect(btn.classes()).not.toContain('is-following');
+    expect(btn.attributes('aria-pressed')).toBe('false');
   });
 
   it('ignores rapid double-clicks (button disabled while in flight)', async () => {
@@ -206,25 +206,14 @@ describe('FollowButton aria-label', () => {
   });
 });
 
-describe('FollowButton variant (SB-56)', () => {
-  it('defaults to the dark variant (sits on team-header gradient)', async () => {
-    apiRequestMock.mockResolvedValueOnce({ follows: [] });
-    const wrapper = mountButton();
+describe('FollowButton on a club-coloured header (SB-2222)', () => {
+  it('puts the alerts hint on its own background', async () => {
+    apiRequestMock.mockResolvedValueOnce({ follows: [{ team_id: 42 }] });
+    const wrapper = mountButton({ onClub: true });
     await flushPromises();
 
-    const btn = wrapper.find('[data-testid="follow-button"]');
-    expect(btn.classes()).toContain('follow-button--dark');
-    expect(btn.classes()).not.toContain('follow-button--light');
-  });
-
-  it('applies the light variant class when variant="light"', async () => {
-    apiRequestMock.mockResolvedValueOnce({ follows: [] });
-    const wrapper = mountButton({ variant: 'light' });
-    await flushPromises();
-
-    const btn = wrapper.find('[data-testid="follow-button"]');
-    expect(btn.classes()).toContain('follow-button--light');
-    expect(btn.classes()).not.toContain('follow-button--dark');
+    const hint = wrapper.find('[data-testid="follow-alerts-hint"]');
+    expect(hint.classes()).toContain('bg-card');
   });
 });
 
@@ -253,8 +242,8 @@ describe('FollowButton squads (SB-1618)', () => {
       'Follow'
     );
     expect(
-      wrapper.find('[data-testid="follow-button"]').classes()
-    ).not.toContain('is-following');
+      wrapper.find('[data-testid="follow-button"]').attributes('aria-pressed')
+    ).toBe('false');
   });
 
   it('a whole-team follow shows Following on every squad page', async () => {
@@ -264,9 +253,9 @@ describe('FollowButton squads (SB-1618)', () => {
     const wrapper = mountButton({ ageGroupId: 6 });
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="follow-button"]').classes()).toContain(
-      'is-following'
-    );
+    expect(
+      wrapper.find('[data-testid="follow-button"]').attributes('aria-pressed')
+    ).toBe('true');
   });
 });
 
@@ -286,14 +275,6 @@ describe('FollowButton failure (SB-1921)', () => {
     );
     expect(wrapper.find('[data-testid="follow-button"]').text()).toContain(
       'Follow'
-    );
-  });
-
-  it('the surface variant is offered', () => {
-    apiRequestMock.mockResolvedValueOnce({ follows: [] });
-    const wrapper = mountButton({ variant: 'surface' });
-    expect(wrapper.find('[data-testid="follow-button"]').classes()).toContain(
-      'follow-button--surface'
     );
   });
 });
