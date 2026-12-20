@@ -1,22 +1,20 @@
 <template>
-  <div class="stories-switch" data-testid="instagram-stories-switch">
-    <label class="stories-row">
-      <span class="stories-label">Post Instagram Stories</span>
-      <input
-        type="checkbox"
-        role="switch"
-        class="stories-input"
-        data-testid="instagram-stories-input"
-        :checked="shown"
-        :disabled="busy"
-        :aria-checked="shown"
-        @change="onChange"
-      />
-    </label>
-    <p class="stories-help">
+  <div
+    class="space-y-1 border-b border-line px-4 py-2"
+    data-testid="instagram-stories-switch"
+  >
+    <AppCheck
+      :model-value="shown"
+      :disabled="busy"
+      data-testid="instagram-stories-input"
+      @update:model-value="change"
+    >
+      <strong>Post Instagram Stories</strong>
+    </AppCheck>
+    <p class="text-xs text-fg-muted">
       Kickoff, goals and half-time post to @getmissingtable. Fest matches only.
     </p>
-    <p v-if="error" class="stories-error" role="alert">{{ error }}</p>
+    <AppNotice v-if="error">{{ error }}</AppNotice>
   </div>
 </template>
 
@@ -24,6 +22,8 @@
 // SB-2021: the scorer's per-match switch for live Instagram Stories (SB-2018).
 // Off by default; shown only to a scorer the API marks as available.
 import { ref, watch } from 'vue';
+import AppCheck from '@/components/ui/AppCheck.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
 
 const props = defineProps({
   enabled: { type: Boolean, default: false },
@@ -41,8 +41,7 @@ watch(
 const busy = ref(false);
 const error = ref('');
 
-async function onChange(event) {
-  const wanted = event.target.checked;
+async function change(wanted) {
   shown.value = wanted;
   busy.value = true;
   error.value = '';
@@ -54,40 +53,3 @@ async function onChange(event) {
   }
 }
 </script>
-
-<style scoped>
-.stories-switch {
-  padding: 10px 16px;
-  background: #1e1e3f;
-  border-bottom: 1px solid #333;
-  color: white;
-}
-
-.stories-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.stories-input {
-  width: 22px;
-  height: 22px;
-  accent-color: #e1306c;
-  cursor: pointer;
-}
-
-.stories-help {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: #aaa;
-}
-
-.stories-error {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: #ff6b6b;
-}
-</style>

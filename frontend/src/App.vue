@@ -851,31 +851,3 @@ onUnmounted(() => {
   adminAttention.stopPolling();
 });
 </script>
-
-<style>
-/* The hand-made dialogs that are left take these as their base (SB-2249).
-   Goes when the last of them moves to ModalOverlay. */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: var(--z-overlay);
-}
-
-.modal-content {
-  position: relative;
-  background: rgb(var(--color-card));
-  border-radius: 12px;
-  max-width: 460px;
-  width: 90%;
-  max-height: 90vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-</style>

@@ -48,12 +48,14 @@ describe('LiveScoreboard stoppage badge (SB-67)', () => {
     expect(badge.text()).toBe('STOPPAGE TIME');
   });
 
-  it('applies the clock-stoppage class to the clock when in stoppage', () => {
+  it('colours the clock in stoppage', () => {
     const wrapper = mountBoard({
       isInStoppage: true,
       elapsedTime: '45+1:00',
     });
-    expect(wrapper.find('.clock').classes()).toContain('clock-stoppage');
+    expect(wrapper.find('[data-testid="live-clock"]').classes()).toContain(
+      'text-warning'
+    );
   });
 
   it('renders whatever elapsedTime string the parent provides', () => {
@@ -63,6 +65,6 @@ describe('LiveScoreboard stoppage badge (SB-67)', () => {
       isInStoppage: true,
       elapsedTime: '90+3:20',
     });
-    expect(wrapper.find('.clock').text()).toBe('90+3:20');
+    expect(wrapper.find('[data-testid="live-clock"]').text()).toBe('90+3:20');
   });
 });

@@ -6,9 +6,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import LiveAdminControls from '@/components/live/LiveAdminControls.vue';
 
-vi.mock('@/components/live/LineupManager.vue', () => ({
-  default: { template: '<div />' },
-}));
+vi.mock('@/composables/useMessages', () => ({ ask: vi.fn(), tell: vi.fn() }));
+import { ask } from '@/composables/useMessages';
+import { mountControls } from './controls';
 
 const HT = '2026-10-19T15:00:00.000Z';
 const at = (min, sec = 0) => Date.parse(HT) + (min * 60 + sec) * 1000;
@@ -40,8 +40,7 @@ describe('LiveAdminControls half-time countdown (SB-1353)', () => {
   it('shows time left in the break and ticks every second', async () => {
     const w = mountAt(2, 18);
     expect(countdown(w).text()).toBe('Half time · 7:42 left');
-    expect(countdown(w).classes()).not.toContain('overdue');
-    expect(startBtn(w).classes()).toContain('start');
+    expect(countdown(w).classes()).not.toContain('text-danger');
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(countdown(w).text()).toBe('Half time · 7:41 left');
@@ -50,8 +49,8 @@ describe('LiveAdminControls half-time countdown (SB-1353)', () => {
   it('turns red once the break is overdue', () => {
     const w = mountAt(12, 15);
     expect(countdown(w).text()).toBe('2nd half overdue · +2:15');
-    expect(countdown(w).classes()).toContain('overdue');
-    expect(startBtn(w).classes()).toContain('overdue');
+    expect(countdown(w).classes()).toContain('text-danger');
+    expect(startBtn(w).classes()).toContain('bg-danger-solid');
   });
 
   it('shows no countdown without a halftime_start', () => {
@@ -99,10 +98,52 @@ describe('LiveAdminControls half-time countdown (SB-1353)', () => {
   it('Cancel closes the modal without emitting', async () => {
     const w = mountAt(14);
     await startBtn(w).trigger('click');
-    await w
-      .find('[data-testid="second-half-modal"] .cancel-button')
-      .trigger('click');
+    await w.find('[data-testid="second-half-cancel"]').trigger('click');
     expect(w.find('[data-testid="second-half-modal"]').exists()).toBe(false);
     expect(w.emitted('update-clock')).toBeUndefined();
+  });
+});
+
+describe('buttons that ask first', () => {
+  const minutesIn = m => new Date(Date.now() - m * 60000).toISOString();
+  beforeEach(() => ask.mockReset());
+
+  it('half-time near the end of the half just happens', async () => {
+    const c = mountControls({ match: { kickoff_time: minutesIn(44) } });
+    await c.tap('half-time');
+    expect(ask).not.toHaveBeenCalled();
+    expect(c.sent('update-clock')).toEqual(['start_halftime']);
+  });
+
+  it('half-time long before it asks, and Cancel plays on', async () => {
+    const c = mountControls({ match: { kickoff_time: minutesIn(12) } });
+    ask.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await c.tap('half-time');
+    expect(ask.mock.calls[0][0].message).toContain('Only 12:0');
+    expect(c.sent('update-clock')).toBeUndefined();
+    await c.tap('half-time');
+    expect(c.sent('update-clock')).toEqual(['start_halftime']);
+  });
+
+  it('back to the first half says where the clock resumes', async () => {
+    const c = mountControls({
+      matchPeriod: 'Halftime',
+      match: { kickoff_time: minutesIn(47) },
+    });
+    ask.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await c.tap('back-to-first-half');
+    expect(ask.mock.calls[0][0].message).toContain('resume at 47:0');
+    expect(c.sent('update-clock')).toBeUndefined();
+    await c.tap('back-to-first-half');
+    expect(c.sent('update-clock')).toEqual(['cancel_halftime']);
+  });
+
+  it('reopening a finished match', async () => {
+    const c = mountControls({ matchPeriod: 'Full Time' });
+    ask.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await c.tap('reopen-match');
+    expect(c.w.emitted('reopen-match')).toBeUndefined();
+    await c.tap('reopen-match');
+    expect(c.w.emitted('reopen-match')).toHaveLength(1);
   });
 });

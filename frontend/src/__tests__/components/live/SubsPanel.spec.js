@@ -13,8 +13,10 @@
  *  (g) a player can move into a slot a sending-off emptied (SB-2201)
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, flushPromises, mount } from '@vue/test-utils';
 import SubsPanel from '@/components/live/SubsPanel.vue';
+
+config.global.stubs = { teleport: true };
 
 const IFA = 19;
 // 3-5-2 slot order, trimmed: GK, RCB, RWB.
@@ -126,7 +128,7 @@ describe('SubsPanel (SB-2119)', () => {
     });
     const slot = w.find('[data-testid="slot-RWB"]');
     expect(slot.element.tagName).not.toBe('BUTTON');
-    expect(slot.classes()).toContain('sent-off');
+    expect(slot.attributes('data-state')).toBe('sent-off');
     expect(slot.text()).toContain('Sent off');
     await slot.trigger('click');
     expect(w.find('[data-testid="slot-picker"]').exists()).toBe(false);
@@ -232,7 +234,9 @@ describe('SubsPanel (SB-2119)', () => {
 
     expect(w.find('[data-testid="slot-GK"]').text()).toContain('#17');
     // The gap is now where he came from.
-    expect(w.find('[data-testid="slot-RCB"]').classes()).toContain('sent-off');
+    expect(w.find('[data-testid="slot-RCB"]').attributes('data-state')).toBe(
+      'sent-off'
+    );
     expect(w.find('[data-testid="short-handed"]').text()).toContain(
       '2 on the pitch — sent off: #1 Keeper'
     );

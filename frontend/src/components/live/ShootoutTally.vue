@@ -1,38 +1,47 @@
 <template>
   <!-- Penalty shootout, kick by kick (SB-2127). Everyone watching sees it. -->
-  <section class="shootout-tally" data-testid="shootout-tally">
-    <h3 class="tally-title">
+  <section
+    class="mx-4 my-2 rounded-lg border border-line bg-card px-3.5 py-3"
+    data-testid="shootout-tally"
+  >
+    <h3 class="mb-2 flex items-baseline justify-between text-sm font-bold">
       <span>
         Penalties
-        <span class="tally-format" data-testid="shootout-format">
+        <span class="font-semibold text-fg-muted" data-testid="shootout-format">
           &middot; {{ suddenDeath ? 'Sudden death' : `Best of ${bestOf}` }}
         </span>
       </span>
-      <span class="tally-score" data-testid="shootout-score">
+      <span class="text-xl tabular-nums" data-testid="shootout-score">
         {{ score.home }}&ndash;{{ score.away }}
       </span>
     </h3>
     <div
       v-for="side in sides"
       :key="side.key"
-      class="tally-row"
+      class="flex items-center gap-2.5 py-1"
       :data-testid="`shootout-row-${side.key}`"
     >
-      <span class="tally-team">{{ side.name }}</span>
-      <span class="tally-kicks">
+      <span class="w-[38%] shrink-0 truncate text-sm">{{ side.name }}</span>
+      <span class="flex flex-wrap gap-1.5">
         <span
           v-for="(k, i) in rows[side.key]"
           :key="k.id ?? i"
-          :class="['kick', k.scored ? 'scored' : 'missed']"
+          :class="[
+            KICK,
+            k.scored ? 'bg-success text-card' : 'bg-danger-solid text-white',
+          ]"
+          role="img"
           :title="kickTitle(k, i)"
           :aria-label="kickTitle(k, i)"
+          :data-testid="k.scored ? 'kick-scored' : 'kick-missed'"
           >{{ k.scored ? '✓' : '✕' }}</span
         >
         <span
           v-for="n in remaining[side.key]"
           :key="`slot-${n}`"
-          class="kick slot"
+          :class="[KICK, 'border-2 border-fg-muted/50']"
           aria-hidden="true"
+          data-testid="kick-slot"
         ></span>
       </span>
     </div>
@@ -46,12 +55,15 @@ import {
   inSuddenDeath,
   shootoutRows,
   shootoutScore,
-} from '../../utils/shootout';
+} from '@/utils/shootout';
 
 const props = defineProps({
   matchState: { type: Object, required: true },
   kicks: { type: Array, default: () => [] },
 });
+
+const KICK =
+  'inline-flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold';
 
 const rows = computed(() =>
   shootoutRows(
@@ -84,86 +96,3 @@ function kickTitle(kick, index) {
   return `Kick ${index + 1} — ${who}${kick.scored ? 'scored' : 'missed'}`;
 }
 </script>
-
-<style scoped>
-.shootout-tally {
-  margin: 8px 16px;
-  padding: 12px 14px;
-  background: #1e1e3f;
-  border: 1px solid #3a3a6a;
-  border-radius: 10px;
-  color: #fff;
-}
-
-.tally-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #fbbf24;
-}
-
-.tally-score {
-  font-size: 20px;
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-}
-
-.tally-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 0;
-}
-
-.tally-team {
-  flex: 0 0 38%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-}
-
-.tally-kicks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.kick {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.kick.scored {
-  background: #22c55e;
-  color: #052e16;
-}
-
-.kick.missed {
-  background: #ef4444;
-  color: #fff;
-}
-
-.kick.slot {
-  border: 2px solid #55557a;
-  box-sizing: border-box;
-}
-
-.tally-format {
-  font-weight: 600;
-  color: #ccc;
-  text-transform: none;
-  letter-spacing: 0;
-}
-</style>

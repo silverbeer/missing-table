@@ -1,6 +1,6 @@
 /** Kick-off and full-time warnings for the scorer (SB-2204). */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, flushPromises, mount } from '@vue/test-utils';
 
 const { apiRequest, route } = vi.hoisted(() => ({
   apiRequest: vi.fn(),
@@ -20,6 +20,8 @@ vi.mock('vue-router', () => ({ useRoute: () => route }));
 import MatchChecks from '@/components/live/MatchChecks.vue';
 import LiveAdminControls from '@/components/live/LiveAdminControls.vue';
 import PostMatchEditor from '@/components/PostMatchEditor.vue';
+
+config.global.stubs = { teleport: true };
 
 const IFA = 19;
 const warning = (code, message, players = [], team_id = IFA) => ({
@@ -92,7 +94,7 @@ describe('LiveAdminControls checks', () => {
     warnings = [short];
     const w = mountControls('Not Started');
     expect(checkCalls()).toBe(0);
-    await w.find('.control-button.start').trigger('click');
+    await w.find('[data-testid="start-match"]').trigger('click');
     await flushPromises();
     expect(get(w, 'check-short_lineup').exists()).toBe(true);
     const start = get(w, 'confirm-start-match');
@@ -104,7 +106,7 @@ describe('LiveAdminControls checks', () => {
   it('starts as before when all is well, or the check fails', async () => {
     apiRequest.mockRejectedValueOnce(new Error('offline'));
     const w = mountControls('Not Started');
-    await w.find('.control-button.start').trigger('click');
+    await w.find('[data-testid="start-match"]').trigger('click');
     await flushPromises();
     const start = get(w, 'confirm-start-match');
     expect(start.text()).toBe('Start Match');

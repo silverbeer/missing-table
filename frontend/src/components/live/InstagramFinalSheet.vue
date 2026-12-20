@@ -5,112 +5,96 @@
     post, the caption, and the suggested hashtags (SB-2037) to edit. Nothing
     publishes until Post is tapped; closing leaves it for later.
   -->
-  <div
+  <AppDialog
     v-if="open"
-    class="ig-final-backdrop"
+    title="Post to Instagram"
     data-testid="ig-final-sheet"
-    @click.self="$emit('close')"
+    @close="$emit('close')"
   >
-    <div
-      class="ig-final"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Preview the Instagram post"
+    <EmptyState v-if="loading" role="status">Loading preview…</EmptyState>
+
+    <AppNotice v-else-if="posted" tone="success" data-testid="ig-final-posted"
+      >Posted to @getmissingtable.</AppNotice
     >
-      <header class="ig-final-head">
-        <h2>Post to Instagram</h2>
-        <button
-          type="button"
-          class="ig-final-close"
-          aria-label="Close"
-          data-testid="ig-final-close"
-          @click="$emit('close')"
-        >
-          ×
-        </button>
-      </header>
 
-      <p v-if="loading" class="ig-final-muted">Loading preview…</p>
+    <template v-else-if="draft">
+      <img
+        v-if="imageUrl"
+        :src="imageUrl"
+        alt="The card that will post"
+        class="mx-auto w-full max-w-[320px] rounded-lg"
+        data-testid="ig-final-image"
+      />
+      <EmptyState v-else-if="imageError" role="alert">
+        The card could not be drawn.
+        <template #actions>
+          <AppButton @click="loadImage">Try again</AppButton>
+        </template>
+      </EmptyState>
+      <EmptyState v-else role="status">Drawing the card…</EmptyState>
 
-      <template v-else-if="posted">
-        <p class="ig-final-done" data-testid="ig-final-posted">
-          Posted to @getmissingtable.
-        </p>
-      </template>
-
-      <template v-else-if="draft">
-        <div class="ig-final-card">
-          <img
-            v-if="imageUrl"
-            :src="imageUrl"
-            alt="The card that will post"
-            data-testid="ig-final-image"
-          />
-          <p v-else-if="imageError" class="ig-final-muted">
-            The card could not be drawn.
-            <button type="button" class="ig-final-link" @click="loadImage">
-              Try again
-            </button>
-          </p>
-          <p v-else class="ig-final-muted">Drawing the card…</p>
-        </div>
-
-        <label class="ig-final-label" for="ig-final-hashtags">Hashtags</label>
-        <textarea
+      <AppField
+        label="Hashtags"
+        for="ig-final-hashtags"
+        :hint="
+          parsed.error
+            ? null
+            : `${parsed.tags.length} of ${draft.max_hashtags}. Separate with spaces or commas; the # is optional.`
+        "
+      >
+        <AppInput
           id="ig-final-hashtags"
           v-model="hashtagText"
+          multiline
           rows="2"
-          class="ig-final-input"
           autocapitalize="off"
           autocomplete="off"
           spellcheck="false"
           data-testid="ig-final-hashtags"
-        ></textarea>
-        <p
-          v-if="parsed.error"
-          class="ig-final-error"
-          role="alert"
-          data-testid="ig-final-hashtag-error"
-        >
-          {{ parsed.error }}
-        </p>
-        <p v-else class="ig-final-muted">
-          {{ parsed.tags.length }} of {{ draft.max_hashtags }}. Separate with
-          spaces or commas; the # is optional.
-        </p>
+        />
+      </AppField>
+      <AppNotice v-if="parsed.error" data-testid="ig-final-hashtag-error">{{
+        parsed.error
+      }}</AppNotice>
 
-        <p class="ig-final-label">Caption</p>
-        <pre class="ig-final-caption" data-testid="ig-final-caption">{{
-          caption
-        }}</pre>
+      <div>
+        <h4 class="mb-1 text-sm font-semibold">Caption</h4>
+        <pre
+          class="whitespace-pre-wrap break-words rounded-lg bg-surface-alt p-3 font-sans text-sm"
+          data-testid="ig-final-caption"
+          >{{ caption }}</pre>
+      </div>
+      <AppNotice v-if="error" data-testid="ig-final-error">{{
+        error
+      }}</AppNotice>
+    </template>
 
-        <p
-          v-if="error"
-          class="ig-final-error"
-          role="alert"
-          data-testid="ig-final-error"
-        >
-          {{ error }}
-        </p>
+    <AppNotice v-else-if="error">{{ error }}</AppNotice>
 
-        <button
-          type="button"
-          class="ig-final-post"
-          :disabled="!canPost"
-          data-testid="ig-final-post"
-          @click="post"
-        >
-          {{ busy ? 'Posting…' : 'Post' }}
-        </button>
-      </template>
-
-      <p v-else-if="error" class="ig-final-error" role="alert">{{ error }}</p>
-    </div>
-  </div>
+    <template #footer>
+      <AppButton data-testid="ig-final-close" @click="$emit('close')">{{
+        posted ? 'Close' : 'Not now'
+      }}</AppButton>
+      <AppButton
+        v-if="draft && !posted"
+        variant="primary"
+        :disabled="!canPost"
+        data-testid="ig-final-post"
+        @click="post"
+        >{{ busy ? 'Posting…' : 'Post' }}</AppButton
+      >
+    </template>
+  </AppDialog>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppDialog from '@/components/ui/AppDialog.vue';
+import AppField from '@/components/ui/AppField.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '@/config/api';
 import { finalCaption, parseHashtags } from '@/utils/instagramCaption';
@@ -209,119 +193,3 @@ const post = async () => {
   }
 };
 </script>
-
-<style scoped>
-.ig-final-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-overlay);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.6);
-}
-@media (min-width: 640px) {
-  .ig-final-backdrop {
-    align-items: center;
-  }
-}
-.ig-final {
-  width: 100%;
-  max-width: 420px;
-  max-height: 92vh;
-  overflow-y: auto;
-  padding: 16px;
-  border-radius: 16px 16px 0 0;
-  background: #16162e;
-  color: white;
-}
-@media (min-width: 640px) {
-  .ig-final {
-    border-radius: 16px;
-  }
-}
-.ig-final-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-.ig-final-head h2 {
-  font-size: 1rem;
-  font-weight: 700;
-}
-.ig-final-close {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  font-size: 1.4rem;
-}
-.ig-final-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 120px;
-  margin-bottom: 12px;
-  border-radius: 8px;
-  background: #0b0b1a;
-  overflow: hidden;
-}
-.ig-final-card img {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-.ig-final-label {
-  display: block;
-  margin: 8px 0 4px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #c9c9e6;
-}
-.ig-final-input {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid #3a3a66;
-  border-radius: 8px;
-  background: #0b0b1a;
-  color: white;
-  font-size: 16px;
-}
-.ig-final-caption {
-  white-space: pre-wrap;
-  font-family: inherit;
-  font-size: 0.85rem;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #0b0b1a;
-  color: #e6e6f5;
-}
-.ig-final-muted {
-  font-size: 0.8rem;
-  color: #a0a0c0;
-}
-.ig-final-error {
-  margin-top: 6px;
-  font-size: 0.85rem;
-  color: #ff8a8a;
-}
-.ig-final-done {
-  padding: 16px 0;
-  font-weight: 600;
-}
-.ig-final-link {
-  text-decoration: underline;
-}
-.ig-final-post {
-  width: 100%;
-  height: 44px;
-  margin-top: 12px;
-  border-radius: 10px;
-  background: #e1306c;
-  color: white;
-  font-weight: 700;
-}
-.ig-final-post:disabled {
-  opacity: 0.5;
-}
-</style>

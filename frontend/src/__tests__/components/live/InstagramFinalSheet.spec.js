@@ -2,13 +2,15 @@
  * SB-2038: the final-score post is previewed, hashtags edited, then posted.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, flushPromises, mount } from '@vue/test-utils';
 
 const apiRequest = vi.fn();
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ apiRequest }) }));
 vi.mock('@/config/api', () => ({ getApiBaseUrl: () => 'http://api' }));
 
 import InstagramFinalSheet from '@/components/live/InstagramFinalSheet.vue';
+
+config.global.stubs = { teleport: true };
 
 const DRAFT = {
   match_id: 7,

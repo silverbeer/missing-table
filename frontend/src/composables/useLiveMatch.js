@@ -216,8 +216,11 @@ export function useLiveMatch(matchId) {
 
   // Fetch initial match state
   async function fetchMatchState() {
+    // Also re-read after a goal or a card. Only the first read may blank the
+    // page: the scorer's controls would be rebuilt under their thumb (SB-2256).
+    const first = !matchState.value;
     try {
-      isLoading.value = true;
+      isLoading.value = first;
       error.value = null;
 
       const response = await authStore.apiRequest(
@@ -242,7 +245,7 @@ export function useLiveMatch(matchId) {
       }
     } catch (err) {
       console.error('Error fetching match state:', err);
-      error.value = err.message || 'Failed to load match';
+      if (first) error.value = err.message || 'Failed to load match';
     } finally {
       isLoading.value = false;
     }

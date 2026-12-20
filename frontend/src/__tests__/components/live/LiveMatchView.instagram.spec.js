@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { ref, computed } from 'vue';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, flushPromises, mount } from '@vue/test-utils';
 
 const matchState = ref({
   home_team_id: 1,
@@ -49,11 +49,14 @@ vi.mock('@/config/api', () => ({ getApiBaseUrl: () => 'http://api' }));
 
 import LiveMatchView from '@/components/live/LiveMatchView.vue';
 
+config.global.stubs = { teleport: true };
+
 const mountView = () =>
   mount(LiveMatchView, {
     props: { matchId: 7 },
     global: {
       stubs: {
+        teleport: true,
         LiveScoreboard: true,
         InstagramFinalSheet: {
           props: ['open', 'matchId'],

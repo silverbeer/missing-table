@@ -44,24 +44,29 @@ const mountStream = (props = {}) =>
     },
   });
 
-const row = (wrapper, index) => wrapper.findAll('.event')[index];
+const row = (wrapper, index) =>
+  wrapper.findAll('[data-testid="activity-row"]')[index];
 
 describe('ActivityStream lineup events', () => {
   it('renders a substitution with its minute and message', () => {
     const r = row(mountStream(), 0);
-    expect(r.classes()).toContain('event-substitution');
-    expect(r.find('.sub-icon').exists()).toBe(true);
-    expect(r.find('.match-minute').text()).toBe("55'");
-    expect(r.find('.lineup-message').text()).toBe('SUB: Sam → Josh');
-    expect(r.find('.team-badge').text()).toBe('HOME');
+    expect(r.attributes('data-kind')).toBe('substitution');
+    expect(r.find('[data-testid="activity-icon"]').text()).toBe('⇄');
+    expect(r.find('[data-testid="activity-minute"]').text()).toBe("55'");
+    expect(r.find('[data-testid="activity-text"]').text()).toBe(
+      'SUB: Sam → Josh'
+    );
+    expect(r.find('[data-testid="activity-side"]').text()).toBe('HOME');
   });
 
   it('renders a position change with stoppage-time minute', () => {
     const r = row(mountStream(), 1);
-    expect(r.classes()).toContain('event-position_change');
-    expect(r.find('.position-icon').exists()).toBe(true);
-    expect(r.find('.match-minute').text()).toBe("45+2'");
-    expect(r.find('.lineup-message').text()).toBe('POS: Josh → ST');
+    expect(r.attributes('data-kind')).toBe('position_change');
+    expect(r.find('[data-testid="activity-icon"]').text()).toBe('↔');
+    expect(r.find('[data-testid="activity-minute"]').text()).toBe("45+2'");
+    expect(r.find('[data-testid="activity-text"]').text()).toBe(
+      'POS: Josh → ST'
+    );
   });
 
   it('shows no chat actions or username on non-message events', () => {
@@ -69,14 +74,15 @@ describe('ActivityStream lineup events', () => {
     expect(wrapper.find('[data-testid="chat-actions"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="report-message"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="delete-message"]').exists()).toBe(false);
-    expect(wrapper.find('.username').exists()).toBe(false);
-    expect(wrapper.find('.message-icon').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="activity-author"]').exists()).toBe(
+      false
+    );
   });
 
   it('renders an unknown type as a neutral event row', () => {
     const r = row(mountStream(), 2);
-    expect(r.find('.other-icon').exists()).toBe(true);
-    expect(r.find('.other-message').text()).toBe('mystery');
+    expect(r.find('[data-testid="activity-icon"]').text()).toBe('•');
+    expect(r.find('[data-testid="activity-text"]').text()).toBe('mystery');
   });
 
   it('lets managers delete lineup events', async () => {
