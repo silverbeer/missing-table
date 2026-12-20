@@ -19,13 +19,13 @@
       >
         <!-- Name gets the full width; conference and P go underneath so a
              chip never squeezes the name on a phone (SB-1796). -->
-        <span class="line-clamp-2 break-words leading-snug text-fg">{{
+        <span class="line-clamp-2 wrap-break-word leading-snug text-fg">{{
           row.team.name
         }}</span>
         <span class="block text-xs text-fg-muted">
           <span
             v-if="row.no_conference"
-            class="inline-block rounded px-1.5 bg-surface-alt text-fg-muted"
+            class="inline-block rounded-sm px-1.5 bg-surface-alt text-fg-muted"
             >No Homegrown conference</span
           >
           <span v-else>{{ row.conference || '—' }}</span>

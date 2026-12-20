@@ -115,7 +115,7 @@
             <select
               v-model="selectedSeasonId"
               data-testid="season-selector"
-              class="block w-full px-4 py-3 text-base border border-line rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+              class="block w-full px-4 py-3 text-base border border-line rounded-lg shadow-xs focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
             >
               <option
                 v-for="season in seasons"

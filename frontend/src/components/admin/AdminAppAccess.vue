@@ -45,7 +45,7 @@
         data-testid="app-access-row"
         :data-platform="r.platform"
       >
-        <div class="flex-1 min-w-[12rem]">
+        <div class="flex-1 min-w-48">
           <div class="text-sm font-semibold text-fg">
             {{ userName(r) }}
             <span

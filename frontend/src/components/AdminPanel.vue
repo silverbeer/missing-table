@@ -30,7 +30,7 @@
           id="admin-section-select"
           v-model="currentSection"
           data-testid="admin-section-select"
-          class="sm:hidden block w-full px-3 py-2.5 text-base font-medium bg-card border border-line rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+          class="sm:hidden block w-full px-3 py-2.5 text-base font-medium bg-card border border-line rounded-md shadow-xs focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
         >
           <optgroup
             v-for="category in adminCategories"
@@ -60,7 +60,7 @@
               :data-testid="`admin-category-${category.id}`"
               :class="[
                 currentCategory === category.id
-                  ? 'bg-card text-fg shadow'
+                  ? 'bg-card text-fg shadow-sm'
                   : 'text-fg-muted hover:text-fg',
                 'px-4 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap',
               ]"
@@ -93,7 +93,7 @@
 
       <!-- Section Content -->
       <div
-        class="bg-card rounded-lg shadow-sm border border-line"
+        class="bg-card rounded-lg shadow-xs border border-line"
         data-testid="admin-content"
       >
         <!-- Invite Requests Management -->

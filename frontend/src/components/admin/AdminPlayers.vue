@@ -18,7 +18,7 @@
           v-model="searchQuery"
           type="text"
           placeholder="Search by name or email..."
-          class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           @input="debouncedSearch"
         />
       </div>
@@ -45,7 +45,7 @@
       <div class="w-44">
         <select
           v-model="sourceFilter"
-          class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           data-testid="source-filter"
         >
           <option value="all">All Players</option>
@@ -73,7 +73,7 @@
     <!-- Players Table -->
     <div
       v-else-if="!loading"
-      class="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg"
+      class="overflow-x-auto shadow-sm ring-1 ring-black/5 md:rounded-lg"
     >
       <table class="min-w-full divide-y divide-line">
         <thead class="bg-surface-alt">
@@ -113,7 +113,7 @@
             <td class="px-6 py-4 whitespace-nowrap">
               <div class="flex items-center">
                 <div
-                  class="h-10 w-10 flex-shrink-0 rounded-full bg-surface-alt flex items-center justify-center"
+                  class="h-10 w-10 shrink-0 rounded-full bg-surface-alt flex items-center justify-center"
                 >
                   <img
                     v-if="player.photo_1_url"
@@ -130,7 +130,7 @@
                     {{ player.display_name || 'Unknown' }}
                     <span
                       v-if="player.source === 'roster'"
-                      class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800"
+                      class="ml-2 inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-amber-100 text-amber-800"
                       >No account</span
                     >
                   </div>
@@ -148,7 +148,7 @@
                 <span
                   v-for="assignment in player.current_teams"
                   :key="assignment.id"
-                  class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-brand-100 text-brand-800"
+                  class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-brand-100 text-brand-800"
                 >
                   {{ assignment.team?.name || 'Unknown Team' }}
                 </span>
@@ -231,7 +231,7 @@
           </div>
           <div>
             <nav
-              class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px"
+              class="relative z-0 inline-flex rounded-md shadow-xs -space-x-px"
               aria-label="Pagination"
             >
               <button
@@ -257,7 +257,7 @@
     <!-- Edit Player Modal -->
     <div
       v-if="showEditModal"
-      class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-overlay"
+      class="fixed inset-0 bg-gray-600/50 overflow-y-auto h-full w-full z-overlay"
       @click="closeModals"
     >
       <div
@@ -274,7 +274,7 @@
               <input
                 v-model="editForm.display_name"
                 type="text"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               />
             </div>
             <div class="mb-4">
@@ -286,7 +286,7 @@
                 type="number"
                 min="1"
                 max="99"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               />
             </div>
             <div class="mb-4">
@@ -319,7 +319,7 @@
     <!-- Add Player Modal (roster entry, no account needed) -->
     <div
       v-if="showAddModal"
-      class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-overlay"
+      class="fixed inset-0 bg-gray-600/50 overflow-y-auto h-full w-full z-overlay"
       @click="closeModals"
     >
       <div
@@ -349,7 +349,7 @@
                 <select
                   v-model="addPlayerForm.season_id"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 >
                   <option :value="null" disabled>Select season</option>
                   <option
@@ -369,7 +369,7 @@
                 >
                 <select
                   v-model="addPlayerForm.age_group_id"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 >
                   <option :value="null">No age group</option>
                   <option
@@ -391,7 +391,7 @@
                   min="1"
                   max="99"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
             </div>
@@ -405,7 +405,7 @@
                   type="text"
                   maxlength="100"
                   placeholder="Optional"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
               <div>
@@ -417,7 +417,7 @@
                   type="text"
                   maxlength="100"
                   placeholder="Optional"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 />
               </div>
             </div>
@@ -450,7 +450,7 @@
     <!-- Manage Teams Modal -->
     <div
       v-if="showTeamsModal"
-      class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-overlay"
+      class="fixed inset-0 bg-gray-600/50 overflow-y-auto h-full w-full z-overlay"
       @click="closeModals"
     >
       <div
@@ -474,7 +474,7 @@
               <div
                 v-for="assignment in selectedPlayer.current_teams"
                 :key="assignment.id"
-                class="flex items-center justify-between p-2 bg-surface-alt rounded"
+                class="flex items-center justify-between p-2 bg-surface-alt rounded-sm"
               >
                 <div>
                   <span class="font-medium">{{
@@ -509,7 +509,7 @@
                   <select
                     v-model="assignmentForm.season_id"
                     required
-                    class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   >
                     <option :value="null" disabled>Select season</option>
                     <option
@@ -538,7 +538,7 @@
                   >
                   <select
                     v-model="assignmentForm.age_group_id"
-                    class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   >
                     <option :value="null">Auto (from team)</option>
                     <option
@@ -563,7 +563,7 @@
                     type="number"
                     min="1"
                     max="99"
-                    class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   />
                 </div>
               </div>
@@ -572,7 +572,7 @@
                   <input
                     type="checkbox"
                     v-model="assignmentForm.is_current"
-                    class="rounded border-line text-brand-600 focus:ring-brand-500"
+                    class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
                   />
                   <span class="ml-2 text-sm text-fg">Current team</span>
                 </label>

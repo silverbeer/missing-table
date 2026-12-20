@@ -8,7 +8,7 @@
   >
     <button
       type="button"
-      class="shrink-0 w-11 h-11 flex items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-alt hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-default"
+      class="shrink-0 w-11 h-11 flex items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-alt hover:text-fg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-default"
       :disabled="!prevDay"
       aria-label="Previous day"
       data-testid="day-prev"
@@ -42,10 +42,10 @@
         :data-today="d.isToday ? 'true' : 'false'"
         data-testid="day-chip"
         :class="[
-          'day-chip relative snap-start shrink-0 flex flex-col items-center justify-center min-w-[3.5rem] h-14 px-2 rounded-xl border text-center transition-colors',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 focus-visible:ring-offset-surface',
+          'day-chip relative snap-start shrink-0 flex flex-col items-center justify-center min-w-14 h-14 px-2 rounded-xl border text-center transition-colors',
+          'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 focus-visible:ring-offset-surface',
           d.date === selected
-            ? 'bg-brand-600 border-brand-600 text-white shadow-sm'
+            ? 'bg-brand-600 border-brand-600 text-white shadow-xs'
             : 'bg-card border-line text-fg hover:border-brand-400',
         ]"
         @click="emit('update:day', d.date)"
@@ -82,7 +82,7 @@
 
     <button
       type="button"
-      class="shrink-0 w-11 h-11 flex items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-alt hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-default"
+      class="shrink-0 w-11 h-11 flex items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-alt hover:text-fg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-default"
       :disabled="!nextDay"
       aria-label="Next day"
       data-testid="day-next"

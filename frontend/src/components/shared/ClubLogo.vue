@@ -99,7 +99,7 @@ const sizeConfig = computed(() => {
 
 const containerClass = computed(() => {
   const base =
-    'rounded-full flex items-center justify-center overflow-hidden flex-shrink-0';
+    'rounded-full flex items-center justify-center overflow-hidden shrink-0';
   return `${base} ${sizeConfig.value.container}`;
 });
 

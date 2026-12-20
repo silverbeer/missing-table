@@ -220,7 +220,12 @@ npm run build --report
   `src/__tests__/setup.js` supplies them.
 - **ESLint 10** reads `frontend/eslint.config.mjs`. `npm run lint` only reports;
   `npm run lint:fix` changes files.
-- Tailwind (SB-2234) is still one major version behind.
+- **Tailwind 4** is set up in `frontend/src/style.css`; there is no
+  `tailwind.config.js` or PostCSS config. It ignores classes it does not know, so old
+  ones such as `bg-opacity-50` fail silently: write `bg-black/50`.
+- Tailwind 4 makes see-through colours `oklab()`, which `html2canvas` cannot read. Every
+  capture passes `plainColours` (`src/utils/igCapture.js`) as `onclone`. The unit tests
+  mock `html2canvas`, so check a changed export in the browser, in dark mode too.
 
 ### Recommended Tools
 - **VS Code** with extensions:

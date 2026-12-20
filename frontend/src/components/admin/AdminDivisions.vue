@@ -28,7 +28,7 @@
     <!-- Divisions Table -->
     <div
       v-else
-      class="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg"
+      class="overflow-x-auto shadow-sm ring-1 ring-black/5 md:rounded-lg"
     >
       <table class="min-w-full divide-y divide-line">
         <thead class="bg-surface-alt">
@@ -133,7 +133,7 @@
                 v-model="formData.name"
                 type="text"
                 required
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="e.g., Northeast, Southeast, Central..."
               />
             </div>
@@ -145,7 +145,7 @@
               <select
                 v-model="formData.league_id"
                 required
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option :value="null" disabled>Select a league...</option>
                 <option
@@ -165,7 +165,7 @@
               <textarea
                 v-model="formData.description"
                 rows="3"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="Description of the division..."
               ></textarea>
             </div>

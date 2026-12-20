@@ -45,7 +45,7 @@
     <!-- Teams Table -->
     <div
       v-else
-      class="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg"
+      class="overflow-x-auto shadow-sm ring-1 ring-black/5 md:rounded-lg"
       data-testid="teams-table-container"
     >
       <table class="min-w-full divide-y divide-line" data-testid="teams-table">
@@ -102,7 +102,7 @@
             <td class="px-6 py-4 whitespace-nowrap text-sm text-fg-muted">
               <span
                 v-if="team.parent_club"
-                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300"
+                class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300"
               >
                 {{ team.parent_club.name }}
               </span>
@@ -111,19 +111,19 @@
             <td class="px-6 py-4 whitespace-nowrap text-sm text-fg-muted">
               <span
                 v-if="team.league_name === 'Academy'"
-                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300"
+                class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300"
               >
                 Academy
               </span>
               <span
                 v-else-if="team.league_name === 'Homegrown'"
-                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300"
+                class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300"
               >
                 Homegrown
               </span>
               <span
                 v-else
-                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800 dark:bg-surface-alt dark:text-fg"
+                class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-gray-100 text-gray-800 dark:bg-surface-alt dark:text-fg"
               >
                 {{ team.league_name || 'Unknown' }}
               </span>
@@ -133,7 +133,7 @@
                 <span
                   v-for="ageGroup in (team.age_groups || []).filter(ag => ag)"
                   :key="ageGroup.id"
-                  class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200"
+                  class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200"
                 >
                   {{ ageGroup.name }}
                 </span>
@@ -205,7 +205,7 @@
                 type="text"
                 required
                 data-testid="team-name-input"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="e.g., New York City FC, Boston United..."
               />
             </div>
@@ -216,7 +216,7 @@
                 v-model="formData.city"
                 type="text"
                 data-testid="team-city-input"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="e.g., New York, Boston..."
               />
             </div>
@@ -256,7 +256,7 @@
                 @change="onTeamTypeChange"
                 :required="!showEditModal"
                 data-testid="team-type-select"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option value="">Select Team Type</option>
                 <option value="league">League Team</option>
@@ -283,7 +283,7 @@
                 @change="formData.divisionId = null"
                 required
                 data-testid="team-league-select"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option :value="null">Select League</option>
                 <option
@@ -314,7 +314,7 @@
                 v-model="formData.divisionId"
                 required
                 data-testid="team-division-select"
-                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option :value="null">Select Division</option>
                 <option
@@ -339,7 +339,7 @@
                 <span
                   v-for="ageGroup in editingTeam?.age_groups || []"
                   :key="ageGroup.id"
-                  class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200"
+                  class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200"
                 >
                   {{ ageGroup.name }}
                 </span>
@@ -371,7 +371,7 @@
                     type="checkbox"
                     :value="ageGroup.id"
                     v-model="formData.ageGroupIds"
-                    class="rounded border-line text-brand-600 focus:ring-brand-500"
+                    class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
                   />
                   <span class="ml-2">{{ ageGroup.name }}</span>
                 </label>
@@ -400,7 +400,7 @@
                     type="checkbox"
                     :value="gameType.id"
                     v-model="formData.gameTypeIds"
-                    class="rounded border-line text-brand-600 focus:ring-brand-500"
+                    class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
                   />
                   <span class="ml-2">{{ gameType.name }}</span>
                 </label>
@@ -452,7 +452,7 @@
                           @change="
                             toggleParticipation(gameType.id, ageGroup.id)
                           "
-                          class="rounded border-line text-brand-600 focus:ring-brand-500"
+                          class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
                         />
                       </td>
                     </tr>
@@ -473,7 +473,7 @@
                 <input
                   type="checkbox"
                   v-model="formData.academyTeam"
-                  class="rounded border-line text-brand-600 focus:ring-brand-500 mr-2"
+                  class="rounded-sm border-line text-brand-600 focus:ring-brand-500 mr-2"
                 />
                 Pro Academy Team
               </label>
@@ -584,7 +584,7 @@
                     <select
                       v-model="mappingForm.league_id"
                       required
-                      class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                     >
                       <option value="">Select League</option>
                       <option
@@ -604,7 +604,7 @@
                       v-model="mappingForm.division_id"
                       required
                       :disabled="!mappingForm.league_id"
-                      class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-surface-alt disabled:cursor-not-allowed"
+                      class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 disabled:bg-surface-alt disabled:cursor-not-allowed"
                     >
                       <option value="">
                         {{
@@ -629,7 +629,7 @@
                     <select
                       v-model="mappingForm.age_group_id"
                       required
-                      class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                     >
                       <option value="">Select Age Group</option>
                       <option

@@ -38,7 +38,7 @@
           type="text"
           placeholder="MT-42"
           data-testid="support-inbox-search"
-          class="px-3 py-1.5 text-sm bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500 w-32"
+          class="px-3 py-1.5 text-sm bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 w-32"
         />
         <button
           type="submit"
@@ -83,7 +83,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 mb-1">
               <span
-                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-surface-alt text-fg"
+                class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-semibold bg-surface-alt text-fg"
                 :data-testid="`thread-case-${thread.case_number}`"
               >
                 MT-{{ thread.case_number }}

@@ -53,7 +53,7 @@
             <span class="font-medium">Source:</span>
             <span
               :class="{
-                'px-2 py-0.5 rounded text-xs font-medium': true,
+                'px-2 py-0.5 rounded-sm text-xs font-medium': true,
                 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300':
                   match.source === 'match-scraper',
                 'bg-gray-100 text-gray-700 dark:bg-surface-alt dark:text-fg-muted':
@@ -84,7 +84,7 @@
                 type="date"
                 required
                 data-testid="date-input"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               />
             </div>
             <div>
@@ -96,7 +96,7 @@
                 v-model="formData.kickoff_time"
                 type="time"
                 data-testid="kickoff-time-input"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               />
             </div>
             <div>
@@ -107,7 +107,7 @@
                 v-model="formData.match_type_id"
                 required
                 data-testid="match-type-select"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option
                   v-for="matchType in matchTypes"
@@ -161,7 +161,7 @@
                 v-model.number="formData.home_score"
                 type="number"
                 min="0"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="Leave empty if not played"
               />
             </div>
@@ -178,7 +178,7 @@
                 v-model.number="formData.away_score"
                 type="number"
                 min="0"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                 placeholder="Leave empty if not played"
               />
             </div>
@@ -192,7 +192,7 @@
               <select
                 v-model="formData.season_id"
                 required
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option
                   v-for="season in seasons"
@@ -210,7 +210,7 @@
               <select
                 v-model="formData.age_group_id"
                 required
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               >
                 <option
                   v-for="ageGroup in ageGroups"
@@ -231,7 +231,7 @@
               v-model="formData.match_status"
               required
               data-testid="status-select"
-              class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+              class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
             >
               <option value="scheduled">Scheduled</option>
               <option value="live">Live</option>

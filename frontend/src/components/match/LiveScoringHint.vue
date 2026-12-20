@@ -7,7 +7,7 @@
   <div class="relative" data-testid="live-scoring-hint">
     <button
       type="button"
-      class="inline-flex items-center justify-center w-10 h-10 rounded-full text-fg-muted hover:text-fg hover:bg-surface-alt focus:outline-none focus:ring-2 focus:ring-brand-500"
+      class="inline-flex items-center justify-center w-10 h-10 rounded-full text-fg-muted hover:text-fg hover:bg-surface-alt focus:outline-hidden focus:ring-2 focus:ring-brand-500"
       :aria-expanded="open ? 'true' : 'false'"
       aria-controls="live-scoring-hint-panel"
       aria-label="About live scoring"

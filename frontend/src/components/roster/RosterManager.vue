@@ -40,7 +40,7 @@
                Defaults to the current season. -->
           <select
             v-model.number="selectedSeasonId"
-            class="px-2 py-1 text-sm bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+            class="px-2 py-1 text-sm bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
             data-testid="roster-season-select"
           >
             <option v-for="s in seasons" :key="s.id" :value="s.id">
@@ -51,7 +51,7 @@
                umbrella team (e.g. IFA U15). -->
           <select
             v-model="ageGroupFilter"
-            class="px-2 py-1 text-sm bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+            class="px-2 py-1 text-sm bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
             data-testid="roster-age-group-filter"
           >
             <option value="">All age groups</option>
@@ -76,7 +76,7 @@
             >
             <select
               v-model.number="bulkAgeGroupId"
-              class="px-2 py-1 text-sm bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+              class="px-2 py-1 text-sm bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
               data-testid="bulk-age-group-select"
             >
               <option :value="null" disabled>Age group…</option>
@@ -154,7 +154,7 @@
                   type="checkbox"
                   :checked="allSelected"
                   @change="toggleSelectAll"
-                  class="rounded border-line text-brand-600 focus:ring-brand-500"
+                  class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
                   title="Select all"
                   data-testid="select-all-checkbox"
                 />
@@ -202,7 +202,7 @@
                   type="checkbox"
                   :value="player.id"
                   v-model="selectedIds"
-                  class="rounded border-line text-brand-600 focus:ring-brand-500"
+                  class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
                   :data-testid="`select-player-${player.id}`"
                 />
               </td>
@@ -218,7 +218,7 @@
                   :value="player.age_group_id ?? ''"
                   @change="event => quickAssign(player, event.target.value)"
                   :disabled="formLoading"
-                  class="px-2 py-1 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="px-2 py-1 text-sm border rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   :class="
                     player.age_group_id
                       ? 'border-line text-fg bg-card'
@@ -247,7 +247,7 @@
                   <span
                     v-for="pos in player.positions || []"
                     :key="pos"
-                    class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-surface-alt text-fg"
+                    class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-surface-alt text-fg"
                   >
                     {{ pos }}
                   </span>
@@ -320,7 +320,7 @@
                   min="1"
                   max="99"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="1-99"
                   data-testid="jersey-number-input"
                 />
@@ -333,7 +333,7 @@
                   v-model="addForm.first_name"
                   type="text"
                   maxlength="100"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="Optional"
                   data-testid="first-name-input"
                 />
@@ -346,7 +346,7 @@
                   v-model="addForm.last_name"
                   type="text"
                   maxlength="100"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   placeholder="Optional"
                   data-testid="last-name-input"
                 />
@@ -357,7 +357,7 @@
                 >
                 <select
                   v-model="addForm.age_group_id"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   data-testid="add-player-age-group"
                 >
                   <option :value="null">No age group</option>
@@ -419,7 +419,7 @@
                   v-model="editForm.first_name"
                   type="text"
                   maxlength="100"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   data-testid="edit-first-name-input"
                 />
               </div>
@@ -431,7 +431,7 @@
                   v-model="editForm.last_name"
                   type="text"
                   maxlength="100"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   data-testid="edit-last-name-input"
                 />
               </div>
@@ -498,7 +498,7 @@
                   min="1"
                   max="99"
                   required
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   data-testid="new-jersey-number-input"
                 />
               </div>
@@ -552,7 +552,7 @@
                 >
                 <select
                   v-model="bulkImportAgeGroupId"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
                   data-testid="bulk-import-age-group"
                 >
                   <option :value="null">No age group</option>
@@ -569,7 +569,7 @@
                 <textarea
                   v-model="bulkImportText"
                   rows="8"
-                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
+                  class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 font-mono"
                   placeholder="1&#10;7, Smith, Gabe&#10;10, Jones&#10;11&#10;23"
                   data-testid="bulk-import-textarea"
                 ></textarea>

@@ -10,7 +10,7 @@
     <h3
       v-if="sectionLabel"
       :class="[
-        'sticky top-0 z-20 text-white font-bold text-xs tracking-wide py-2 px-3 rounded-lg shadow-sm',
+        'sticky top-0 z-20 text-white font-bold text-xs tracking-wide py-2 px-3 rounded-lg shadow-xs',
         sectionClass,
       ]"
       data-testid="match-section-header"
@@ -22,7 +22,7 @@
       <!-- Day header, sitting just under the league header so the two stack
            rather than overlap as the reader scrolls between matchdays. -->
       <h4
-        class="sticky z-10 bg-surface-alt/95 backdrop-blur text-[11px] font-semibold uppercase tracking-wide text-fg-muted py-1.5 px-3 border-b border-line"
+        class="sticky z-10 bg-surface-alt/95 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-wide text-fg-muted py-1.5 px-3 border-b border-line"
         :style="{ top: dayHeaderTop }"
         data-testid="match-day-header"
       >

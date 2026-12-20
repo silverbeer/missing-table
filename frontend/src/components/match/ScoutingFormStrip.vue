@@ -16,7 +16,7 @@
       :key="f.match_id"
       :title="formChipTitle(f)"
       :class="[
-        'w-6 h-6 rounded text-xs font-bold flex items-center justify-center',
+        'w-6 h-6 rounded-sm text-xs font-bold flex items-center justify-center',
         resultClass(f.result),
       ]"
       data-testid="scouting-form-result"

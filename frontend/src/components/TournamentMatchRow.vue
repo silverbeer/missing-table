@@ -43,7 +43,7 @@
             v-for="chip in chips"
             :key="chip.key"
             :variant="chip.variant"
-            class="truncate max-w-[10rem]"
+            class="truncate max-w-40"
           >
             {{ chip.text }}
           </TournamentChip>
@@ -83,7 +83,7 @@
         <button
           v-if="canEdit"
           type="button"
-          class="shrink-0 -my-2 -mr-1.5 w-11 h-11 flex items-center justify-center rounded-full text-fg-muted hover:text-brand-500 hover:bg-surface-alt focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          class="shrink-0 -my-2 -mr-1.5 w-11 h-11 flex items-center justify-center rounded-full text-fg-muted hover:text-brand-500 hover:bg-surface-alt focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
           :aria-label="`Edit score: ${match.home_team?.name} vs ${match.away_team?.name}`"
           data-testid="edit-score-button"
           @click.stop="startEditing"
@@ -124,7 +124,7 @@
         'block w-full text-left space-y-1.5 rounded-lg',
         editing
           ? ''
-          : 'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card',
+          : 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card',
       ]"
       :data-testid="editing ? 'tournament-score-editor' : 'match-select'"
       @click.stop="!editing && $emit('select', match)"
@@ -178,7 +178,7 @@
         <span
           v-else-if="played"
           :class="[
-            'shrink-0 min-w-[1.5rem] text-right text-base tabular-nums',
+            'shrink-0 min-w-6 text-right text-base tabular-nums',
             side.lost ? 'font-medium text-fg-muted' : 'font-bold text-fg',
           ]"
           data-testid="team-score"

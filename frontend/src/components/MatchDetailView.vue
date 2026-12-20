@@ -220,7 +220,7 @@
                 class="flex flex-col sm:flex-row items-center gap-2 sm:gap-5 text-center sm:text-left min-w-0"
               >
                 <div
-                  class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center bg-card overflow-hidden border-2 flex-shrink-0"
+                  class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center bg-card overflow-hidden border-2 shrink-0"
                   :style="{ borderColor: homeTeamColor }"
                 >
                   <img
@@ -238,7 +238,7 @@
                 </div>
                 <div class="min-w-0">
                   <h2
-                    class="text-base sm:text-2xl font-extrabold text-fg leading-tight break-words"
+                    class="text-base sm:text-2xl font-extrabold text-fg leading-tight wrap-break-word"
                   >
                     {{ match.home_team_name }}
                   </h2>
@@ -378,7 +378,7 @@
                 class="flex flex-col sm:flex-row-reverse items-center gap-2 sm:gap-5 text-center sm:text-right min-w-0"
               >
                 <div
-                  class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center bg-card overflow-hidden border-2 flex-shrink-0"
+                  class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center bg-card overflow-hidden border-2 shrink-0"
                   :style="{ borderColor: awayTeamColor }"
                 >
                   <img
@@ -396,7 +396,7 @@
                 </div>
                 <div class="min-w-0">
                   <h2
-                    class="text-base sm:text-2xl font-extrabold text-fg leading-tight break-words"
+                    class="text-base sm:text-2xl font-extrabold text-fg leading-tight wrap-break-word"
                   >
                     {{ match.away_team_name }}
                   </h2>
@@ -465,7 +465,7 @@
                   {{ goal.player_name }} {{ formatMinute(goal) }}
                 </div>
               </div>
-              <div class="w-px bg-line flex-shrink-0"></div>
+              <div class="w-px bg-line shrink-0"></div>
               <div class="flex-1 text-left max-w-[220px]">
                 <div
                   v-for="goal in awayGoals"
@@ -493,7 +493,7 @@
                   {{ formatMinute(card) }}
                 </div>
               </div>
-              <div class="w-px bg-line flex-shrink-0"></div>
+              <div class="w-px bg-line shrink-0"></div>
               <div class="flex-1 text-left max-w-[220px]">
                 <div
                   v-for="card in awayCards"
@@ -546,7 +546,7 @@
                     >
                   </div>
                 </div>
-                <div class="w-px bg-line flex-shrink-0"></div>
+                <div class="w-px bg-line shrink-0"></div>
                 <div class="flex-1 text-left max-w-[220px]">
                   <div
                     v-for="kick in shootoutKicks.away"
@@ -590,7 +590,7 @@
               :data-testid="`match-meta-${item.key}`"
             >
               <dt class="text-fg-muted">{{ item.label }}</dt>
-              <dd class="m-0 font-semibold text-fg break-words">
+              <dd class="m-0 font-semibold text-fg wrap-break-word">
                 {{ item.value }}
               </dd>
             </div>
@@ -761,6 +761,7 @@ import { getApiBaseUrl } from '../config/api';
 import html2canvas from 'html2canvas';
 import {
   paintedBackground,
+  plainColours,
   withHtml2canvasBaselineFix,
 } from '../utils/igCapture';
 import { useMatchLineup } from '../composables/useMatchLineup';
@@ -1222,6 +1223,7 @@ export default {
             logging: false,
             useCORS: true, // Enable CORS for cross-origin images (logos)
             allowTaint: false, // Don't taint canvas (safer)
+            onclone: (_doc, clonedEl) => plainColours(clonedEl),
           })
         );
 

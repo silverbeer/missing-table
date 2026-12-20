@@ -132,6 +132,51 @@ export async function withHtml2canvasBaselineFix(capture) {
   }
 }
 
+/** The computed styles html2canvas reads colours from. */
+const COLOUR_PROPERTIES = [
+  'color',
+  'background-color',
+  'background-image',
+  'border-top-color',
+  'border-right-color',
+  'border-bottom-color',
+  'border-left-color',
+  'box-shadow',
+  'text-shadow',
+  'text-decoration-color',
+  '-webkit-text-stroke-color',
+];
+const MODERN_COLOUR = /\b(?:oklab|oklch|lab|lch|color)\([^()]*\)/g;
+
+/** Any colour the browser knows, as rgba(): what a canvas paints for it. */
+function canvasRgba(colour) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = colour;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+  return `rgba(${r}, ${g}, ${b}, ${+(a / 255).toFixed(3)})`;
+}
+
+/**
+ * Rewrite oklab() and the like as rgba() on `root` and everything in it, for
+ * html2canvas's `onclone` (SB-2234). Tailwind 4 makes every see-through colour
+ * (`bg-green-900/50`) an oklab one, and html2canvas throws on those, so no
+ * image comes out at all.
+ */
+export function plainColours(root, { toRgba = canvasRgba } = {}) {
+  const view = root.ownerDocument.defaultView || window;
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    const computed = view.getComputedStyle(el);
+    for (const property of COLOUR_PROPERTIES) {
+      const value = computed.getPropertyValue(property);
+      const plain = value.replace(MODERN_COLOUR, colour => toRgba(colour));
+      if (plain !== value) el.style.setProperty(property, plain, 'important');
+    }
+  }
+}
+
 const TRANSPARENT = /^(transparent|rgba\(\s*0,\s*0,\s*0,\s*0\s*\))$/i;
 
 /**
@@ -143,7 +188,8 @@ const TRANSPARENT = /^(transparent|rgba\(\s*0,\s*0,\s*0,\s*0\s*\))$/i;
 export function paintedBackground(el) {
   for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
     const color = getComputedStyle(node).backgroundColor;
-    if (color && !TRANSPARENT.test(color.trim())) return color;
+    if (color && !TRANSPARENT.test(color.trim()))
+      return color.replace(MODERN_COLOUR, canvasRgba);
   }
   return null;
 }

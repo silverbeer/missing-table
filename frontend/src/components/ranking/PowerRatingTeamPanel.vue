@@ -21,9 +21,9 @@
       data-testid="pr-why-skeleton"
       aria-busy="true"
     >
-      <div class="h-3 w-1/2 rounded bg-surface-alt"></div>
-      <div v-for="r in 3" :key="r" class="h-6 rounded bg-surface-alt"></div>
-      <div class="h-8 rounded bg-surface-alt"></div>
+      <div class="h-3 w-1/2 rounded-sm bg-surface-alt"></div>
+      <div v-for="r in 3" :key="r" class="h-6 rounded-sm bg-surface-alt"></div>
+      <div class="h-8 rounded-sm bg-surface-alt"></div>
     </div>
 
     <div v-else-if="error" class="text-center" data-testid="pr-why-error">
@@ -40,7 +40,7 @@
 
     <p
       v-else-if="team && !team.in_run"
-      class="text-sm text-fg-muted break-words"
+      class="text-sm text-fg-muted wrap-break-word"
       data-testid="pr-why-reason"
     >
       {{ team.reason }}
@@ -71,7 +71,7 @@
               <!-- Not clamped: the score ends the line and a long opponent
                    name would clamp it away. -->
               <span
-                class="block break-words leading-snug text-fg"
+                class="block wrap-break-word leading-snug text-fg"
                 data-testid="pr-why-mover-headline"
                 >{{ m.headline }}</span
               >
@@ -133,7 +133,7 @@
               data-testid="pr-why-ledger-row"
             >
               <span class="flex-1 min-w-0">
-                <span class="block break-words leading-snug text-fg"
+                <span class="block wrap-break-word leading-snug text-fg"
                   ><span class="font-semibold">{{ r.result }}</span>
                   {{ r.line }}</span
                 >
@@ -197,7 +197,7 @@
             class="py-1.5 border-b border-line/60 last:border-b-0"
             data-testid="pr-why-unrated-row"
           >
-            <span class="block break-words leading-snug text-fg"
+            <span class="block wrap-break-word leading-snug text-fg"
               ><span v-if="u.result" class="font-semibold">{{ u.result }}</span>
               {{ u.line }}</span
             >
@@ -215,7 +215,7 @@
           Strength of schedule
         </h4>
         <p
-          class="text-fg tabular-nums break-words"
+          class="text-fg tabular-nums wrap-break-word"
           data-testid="pr-why-sos-text"
         >
           {{ sosText }}
@@ -276,7 +276,7 @@
         class="space-y-1 text-xs text-fg-muted"
         data-testid="pr-why-badges"
       >
-        <li v-for="b in badgeLines" :key="b.key" class="break-words">
+        <li v-for="b in badgeLines" :key="b.key" class="wrap-break-word">
           {{ b.text }}
         </li>
       </ul>

@@ -9,7 +9,7 @@
     <div class="flex sm:hidden items-center gap-2 min-w-0">
       <button
         type="button"
-        class="shrink-0 inline-flex items-center gap-1.5 h-11 px-3.5 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        class="shrink-0 inline-flex items-center gap-1.5 h-11 px-3.5 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
         :aria-expanded="sheetOpen ? 'true' : 'false'"
         aria-controls="tournament-filter-panel"
         data-testid="tournament-filters-open"
@@ -30,7 +30,7 @@
         <button
           v-if="ageName"
           type="button"
-          class="shrink-0 h-11 px-3 rounded-full bg-brand-50 dark:bg-brand-900 text-brand-700 dark:text-brand-100 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          class="shrink-0 h-11 px-3 rounded-full bg-brand-50 dark:bg-brand-900 text-brand-700 dark:text-brand-100 text-sm font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
           :aria-label="`Age group ${ageName}. Change filters`"
           data-testid="active-filter-age"
           @click="openSheet"
@@ -41,7 +41,7 @@
           v-for="chip in clearableChips"
           :key="chip.key"
           type="button"
-          class="shrink-0 inline-flex items-center gap-1 h-11 pl-3 pr-2.5 rounded-full bg-brand-600 text-white text-sm font-medium max-w-[11rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+          class="shrink-0 inline-flex items-center gap-1 h-11 pl-3 pr-2.5 rounded-full bg-brand-600 text-white text-sm font-medium max-w-44 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
           :aria-label="`Clear ${chip.kind} filter: ${chip.text}`"
           data-testid="active-filter-chip"
           :data-kind="chip.kind"
@@ -89,7 +89,7 @@
             <h2 class="text-base font-bold text-fg">Filters</h2>
             <button
               type="button"
-              class="h-11 px-4 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+              class="h-11 px-4 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
               data-testid="tournament-filters-done"
               @click="closeSheet"
             >
@@ -168,7 +168,7 @@
               :data-stage="opt.key ?? ''"
               :class="[
                 'inline-flex items-center gap-1.5 h-11 sm:h-9 px-3.5 rounded-full border text-sm font-medium transition-colors',
-                'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60',
+                'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60',
                 opt.key === selectedStage
                   ? 'bg-brand-600 border-brand-600 text-white'
                   : 'bg-card border-line text-fg hover:border-brand-400',
@@ -309,7 +309,7 @@ const emit = defineEmits([
 const labelClass =
   'block text-xs font-semibold text-fg-muted uppercase tracking-wider mb-1';
 const selectClass =
-  'block w-full h-11 sm:h-10 pl-3 pr-9 border border-line bg-card text-fg rounded-lg shadow-sm text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:opacity-60';
+  'block w-full h-11 sm:h-10 pl-3 pr-9 border border-line bg-card text-fg rounded-lg shadow-xs text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:opacity-60';
 
 const selectedConference = computed(
   () =>

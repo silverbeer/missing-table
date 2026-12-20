@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-card rounded-lg shadow p-4" data-testid="match-form">
+  <div class="bg-card rounded-lg shadow-sm p-4" data-testid="match-form">
     <!-- Form Type Selection -->
     <div class="mb-4">
       <label class="block text-sm font-medium text-fg mb-2">Action Type</label>
@@ -34,7 +34,7 @@
           <label class="block text-xs font-medium text-fg mb-1">Season</label>
           <select
             v-model="selectedSeason"
-            class="block w-full rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"
+            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
             data-testid="season-select"
           >
             <option
@@ -52,7 +52,7 @@
           >
           <select
             v-model="selectedAgeGroup"
-            class="block w-full rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"
+            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
             data-testid="age-group-select"
           >
             <option
@@ -70,7 +70,7 @@
           >
           <select
             v-model="selectedMatchType"
-            class="block w-full rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"
+            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
             data-testid="match-type-select"
           >
             <option
@@ -97,7 +97,7 @@
             >
             <select
               v-model="selectedDivision"
-              class="block w-full rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"
+              class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
               required
               data-testid="division-select"
             >
@@ -130,7 +130,7 @@
             >
             <select
               v-model="selectedStatus"
-              class="block w-full rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"
+              class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
               required
               data-testid="status-select"
             >
@@ -156,7 +156,7 @@
             v-model="matchData.date"
             id="match_date"
             required
-            class="block w-full rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"
+            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
             data-testid="date-input"
           />
         </div>
@@ -170,7 +170,7 @@
             type="time"
             v-model="matchData.kickoffTime"
             id="kickoff_time"
-            class="block w-full rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"
+            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
             data-testid="kickoff-time-input"
           />
         </div>
@@ -192,7 +192,7 @@
           <select
             v-if="playingUp"
             v-model="matchData.homeAgeGroup"
-            class="mt-1 block w-full rounded-md border-line bg-card text-fg-muted shadow-sm focus:border-brand-500 focus:ring-brand-500 text-xs"
+            class="mt-1 block w-full rounded-md border-line bg-card text-fg-muted shadow-xs focus:border-brand-500 focus:ring-brand-500 text-xs"
             data-testid="home-age-group-select"
           >
             <option value="">Plays at {{ selectedAgeGroupName }} (same)</option>
@@ -223,7 +223,7 @@
           <select
             v-if="playingUp"
             v-model="matchData.awayAgeGroup"
-            class="mt-1 block w-full rounded-md border-line bg-card text-fg-muted shadow-sm focus:border-brand-500 focus:ring-brand-500 text-xs"
+            class="mt-1 block w-full rounded-md border-line bg-card text-fg-muted shadow-xs focus:border-brand-500 focus:ring-brand-500 text-xs"
             data-testid="away-age-group-select"
           >
             <option value="">Plays at {{ selectedAgeGroupName }} (same)</option>
@@ -254,7 +254,7 @@
             id="home_score"
             required
             min="0"
-            class="block w-20 rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-center text-lg font-bold"
+            class="block w-20 rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-center text-lg font-bold"
             data-testid="home-score-input"
           />
         </div>
@@ -271,7 +271,7 @@
             id="away_score"
             required
             min="0"
-            class="block w-20 rounded-md border-line bg-card text-fg shadow-sm focus:border-brand-500 focus:ring-brand-500 text-center text-lg font-bold"
+            class="block w-20 rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-center text-lg font-bold"
             data-testid="away-score-input"
           />
         </div>
@@ -281,7 +281,7 @@
       <div class="flex justify-end pt-2">
         <button
           type="submit"
-          class="bg-brand-500 text-white px-4 py-1.5 rounded-md hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 text-sm"
+          class="bg-brand-500 text-white px-4 py-1.5 rounded-md hover:bg-brand-600 focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 text-sm"
           data-testid="submit-button"
         >
           {{ formType === 'schedule' ? 'Schedule Fixture' : 'Submit Score' }}

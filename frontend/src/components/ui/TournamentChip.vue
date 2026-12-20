@@ -1,7 +1,7 @@
 <template>
   <span
     :class="[
-      'inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium whitespace-nowrap',
+      'inline-flex items-center px-1.5 py-0.5 rounded-sm text-xs font-medium whitespace-nowrap',
       variantClasses,
     ]"
     data-testid="tournament-chip"

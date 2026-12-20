@@ -14,7 +14,7 @@
             v-model="iosBetaOnly"
             type="checkbox"
             data-testid="ios-beta-filter"
-            class="h-4 w-4 rounded border-line"
+            class="h-4 w-4 rounded-sm border-line"
             @change="fetchRequests"
           />
           iPhone beta only
@@ -24,7 +24,7 @@
             v-model="androidOnly"
             type="checkbox"
             data-testid="android-filter"
-            class="h-4 w-4 rounded border-line"
+            class="h-4 w-4 rounded-sm border-line"
             @change="fetchRequests"
           />
           Android only
@@ -32,7 +32,7 @@
         <select
           v-model="statusFilter"
           @change="fetchRequests"
-          class="px-3 py-2 bg-card border border-line rounded-md text-sm text-fg focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="px-3 py-2 bg-card border border-line rounded-md text-sm text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">All Requests</option>
           <option value="pending">Pending</option>
@@ -165,7 +165,7 @@
             <!-- The whole reason, wrapped: truncated, the admin could not
                  read it (SB-2012). -->
             <td
-              class="px-4 py-4 text-sm text-fg min-w-[16rem] max-w-md whitespace-pre-line break-words"
+              class="px-4 py-4 text-sm text-fg min-w-[16rem] max-w-md whitespace-pre-line wrap-break-word"
               data-testid="request-reason"
             >
               {{ request.reason || '-' }}

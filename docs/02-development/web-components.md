@@ -84,13 +84,13 @@ dark, with what each is for. Change it there, then run `npm run colours:build`.
 
 | Where   | How it gets the colours                                          |
 | ------- | ---------------------------------------------------------------- |
-| Web     | Tailwind reads the file. `src/colours.css` is generated          |
+| Web     | `src/colours.css` is generated, with Tailwind's names for them   |
 | Android | copy `frontend/design/MtColours.kt` into `ui/theme`              |
 | iOS     | copy `frontend/design/MtColours.swift` into `App/Sources/Shared` |
 
 `npm run colours`, in CI and pre-commit, fails when a generated file does not
-match. It cannot see the app repos: after a change, copy the files over there. A
-new semantic colour also needs a line in `tailwind.config.js` to get a class.
+match. It cannot see the app repos: after a change, copy the files over there.
+A new semantic colour gets its Tailwind class (`bg-<name>`) from the same build.
 
 ## What covers what
 

@@ -34,7 +34,7 @@
           id="tournament-season"
           v-model="selectedSeasonId"
           data-testid="tournament-season-select"
-          class="block w-full px-3 py-2 border border-line bg-card text-fg rounded-md shadow-sm focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+          class="block w-full px-3 py-2 border border-line bg-card text-fg rounded-md shadow-xs focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
         >
           <option v-for="season in seasons" :key="season.id" :value="season.id">
             {{ season.name }} ({{ formatSeasonDates(season) }})
@@ -75,7 +75,7 @@
         <div class="mb-3 sm:mb-6 flex items-center gap-2 min-w-0">
           <button
             type="button"
-            class="shrink-0 px-3 py-2 rounded-full text-sm font-medium text-brand-600 dark:text-brand-300 hover:text-brand-800 dark:hover:text-brand-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            class="shrink-0 px-3 py-2 rounded-full text-sm font-medium text-brand-600 dark:text-brand-300 hover:text-brand-800 dark:hover:text-brand-200 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
             data-testid="tournament-back-to-index"
             @click="backToIndex"
           >
@@ -136,7 +136,7 @@
                   type="button"
                   @click="setViewMode('list')"
                   :class="[
-                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
+                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded-sm transition-colors',
                     viewMode === 'list'
                       ? 'bg-brand-600 text-white'
                       : 'text-fg-muted hover:text-fg',
@@ -149,7 +149,7 @@
                   type="button"
                   @click="setViewMode('bracket')"
                   :class="[
-                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
+                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded-sm transition-colors',
                     viewMode === 'bracket'
                       ? 'bg-brand-600 text-white'
                       : 'text-fg-muted hover:text-fg',
@@ -162,7 +162,7 @@
                   type="button"
                   @click="setViewMode('standings')"
                   :class="[
-                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
+                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded-sm transition-colors',
                     viewMode === 'standings'
                       ? 'bg-brand-600 text-white'
                       : 'text-fg-muted hover:text-fg',
@@ -176,7 +176,7 @@
                   data-testid="view-conferences"
                   @click="setViewMode('conferences')"
                   :class="[
-                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded transition-colors',
+                    'flex-1 sm:flex-none px-3 py-2 sm:py-1 text-sm sm:text-xs font-medium rounded-sm transition-colors',
                     viewMode === 'conferences'
                       ? 'bg-brand-600 text-white'
                       : 'text-fg-muted hover:text-fg',
@@ -231,7 +231,7 @@
             >
               <button
                 type="button"
-                class="max-sm:order-1 flex-1 sm:flex-initial min-w-0 inline-flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                class="max-sm:order-1 flex-1 sm:flex-initial min-w-0 inline-flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
                 :aria-label="`Showing ${teamChipText}. Clear to go back`"
                 data-testid="tournament-team-chip"
                 @click="onClearTeam"
@@ -259,7 +259,7 @@
                 v-if="teamAges.length > 1"
                 role="group"
                 aria-label="Age group"
-                class="order-3 sm:order-none basis-full sm:basis-auto flex gap-1 overflow-x-auto"
+                class="order-3 sm:order-0 basis-full sm:basis-auto flex gap-1 overflow-x-auto"
                 data-testid="tournament-team-ages"
               >
                 <button
@@ -268,7 +268,7 @@
                   type="button"
                   :aria-pressed="ag.id === teamAgeId ? 'true' : 'false'"
                   :class="[
-                    'shrink-0 h-9 px-3 rounded-full text-sm font-semibold border focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                    'shrink-0 h-9 px-3 rounded-full text-sm font-semibold border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
                     ag.id === teamAgeId
                       ? 'bg-brand-600 border-brand-600 text-white dark:bg-brand-500 dark:border-brand-500'
                       : 'bg-card border-line text-fg hover:border-brand-400',
@@ -283,7 +283,7 @@
               <button
                 v-if="selectedTeamClub"
                 type="button"
-                class="max-sm:order-4 shrink-0 h-11 sm:h-9 px-3 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                class="max-sm:order-4 shrink-0 h-11 sm:h-9 px-3 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
                 data-testid="tournament-club-day-open"
                 @click="onOpenClubDay(selectedTeamClub)"
               >
@@ -423,7 +423,7 @@
                 v-model="teamFilter"
                 type="text"
                 placeholder="Filter by team…"
-                class="px-3 py-2 bg-card border border-line rounded-md text-sm text-fg focus:outline-none focus:ring-2 focus:ring-brand-500 w-full sm:w-48"
+                class="px-3 py-2 bg-card border border-line rounded-md text-sm text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500 w-full sm:w-48"
               />
               <span class="text-sm text-fg-muted"
                 >{{ filteredMatches.length }} match{{
@@ -499,7 +499,7 @@
                     v-for="action in emptyActions"
                     :key="action.key"
                     type="button"
-                    class="h-11 px-4 rounded-full border border-line bg-card text-sm font-medium text-brand-600 dark:text-brand-300 hover:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    class="h-11 px-4 rounded-full border border-line bg-card text-sm font-medium text-brand-600 dark:text-brand-300 hover:border-brand-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
                     :data-testid="`tournament-empty-${action.key}`"
                     @click="action.run"
                   >

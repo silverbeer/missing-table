@@ -214,7 +214,7 @@ const BracketCell = {
       p.match?.[`${side}_team`]?.id === props.highlightTeamId;
     const mineClass = side =>
       isMine(side)
-        ? 'bg-brand-100 dark:bg-brand-900/50 rounded px-1 -mx-1'
+        ? 'bg-brand-100 dark:bg-brand-900/50 rounded-sm px-1 -mx-1'
         : '';
     const awayWinner = computed(() => isWinner(p.match, 'away'));
     const statusLabel = computed(() => {
@@ -250,7 +250,7 @@ const BracketCell = {
           'data-mine': isMine('home') || isMine('away') ? 'true' : null,
           title: motd ? 'Match of the Day' : undefined,
           class: [
-            'w-full text-left rounded-md border bg-card px-2 py-1.5 shadow-sm hover:border-brand-400 transition-colors',
+            'w-full text-left rounded-md border bg-card px-2 py-1.5 shadow-xs hover:border-brand-400 transition-colors',
             live ? 'border-brand-400 animate-pulse' : 'border-line',
             motd ? 'ring-2 ring-amber-400 dark:ring-amber-500' : '',
             isMine('home') || isMine('away')

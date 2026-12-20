@@ -33,6 +33,7 @@ export const EXCEPTIONS = [
     /^src\/components\/profiles\/ColorPalette\.vue$/,
     'the colours a player can choose from',
   ],
+  [/^src\/(colours|palette)\.css$/, 'where the colours are defined'],
 ];
 
 /** Colours that are right anywhere: Google's logo, on the sign-in button. */

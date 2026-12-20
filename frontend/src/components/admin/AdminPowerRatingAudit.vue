@@ -49,7 +49,7 @@
           min="0"
           step="1"
           @change="applyMinGap"
-          class="w-24 px-3 py-2 text-sm bg-card border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="w-24 px-3 py-2 text-sm bg-card border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           data-testid="pr-audit-min-gap"
         />
       </div>
@@ -58,14 +58,14 @@
     <!-- What the last "Recompute now" did, per age group -->
     <div
       v-if="recomputeError"
-      class="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
+      class="mb-4 p-3 bg-red-50 border border-red-200 rounded-sm text-red-700 text-sm"
       data-testid="pr-audit-recompute-error"
     >
       {{ recomputeError }}
     </div>
     <div
       v-if="recomputeSummary"
-      class="mb-4 p-3 bg-brand-50 border border-brand-200 rounded text-sm text-fg"
+      class="mb-4 p-3 bg-brand-50 border border-brand-200 rounded-sm text-sm text-fg"
       data-testid="pr-audit-recompute-summary"
     >
       <p class="font-medium mb-1">Recomputed {{ recomputeSummary.league }}</p>
@@ -90,7 +90,7 @@
 
     <div
       v-else-if="error"
-      class="p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
+      class="p-3 bg-red-50 border border-red-200 rounded-sm text-red-700 text-sm"
       data-testid="pr-audit-error"
     >
       {{ error }}
@@ -243,7 +243,7 @@ export default {
     const pillClass = active => [
       'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
       active
-        ? 'bg-brand-500 text-white shadow-sm'
+        ? 'bg-brand-500 text-white shadow-xs'
         : 'bg-surface-alt text-fg-muted hover:bg-line',
     ];
 

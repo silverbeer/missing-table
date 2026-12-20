@@ -16,7 +16,7 @@
         <button
           type="button"
           :class="[
-            'w-full h-full text-left bg-card rounded-xl border p-4 flex items-start gap-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-0',
+            'w-full h-full text-left bg-card rounded-xl border p-4 flex items-start gap-3 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-0',
             card.state === 'live'
               ? 'border-red-400 ring-1 ring-red-400 dark:border-red-500 dark:ring-red-500 hover:border-red-500'
               : 'border-line hover:border-brand-400',
@@ -57,7 +57,7 @@
           <span class="min-w-0 flex-1">
             <span class="flex items-start justify-between gap-2">
               <span
-                class="min-w-0 break-words font-semibold text-fg leading-tight"
+                class="min-w-0 wrap-break-word font-semibold text-fg leading-tight"
                 data-testid="tournament-card-name"
                 >{{ card.tournament.name }}</span
               >
@@ -108,7 +108,7 @@
             <!-- The admin's one line (SB-1797). None set: no element at all. -->
             <span
               v-if="card.announcement"
-              class="mt-2 flex items-start gap-1.5 rounded-md bg-accent-50 px-2 py-1 text-sm font-semibold text-accent-700 break-words dark:bg-accent-900 dark:text-accent-100"
+              class="mt-2 flex items-start gap-1.5 rounded-md bg-accent-50 px-2 py-1 text-sm font-semibold text-accent-700 wrap-break-word dark:bg-accent-900 dark:text-accent-100"
               data-testid="tournament-card-announcement"
             >
               <svg

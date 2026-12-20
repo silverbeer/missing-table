@@ -65,8 +65,8 @@
       data-testid="pr-skeleton"
       aria-busy="true"
     >
-      <div class="h-3 w-3/4 rounded bg-surface-alt"></div>
-      <div v-for="r in 6" :key="r" class="h-8 rounded bg-surface-alt"></div>
+      <div class="h-3 w-3/4 rounded-sm bg-surface-alt"></div>
+      <div v-for="r in 6" :key="r" class="h-8 rounded-sm bg-surface-alt"></div>
     </div>
 
     <div
@@ -127,7 +127,7 @@
           </div>
           <p
             v-if="result.coverage?.note"
-            class="text-xs text-fg-muted break-words"
+            class="text-xs text-fg-muted wrap-break-word"
             data-testid="pr-coverage-note"
           >
             {{ result.coverage.note }}
@@ -199,7 +199,7 @@
           </nav>
           <p
             v-if="result.publication?.reason"
-            class="mb-3 text-xs text-fg-muted break-words"
+            class="mb-3 text-xs text-fg-muted wrap-break-word"
             data-testid="pr-publication-reason"
           >
             Not yet comparable nationally: {{ result.publication.reason }}
@@ -253,7 +253,7 @@
             class="py-1.5 text-sm"
             data-testid="pr-unranked-row"
           >
-            <span class="line-clamp-2 break-words leading-snug text-fg">{{
+            <span class="line-clamp-2 wrap-break-word leading-snug text-fg">{{
               row.team
             }}</span>
             <span class="block text-xs text-fg-muted tabular-nums">
@@ -354,13 +354,13 @@ const closeHow = async () => {
 const pillClass = active => [
   'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
   active
-    ? 'bg-brand-500 text-white shadow-sm'
+    ? 'bg-brand-500 text-white shadow-xs'
     : 'bg-surface-alt text-fg-muted hover:bg-line',
 ];
 const chipClass = active => [
   'px-3 py-1 text-xs rounded-full font-medium transition-colors',
   active
-    ? 'bg-brand-500 text-white shadow-sm'
+    ? 'bg-brand-500 text-white shadow-xs'
     : 'bg-surface-alt text-fg-muted hover:bg-line',
 ];
 

@@ -1,6 +1,6 @@
 <template>
   <section
-    class="max-w-md mx-auto bg-card rounded-xl shadow-sm ring-1 ring-line p-6 text-fg"
+    class="max-w-md mx-auto bg-card rounded-xl shadow-xs ring-1 ring-line p-6 text-fg"
     data-testid="oauth-consent"
   >
     <div v-if="status === 'loading'" class="text-center py-6">

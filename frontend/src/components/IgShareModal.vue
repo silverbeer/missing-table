@@ -331,6 +331,7 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import html2canvas from 'html2canvas';
 import {
   inlineSvgsAsImages,
+  plainColours,
   withHtml2canvasBaselineFix,
 } from '../utils/igCapture';
 import IgShareCard from './IgShareCard.vue';
@@ -1034,9 +1035,11 @@ export default {
           windowHeight: height,
           // The Fest mesas are inline SVG, which html2canvas leaves out of
           // the PNG; draw them as images instead (SB-1916).
-          onclone: SVG_TEMPLATES.has(template.value)
-            ? (_doc, clonedEl) => inlineSvgsAsImages(clonedEl)
-            : undefined,
+          onclone: async (_doc, clonedEl) => {
+            plainColours(clonedEl);
+            if (SVG_TEMPLATES.has(template.value))
+              await inlineSvgsAsImages(clonedEl);
+          },
         })
       );
 

@@ -159,7 +159,7 @@ describe('TournamentIndex', () => {
     const name = card(w, 12).find('[data-testid="tournament-card-name"]');
     expect(name.text()).toBe('U'.repeat(120));
     expect(name.classes()).toEqual(
-      expect.arrayContaining(['break-words', 'min-w-0'])
+      expect.arrayContaining(['wrap-break-word', 'min-w-0'])
     );
   });
 
@@ -230,7 +230,7 @@ describe('TournamentIndex — announcement (SB-1797)', () => {
   it('a long announcement wraps rather than overflowing', () => {
     const w = mountIndex([{ ...LIVE, announcement: 'x'.repeat(160) }]);
     const cls = callout(w, 11).classes();
-    expect(cls).toContain('break-words');
+    expect(cls).toContain('wrap-break-word');
     expect(cls).not.toContain('truncate');
     expect(cls).not.toContain('whitespace-nowrap');
   });

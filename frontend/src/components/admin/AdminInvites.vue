@@ -6,7 +6,7 @@
 
     <!-- Create Invite Section -->
     <div
-      class="bg-card rounded-lg shadow p-4 sm:p-6 mb-4 sm:mb-6"
+      class="bg-card rounded-lg shadow-sm p-4 sm:p-6 mb-4 sm:mb-6"
       data-testid="create-invite-section"
     >
       <h3 class="text-base sm:text-lg font-semibold mb-3 sm:mb-4">
@@ -46,7 +46,7 @@
             v-model="newInvite.inviteType"
             required
             data-testid="invite-type-select"
-            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
             <option value="">Select type...</option>
             <option v-if="isAdmin" value="club_manager">Club Manager</option>
@@ -106,7 +106,7 @@
             v-model="newInvite.ageGroupId"
             required
             data-testid="invite-age-group-select"
-            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
             <option value="">Select age group...</option>
             <option
@@ -131,7 +131,7 @@
             max="99"
             placeholder="e.g., 10"
             data-testid="invite-jersey-number-input"
-            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           />
           <p class="mt-1 text-xs text-fg-muted">
             The player must already be in the squad with this number — when they
@@ -143,7 +143,7 @@
           <select
             v-model="newInvite.seasonId"
             data-testid="invite-season-select"
-            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
             <option :value="null">Current season (default)</option>
             <option
@@ -169,7 +169,7 @@
             type="email"
             placeholder="Pre-fill email for recipient"
             data-testid="invite-email-input"
-            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           />
           <p class="text-xs text-fg-muted mt-1">
             If provided, the invite link will be auto-emailed to this address
@@ -184,7 +184,7 @@
               v-model="newInvite.iosBeta"
               type="checkbox"
               data-testid="invite-ios-beta-checkbox"
-              class="rounded border-line"
+              class="rounded-sm border-line"
             />
             iPhone beta
           </label>
@@ -202,7 +202,7 @@
               :required="!newInvite.email"
               :placeholder="newInvite.email || 'Their Apple Account email'"
               data-testid="invite-testflight-email-input"
-              class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+              class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
             />
             <p class="mt-1 text-xs text-fg-muted">
               The Apple Account email on their iPhone — often not the same as
@@ -219,7 +219,7 @@
               v-model="newInvite.androidUser"
               type="checkbox"
               data-testid="invite-android-checkbox"
-              class="rounded border-line"
+              class="rounded-sm border-line"
             />
             Android app
           </label>
@@ -239,7 +239,7 @@
             maxlength="500"
             placeholder="Who is this invite for? e.g., John Smith - U13 coach"
             data-testid="invite-note-input"
-            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+            class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           />
           <p class="mt-1 text-xs text-fg-muted">
             Personal reminder — visible only to you, not sent to the recipient.
@@ -251,7 +251,7 @@
           type="submit"
           :disabled="loading"
           data-testid="create-invite-submit"
-          class="w-full bg-brand-600 text-white py-2 px-4 rounded-md hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-50"
+          class="w-full bg-brand-600 text-white py-2 px-4 rounded-md hover:bg-brand-700 focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-50"
         >
           {{ loading ? 'Creating...' : 'Create Invite' }}
         </button>
@@ -308,7 +308,7 @@
             <button
               @click="copyInviteMessage"
               data-testid="copy-invite-message-button"
-              class="text-sm bg-brand-600 text-white hover:bg-brand-700 px-3 py-1 rounded flex items-center gap-1"
+              class="text-sm bg-brand-600 text-white hover:bg-brand-700 px-3 py-1 rounded-sm flex items-center gap-1"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -328,7 +328,7 @@
             </button>
           </div>
           <pre
-            class="text-sm text-fg whitespace-pre-wrap font-sans bg-surface-alt p-3 rounded border border-line"
+            class="text-sm text-fg whitespace-pre-wrap font-sans bg-surface-alt p-3 rounded-sm border border-line"
             >{{ generatedInviteMessage }}</pre>
         </div>
 
@@ -336,7 +336,7 @@
         <button
           @click="copyInviteLink(createdInvite.invite_code)"
           data-testid="copy-invite-link-button"
-          class="text-sm bg-surface-alt text-fg hover:bg-line px-3 py-1 rounded"
+          class="text-sm bg-surface-alt text-fg hover:bg-line px-3 py-1 rounded-sm"
         >
           Copy Link Only
         </button>
@@ -345,7 +345,7 @@
 
     <!-- Existing Invites -->
     <div
-      class="bg-card rounded-lg shadow p-4 sm:p-6"
+      class="bg-card rounded-lg shadow-sm p-4 sm:p-6"
       data-testid="existing-invites-section"
     >
       <h3 class="text-base sm:text-lg font-semibold mb-3 sm:mb-4">
@@ -358,7 +358,7 @@
           v-model="statusFilter"
           @change="fetchInvites"
           data-testid="invite-status-filter"
-          class="w-full sm:w-auto px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500"
+          class="w-full sm:w-auto px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500"
         >
           <option value="">All Invites</option>
           <option value="pending">Pending</option>
@@ -863,7 +863,7 @@
                 </div>
                 <p
                   v-if="selectedInvite.testflight_error"
-                  class="text-xs text-red-700 break-words"
+                  class="text-xs text-red-700 wrap-break-word"
                 >
                   {{ selectedInvite.testflight_error }}
                 </p>
@@ -910,7 +910,7 @@
                 Note
               </dt>
               <dd
-                class="mt-1 text-fg whitespace-pre-wrap break-words"
+                class="mt-1 text-fg whitespace-pre-wrap wrap-break-word"
                 data-testid="invite-detail-note"
               >
                 <template v-if="selectedInvite.note">

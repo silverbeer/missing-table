@@ -81,7 +81,7 @@
     <div class="mb-4 pb-4 border-b border-line">
       <div class="flex items-center gap-2 mb-2">
         <span
-          class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-surface-alt text-fg"
+          class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-semibold bg-surface-alt text-fg"
           data-testid="thread-case-number"
         >
           MT-{{ thread.case_number }}
@@ -186,7 +186,7 @@
         rows="4"
         placeholder="Write a reply…"
         data-testid="reply-textarea"
-        class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+        class="w-full px-3 py-2 bg-card text-fg border border-line rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand-500 text-sm"
       ></textarea>
       <div class="flex justify-end mt-2">
         <button

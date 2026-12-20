@@ -1,6 +1,6 @@
 <template>
   <div
-    class="border rounded-lg p-3 bg-card shadow-sm"
+    class="border rounded-lg p-3 bg-card shadow-xs"
     :class="{
       'border-green-400': isCompleted,
       'border-line': !isCompleted,
@@ -74,25 +74,25 @@
         <input
           type="date"
           v-model="editDate"
-          class="flex-1 text-xs border border-line rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-brand-500"
+          class="flex-1 text-xs border border-line rounded-sm px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
         />
         <input
           type="time"
           v-model="editTime"
-          class="flex-1 text-xs border border-line rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-brand-500"
+          class="flex-1 text-xs border border-line rounded-sm px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
         />
       </div>
       <div class="flex justify-end space-x-2">
         <button
           @click="cancelEditing"
-          class="text-xs px-2 py-1 text-fg-muted border border-line rounded hover:bg-surface-alt"
+          class="text-xs px-2 py-1 text-fg-muted border border-line rounded-sm hover:bg-surface-alt"
         >
           Cancel
         </button>
         <button
           @click="saveDateTime"
           :disabled="saving"
-          class="text-xs px-2 py-1 bg-brand-600 text-white rounded hover:bg-brand-700 disabled:opacity-50"
+          class="text-xs px-2 py-1 bg-brand-600 text-white rounded-sm hover:bg-brand-700 disabled:opacity-50"
         >
           {{ saving ? 'Saving...' : 'Save' }}
         </button>
@@ -108,7 +108,7 @@
         v-if="canAdvance"
         @click="$emit('advance', bracketSlot.id)"
         :disabled="actionLoading"
-        class="text-xs px-2 py-1 bg-brand-600 text-white rounded hover:bg-brand-700 disabled:opacity-50"
+        class="text-xs px-2 py-1 bg-brand-600 text-white rounded-sm hover:bg-brand-700 disabled:opacity-50"
       >
         Advance Winner
       </button>

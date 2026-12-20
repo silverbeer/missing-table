@@ -44,9 +44,13 @@
         :key="n"
         class="rounded-lg border border-line bg-card p-4 space-y-3"
       >
-        <div class="h-4 w-1/2 rounded bg-surface-alt"></div>
-        <div class="h-3 w-3/4 rounded bg-surface-alt"></div>
-        <div v-for="r in 5" :key="r" class="h-6 rounded bg-surface-alt"></div>
+        <div class="h-4 w-1/2 rounded-sm bg-surface-alt"></div>
+        <div class="h-3 w-3/4 rounded-sm bg-surface-alt"></div>
+        <div
+          v-for="r in 5"
+          :key="r"
+          class="h-6 rounded-sm bg-surface-alt"
+        ></div>
       </div>
     </div>
 
@@ -102,7 +106,7 @@
           >
             How these boards work
           </summary>
-          <p class="mt-1 break-words" data-testid="board-coverage-note">
+          <p class="mt-1 wrap-break-word" data-testid="board-coverage-note">
             {{ result.coverage.note }}
           </p>
         </details>
@@ -207,7 +211,7 @@ const leagues = ref([]);
 const pillClass = active => [
   'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
   active
-    ? 'bg-brand-500 text-white shadow-sm'
+    ? 'bg-brand-500 text-white shadow-xs'
     : 'bg-surface-alt text-fg-muted hover:bg-line',
 ];
 

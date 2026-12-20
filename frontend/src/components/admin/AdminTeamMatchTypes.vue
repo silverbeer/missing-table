@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-card rounded-lg shadow p-6">
+  <div class="bg-card rounded-lg shadow-sm p-6">
     <h2 class="text-2xl font-bold mb-6">
       Manage Team Match Type Participation
     </h2>
@@ -15,7 +15,7 @@
           <input
             v-model="newTeam.name"
             type="text"
-            class="block w-full rounded-md bg-card text-fg border-line shadow-sm focus:border-brand-500 focus:ring-brand-500"
+            class="block w-full rounded-md bg-card text-fg border-line shadow-xs focus:border-brand-500 focus:ring-brand-500"
             placeholder="e.g., Visiting Club ABC"
           />
         </div>
@@ -24,7 +24,7 @@
           <input
             v-model="newTeam.city"
             type="text"
-            class="block w-full rounded-md bg-card text-fg border-line shadow-sm focus:border-brand-500 focus:ring-brand-500"
+            class="block w-full rounded-md bg-card text-fg border-line shadow-xs focus:border-brand-500 focus:ring-brand-500"
             placeholder="e.g., Toronto"
           />
         </div>
@@ -35,7 +35,7 @@
           <select
             v-model="newTeam.teamType"
             @change="onTeamTypeChange"
-            class="block w-full rounded-md bg-card text-fg border-line shadow-sm focus:border-brand-500 focus:ring-brand-500"
+            class="block w-full rounded-md bg-card text-fg border-line shadow-xs focus:border-brand-500 focus:ring-brand-500"
           >
             <option value="">Select Team Type</option>
             <option value="league">League Team</option>
@@ -49,7 +49,7 @@
           >
           <select
             v-model="newTeam.ageGroupId"
-            class="block w-full rounded-md bg-card text-fg border-line shadow-sm focus:border-brand-500 focus:ring-brand-500"
+            class="block w-full rounded-md bg-card text-fg border-line shadow-xs focus:border-brand-500 focus:ring-brand-500"
           >
             <option value="">Select Age Group</option>
             <option
@@ -78,7 +78,7 @@
                 type="checkbox"
                 :value="matchType.id"
                 v-model="newTeam.matchTypeIds"
-                class="rounded border-line text-brand-600 focus:ring-brand-500"
+                class="rounded-sm border-line text-brand-600 focus:ring-brand-500"
               />
               <span class="ml-2">{{ matchType.name }}</span>
             </label>
@@ -118,7 +118,7 @@
           >
           <select
             v-model="filterAgeGroup"
-            class="block w-full rounded-md bg-card text-fg border-line shadow-sm focus:border-brand-500 focus:ring-brand-500"
+            class="block w-full rounded-md bg-card text-fg border-line shadow-xs focus:border-brand-500 focus:ring-brand-500"
           >
             <option value="">All Age Groups</option>
             <option
@@ -136,7 +136,7 @@
           >
           <select
             v-model="filterMatchType"
-            class="block w-full rounded-md bg-card text-fg border-line shadow-sm focus:border-brand-500 focus:ring-brand-500"
+            class="block w-full rounded-md bg-card text-fg border-line shadow-xs focus:border-brand-500 focus:ring-brand-500"
           >
             <option value="">All Match Types</option>
             <option
@@ -216,7 +216,7 @@
                     <span
                       v-for="matchType in matchTypes"
                       :key="matchType.id"
-                      class="inline-block text-xs px-2 py-1 rounded mr-1"
+                      class="inline-block text-xs px-2 py-1 rounded-sm mr-1"
                       :class="
                         teamCanParticipate(team.id, matchType.id, ageGroup.id)
                           ? 'bg-green-100 text-green-800'

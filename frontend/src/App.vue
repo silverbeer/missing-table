@@ -124,7 +124,7 @@
               <div class="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
                 <button
                   @click="showInviteRequestModal = true"
-                  class="bg-white text-brand-700 px-8 py-3 rounded-lg font-semibold hover:bg-slate-100 transition-colors text-base shadow-sm"
+                  class="bg-white text-brand-700 px-8 py-3 rounded-lg font-semibold hover:bg-slate-100 transition-colors text-base shadow-xs"
                 >
                   Request Invite
                 </button>
@@ -172,7 +172,7 @@
         -->
         <div
           v-if="authStore.state.session"
-          class="bg-card rounded-xl shadow-sm ring-1 ring-line overflow-clip"
+          class="bg-card rounded-xl shadow-xs ring-1 ring-line overflow-clip"
         >
           <nav
             class="flex space-x-1 border-b border-line overflow-x-auto px-2"

@@ -24,7 +24,7 @@
       <li v-for="(row, i) in board.rows" :key="row.team.id">
         <button
           type="button"
-          class="w-full flex items-center gap-2 py-2 text-left hover:bg-surface-alt rounded focus:outline-none focus:bg-surface-alt"
+          class="w-full flex items-center gap-2 py-2 text-left hover:bg-surface-alt rounded-sm focus:outline-hidden focus:bg-surface-alt"
           data-testid="board-row"
           @click="$emit('select-team', row)"
         >
@@ -40,7 +40,7 @@
           />
           <span class="flex-1 min-w-0">
             <span
-              class="line-clamp-2 break-words text-sm font-medium leading-snug text-brand-600 dark:text-brand-300"
+              class="line-clamp-2 wrap-break-word text-sm font-medium leading-snug text-brand-600 dark:text-brand-300"
               data-testid="row-team"
               >{{ row.team.name }}</span
             >
@@ -54,7 +54,7 @@
               </span>
               <span
                 v-if="row.no_conference"
-                class="inline-block rounded px-1.5 bg-surface-alt text-fg-muted"
+                class="inline-block rounded-sm px-1.5 bg-surface-alt text-fg-muted"
                 data-testid="row-no-conference"
                 >No Homegrown conference</span
               >
@@ -69,7 +69,7 @@
             </span>
           </span>
           <span
-            class="shrink-0 min-w-[3.5rem] text-right text-sm font-semibold tabular-nums text-fg"
+            class="shrink-0 min-w-14 text-right text-sm font-semibold tabular-nums text-fg"
             data-testid="row-value"
             >{{ formatValue(row) }}</span
           >

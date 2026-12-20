@@ -5,7 +5,7 @@
       <button
         @click="activeTab === 'users' ? fetchUsers() : fetchLoginEvents()"
         :disabled="loading"
-        class="px-3 py-1.5 text-sm bg-surface-alt text-fg-muted rounded hover:bg-line disabled:opacity-50"
+        class="px-3 py-1.5 text-sm bg-surface-alt text-fg-muted rounded-sm hover:bg-line disabled:opacity-50"
       >
         {{ loading ? 'Loading...' : 'Refresh' }}
       </button>
@@ -14,7 +14,7 @@
     <!-- Error -->
     <div
       v-if="error"
-      class="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
+      class="mb-4 p-3 bg-red-50 border border-red-200 rounded-sm text-red-700 text-sm"
     >
       {{ error }}
     </div>
@@ -163,7 +163,7 @@
               <td class="py-2">
                 <button
                   type="button"
-                  class="px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-surface-alt"
+                  class="px-2.5 py-1 text-xs font-medium rounded-sm border border-line hover:bg-surface-alt"
                   :data-testid="`edit-user-${user.username}`"
                   @click="openEditor(user)"
                 >
@@ -460,12 +460,12 @@
           @input="debouncedFetch"
           type="text"
           placeholder="Filter by username..."
-          class="px-3 py-1.5 text-sm bg-card text-fg border border-line rounded w-48 focus:outline-none focus:ring-1 focus:ring-brand-500"
+          class="px-3 py-1.5 text-sm bg-card text-fg border border-line rounded-sm w-48 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
         />
         <select
           v-model="filterSuccess"
           @change="fetchLoginEvents"
-          class="px-3 py-1.5 text-sm bg-card text-fg border border-line rounded focus:outline-none focus:ring-1 focus:ring-brand-500"
+          class="px-3 py-1.5 text-sm bg-card text-fg border border-line rounded-sm focus:outline-hidden focus:ring-1 focus:ring-brand-500"
         >
           <option value="">All results</option>
           <option value="true">Success only</option>
@@ -509,12 +509,12 @@
                 <td class="py-2 pr-4">
                   <span
                     v-if="ev.success"
-                    class="text-green-700 bg-green-50 px-2 py-0.5 rounded text-xs font-medium"
+                    class="text-green-700 bg-green-50 px-2 py-0.5 rounded-sm text-xs font-medium"
                     >Success</span
                   >
                   <span
                     v-else
-                    class="text-red-700 bg-red-50 px-2 py-0.5 rounded text-xs font-medium"
+                    class="text-red-700 bg-red-50 px-2 py-0.5 rounded-sm text-xs font-medium"
                   >
                     Failed{{
                       ev.failure_reason ? ` (${ev.failure_reason})` : ''
@@ -539,14 +539,14 @@
             <button
               @click="prevPage"
               :disabled="currentPage === 0"
-              class="px-3 py-1 border border-line rounded disabled:opacity-40 hover:bg-surface-alt"
+              class="px-3 py-1 border border-line rounded-sm disabled:opacity-40 hover:bg-surface-alt"
             >
               Previous
             </button>
             <button
               @click="nextPage"
               :disabled="(currentPage + 1) * pageSize >= eventTotal"
-              class="px-3 py-1 border border-line rounded disabled:opacity-40 hover:bg-surface-alt"
+              class="px-3 py-1 border border-line rounded-sm disabled:opacity-40 hover:bg-surface-alt"
             >
               Next
             </button>
@@ -889,21 +889,21 @@ export default {
     const roleBadgeClass = role => {
       const map = {
         admin:
-          'bg-purple-100 text-purple-800 px-2 py-0.5 rounded text-xs font-medium',
+          'bg-purple-100 text-purple-800 px-2 py-0.5 rounded-sm text-xs font-medium',
         club_manager:
-          'bg-brand-100 text-brand-800 px-2 py-0.5 rounded text-xs font-medium',
+          'bg-brand-100 text-brand-800 px-2 py-0.5 rounded-sm text-xs font-medium',
         team_manager:
-          'bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded text-xs font-medium',
+          'bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-sm text-xs font-medium',
         'team-manager':
-          'bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded text-xs font-medium',
+          'bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-sm text-xs font-medium',
         team_player:
-          'bg-green-100 text-green-800 px-2 py-0.5 rounded text-xs font-medium',
+          'bg-green-100 text-green-800 px-2 py-0.5 rounded-sm text-xs font-medium',
         'team-player':
-          'bg-green-100 text-green-800 px-2 py-0.5 rounded text-xs font-medium',
+          'bg-green-100 text-green-800 px-2 py-0.5 rounded-sm text-xs font-medium',
       };
       return (
         map[role] ||
-        'bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-xs font-medium'
+        'bg-gray-100 text-gray-700 px-2 py-0.5 rounded-sm text-xs font-medium'
       );
     };
 

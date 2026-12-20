@@ -10,7 +10,7 @@
     <button
       ref="rowButton"
       type="button"
-      class="w-full flex items-center gap-2 py-2 text-left hover:bg-surface-alt rounded focus:outline-none focus:bg-surface-alt"
+      class="w-full flex items-center gap-2 py-2 text-left hover:bg-surface-alt rounded-sm focus:outline-hidden focus:bg-surface-alt"
       :aria-expanded="expanded ? 'true' : 'false'"
       :aria-controls="panelId"
       data-testid="pr-row"
@@ -28,7 +28,7 @@
       />
       <span class="flex-1 min-w-0">
         <span
-          class="line-clamp-2 break-words text-sm font-medium leading-snug text-brand-600 dark:text-brand-300"
+          class="line-clamp-2 wrap-break-word text-sm font-medium leading-snug text-brand-600 dark:text-brand-300"
           data-testid="pr-team"
           >{{ row.team }}</span
         >
@@ -47,13 +47,13 @@
             v-for="chip in chips"
             :key="chip.key"
             :title="chip.title"
-            class="inline-block rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-surface-alt text-fg-muted"
+            class="inline-block rounded-sm px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-surface-alt text-fg-muted"
             :data-testid="`pr-badge-${chip.key}`"
             >{{ chip.label }}</span
           >
         </span>
       </span>
-      <span class="shrink-0 min-w-[3.5rem] text-right">
+      <span class="shrink-0 min-w-14 text-right">
         <span
           class="block text-sm font-semibold tabular-nums text-fg"
           data-testid="pr-rating"

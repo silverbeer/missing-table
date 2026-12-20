@@ -13,7 +13,7 @@
             :class="[
               'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
               selectedAgeGroupId === ageGroup.id
-                ? 'bg-brand-500 text-white shadow-sm'
+                ? 'bg-brand-500 text-white shadow-xs'
                 : 'bg-surface-alt text-fg-muted hover:bg-line',
             ]"
             :data-testid="`age-group-${ageGroup.name}`"
@@ -39,7 +39,7 @@
             :class="[
               'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
               selectedLeagueId === league.id
-                ? 'bg-brand-500 text-white shadow-sm'
+                ? 'bg-brand-500 text-white shadow-xs'
                 : 'bg-surface-alt text-fg-muted hover:bg-line',
             ]"
           >
@@ -71,7 +71,7 @@
             :class="[
               'px-4 py-2 text-sm rounded-lg font-medium transition-colors',
               selectedMatchType === chip.value
-                ? 'bg-brand-500 text-white shadow-sm'
+                ? 'bg-brand-500 text-white shadow-xs'
                 : 'bg-surface-alt text-fg-muted hover:bg-line',
             ]"
           >
@@ -89,7 +89,7 @@
           <h3 class="text-sm font-medium text-fg mb-3">Season</h3>
           <select
             v-model="selectedSeasonId"
-            class="block w-full px-3 py-2 border border-line bg-card text-fg rounded-md shadow-sm focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+            class="block w-full px-3 py-2 border border-line bg-card text-fg rounded-md shadow-xs focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
             data-testid="season-filter"
           >
             <option
@@ -108,7 +108,7 @@
           <h3 class="text-sm font-medium text-fg mb-3">Conference</h3>
           <select
             v-model="selectedDivisionId"
-            class="block w-full px-3 py-2 border border-line bg-card text-fg rounded-md shadow-sm focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
+            class="block w-full px-3 py-2 border border-line bg-card text-fg rounded-md shadow-xs focus:outline-hidden focus:ring-brand-500 focus:border-brand-500 sm:text-sm"
             data-testid="division-filter"
           >
             <option
@@ -221,7 +221,7 @@
         <thead class="bg-brand-500">
           <tr>
             <th
-              class="sticky left-0 z-20 bg-brand-500 md:static w-8 min-w-[2rem] max-w-[2rem] md:w-auto md:min-w-0 md:max-w-none px-1 sm:px-2 md:px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              class="sticky left-0 z-20 bg-brand-500 md:static w-8 min-w-8 max-w-8 md:w-auto md:min-w-0 md:max-w-none px-1 sm:px-2 md:px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider"
               title="Rank"
             >
               #
@@ -286,7 +286,7 @@
             <!-- League position, not row number: sorting by GF must not renumber
                  the standings. -->
             <td
-              class="sticky left-0 z-10 bg-card group-hover:bg-surface-alt md:static w-8 min-w-[2rem] max-w-[2rem] md:w-auto md:min-w-0 md:max-w-none px-1 sm:px-2 md:px-6 py-3 md:py-4 whitespace-nowrap text-sm text-fg-muted"
+              class="sticky left-0 z-10 bg-card group-hover:bg-surface-alt md:static w-8 min-w-8 max-w-8 md:w-auto md:min-w-0 md:max-w-none px-1 sm:px-2 md:px-6 py-3 md:py-4 whitespace-nowrap text-sm text-fg-muted"
             >
               {{ team.standingsRank }}
             </td>
@@ -323,7 +323,7 @@
                   type="button"
                   @click="handleTeamClick(team)"
                   data-testid="standings-team-link"
-                  class="text-left text-brand-600 hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200 hover:underline focus:outline-none focus:underline"
+                  class="text-left text-brand-600 hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200 hover:underline focus:outline-hidden focus:underline"
                 >
                   {{ getTeamDisplayName(team.team) }}
                 </button>

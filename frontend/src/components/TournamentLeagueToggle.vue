@@ -20,9 +20,9 @@
       data-testid="league-option"
       :class="[
         'flex-auto min-w-0 h-10 sm:h-9 px-2.5 sm:px-3.5 rounded-full whitespace-nowrap text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+        'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
         opt.value === selected
-          ? 'bg-brand-600 text-white shadow-sm'
+          ? 'bg-brand-600 text-white shadow-xs'
           : 'text-fg-muted hover:text-fg',
       ]"
       @click="emit('update:league', opt.value)"
