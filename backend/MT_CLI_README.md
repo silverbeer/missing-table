@@ -17,7 +17,7 @@ BACKEND_URL=https://your-production-api-url.com
 For one command, use the flag. Nothing is written to disk:
 
 ```bash
-mt --env prod team matches "IFA U15"
+mt --env prod team matches "IFA" -a U15
 ```
 
 To move for a whole session, set the persistent mode. This redirects **every**

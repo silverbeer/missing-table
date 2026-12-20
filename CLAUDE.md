@@ -242,7 +242,7 @@ Answer a data question here before reaching for the database.
 ```bash
 uv tool install --editable ./backend   # once; `mt` then works from anywhere
 mt login                               # once; the session refreshes itself (SB-1410)
-mt --env prod team matches "IFA U15"   # one command against prod; nothing persists
+mt --env prod team matches "IFA" -a U15  # one command against prod; nothing persists
 ```
 
 ### Which environment a command targets
@@ -259,12 +259,12 @@ with a local one.
 
 ```bash
 mt competitions                        # what -c accepts, and which qualify
-mt team stats "IFA U15"                # the Golden Boot board
-mt team stats "IFA U15" -c all         # every competition (default: League)
-mt team stats "IFA U15" -c mls-next    # Fest, GA Cup, ... only; or qualifying+mls-next (SB-2200)
-mt team matches "IFA U15"              # every competition (default), with status
-mt team matches "IFA U15" -c Flex      # one competition
-mt team matches "IFA U15" -c qualifying  # League + Flex — whatever is flagged
+mt team stats "IFA"                    # the Golden Boot board; a team name has no age group in it
+mt team stats "IFA" -c all             # every competition (default: League)
+mt team stats "IFA" -c mls-next        # Fest, GA Cup, ... only; or qualifying+mls-next (SB-2200)
+mt team matches "IFA"                  # every competition (default), with status; -a U15 for one age group
+mt team matches "IFA" -c Flex          # one competition
+mt team matches "IFA" -c qualifying    # League + Flex — whatever is flagged
 mt leaders U15 -l Homegrown            # cross-conference stat boards (SB-1781): a stat board, not a ranking
 mt rankings U17 [--view conference]    # MT Power Rating, latest nightly run (SB-1808); national only once published
 mt rankings team "IFA" --age U15 [--all]  # one team: rating, SOS, top 3 movers, weekly history; --all: every match + what didn't count (SB-2145)
