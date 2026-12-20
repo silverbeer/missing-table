@@ -13,8 +13,8 @@ from dotenv import load_dotenv
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from gotrue.errors import AuthApiError
 from pydantic import BaseModel, Field, field_validator
+from supabase_auth.errors import AuthApiError
 
 import r2_client
 from api.admin_attention import router as admin_attention_router
@@ -369,7 +369,7 @@ from supabase import ClientOptions, create_client
 
 # Both auth clients MUST be stateless (SB-115). With the library defaults
 # (persist_session=True, auto_refresh_token=True), a session set by any
-# user's login/refresh is stored on the shared client and gotrue's
+# user's login/refresh is stored on the shared client and supabase_auth's
 # background thread silently refreshes it — rotating that user's refresh
 # token server-side. The device still holds the pre-rotation token, so its
 # next refresh is rejected as "already used" and the user is forced to log
@@ -986,7 +986,7 @@ async def logout(
     revoked whatever session that client happened to hold — potentially a
     different user's (SB-115).
 
-    scope="local" is load-bearing (SB-116): gotrue's admin.sign_out
+    scope="local" is load-bearing (SB-116): supabase_auth's admin.sign_out
     defaults to scope="global", which revokes EVERY session for the user —
     logging out on one device logged the user out of all devices.
     """

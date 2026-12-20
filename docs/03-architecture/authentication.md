@@ -252,7 +252,7 @@ Denials are a generic `403 "You can only manage your own team"`.
 The backend's shared Supabase clients (`auth_ops_client`, `auth_service_client`
 in `app.py`) are created with `ClientOptions(auto_refresh_token=False,
 persist_session=False)`. With the library defaults, any user's login/refresh
-stored their session on the shared client and gotrue's background thread
+stored their session on the shared client and supabase_auth's background thread
 silently refreshed it — **rotating that user's refresh token server-side**.
 The device still held the pre-rotation token, so its next refresh was rejected
 as "already used" and the user was forced to log in again (on every device).
@@ -261,7 +261,7 @@ no cross-request session bleed. Relatedly, `/api/auth/logout` revokes the
 *caller's own* JWT via `auth.admin.sign_out(jwt, "local")` instead of calling
 `sign_out()` on the shared client (which revoked whatever session that client
 happened to hold). The explicit `"local"` scope is load-bearing (SB-116):
-gotrue defaults to `scope="global"`, which revokes **every** session for the
+supabase_auth defaults to `scope="global"`, which revokes **every** session for the
 user — logging out on one device logged the user out everywhere.
 
 #### 3. **Frontend Changes**

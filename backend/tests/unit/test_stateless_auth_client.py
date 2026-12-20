@@ -2,7 +2,7 @@
 
 The shared `auth_ops_client` previously used library defaults
 (persist_session=True, auto_refresh_token=True). Any user's login/refresh
-stored their session on the shared client, and gotrue's background thread
+stored their session on the shared client, and supabase_auth's background thread
 silently refreshed it — rotating that user's refresh token server-side.
 The device still held the pre-rotation token, so its next refresh was
 rejected ("already used") and the user was forced to log in again on
