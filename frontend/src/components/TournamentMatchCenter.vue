@@ -329,172 +329,49 @@
               >No matches match this filter.</EmptyState
             >
 
-            <!-- One day of a large tournament (SB-1865): the day's matches
-                 under kickoff time-slot headers, in venue time. -->
-            <template v-if="dayMode && !pageLoading">
-              <div
-                v-if="selected.matches.length > 0"
-                class="flex items-baseline justify-between gap-3 mb-2 px-0.5"
-                data-testid="tournament-day-heading"
-              >
-                <h3 class="text-sm font-bold text-fg">
-                  {{ selectedDayLong }}
-                  <span
-                    v-if="relativeDay(selectedDay)"
-                    class="text-accent-600 dark:text-accent-400"
-                    >· {{ relativeDay(selectedDay) }}</span
-                  >
-                </h3>
-                <span class="flex items-center gap-2 shrink-0">
-                  <span
-                    v-if="zoneLabel"
-                    class="text-xs text-fg-muted"
-                    data-testid="tournament-zone-note"
-                    >Times {{ zoneLabel }}</span
-                  >
-                  <!-- A conference's day, to the Story (SB-2102): once age
-                       group, stage and conference are all chosen. -->
-                  <ConferenceDayPost
-                    v-if="
-                      viewedAgeGroupId &&
-                      selectedStage &&
-                      selectedConferenceId != null
-                    "
-                    :tournament-id="selected.id"
-                    :age-group-id="Number(viewedAgeGroupId)"
-                    :stage="selectedStage"
-                    :conference-id="Number(selectedConferenceId)"
-                    :date="selectedDay"
-                  />
-                </span>
-              </div>
-              <MatchBand
-                v-for="slot in timeSlots"
-                :key="slot.key"
-                class="mb-4"
-                :matches="slot.matches"
-                :row-props="slotRow(slot)"
-                :aria-label="
-                  slot.label
-                    ? `Kick-off ${slot.label}`
-                    : 'Kick-off time to be decided'
-                "
-                data-testid="tournament-time-slot"
-                @select="viewMatch"
-                @save="scoring.save"
-              >
-                <template #label>
-                  <span
-                    class="text-xs font-bold uppercase tracking-wider text-fg tabular-nums"
-                    data-testid="tournament-time-slot-label"
-                    >{{ slot.label || 'Time TBD' }}</span
-                  >
-                </template>
-                <!-- Every match here shares one tag: said once, here. -->
-                <template v-if="slot.sharedGroup" #tag>
-                  <TournamentChip
-                    variant="group"
-                    class="max-w-[45%] shrink-0 truncate"
-                    data-testid="tournament-time-slot-group"
-                    >{{ slot.sharedGroup }}</TournamentChip
-                  >
-                </template>
-              </MatchBand>
-            </template>
+            <DaySchedule
+              v-if="dayMode && !pageLoading"
+              :matches="selected.matches"
+              :tournament-id="selected.id"
+              :day="selectedDay"
+              :zone="venueZone"
+              :zone-label="zoneLabel"
+              :age-group-id="viewedAgeGroupId"
+              :stage="selectedStage"
+              :conference-id="selectedConferenceId"
+              :row-props="rowProps"
+              @select="viewMatch"
+              @save="scoring.save"
+            />
 
-            <!-- One team's whole tournament (SB-1870): every day it plays,
-                 under day headers, kickoffs in venue time. -->
-            <template v-if="teamMode && !pageLoading">
-              <div
-                v-if="selected.matches.length > 0"
-                class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 mb-2 px-0.5"
-                data-testid="tournament-team-heading"
-              >
-                <h3 class="text-sm font-bold text-fg min-w-0">
-                  {{ teamChipText }} schedule
-                </h3>
-                <span
-                  v-if="zoneLabel"
-                  class="text-xs text-fg-muted shrink-0"
-                  data-testid="tournament-zone-note"
-                  >Times {{ zoneLabel }}</span
-                >
-              </div>
-              <MatchBand
-                v-for="day in teamDays"
-                :key="day.date ?? 'undated'"
-                class="mb-4"
-                :date="day.date"
-                :matches="day.matches"
-                :row-props="teamRow"
-                :aria-label="formatDayBand(day.date)"
-                data-testid="tournament-team-day"
-                @select="viewMatch"
-                @save="scoring.save"
-              />
-            </template>
+            <TeamSchedule
+              v-if="teamMode && !pageLoading"
+              :matches="selected.matches"
+              :label="teamChipText"
+              :zone="venueZone"
+              :zone-label="zoneLabel"
+              :row-props="rowProps"
+              @select="viewMatch"
+              @save="scoring.save"
+            />
 
-            <!-- Group stage / Showcase / Knockout / Placement finals /
-                 Consolation / Matches, each grouped by day. -->
-            <div
-              v-for="section in dayMode || teamMode ? [] : listSections"
-              :key="section.key"
-              class="mb-6"
-              data-testid="tournament-section"
-            >
-              <h3
-                class="text-xs font-semibold text-fg-muted uppercase tracking-wider mb-2"
-              >
-                <!-- Phones get the short round label (SB-1875); the full
-                     heading stays for screen readers. -->
-                <span
-                  data-testid="tournament-section-title"
-                  :class="section.shortTitle ? 'sr-only sm:not-sr-only' : ''"
-                  >{{ section.title }}</span
-                >
-                <span
-                  v-if="section.shortTitle"
-                  class="sm:hidden"
-                  aria-hidden="true"
-                  >{{ section.shortTitle }}</span
-                >
-              </h3>
+            <RoundSections
+              v-if="!dayMode && !teamMode"
+              :sections="listSections"
+              :row-for="sectionRow"
+              @select="viewMatch"
+              @save="scoring.save"
+            />
 
-              <MatchBand
-                v-for="day in section.days"
-                :key="`${section.key}-${day.date ?? 'undated'}`"
-                class="mb-3 last:mb-0"
-                :date="day.date"
-                :matches="day.matches"
-                :row-props="sectionRow(section)"
-                @select="viewMatch"
-                @save="scoring.save"
-              />
-            </div>
-
-            <!-- Large tournament: how much of the filtered list is on screen,
-                 and the next page. No count is shown until the server has
-                 given one. -->
-            <div
+            <PageFooter
               v-if="isLargeTournament && selected.matches.length > 0"
-              class="mt-2 mb-6 flex flex-wrap items-center justify-center gap-3 text-sm text-fg-muted"
-              data-testid="tournament-page-footer"
-            >
-              <span v-if="filteredTotal != null" data-testid="tournament-shown">
-                Showing {{ selected.matches.length }} of {{ filteredTotal }}
-                {{ filteredTotal === 1 ? 'match' : 'matches' }}
-              </span>
-              <span v-if="pageError" data-testid="tournament-more-error">{{
-                pageError
-              }}</span>
-              <AppButton
-                v-if="hasMoreMatches"
-                :disabled="loadingMore"
-                data-testid="tournament-load-more"
-                @click="loadMore"
-                >{{ loadingMore ? 'Loading…' : 'Load more' }}</AppButton
-              >
-            </div>
+              :shown="selected.matches.length"
+              :total="filteredTotal"
+              :error="pageError"
+              :has-more="hasMoreMatches"
+              :loading="loadingMore"
+              @load-more="loadMore"
+            />
           </template>
           <!-- ── Bracket view ── -->
           <!-- ── Large tournament: one bracket at a time (SB-1986) ── -->
@@ -563,7 +440,6 @@ import { useRouter } from 'vue-router';
 import { openMatch } from '../router';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
-import ConferenceDayPost from './ConferenceDayPost.vue';
 import TournamentBracket from './TournamentBracket.vue';
 import TournamentClubDay from './TournamentClubDay.vue';
 import TournamentConferenceStandings from './TournamentConferenceStandings.vue';
@@ -577,16 +453,18 @@ import TournamentLeagueToggle from './TournamentLeagueToggle.vue';
 import TournamentMotdBanner from './TournamentMotdBanner.vue';
 import TournamentStandings from './TournamentStandings.vue';
 import TournamentTeamSearch from './TournamentTeamSearch.vue';
-import MatchBand from './tournament/MatchBand.vue';
+import DaySchedule from './tournament/DaySchedule.vue';
 import MatchesSkeleton from './tournament/MatchesSkeleton.vue';
+import PageFooter from './tournament/PageFooter.vue';
 import RoundPicker from './tournament/RoundPicker.vue';
+import RoundSections from './tournament/RoundSections.vue';
+import TeamSchedule from './tournament/TeamSchedule.vue';
 import TeamBar from './tournament/TeamBar.vue';
 import AppButton from './ui/AppButton.vue';
 import AppChip from './ui/AppChip.vue';
 import AppSegmented from './ui/AppSegmented.vue';
 import AppSelect from './ui/AppSelect.vue';
 import EmptyState from './ui/EmptyState.vue';
-import TournamentChip from './ui/TournamentChip.vue';
 import { useBracketFollows } from '../composables/useBracketFollows';
 import { useFilterMemory } from '@/composables/useFilterMemory';
 import { useInlineScoring } from '../composables/useInlineScoring';
@@ -605,7 +483,6 @@ import {
   conferenceDisplayName,
   findGroupOption,
   formatDayLong,
-  groupByTimeSlot,
   groupDisplayLabel,
   hasTournamentView,
   readTournamentQuery,
@@ -616,20 +493,13 @@ import {
   zoneAbbreviation,
 } from '../utils/tournamentDays';
 import { tournamentPath } from '../utils/tournamentRoute';
-import { BRACKET_ROUNDS, KNOCKOUT_ROUNDS } from '../utils/tournamentRounds';
+import { BRACKET_ROUNDS } from '../utils/tournamentRounds';
 import {
-  byKickoffAsc,
   currentStageLabel,
   emptyListText,
-  formatDayBand,
   tournamentListSections,
 } from '../utils/tournamentSections';
-import {
-  compareByStatus,
-  groupMatchesByDay,
-  localDateKey,
-  relativeDayLabel as relativeDay,
-} from '../utils/tournamentStatus';
+import { compareByStatus, localDateKey } from '../utils/tournamentStatus';
 
 // Past this many matches the list is long enough that a team filter earns its
 // row. Below it the input is larger than the thing it filters.
@@ -1104,14 +974,6 @@ const {
   ageGroups: filterAgeGroups,
   matches: selectedMatches,
 });
-// The team's matches, in kickoff order, under one header per day.
-const teamDays = computed(() =>
-  teamMode.value
-    ? groupMatchesByDay(
-        (selected.value?.matches ?? []).slice().sort(byKickoffAsc)
-      )
-    : []
-);
 const selectedStageRow = computed(
   () =>
     (tournamentMatches.stages.value || []).find(
@@ -1159,19 +1021,6 @@ const zoneLabel = computed(() => {
   const place = selected.value?.location;
   return place ? `local to ${place}${abbr ? ` (${abbr})` : ''}` : abbr;
 });
-// A tag every match in a slot shares rides on the slot header instead
-// of repeating on each card; a slot with mixed tags keeps them per card.
-const timeSlots = computed(() =>
-  groupByTimeSlot(selected.value?.matches ?? [], venueZone.value).map(slot => {
-    const tags = new Set(slot.matches.map(m => m.tournament_group));
-    const [only] = tags;
-    return {
-      ...slot,
-      sharedGroup: tags.size === 1 && only ? only : null,
-    };
-  })
-);
-const isKnockoutRound = match => KNOCKOUT_ROUNDS.has(match.tournament_round);
 
 // What an empty page of a large tournament says. An age group with no matches
 // is a real state, so it is named, not left spinning.
@@ -1406,20 +1255,6 @@ const rowProps = chips => match => ({
   ...scoring.rowProps(match),
   ...chips(match),
 });
-const slotRow = slot =>
-  rowProps(match => ({
-    showKickoff: false,
-    timeZone: venueZone.value,
-    showAgeChip: false,
-    showRoundChip: isKnockoutRound(match),
-    showGroupChip: !slot.sharedGroup,
-  }));
-const teamRow = rowProps(match => ({
-  timeZone: venueZone.value,
-  showAgeChip: false,
-  showRoundChip: isKnockoutRound(match),
-  showGroupChip: true,
-}));
 const sectionRow = section =>
   rowProps(() => ({
     showAgeChip: showAgeChip.value,
