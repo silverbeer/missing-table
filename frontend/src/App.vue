@@ -121,60 +121,19 @@
         <!-- Unauthenticated view -->
         <div v-if="!authStore.state.session" class="max-w-4xl mx-auto">
           <!-- Hero (inside loading guard — renders exactly once) -->
-          <div
-            class="text-center mb-8 rounded-2xl py-14 px-6 text-white shadow-lg relative overflow-hidden"
-            style="
-              background-image: url('/hero-goal.png');
-              background-size: cover;
-              background-position: center;
-            "
-          >
-            <div class="absolute inset-0 bg-brand-700/55 rounded-2xl"></div>
-            <div class="relative z-10">
-              <h1 class="text-3xl sm:text-4xl font-bold mb-3 tracking-tight">
-                The table you've been missing.
-              </h1>
-              <p class="text-lg text-white/80 max-w-xl mx-auto">
-                Community-built standings for the top youth soccer leagues in
-                the US. Invite-only.
-              </p>
-              <div class="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
-                <button
-                  @click="showInviteRequestModal = true"
-                  class="dark bg-fg text-card px-8 py-3 rounded-lg font-semibold hover:bg-fg/90 transition-colors text-base shadow-xs"
-                >
-                  Request Invite
-                </button>
-                <button
-                  @click="showLoginModal = true"
-                  class="bg-white/10 text-white px-8 py-3 rounded-lg font-semibold hover:bg-white/20 transition-colors text-base border border-white/40"
-                >
-                  Login
-                </button>
-              </div>
-            </div>
-          </div>
+          <LandingHero
+            @request-invite="showInviteRequestModal = true"
+            @login="showLoginModal = true"
+          />
           <!-- Product Preview -->
           <LandingPreview />
         </div>
 
         <!-- Invite Request Modal -->
-        <ModalOverlay
+        <InviteRequestModal
           v-if="showInviteRequestModal"
-          label="Request Invite"
-          align="center"
-          max-width="max-w-[460px]"
           @close="showInviteRequestModal = false"
-        >
-          <div class="p-6">
-            <h3 class="mb-2 text-xl font-bold text-fg">Request Invite</h3>
-            <p class="mb-5 text-fg-muted">
-              Missing Table is currently invite-only. Please provide your
-              information and we'll reach out when spots are available.
-            </p>
-            <InviteRequestForm @cancel="showInviteRequestModal = false" />
-          </div>
-        </ModalOverlay>
+        />
 
         <!--
           Tabs + Content card (authenticated users).
@@ -302,35 +261,11 @@
           <!-- Live Match -->
           <div v-if="currentTab === 'live'" class="min-h-[400px]">
             <!-- Match Picker (if multiple live matches and none selected) -->
-            <div
+            <LiveMatchPicker
               v-if="liveMatches.length > 1 && !selectedLiveMatchId"
-              class="p-4"
-            >
-              <h2 class="text-xl font-bold mb-4">Live Matches</h2>
-              <div class="space-y-3">
-                <button
-                  v-for="match in liveMatches"
-                  :key="match.match_id"
-                  @click="selectLiveMatch(match.match_id)"
-                  class="w-full rounded-lg border border-line bg-surface-alt p-4 text-left hover:bg-line"
-                >
-                  <div class="flex justify-between items-center">
-                    <div>
-                      <span class="font-semibold">{{
-                        match.home_team_name
-                      }}</span>
-                      <span class="mx-2 text-fg-muted">vs</span>
-                      <span class="font-semibold">{{
-                        match.away_team_name
-                      }}</span>
-                    </div>
-                    <div class="text-lg font-bold">
-                      {{ match.home_score ?? 0 }} - {{ match.away_score ?? 0 }}
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
+              :matches="liveMatches"
+              @select="selectLiveMatch"
+            />
 
             <!-- Live Match View -->
             <LiveMatchView
@@ -380,11 +315,8 @@ import { needsLogin, visibleTabs } from './utils/mainTabs';
 import { useAuthStore } from './stores/auth';
 import { useLiveMatches } from './composables/useLiveMatches';
 import { useViewAddresses } from './composables/useViewAddresses';
-import { useAdminAttentionCounts } from './composables/useAdminAttentionCounts';
-import { useTournamentAnnouncements } from './composables/useTournamentAnnouncements';
 import { useManagerRolesPage } from './composables/useManagerRolesPage';
-import { useBlockedUsers } from './composables/useBlockedUsers';
-import { getApiBaseUrl } from './config/api';
+import { useSessionServices } from './composables/useSessionServices';
 import { recordPageView } from './faro';
 import { isOAuthConsentPath } from './utils/oauthConsent';
 
@@ -396,12 +328,12 @@ import LandingPreview from './components/LandingPreview.vue';
 import AuthNav from './components/AuthNav.vue';
 import MainTabs from './components/MainTabs.vue';
 import LoginForm from './components/LoginForm.vue';
-import InviteRequestForm from './components/InviteRequestForm.vue';
+import InviteRequestModal from './components/InviteRequestModal.vue';
+import LandingHero from './components/LandingHero.vue';
+import LiveMatchPicker from './components/LiveMatchPicker.vue';
 import VersionFooter from './components/VersionFooter.vue';
 import InstallBanner from './components/InstallBanner.vue';
 import NotificationSetupGuide from './components/notifications/NotificationSetupGuide.vue';
-import { useNotificationSetup } from './composables/useNotificationSetup';
-import { isTouchDevice } from './utils/pwa';
 import OfflineIndicator from './components/OfflineIndicator.vue';
 import UpdateAvailablePrompt from './components/UpdateAvailablePrompt.vue';
 
@@ -486,10 +418,6 @@ const LiveMatchView = lazyView(
 );
 
 const authStore = useAuthStore();
-const adminAttention = useAdminAttentionCounts();
-const tournamentAnnouncements = useTournamentAnnouncements();
-const blockedUsers = useBlockedUsers();
-const notificationSetup = useNotificationSetup();
 // The open tab is the route's (SB-2168). Assigning `currentTab` pushes
 // that tab's route, so Back / Forward / refresh follow every tab change.
 // A tab this user cannot see (a typed /admin, /chat before the AI check
@@ -731,101 +659,12 @@ onMounted(async () => {
   }
 });
 
-// First authenticated visit on a phone: offer the notification setup
-// guide once. On iPhone the install step is a hard prerequisite for push
-// and there is no way for the user to discover that on their own — Apple
-// exposes no install API, so nothing can prompt them but us (SB-810).
-//
-// Gated on shouldPromptUnprompted, which needs the follows list loaded
-// before it can tell "brand new" from "already set up", and which respects
-// a previous "not now" for 30 days.
-watch(
-  () => authStore.isAuthenticated.value,
-  async isAuth => {
-    if (!isAuth) return;
-    if (!isTouchDevice()) return;
-    await notificationSetup.ensureFollowsLoaded();
-    if (notificationSetup.shouldPromptUnprompted.value) {
-      notificationSetup.open('first-login');
-    }
-  },
-  { immediate: true }
-);
-
-// Start/stop admin attention-counts polling tied to admin status.
-// When a user logs in as admin (or already-admin auth resolves on app
-// boot), kick off the 60s poll; when they log out or lose admin
-// role, stop. Composable handles the auth check + best-effort errors.
-watch(
-  () => authStore.isAdmin.value,
-  isAdmin => {
-    if (isAdmin) {
-      adminAttention.startPolling();
-    } else {
-      adminAttention.stopPolling();
-    }
-  },
-  { immediate: true }
-);
-
-// Tournaments tab "new announcement" dot (SB-1797). The tabs exist only
-// when signed in, so the list is fetched then — once per app load.
-// Opening the tab marks every current announcement seen, including when
-// the list arrives after the tab is already open (a /tournaments link).
-watch(
-  () => authStore.isAuthenticated.value,
-  isAuth => {
-    if (isAuth) tournamentAnnouncements.load();
-  },
-  { immediate: true }
-);
-watch(
-  [currentTab, tournamentAnnouncements.hasUnseen],
-  ([tab, unseen]) => {
-    if (tab === 'match-center' && unseen) {
-      tournamentAnnouncements.markSeen();
-    }
-  },
-  { immediate: true }
-);
-
-// MT AI chat (SB-1500): ask whether it is on whenever someone signs in.
-// Any failure leaves it off — the tab is an extra, never a blocker.
-const loadAiChatStatus = async () => {
-  try {
-    const status = await authStore.apiRequest(
-      `${getApiBaseUrl()}/api/ai/status`
-    );
-    aiChatEnabled.value = status?.enabled === true && status?.web_chat === true;
-  } catch {
-    aiChatEnabled.value = false;
-  }
-};
-watch(
-  () => authStore.isAuthenticated.value,
-  isAuth => {
-    if (isAuth) {
-      loadAiChatStatus();
-    } else {
-      aiChatEnabled.value = false;
-    }
-  },
-  { immediate: true }
-);
-
-// Live chat blocks (SB-1324): load them for whoever signs in, drop them on
-// sign-out, so realtime chat from a blocked user is hidden from the start.
-watch(
-  () => authStore.state.user?.id,
-  userId => {
-    if (userId) {
-      blockedUsers.load();
-    } else {
-      blockedUsers.clear();
-    }
-  },
-  { immediate: true }
-);
+// Everything that starts and stops with a session
+// (composables/useSessionServices).
+const { adminAttention, tournamentAnnouncements } = useSessionServices({
+  currentTab,
+  aiChatEnabled,
+});
 
 // SB-1921: "Notification settings" links on the match and tournament
 // pages. Close an open match, show Profile, scroll to Notifications.
