@@ -32,6 +32,7 @@
     <NotificationSetupGuide />
     <OfflineIndicator />
     <UpdateAvailablePrompt />
+    <AppMessages />
 
     <!-- Navigation -->
     <AuthNav @show-login="showLoginModal = true" @logout="handleLogout" />
@@ -427,6 +428,7 @@ const MatchDetailView = lazyView(
 
 // Small and needed the moment any modal opens; not worth a lazy chunk.
 import ModalOverlay from './components/ui/ModalOverlay.vue';
+import AppMessages from './components/ui/AppMessages.vue';
 import AppNotice from './components/ui/AppNotice.vue';
 import EmptyState from './components/ui/EmptyState.vue';
 const ForgotPasswordForm = lazyView(

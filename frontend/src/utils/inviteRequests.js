@@ -1,12 +1,6 @@
 // Invite request -> invitation (SB-1312).
 
-const INVITE_TYPE_LABELS = {
-  club_manager: 'Club Manager',
-  club_fan: 'Club Fan',
-  team_manager: 'Team Manager',
-  team_player: 'Team Player',
-  team_fan: 'Team Fan',
-};
+import { inviteTypeLabel } from './invites';
 
 const LEVEL_LABELS = { hg: 'HG', ad: 'AD' };
 
@@ -72,6 +66,6 @@ export const invitePrefillFromRequest = request => {
 export const linkedInviteSummary = invitation =>
   [
     invitation.invite_code,
-    INVITE_TYPE_LABELS[invitation.invite_type] || invitation.invite_type,
+    inviteTypeLabel(invitation.invite_type),
     invitation.status,
   ].join(' · ');

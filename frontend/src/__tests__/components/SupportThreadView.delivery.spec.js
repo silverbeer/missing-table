@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import SupportThreadView from '@/components/admin/SupportThreadView.vue';
-import { emailDeliveryChip } from '@/utils/emailDelivery';
+import { emailDelivery } from '@/utils/emailDelivery';
 
 const inbound = (overrides = {}) => ({
   id: 'in-1',
@@ -106,10 +106,10 @@ describe('SupportThreadView delivery chip', () => {
   });
 });
 
-describe('emailDeliveryChip', () => {
+describe('emailDelivery', () => {
   it('is null for an unknown or absent status', () => {
-    expect(emailDeliveryChip(null)).toBeNull();
-    expect(emailDeliveryChip({})).toBeNull();
-    expect(emailDeliveryChip({ email_status: 'opened' })).toBeNull();
+    expect(emailDelivery(null)).toBeNull();
+    expect(emailDelivery({})).toBeNull();
+    expect(emailDelivery({ email_status: 'opened' })).toBeNull();
   });
 });

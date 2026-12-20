@@ -1,24 +1,16 @@
 <template>
   <div data-testid="admin-support-inbox">
-    <div class="flex items-start justify-between mb-4 sm:mb-6">
-      <h2 class="text-xl sm:text-2xl font-bold">Support Inbox</h2>
-      <span
+    <div class="mb-5 flex items-start justify-between gap-3">
+      <h2 class="text-xl font-bold text-fg">Support Inbox</h2>
+      <StatusBadge
         v-if="unreadCount > 0"
-        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800"
-        :aria-label="`${unreadCount} unread message${unreadCount === 1 ? '' : 's'}`"
+        tone="danger"
         data-testid="support-inbox-unread-badge"
+        >{{ unreadCount }} unread</StatusBadge
       >
-        {{ unreadCount }} unread
-      </span>
     </div>
 
-    <div
-      v-if="error"
-      class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-sm mb-4"
-      role="alert"
-    >
-      {{ error }}
-    </div>
+    <AppNotice v-if="error" class="mb-4">{{ error }}</AppNotice>
 
     <SupportThreadView
       v-if="activeThread"
@@ -44,6 +36,8 @@
 
 <script setup>
 import { onMounted, onBeforeUnmount } from 'vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { useSupportInbox } from '@/composables/useSupportInbox';
 import SupportInboxList from './SupportInboxList.vue';
 import SupportThreadView from './SupportThreadView.vue';

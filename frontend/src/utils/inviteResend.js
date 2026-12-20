@@ -33,14 +33,7 @@ export function resendConfirmText(invite) {
   return `Resend the invite email to ${invite?.email}?`;
 }
 
-/** Badge colours per status; cancelled is grey so it never reads as a timeout. */
-export function inviteStatusClass(status) {
-  return (
-    {
-      pending: 'bg-yellow-100 text-yellow-800',
-      used: 'bg-green-100 text-green-800',
-      expired: 'bg-red-100 text-red-800',
-      cancelled: 'bg-gray-200 text-gray-700',
-    }[status] || 'bg-gray-100 text-gray-700'
-  );
-}
+const STATUS_TONES = { pending: 'warning', used: 'success', expired: 'danger' };
+
+/** Cancelled is neutral, so it never reads as a timeout. */
+export const inviteStatusTone = status => STATUS_TONES[status] || 'neutral';
