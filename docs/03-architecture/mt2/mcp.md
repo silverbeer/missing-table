@@ -426,7 +426,7 @@ wants it.
 
 Read from installed code, not from memory. Re-check when either version moves.
 
-**google-adk 2.10.0** (installed in `backend/`)
+**google-adk 2.10.0** (`backend/` moved to 2.16.1 on 2026-12-19; MT AI through mt-mcp re-tested)
 - `google.adk.tools.mcp_tool.McpToolset` with `StreamableHTTPConnectionParams`
   (also SSE, stdio).
 - `header_provider: Callable[[ReadonlyContext], dict[str, str]]` sets headers per
