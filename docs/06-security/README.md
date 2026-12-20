@@ -130,6 +130,7 @@ major version comes alone. Releases less than a week old wait for the next round
 
 - Merging one to `main` deploys it, like any other pull request.
 - Node's major version is ours to change: `frontend/.nvmrc` and `frontend/Dockerfile` together.
+- GitHub Actions are pinned to a commit, with the version in a comment. Dependabot updates both.
 - An accepted finding goes in `.trivyignore.yaml`, limited to its path, with the reason.
 
 ---
