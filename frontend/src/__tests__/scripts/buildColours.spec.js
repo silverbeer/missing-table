@@ -39,6 +39,22 @@ describe('design/colours.json (SB-2227)', () => {
       }
     );
 
+    // Striped rows and unselected chips (SB-2258).
+    it.each(['fg', 'fg-muted'])('%s is readable on surface-alt', name => {
+      expect(
+        contrast(semantic[name][mode], semantic['surface-alt'][mode])
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('text is readable on an error panel', () => {
+      expect(
+        contrast(
+          semantic['on-danger-panel'][mode],
+          semantic['danger-panel'][mode]
+        )
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+
     it.each(['danger-solid', 'pitch'])('white is readable on %s', name => {
       expect(contrast('#ffffff', semantic[name][mode])).toBeGreaterThanOrEqual(
         4.5

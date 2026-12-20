@@ -5,12 +5,14 @@
   --color-surface-alt: 241 245 249;
   --color-card: 255 255 255;
   --color-fg: 15 23 42;
-  --color-fg-muted: 100 116 139;
+  --color-fg-muted: 95 111 134;
   --color-line: 226 232 240;
   --color-success: 22 101 52;
   --color-warning: 146 64 14;
   --color-danger: 185 28 28;
   --color-danger-solid: 185 28 28;
+  --color-danger-panel: 254 226 226;
+  --color-on-danger-panel: 127 29 29;
   --color-pitch: 34 110 62;
 }
 
@@ -25,6 +27,8 @@
   --color-warning: 251 191 36;
   --color-danger: 248 113 113;
   --color-danger-solid: 185 28 28;
+  --color-danger-panel: 76 17 19;
+  --color-on-danger-panel: 254 202 202;
   --color-pitch: 22 74 44;
 }
 
@@ -62,5 +66,7 @@
   --color-warning: rgb(var(--color-warning));
   --color-danger: rgb(var(--color-danger));
   --color-danger-solid: rgb(var(--color-danger-solid));
+  --color-danger-panel: rgb(var(--color-danger-panel));
+  --color-on-danger-panel: rgb(var(--color-on-danger-panel));
   --color-pitch: rgb(var(--color-pitch));
 }

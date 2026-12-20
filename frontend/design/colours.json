@@ -46,7 +46,7 @@
     },
     "fg-muted": {
       "use": "Quieter text",
-      "light": "#64748b",
+      "light": "#5f6f86",
       "dark": "#94a3b8"
     },
     "line": {
@@ -73,6 +73,16 @@
       "use": "A filled red button, behind white text",
       "light": "#b91c1c",
       "dark": "#b91c1c"
+    },
+    "danger-panel": {
+      "use": "The background of an error panel",
+      "light": "#fee2e2",
+      "dark": "#4c1113"
+    },
+    "on-danger-panel": {
+      "use": "Text on an error panel",
+      "light": "#7f1d1d",
+      "dark": "#fecaca"
     },
     "pitch": {
       "use": "Grass, behind white lines and text",
