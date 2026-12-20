@@ -155,7 +155,7 @@ from dao.season_dao import SeasonDAO
 from dao.team_dao import TeamDAO, with_club
 from dao.tournament_announcement import MAX_TEXT_LENGTH as ANNOUNCEMENT_MAX_TEXT_LENGTH
 from dao.tournament_announcement import announcement_error
-from dao.tournament_dao import VALID_ROUNDS, TournamentDAO, tournament_visible
+from dao.tournament_dao import VALID_ROUNDS, TournamentDAO, fields_to_clear, tournament_visible
 
 
 # Load environment variables with environment-specific support
@@ -11326,8 +11326,11 @@ async def admin_update_tournament_match(
         # the skill's upsert loop frequently re-PUTs metadata or identical
         # scores, which must stay silent. (SB-77)
         before = match_dao.get_match_by_id(match_id, include_test=viewer_sees_test_content(current_user))
+        # A field sent as null is emptied; one left out is untouched (SB-2273).
+        clear = fields_to_clear(payload.model_fields_set, payload.model_dump())
         updated = tournament_dao.update_tournament_match(
             match_id=match_id,
+            clear=clear,
             home_score=payload.home_score,
             away_score=payload.away_score,
             home_penalty_score=payload.home_penalty_score,

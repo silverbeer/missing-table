@@ -39,6 +39,8 @@ A pending request has three actions.
 | **Reject** | `PUT /api/invite-requests/{id}/status` → `rejected` | A short "not approved right now" note — once; rejecting an already-rejected request sends nothing |
 | **Already a user** | `PUT /api/invite-requests/{id}/status` → `existing_user` (SB-1408). For a requester who already has an account — e.g. asking again to get the iPhone beta. Closes the request; no invite. Add them to TestFlight by hand. | None |
 
+**Who may send which invite** (SB-2273): the form offers only what the server accepts — an admin any type, Team Fan included; a club manager only Club Fan, for their own club (`inviteTypesFor` in `utils/invites.js`). A prefilled type the role may not send is left blank.
+
 **There is no approval without an invitation** (SB-1392). The status endpoint
 accepts only `pending`, `rejected` and `existing_user`; `approved` is set solely by creating the
 invite. Before SB-1392, Approve only flipped the status and sent a "you're

@@ -198,6 +198,31 @@ def tournament_visible(tournament: dict | None, include_test: bool, is_admin: bo
     return include_test or not tournament.get("is_test")
 
 
+# Fields an admin may empty on a tournament match (SB-2273): a score not
+# known after all, a group or round set by mistake, a kick-off time removed.
+CLEARABLE_MATCH_FIELDS = frozenset(
+    {
+        "home_score",
+        "away_score",
+        "home_penalty_score",
+        "away_penalty_score",
+        "tournament_group",
+        "tournament_round",
+        "tournament_round_order",
+        "scheduled_kickoff",
+    }
+)
+
+
+def fields_to_clear(sent: set[str], values: dict) -> frozenset[str]:
+    """Which clearable fields the request sent as null, so are to be emptied.
+
+    A field the request left out is not touched; one sent as null is. Clients
+    that send only what they set (the mt CLI and API client) clear nothing.
+    """
+    return frozenset(f for f in sent & CLEARABLE_MATCH_FIELDS if values.get(f) is None)
+
+
 class TournamentDAO(BaseDAO):
     """Data access object for tournament operations."""
 
@@ -1623,8 +1648,13 @@ class TournamentDAO(BaseDAO):
         swap_home_away: bool = False,
         home_team_id: int | None = None,
         away_team_id: int | None = None,
+        clear: frozenset[str] = frozenset(),
     ) -> dict | None:
         """Update score, status, or context fields on a tournament match.
+
+        A field left at None is not touched. One named in `clear` is set to
+        NULL: an admin emptied it (SB-2273). Only CLEARABLE_MATCH_FIELDS can
+        be; a match always keeps its date, status and teams.
 
         home_team_id / away_team_id are the resolution path for TBD
         placeholder matches: when the actual team is announced, callers
@@ -1637,7 +1667,11 @@ class TournamentDAO(BaseDAO):
         if swap_home_away and (home_team_id is not None or away_team_id is not None):
             raise ValueError("swap_home_away is mutually exclusive with home_team_id / away_team_id")
 
-        updates: dict = {}
+        unclearable = set(clear) - CLEARABLE_MATCH_FIELDS
+        if unclearable:
+            raise ValueError(f"Cannot clear {', '.join(sorted(unclearable))}")
+
+        updates: dict = dict.fromkeys(clear)
         if home_score is not None:
             updates["home_score"] = home_score
         if away_score is not None:

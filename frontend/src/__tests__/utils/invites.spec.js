@@ -6,6 +6,7 @@ import {
   invitedTo,
   inviteMessage,
   inviteRequest,
+  inviteTypesFor,
 } from '@/utils/invites';
 
 const form = overrides => ({ ...emptyInviteForm(), ...overrides });
@@ -118,5 +119,51 @@ describe('canRetryTestflight', () => {
     [null, false],
   ])('%s: %s', (testflight_status, expected) => {
     expect(canRetryTestflight({ testflight_status })).toBe(expected);
+  });
+});
+
+describe('inviteTypesFor (SB-2273)', () => {
+  const values = role => inviteTypesFor(role).map(t => t.value);
+
+  it('offers an admin every type, Team Fan included', () => {
+    expect(values('admin')).toEqual([
+      'club_manager',
+      'club_fan',
+      'team_manager',
+      'team_player',
+      'team_fan',
+    ]);
+    expect(inviteTypesFor('admin')[4].label).toBe('Team Fan');
+  });
+
+  it('offers a club manager only what the server lets them send', () => {
+    expect(values('club_manager')).toEqual(['club_fan']);
+  });
+
+  it('offers nothing to a role that may not invite', () => {
+    expect(values('team_manager')).toEqual([]);
+    expect(values(undefined)).toEqual([]);
+  });
+
+  it('every type offered goes to an address that accepts it', () => {
+    for (const role of ['admin', 'club_manager']) {
+      for (const { value } of inviteTypesFor(role)) {
+        const { path } = inviteRequest(
+          {
+            ...emptyInviteForm(),
+            inviteType: value,
+            clubId: 1,
+            teamId: 2,
+            ageGroupId: 3,
+          },
+          { role }
+        );
+        expect(path).toMatch(
+          role === 'admin'
+            ? /^\/admin\/[a-z]+-[a-z]+$/
+            : /^\/club-manager\/club-fan$/
+        );
+      }
+    }
   });
 });

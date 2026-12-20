@@ -31,10 +31,9 @@
         data-testid="invite-type-select"
       >
         <option value="">Select type...</option>
-        <option v-if="isAdmin" value="club_manager">Club Manager</option>
-        <option value="club_fan">Club Fan</option>
-        <option value="team_manager">Team Manager</option>
-        <option value="team_player">Team Player</option>
+        <option v-for="t in inviteTypes" :key="t.value" :value="t.value">
+          {{ t.label }}
+        </option>
       </AppSelect>
     </AppField>
 
@@ -211,7 +210,12 @@ import ClubCombobox from '@/components/ui/ClubCombobox.vue';
 import TeamCombobox from '@/components/ui/TeamCombobox.vue';
 import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
-import { emptyInviteForm, inviteRequest, isClubInvite } from '@/utils/invites';
+import {
+  emptyInviteForm,
+  inviteRequest,
+  inviteTypesFor,
+  isClubInvite,
+} from '@/utils/invites';
 
 /** Create an invitation, from scratch or to answer a request (SB-1312). */
 const props = defineProps({
@@ -226,6 +230,7 @@ const emit = defineEmits(['created', 'unlinked']);
 
 const authStore = useAuthStore();
 const isAdmin = computed(() => authStore.userRole.value === 'admin');
+const inviteTypes = computed(() => inviteTypesFor(authStore.userRole.value));
 const uid = useId();
 
 const form = ref(emptyInviteForm());
@@ -238,6 +243,10 @@ watch(
   prefill => {
     if (!prefill) return;
     form.value = { ...form.value, ...prefill.form };
+    // A type this role cannot send is left for them to choose.
+    if (!inviteTypes.value.some(t => t.value === form.value.inviteType)) {
+      form.value.inviteType = '';
+    }
     linkedRequest.value = prefill.request;
   },
   { immediate: true }
