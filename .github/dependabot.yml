@@ -1,0 +1,77 @@
+# Weekly update pull requests (SB-2235). Small updates come grouped, each major
+# version on its own. `cooldown` skips releases younger than a week: a broken or
+# malicious one is usually withdrawn by then. Security fixes ignore it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ['/frontend', '/']
+    schedule:
+      interval: weekly
+      day: saturday
+      time: '05:00'
+      timezone: America/New_York
+    cooldown:
+      default-days: 7
+    labels: ['version:patch']
+    groups:
+      javascript:
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: saturday
+      time: '05:00'
+      timezone: America/New_York
+    cooldown:
+      default-days: 7
+    labels: ['version:patch']
+    groups:
+      python:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directory: /card-renderer
+    schedule:
+      interval: weekly
+      day: saturday
+      time: '05:00'
+      timezone: America/New_York
+    cooldown:
+      default-days: 7
+    labels: ['version:patch']
+    groups:
+      card-renderer:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: ['/backend', '/frontend', '/card-renderer']
+    schedule:
+      interval: weekly
+      day: saturday
+      time: '05:00'
+      timezone: America/New_York
+    cooldown:
+      default-days: 7
+    labels: ['version:patch']
+    ignore:
+      # Node follows frontend/.nvmrc, and Python the version the backend is tested on.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+      - dependency-name: python
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: saturday
+      time: '05:00'
+      timezone: America/New_York
+    cooldown:
+      default-days: 7
+    labels: ['version:none']
+    groups:
+      actions:
+        update-types: [minor, patch]

@@ -22,7 +22,7 @@ jobs:
       uses: actions/checkout@v4
 
     - name: Run Trivy secret scanner
-      uses: aquasecurity/trivy-action@master
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
       with:
         scan-type: 'fs'
         scan-ref: '.'
@@ -56,42 +56,8 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version-file: frontend/.nvmrc
-
-    - name: Install frontend dependencies
-      run: |
-        cd frontend
-        npm ci
-
-    - name: Run npm audit
-      run: |
-        cd frontend
-        npm audit --audit-level=moderate --output=json > ../npm-audit-results.json || true
-
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.13'
-
-    - name: Install uv
-      run: pip install uv
-
-    - name: Install backend dependencies
-      run: |
-        cd backend
-        uv sync
-
-    - name: Run Python safety check
-      run: |
-        cd backend
-        uv pip install safety
-        uv run safety check --json --output ../python-safety-results.json || true
-
     - name: Run Trivy filesystem scan
-      uses: aquasecurity/trivy-action@master
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
       with:
         scan-type: 'fs'
         scan-ref: '.'
@@ -107,7 +73,7 @@ jobs:
         category: 'trivy-filesystem'
 
     - name: Run Trivy config scan
-      uses: aquasecurity/trivy-action@master
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
       with:
         scan-type: 'config'
         scan-ref: '.'
@@ -133,8 +99,19 @@ jobs:
       with:
         name: dependency-scan-results
         path: |
-          npm-audit-results.json
-          python-safety-results.json
           trivy-fs-results.sarif
           trivy-config-results.sarif
         retention-days: 30
+
+    # Last, so the reports above are stored either way (SB-2235). Only packages we
+    # ship, and only findings that have a fix.
+    - name: Fail on high or critical vulnerabilities
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        scanners: 'vuln'
+        format: 'table'
+        severity: 'CRITICAL,HIGH'
+        ignore-unfixed: true
+        exit-code: '1'
