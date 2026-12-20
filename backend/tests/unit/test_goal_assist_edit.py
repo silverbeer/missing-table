@@ -120,7 +120,7 @@ class TestGoalAssistEdit:
         mock_stats_dao.increment_assists.assert_called_once_with(12, MATCH_ID)
 
     def test_adding_an_assist_where_there_was_none(self):
-        response, mock_event_dao, mock_stats_dao = self._patch(
+        response, _mock_event_dao, mock_stats_dao = self._patch(
             {"assist_player_id": 11},
             event=_goal_event(assist_player_id=None, assist_player_name=None),
         )
@@ -140,7 +140,7 @@ class TestGoalAssistEdit:
 
     def test_assist_cannot_be_the_new_scorer_either(self):
         """Scorer and assist changing together must still not collide."""
-        response, mock_event_dao, mock_stats_dao = self._patch({"player_id": 12, "assist_player_id": 12})
+        response, mock_event_dao, _mock_stats_dao = self._patch({"player_id": 12, "assist_player_id": 12})
 
         assert response.status_code == 400
         assert "scorer" in response.json()["detail"].lower()

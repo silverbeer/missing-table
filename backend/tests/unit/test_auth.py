@@ -118,7 +118,7 @@ class TestAuthManager:
         auth_manager = AuthManager(supabase_client=Mock())
 
         # Act & Assert
-        with pytest.raises(Exception):  # HTTPException from FastAPI
+        with pytest.raises(HTTPException):
             auth_manager.get_current_user(None)
 
     @patch('backend.auth.AuthManager._get_team_club_id')
@@ -389,11 +389,12 @@ class TestAuthManagerInit:
     def test_init_missing_jwt_secret(self):
         '''Verify error when JWT secret is missing'''
         # Arrange
-        with patch.dict('os.environ', {}, clear=True):
-            with patch('backend.auth.os.getenv', return_value=None):
-                # Act & Assert
-                with pytest.raises(ValueError, match='SUPABASE_JWT_SECRET environment variable is required'):
-                    AuthManager(supabase_client=Mock())
+        with (
+            patch.dict('os.environ', {}, clear=True),
+            patch('backend.auth.os.getenv', return_value=None),
+            pytest.raises(ValueError, match='SUPABASE_JWT_SECRET environment variable is required'),
+        ):
+            AuthManager(supabase_client=Mock())
 
 
 @pytest.mark.unit

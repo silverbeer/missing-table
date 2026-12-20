@@ -212,7 +212,7 @@ class TestStandingsFiltering:
     ):
         """
         Test various combinations of filters.
-        
+
         Data-driven test for filter combinations.
         """
         # Arrange
@@ -248,7 +248,7 @@ class TestStandingsFiltering:
         """
         # Arrange
         standings_page.navigate()
-        initial_url = standings_page.get_current_url()
+        standings_page.get_current_url()
 
         available_age_groups = standings_page.get_available_age_groups()
         if len(available_age_groups) > 0:
@@ -256,7 +256,7 @@ class TestStandingsFiltering:
             standings_page.select_age_group(available_age_groups[0])
 
             # Assert
-            new_url = standings_page.get_current_url()
+            standings_page.get_current_url()
             # URL should have changed to include filter params
             # (Implementation dependent)
 
@@ -283,7 +283,7 @@ class TestStandingsInteraction:
 
             # Assert
             # Should navigate to team details page
-            current_url = standings_page.get_current_url()
+            standings_page.get_current_url()
             # URL should change (implementation dependent)
 
 

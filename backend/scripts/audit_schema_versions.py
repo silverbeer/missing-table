@@ -21,12 +21,12 @@ from pathlib import Path
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from supabase import create_client
-from rich.console import Console
-from rich.table import Table
-from rich.panel import Panel
-from rich import box
 import typer
+from rich import box
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from supabase import create_client
 
 app = typer.Typer()
 console = Console()
@@ -64,14 +64,14 @@ def get_supabase_client(env: str):
 
     if not supabase_key:
         console.print(f"[red]Error: No Supabase service key found in {env_file}[/red]")
-        console.print(f"[dim]Tried: SUPABASE_SERVICE_ROLE_KEY, SUPABASE_SERVICE_KEY, SUPABASE_KEY[/dim]")
+        console.print("[dim]Tried: SUPABASE_SERVICE_ROLE_KEY, SUPABASE_SERVICE_KEY, SUPABASE_KEY[/dim]")
         console.print(f"[dim]Found keys: {', '.join(env_vars.keys())}[/dim]")
         return None
 
     try:
         return create_client(supabase_url, supabase_key)
     except Exception as e:
-        console.print(f"[red]Error creating Supabase client: {str(e)}[/red]")
+        console.print(f"[red]Error creating Supabase client: {e!s}[/red]")
         return None
 
 
@@ -95,7 +95,7 @@ def check_schema_version(client, env: str) -> dict:
             if response.data:
                 result["schema_version"] = response.data.get("version", "Unknown")
         except Exception as e:
-            result["error"] = f"schema_version function not found: {str(e)}"
+            result["error"] = f"schema_version function not found: {e!s}"
 
         # Get all schema versions from history
         try:
@@ -105,7 +105,7 @@ def check_schema_version(client, env: str) -> dict:
                 for v in response.data
             ]
         except Exception as e:
-            result["schema_versions"] = [f"Error: {str(e)}"]
+            result["schema_versions"] = [f"Error: {e!s}"]
 
         # Check if parent_club_id column exists
         try:
@@ -194,7 +194,7 @@ def audit(
             if result["error"]:
                 console.print(f"[red]Error: {result['error']}[/red]")
             else:
-                console.print(f"[green]✓ Connected successfully[/green]")
+                console.print("[green]✓ Connected successfully[/green]")
                 console.print(f"Schema Version: [cyan]{result['schema_version']}[/cyan]")
                 console.print(f"parent_club_id exists: [{'green' if result['parent_club_id_exists'] else 'red'}]{result['parent_club_id_exists']}[/{'green' if result['parent_club_id_exists'] else 'red'}]")
                 console.print(f"leagues table exists: [{'green' if result['leagues_table_exists'] else 'red'}]{result['leagues_table_exists']}[/{'green' if result['leagues_table_exists'] else 'red'}]")

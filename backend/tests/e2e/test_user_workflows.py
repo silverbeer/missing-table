@@ -220,7 +220,6 @@ class TestCompleteGameLifecycle:
             # Test first few teams
             for team in teams[:3]:
                 team_id = team.get('id')
-                team_name = team.get('name')
 
                 if not team_id:
                     continue
@@ -524,7 +523,6 @@ class TestBusinessLogicValidation:
 
                 # Standard soccer: 3 points for win, 1 for draw, 0 for loss
                 expected_min_points = wins * 3 + draws * 1
-                expected_max_points = wins * 3 + draws * 1  # Same because losses give 0 points
 
                 assert points == expected_min_points, \
                     f"Team points ({points}) don't match expected ({expected_min_points}) for {wins} wins, {draws} draws"

@@ -271,6 +271,7 @@ class TestSendAdminReply:
         Reply. Verify the orchestrator sets it from the env var so Emails.send
         doesn't fail with ValidationError('API key is invalid')."""
         import resend as resend_mod
+
         from services import email_outbound
         monkeypatch.setenv("RESEND_API_KEY", "re_test_outbound_set")
 
@@ -288,7 +289,7 @@ class TestSendAdminReply:
                     body_html=None,
                     admin_user_id="admin-1",
                 )
-            assert resend_mod.api_key == "re_test_outbound_set"
+            assert resend_mod.api_key == "re_test_outbound_set"  # pragma: allowlist secret
         finally:
             resend_mod.api_key = original
 

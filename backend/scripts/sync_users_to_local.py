@@ -20,7 +20,6 @@ import typer
 from rich import box
 from rich.console import Console
 from rich.table import Table
-
 from supabase import Client, create_client
 
 app = typer.Typer()

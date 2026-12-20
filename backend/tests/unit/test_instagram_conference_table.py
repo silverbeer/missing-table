@@ -55,7 +55,7 @@ class TestPure:
 
 
 @pytest.fixture
-def poster(monkeypatch, on):  # noqa: F811
+def poster(monkeypatch, on):
     state = {"cache": FakeCache(), "renders": [], "refuse": None, "published": [], "publish_error": None}
     monkeypatch.setenv("CARD_RENDERER_URL", "http://renderer:8090")
     monkeypatch.setattr(share_cards, "get_cache", lambda: state["cache"])
@@ -179,7 +179,7 @@ class TestEndpoints:
             app.dependency_overrides.clear()
         return r, calls
 
-    def test_an_admin_sees_one_age_groups_table(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_sees_one_age_groups_table(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "GET")
         assert r.status_code == 200
         assert r.json() == {
@@ -193,25 +193,25 @@ class TestEndpoints:
         kw = calls["dao"].kwargs
         assert (kw["age_group_id"], kw["conference_id"], kw["include_test"]) == (U15, 11, False)
 
-    def test_without_an_age_group_it_is_all_ages(self, monkeypatch, on):  # noqa: F811
+    def test_without_an_age_group_it_is_all_ages(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "GET", params={"conference_id": "11"})
         assert r.json()["template"] == "fest-conference-all-story"
         assert r.json()["subject"] == "Northeast HG · All ages"
         assert calls["dao"].kwargs["age_group_id"] is None
 
-    def test_anyone_else_sees_no_button(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_sees_no_button(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, MANAGER, "GET")
         assert r.json()["available"] is False
 
-    def test_a_conference_with_no_match_here_is_not_available(self, monkeypatch, on):  # noqa: F811
+    def test_a_conference_with_no_match_here_is_not_available(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", matches=())
         assert r.json()["available"] is False
 
-    def test_not_a_conference_is_not_available(self, monkeypatch, on):  # noqa: F811
+    def test_not_a_conference_is_not_available(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", conference=None)
         assert r.json()["available"] is False
 
-    def test_an_admin_posts_it(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_posts_it(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "POST")
         assert r.status_code == 200
         assert calls["template"] == "fest-conference-story"
@@ -219,35 +219,35 @@ class TestEndpoints:
         assert calls["subject"] == "11:3"
         assert calls["through"] is None
 
-    def test_an_admin_posts_the_table_after_a_day(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_posts_the_table_after_a_day(self, monkeypatch, on):
         params = {"conference_id": "11", "age_group_id": "3", "through": "2026-12-05"}
         r, calls = self._call(monkeypatch, ADMIN, "POST", params=params)
         assert r.status_code == 200
         assert calls["through"] == "2026-12-05"
         assert calls["subject"] == "11:3:through-2026-12-05"
 
-    def test_get_echoes_the_day(self, monkeypatch, on):  # noqa: F811
+    def test_get_echoes_the_day(self, monkeypatch, on):
         params = {"conference_id": "11", "age_group_id": "3", "through": "2026-12-05"}
         r, _ = self._call(monkeypatch, ADMIN, "GET", params=params)
         assert r.json()["through"] == "2026-12-05"
 
     @pytest.mark.parametrize("method", ["GET", "POST"])
-    def test_a_through_that_is_not_a_day_is_400(self, monkeypatch, on, method):  # noqa: F811
+    def test_a_through_that_is_not_a_day_is_400(self, monkeypatch, on, method):
         params = {"conference_id": "11", "age_group_id": "3", "through": "Saturday"}
         r, calls = self._call(monkeypatch, ADMIN, method, params=params)
         assert r.status_code == 400
         assert "anchor" not in calls
 
-    def test_anyone_else_is_403(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_is_403(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, MANAGER, "POST")
         assert r.status_code == 403
         assert "anchor" not in calls
 
-    def test_nothing_to_post_is_404(self, monkeypatch, on):  # noqa: F811
+    def test_nothing_to_post_is_404(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "POST", matches=())
         assert r.status_code == 404
 
-    def test_the_posters_reason_comes_through(self, monkeypatch, on):  # noqa: F811
+    def test_the_posters_reason_comes_through(self, monkeypatch, on):
         err = instagram_posts.ConferenceTablePostError(409, "This table was just posted. Try again in a few minutes.")
         r, _ = self._call(monkeypatch, ADMIN, "POST", error=err)
         assert r.status_code == 409

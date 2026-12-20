@@ -7,7 +7,6 @@ Run this script to set up the PostgreSQL tables in Supabase.
 import os
 
 from dotenv import load_dotenv
-
 from supabase import create_client
 
 # Load environment variables

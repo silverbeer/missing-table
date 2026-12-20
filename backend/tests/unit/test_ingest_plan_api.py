@@ -1024,7 +1024,7 @@ class TestTheResolversWarning:
         team_dao = _over(TeamDAO, _db())
 
         with patch("dao.team_dao.logger") as log:
-            team, resolution = team_dao.resolve_tournament_team("River FC", U15, "Academy")
+            team, _resolution = team_dao.resolve_tournament_team("River FC", U15, "Academy")
 
         assert team is None
         log.warning.assert_called_once_with(

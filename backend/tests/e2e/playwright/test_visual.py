@@ -108,7 +108,7 @@ class TestVisualRegression:
     ):
         """
         Test login page with error state.
-        
+
         Captures UI in error state for visual verification.
         """
         # Arrange

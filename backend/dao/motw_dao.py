@@ -167,7 +167,7 @@ class MotwDAO(BaseDAO):
         match_id: int,
         *,
         blurb: str | None = None,
-        reasons: list[dict[str, Any]] | None | object = KEEP,
+        reasons: list[dict[str, Any]] | object | None = KEEP,
         selected_by: str | None = None,
         selected_by_service: str | None = None,
     ) -> dict[str, Any] | None:

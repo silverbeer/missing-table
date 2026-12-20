@@ -54,7 +54,7 @@ class TestHashtags:
         assert normalize_hashtags([]) == []
         assert normalize_hashtags("") == []
 
-    @pytest.mark.parametrize("raw", [["mls-next"], ["mls.next"], ["#"] + ["ok", "no way"]])
+    @pytest.mark.parametrize("raw", [["mls-next"], ["mls.next"], ["#", "ok", "no way"]])
     def test_rejects(self, raw):
         with pytest.raises(ValueError):
             normalize_hashtags(raw)
@@ -283,7 +283,7 @@ class TestAdminEndpoint:
         assert db.updates == [("clubs", {"instagram_handle": "ifanewengland"})]
 
     def test_team_read_shows_the_club_it_falls_back_to(self, admin_api):
-        client, db, _ = admin_api
+        client, _db, _ = admin_api
         client.patch("/api/admin/clubs/1/instagram", json={"instagram_handle": "ifanewengland"})
         body = client.get("/api/admin/teams/10/instagram").json()
         assert body["instagram_handle"] is None

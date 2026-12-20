@@ -66,7 +66,7 @@ _ids = iter(range(1000, 9999))
 
 
 def match(home, away, day, division, *, age=U15, hs=None, as_=None, status=None, mtype=None, mid=None):
-    name, league_id = DIVS[division]
+    _name, league_id = DIVS[division]
     return {
         "id": mid or next(_ids),
         "match_date": day,

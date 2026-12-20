@@ -10,18 +10,16 @@ Usage:
     python scripts/apply_migrations_to_env.py --env prod --dry-run
 """
 
-import os
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from rich.console import Console
-from rich.table import Table
-from rich.panel import Panel
-from rich import box
 import typer
+from rich import box
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
 
 app = typer.Typer()
 console = Console()
@@ -98,7 +96,6 @@ def apply(
     # Try to import psycopg2
     try:
         import psycopg2
-        from psycopg2 import sql
     except ImportError:
         console.print("\n[red]psycopg2 not installed![/red]")
         console.print("Install it with: uv pip install psycopg2-binary")
@@ -158,14 +155,14 @@ def apply(
                 cursor.execute(sql_content)
                 conn.commit()
 
-                console.print(f"[green]  ✓ Applied successfully[/green]")
+                console.print("[green]  ✓ Applied successfully[/green]")
 
             except Exception as e:
                 error_msg = str(e)
 
                 # Check if it's a "already exists" error (safe to ignore)
                 if "already exists" in error_msg.lower() or "duplicate" in error_msg.lower():
-                    console.print(f"[yellow]  ⚠ Already applied (skipping)[/yellow]")
+                    console.print("[yellow]  ⚠ Already applied (skipping)[/yellow]")
                     conn.rollback()
                 else:
                     console.print(f"[red]  ✗ Error: {error_msg[:200]}[/red]")
@@ -206,7 +203,7 @@ def apply(
         return 0
 
     except Exception as e:
-        console.print(f"\n[red]Connection error: {str(e)}[/red]")
+        console.print(f"\n[red]Connection error: {e!s}[/red]")
         return 1
 
 

@@ -5,6 +5,7 @@ Verify that match_id column was added successfully to the games table.
 import os
 import sys
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 # Add backend root directory to path for imports (scripts/utilities/ -> backend/)
@@ -106,7 +107,7 @@ try:
 
                 # Clean up test game
                 db.client.table('games').delete().eq('id', game_id).execute()
-                print(f"   🧹 Cleaned up test game")
+                print("   🧹 Cleaned up test game")
             else:
                 print("   ❌ Insert failed - no data returned")
 

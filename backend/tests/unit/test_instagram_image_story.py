@@ -68,7 +68,7 @@ class TestCanvas:
 
 
 @pytest.fixture
-def poster(monkeypatch, on):  # noqa: F811
+def poster(monkeypatch, on):
     state = {"cache": FakeCache(), "published": [], "stashed": [], "publish_error": None}
     monkeypatch.setattr(share_cards, "get_cache", lambda: state["cache"])
 
@@ -179,16 +179,16 @@ class TestEndpoints:
             app.dependency_overrides.clear()
         return r, calls
 
-    def test_an_admin_sees_the_button_for_any_card(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_sees_the_button_for_any_card(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", template="stadium")
         assert r.status_code == 200
         assert r.json() == {"available": True, "posted_at": None}
 
-    def test_says_when_it_last_posted(self, monkeypatch, on):  # noqa: F811
+    def test_says_when_it_last_posted(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", posted_at=NOW)
         assert r.json()["posted_at"] == NOW
 
-    def test_anyone_else_sees_no_button(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_sees_no_button(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, MANAGER, "GET")
         assert r.json()["available"] is False
 
@@ -197,27 +197,27 @@ class TestEndpoints:
         r, _ = self._call(monkeypatch, ADMIN, "GET")
         assert r.json()["available"] is False
 
-    def test_no_button_on_a_test_match(self, monkeypatch, on):  # noqa: F811
+    def test_no_button_on_a_test_match(self, monkeypatch, on):
         r, _ = self._call(monkeypatch, ADMIN, "GET", match={**MATCH, "is_test": True})
         assert r.json()["available"] is False
 
-    def test_an_admin_posts_the_drawn_card(self, monkeypatch, on):  # noqa: F811
+    def test_an_admin_posts_the_drawn_card(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "POST")
         assert r.status_code == 200
         assert r.json()["media_id"] == "media-1"
         assert calls == {"match_id": 501, "template": "fest-photo", "image": b"png-bytes"}
 
-    def test_anyone_else_is_403(self, monkeypatch, on):  # noqa: F811
+    def test_anyone_else_is_403(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, MANAGER, "POST")
         assert r.status_code == 403
         assert calls == {}
 
-    def test_a_test_match_is_404(self, monkeypatch, on):  # noqa: F811
+    def test_a_test_match_is_404(self, monkeypatch, on):
         r, calls = self._call(monkeypatch, ADMIN, "POST", match={**MATCH, "is_test": True})
         assert r.status_code == 404
         assert calls == {}
 
-    def test_the_posters_reason_comes_through(self, monkeypatch, on):  # noqa: F811
+    def test_the_posters_reason_comes_through(self, monkeypatch, on):
         err = instagram_posts.ImageStoryPostError(409, "This card was just posted. Try again in a few minutes.")
         r, _ = self._call(monkeypatch, ADMIN, "POST", error=err)
         assert r.status_code == 409

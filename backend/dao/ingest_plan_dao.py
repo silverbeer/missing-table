@@ -645,7 +645,7 @@ class IngestPlanDAO(BaseDAO):
         if len(existing) > 1:
             ids = ", ".join(str(row["id"]) for row in existing)
             raise _Refused(f"the name '{team_name}' is already taken by teams {ids}")
-        failing, resolved_to = self._check_fixes(action, context)
+        _failing, resolved_to = self._check_fixes(action, context)
 
         todo = _Todo()
         pending = request.pending_teams.get(name_key(team_name))
