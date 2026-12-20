@@ -39,7 +39,7 @@ object MtLight {
     /** Text. */
     val fg = Color(0xFF0F172A)
     /** Quieter text. */
-    val fgMuted = Color(0xFF64748B)
+    val fgMuted = Color(0xFF5F6F86)
     /** Borders and separators. Must be visible on a card (SB-1008). */
     val line = Color(0xFFE2E8F0)
     /** Good news, as text. */
@@ -50,6 +50,10 @@ object MtLight {
     val danger = Color(0xFFB91C1C)
     /** A filled red button, behind white text. */
     val dangerSolid = Color(0xFFB91C1C)
+    /** The background of an error panel. */
+    val dangerPanel = Color(0xFFFEE2E2)
+    /** Text on an error panel. */
+    val onDangerPanel = Color(0xFF7F1D1D)
     /** Grass, behind white lines and text. */
     val pitch = Color(0xFF226E3E)
 }
@@ -75,6 +79,10 @@ object MtDark {
     val danger = Color(0xFFF87171)
     /** A filled red button, behind white text. */
     val dangerSolid = Color(0xFFB91C1C)
+    /** The background of an error panel. */
+    val dangerPanel = Color(0xFF4C1113)
+    /** Text on an error panel. */
+    val onDangerPanel = Color(0xFFFECACA)
     /** Grass, behind white lines and text. */
     val pitch = Color(0xFF164A2C)
 }

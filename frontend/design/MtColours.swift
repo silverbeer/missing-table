@@ -34,7 +34,7 @@ extension Color {
     /// Text.
     static let mtFg = mtColour(light: 0x0F172A, dark: 0xE8EEF7)
     /// Quieter text.
-    static let mtFgMuted = mtColour(light: 0x64748B, dark: 0x94A3B8)
+    static let mtFgMuted = mtColour(light: 0x5F6F86, dark: 0x94A3B8)
     /// Borders and separators. Must be visible on a card (SB-1008).
     static let mtLine = mtColour(light: 0xE2E8F0, dark: 0x2A3A57)
     /// Good news, as text.
@@ -45,6 +45,10 @@ extension Color {
     static let mtDanger = mtColour(light: 0xB91C1C, dark: 0xF87171)
     /// A filled red button, behind white text.
     static let mtDangerSolid = mtColour(light: 0xB91C1C, dark: 0xB91C1C)
+    /// The background of an error panel.
+    static let mtDangerPanel = mtColour(light: 0xFEE2E2, dark: 0x4C1113)
+    /// Text on an error panel.
+    static let mtOnDangerPanel = mtColour(light: 0x7F1D1D, dark: 0xFECACA)
     /// Grass, behind white lines and text.
     static let mtPitch = mtColour(light: 0x226E3E, dark: 0x164A2C)
 }
