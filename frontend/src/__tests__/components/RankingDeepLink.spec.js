@@ -35,6 +35,7 @@ vi.mock('@/composables/useNotificationSetup', () => ({
 }));
 
 const STUBS = {
+  teleport: true, // the dialogs, kept in the tree
   AuthNav: true,
   VersionFooter: true,
   InstallBanner: true,
@@ -192,7 +193,7 @@ describe('a ranking link', () => {
     // The link's own query stays in the address bar.
     expect(window.location.pathname).toBe('/rating');
     expect(window.location.search).toBe('?age=U17&league=Homegrown');
-    expect(w.find('.modal-overlay').exists()).toBe(false);
+    expect(w.find('[data-testid="modal-overlay"]').exists()).toBe(false);
   });
 
   it('an old /ranking link opens the tab and moves the address to /rating (SB-2152)', async () => {
@@ -243,7 +244,7 @@ describe('a ranking link', () => {
     mockAuthStore = makeStore({ signedIn: false });
     const w = await mountApp('/rating?age=U17&league=Homegrown');
 
-    expect(w.find('.modal-overlay').exists()).toBe(true);
+    expect(w.find('[data-testid="modal-overlay"]').exists()).toBe(true);
     expect(w.find('[data-testid="login-form-stub"]').exists()).toBe(true);
     expect(w.find('[data-testid="ranking-view"]').exists()).toBe(false);
     expect(leaderboardRequests()).toHaveLength(0);
@@ -540,7 +541,7 @@ describe('one sign-in check (SB-2169)', () => {
     mockAuthStore = makeStore({ signedIn: false });
     const w = await mountApp('/?reset_token=secret&code=INV');
 
-    expect(w.find('.modal-overlay').exists()).toBe(true);
+    expect(w.find('[data-testid="modal-overlay"]').exists()).toBe(true);
     expect(w.vm.resetToken).toBe('secret');
     expect(address()).toBe('/?code=INV');
     // Replaced, not pushed: Back cannot bring the token back.

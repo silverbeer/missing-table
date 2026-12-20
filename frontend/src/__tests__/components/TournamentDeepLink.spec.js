@@ -37,6 +37,7 @@ vi.mock('@/composables/useNotificationSetup', () => ({
 }));
 
 const STUBS = {
+  teleport: true, // the dialogs, kept in the tree
   AuthNav: true,
   VersionFooter: true,
   InstallBanner: true,
@@ -200,7 +201,7 @@ describe('a tournament link', () => {
     );
     expect(activeTab(w)).toBe('Tournaments');
     expect(window.location.pathname).toBe('/tournaments/12');
-    expect(w.find('.modal-overlay').exists()).toBe(false);
+    expect(w.find('[data-testid="modal-overlay"]').exists()).toBe(false);
   });
 
   it('a path that is not a tournament id opens the index (SB-2174)', async () => {
@@ -228,7 +229,7 @@ describe('a tournament link', () => {
 
     // The normal logged-out landing, with the login prompt open over it.
     expect(w.text()).toContain("The table you've been missing.");
-    expect(w.find('.modal-overlay').exists()).toBe(true);
+    expect(w.find('[data-testid="modal-overlay"]').exists()).toBe(true);
     expect(w.find('[data-testid="login-form-stub"]').exists()).toBe(true);
     // Nothing tournament-related mounted, rendered or requested.
     expect(w.findComponent({ name: 'TournamentMatchCenter' }).exists()).toBe(

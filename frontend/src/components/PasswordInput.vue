@@ -1,9 +1,10 @@
 <template>
-  <div class="password-input">
-    <div class="password-input__field">
-      <input
+  <div>
+    <div class="relative">
+      <AppInput
         :id="id"
-        :value="modelValue"
+        :model-value="modelValue"
+        class="pr-17"
         :type="visible ? 'text' : 'password'"
         :required="required"
         :disabled="disabled"
@@ -14,7 +15,7 @@
         autocorrect="off"
         spellcheck="false"
         :data-testid="testid"
-        @input="$emit('update:modelValue', $event.target.value)"
+        @update:model-value="$emit('update:modelValue', $event)"
       />
       <!--
         Show/hide (SB-2080). On a phone a mistyped 8+ character password is
@@ -22,7 +23,7 @@
       -->
       <button
         type="button"
-        class="password-input__toggle"
+        class="absolute inset-y-0 right-1 min-w-[44px] rounded-md px-2.5 text-sm font-semibold text-fg-muted hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-400"
         :aria-label="visible ? 'Hide password' : 'Show password'"
         :aria-pressed="visible"
         :disabled="disabled"
@@ -43,12 +44,17 @@
     <div
       v-if="showPolicy"
       :id="`${id}-hint`"
-      class="password-input__policy"
-      :class="{ 'password-input__policy--met': lengthMet }"
+      class="mt-1.5 flex items-baseline justify-between gap-3 text-sm text-fg"
       data-testid="password-hint"
     >
       <span>{{ LENGTH_HINT }}</span>
-      <span class="password-input__count" data-testid="password-count">
+      <span
+        :class="[
+          'shrink-0 font-semibold tabular-nums',
+          lengthMet ? 'text-success' : 'text-fg-muted',
+        ]"
+        data-testid="password-count"
+      >
         {{ lengthMet ? '✓' : `${length} / ${MIN_PASSWORD_LENGTH}` }}
       </span>
     </div>
@@ -58,9 +64,11 @@
 <script>
 import { ref, computed } from 'vue';
 import { MIN_PASSWORD_LENGTH, LENGTH_HINT } from '@/constants/password';
+import AppInput from '@/components/ui/AppInput.vue';
 
 export default {
   name: 'PasswordInput',
+  components: { AppInput },
   props: {
     modelValue: { type: String, default: '' },
     id: { type: String, required: true },
@@ -83,79 +91,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.password-input__field {
-  position: relative;
-}
-
-.password-input__field input {
-  width: 100%;
-  padding: 0.65rem 4.25rem 0.65rem 0.75rem;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 6px;
-  font-size: 1rem;
-  background: rgb(var(--color-surface-alt));
-  color: rgb(var(--color-fg));
-  box-sizing: border-box;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
-}
-
-.password-input__field input:focus {
-  outline: none;
-  border-color: #1e40af;
-  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.15);
-  background: rgb(var(--color-card));
-}
-
-.password-input__field input:disabled {
-  color: rgb(var(--color-fg-muted));
-  cursor: not-allowed;
-}
-
-/* 44px tall hit area: a thumb, not a cursor, presses this on a phone. */
-.password-input__toggle {
-  position: absolute;
-  top: 50%;
-  right: 0.25rem;
-  transform: translateY(-50%);
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 0.6rem;
-  border: none;
-  background: transparent;
-  color: rgb(var(--color-fg-muted));
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.password-input__toggle:focus-visible {
-  outline: 2px solid #1e40af;
-  border-radius: 4px;
-}
-
-.password-input__policy {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.75rem;
-  margin-top: 0.4rem;
-  font-size: 0.875rem;
-  line-height: 1.35;
-  color: rgb(var(--color-fg));
-}
-
-.password-input__count {
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: rgb(var(--color-fg-muted));
-}
-
-.password-input__policy--met .password-input__count {
-  color: #15803d;
-}
-</style>

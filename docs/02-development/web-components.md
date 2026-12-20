@@ -8,6 +8,10 @@ targets.
 | ------------------------------------------ | ------------------------------------------------------------------------------- |
 | A button, or a link that looks like one    | `AppButton`: `primary` (one per view), `secondary` (default), `quiet`, `danger` |
 | A short row of choices, such as age groups | `AppChip`, inside a `role="group"` with an `aria-label`                         |
+| A text box, with its label                 | `AppField` (`label`, `for`) around `AppInput`; `multiline` for a paragraph      |
+| It worked, or it failed                    | `AppNotice`, `tone` `danger` or `success`                                       |
+| "Are you sure?"                            | `ConfirmModal`; `variant="danger"` only for what cannot be undone               |
+| A sign-in screen                           | `auth/AuthPanel`: logo, heading, form, links underneath                         |
 | Two to four views of the same thing        | `AppSegmented`: one joined control, such as List / Bracket / Tables             |
 | A filter that is on, with a way to clear it | `ClearChip` with an `aria-label` such as "Clear stage filter: Showcase"         |
 | Tabs that each have an address             | `AppTabs` (`tab` slot for a label with a chip)                                  |

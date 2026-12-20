@@ -4,7 +4,7 @@
     <Teleport to="body">
       <div
         v-if="status === 'error' && !errorDismissed"
-        class="fixed top-0 inset-x-0 z-banner bg-red-900 text-white text-sm px-4 py-2 flex items-center justify-between gap-4"
+        class="fixed top-0 inset-x-0 z-banner bg-danger-solid text-white text-sm px-4 py-2 flex items-center justify-between gap-4"
         data-testid="api-error-banner"
       >
         <span
@@ -294,7 +294,7 @@ export default {
 }
 
 .version-button:hover {
-  color: #1e40af;
+  color: rgb(var(--color-fg));
 }
 
 .version-loading {
@@ -305,18 +305,13 @@ export default {
 .environment-badge {
   display: inline-block;
   padding: 0.125rem 0.5rem;
-  background-color: #ffc107;
-  color: #212529;
+  background-color: rgb(var(--color-warning) / 0.15);
+  color: rgb(var(--color-warning));
   border-radius: 0.25rem;
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   margin-left: 0.5rem;
-}
-
-.environment-badge.dev {
-  background-color: #17a2b8;
-  color: white;
 }
 
 .copyright {
@@ -363,11 +358,11 @@ export default {
 .android-error {
   margin-top: 0.25rem;
   font-size: 0.75rem;
-  color: #f87171;
+  color: rgb(var(--color-danger));
 }
 
 .android-link:hover {
-  color: #1e40af;
+  color: rgb(var(--color-fg));
   text-decoration: underline;
 }
 
@@ -385,8 +380,7 @@ export default {
 }
 
 .status-healthy {
-  background-color: #28a745;
-  box-shadow: 0 0 4px rgba(40, 167, 69, 0.5);
+  background-color: rgb(var(--color-success));
 }
 
 .status-text {

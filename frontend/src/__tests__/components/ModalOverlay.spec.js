@@ -168,3 +168,26 @@ describe('ModalOverlay — stacking (SB-896)', () => {
     expect(classes).toContain('z-overlay');
   });
 });
+
+describe('ModalOverlay — where focus starts', () => {
+  it('on the close button, unless the content chose its own start', async () => {
+    mountOverlay();
+    await new Promise(r => setTimeout(r));
+    expect(document.activeElement).toBe(closeEl());
+
+    document.body.innerHTML = '';
+    mount(ModalOverlay, {
+      slots: {
+        default: {
+          template: '<input ref="box" />',
+          mounted() {
+            this.$nextTick(() => this.$refs.box.focus());
+          },
+        },
+      },
+      attachTo: document.body,
+    });
+    await new Promise(r => setTimeout(r));
+    expect(document.activeElement.tagName).toBe('INPUT');
+  });
+});

@@ -1,56 +1,48 @@
 <template>
-  <div class="login-form">
-    <div class="form-container">
-      <div class="logo-container">
-        <img :src="logoSrc" alt="Missing Table" class="login-logo" />
-        <p class="login-tagline">
-          {{
-            showInviteSignup ? 'Create your account' : 'Sign in to your account'
-          }}
-        </p>
-      </div>
+  <AuthPanel
+    :tagline="
+      showInviteSignup ? 'Create your account' : 'Sign in to your account'
+    "
+  >
+    <form class="space-y-4" @submit.prevent="handleSubmit">
+      <AppField label="Username:" for="username">
+        <AppInput
+          id="username"
+          ref="usernameInput"
+          v-model="form.username"
+          type="text"
+          required
+          :disabled="authStore.state.loading"
+          placeholder="Enter your username"
+          pattern="[a-zA-Z0-9_]{3,50}"
+          title="Username must be 3-50 characters (letters, numbers, underscores only)"
+          data-testid="username-input"
+        />
+      </AppField>
 
-      <form @submit.prevent="handleSubmit" class="auth-form">
-        <div class="form-group">
-          <label for="username">Username:</label>
-          <input
-            id="username"
-            ref="usernameInput"
-            v-model="form.username"
-            type="text"
-            required
-            :disabled="authStore.state.loading"
-            placeholder="Enter your username"
-            pattern="[a-zA-Z0-9_]{3,50}"
-            title="Username must be 3-50 characters (letters, numbers, underscores only)"
-            data-testid="username-input"
-          />
-        </div>
+      <!--
+        The rule, stated before submit and counted while typing (SB-1123,
+        SB-2080). Login stays lenient on purpose — an account with an
+        older, shorter password still has to be able to sign in.
+      -->
+      <AppField label="Password:" for="password">
+        <PasswordInput
+          id="password"
+          v-model="form.password"
+          :disabled="authStore.state.loading"
+          :placeholder="
+            isSignup
+              ? `At least ${MIN_PASSWORD_LENGTH} characters`
+              : 'Enter your password'
+          "
+          :autocomplete="isSignup ? 'new-password' : 'current-password'"
+          :show-policy="isSignup"
+        />
+      </AppField>
 
-        <div class="form-group">
-          <label for="password">Password:</label>
-          <!--
-            The rule, stated before submit and counted while typing (SB-1123,
-            SB-2080). Login stays lenient on purpose — an account with an
-            older, shorter password still has to be able to sign in.
-          -->
-          <PasswordInput
-            id="password"
-            v-model="form.password"
-            :disabled="authStore.state.loading"
-            :placeholder="
-              isSignup
-                ? `At least ${MIN_PASSWORD_LENGTH} characters`
-                : 'Enter your password'
-            "
-            :autocomplete="isSignup ? 'new-password' : 'current-password'"
-            :show-policy="isSignup"
-          />
-        </div>
-
-        <div v-if="showInviteSignup" class="form-group">
-          <label for="inviteCode">Invite Code:</label>
-          <input
+      <template v-if="showInviteSignup">
+        <AppField label="Invite Code:" for="inviteCode">
+          <AppInput
             id="inviteCode"
             v-model="form.inviteCode"
             type="text"
@@ -59,25 +51,23 @@
             placeholder="Enter your invite code"
             @blur="validateInviteCode"
           />
-          <div v-if="inviteInfo" class="invite-info">
-            <p>{{ formatInviteMessage(inviteInfo) }}</p>
-          </div>
-        </div>
+          <AppNotice v-if="inviteInfo" tone="success" class="mt-2 font-medium">
+            {{ formatInviteMessage(inviteInfo) }}
+          </AppNotice>
+        </AppField>
 
-        <div v-if="showInviteSignup" class="form-group">
-          <label for="displayName">Display Name (optional):</label>
-          <input
+        <AppField label="Display Name (optional):" for="displayName">
+          <AppInput
             id="displayName"
             v-model="form.displayName"
             type="text"
             :disabled="authStore.state.loading"
             placeholder="Enter your display name"
           />
-        </div>
+        </AppField>
 
-        <div v-if="showInviteSignup" class="form-group">
-          <label for="email">Email:</label>
-          <input
+        <AppField label="Email:" for="email">
+          <AppInput
             id="email"
             v-model="form.email"
             type="email"
@@ -85,175 +75,134 @@
             :disabled="authStore.state.loading"
             placeholder="Enter your email (for password recovery)"
           />
-        </div>
+        </AppField>
+      </template>
 
-        <div
-          v-if="authStore.state.error"
-          class="error-message"
-          data-testid="error-message"
-        >
-          <span>{{ authStore.state.error }}</span>
-          <p v-if="showInviteSignup" class="error-support-line">
-            Stuck? Email
-            <SupportEmailLink
-              :subject="supportSubjectForError"
-              :body="supportBodyForError"
-            />
-            and we'll help.
-          </p>
-        </div>
-
-        <div class="form-actions">
-          <button
-            type="submit"
-            :disabled="authStore.state.loading"
-            class="submit-btn"
-            data-testid="login-button"
-          >
-            {{
-              authStore.state.loading
-                ? 'Processing...'
-                : isSignup
-                  ? 'Sign Up'
-                  : 'Login'
-            }}
-          </button>
-        </div>
-      </form>
-
-      <!-- Google Login Option (show on regular login form) -->
-      <div v-if="!showInviteSignup" class="social-login">
-        <div class="divider">
-          <span>or continue with</span>
-        </div>
-
-        <button
-          @click="handleGoogleLogin"
-          :disabled="authStore.state.loading"
-          class="google-btn"
-          data-testid="google-login-button"
-        >
-          <svg class="google-icon" viewBox="0 0 24 24">
-            <path
-              fill="#4285F4"
-              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-            />
-          </svg>
-          <span>Continue with Google</span>
-        </button>
-      </div>
-
-      <!-- Google Sign Up Option (show on invite signup with valid invite code) -->
-      <div v-if="showInviteSignup && inviteInfo" class="social-login">
-        <div class="divider">
-          <span>or sign up with</span>
-        </div>
-
-        <button
-          @click="handleGoogleSignUp"
-          :disabled="authStore.state.loading"
-          class="google-btn"
-          data-testid="google-signup-button"
-        >
-          <svg class="google-icon" viewBox="0 0 24 24">
-            <path
-              fill="#4285F4"
-              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-            />
-          </svg>
-          <span>Sign up with Google</span>
-        </button>
-      </div>
-
-      <div class="form-footer" data-testid="form-footer">
-        <p v-if="!showInviteSignup">
-          Have an invite code?
-          <button
-            @click="showInviteForm"
-            class="link-btn"
-            data-testid="signup-link"
-          >
-            Click here to Sign Up
-          </button>
-        </p>
-        <p v-if="!showInviteSignup">
-          <button
-            @click="$emit('show-forgot-password')"
-            class="link-btn"
-            data-testid="forgot-password-link"
-          >
-            Forgot password?
-          </button>
-        </p>
-        <p v-if="showInviteSignup">
-          Already have an account?
-          <button
-            @click="showLoginForm"
-            class="link-btn"
-            data-testid="login-link"
-          >
-            Login
-          </button>
-        </p>
-        <p
-          v-if="showInviteSignup"
-          class="support-line"
-          data-testid="invite-support-line"
-        >
-          Need help with your invite? Contact
+      <AppNotice v-if="authStore.state.error" data-testid="error-message">
+        <span>{{ authStore.state.error }}</span>
+        <p v-if="showInviteSignup" class="mt-2 text-xs">
+          Stuck? Email
           <SupportEmailLink
-            :subject="supportSubjectForInvite"
-            :body="supportBodyForInvite"
-          />.
+            :subject="supportSubjectForError"
+            :body="supportBodyForError"
+          />
+          and we'll help.
         </p>
+      </AppNotice>
+
+      <AppButton
+        type="submit"
+        variant="primary"
+        class="w-full"
+        :disabled="authStore.state.loading"
+        data-testid="login-button"
+      >
+        {{
+          authStore.state.loading
+            ? 'Processing...'
+            : isSignup
+              ? 'Sign Up'
+              : 'Login'
+        }}
+      </AppButton>
+    </form>
+
+    <GoogleButton
+      v-if="!showInviteSignup"
+      lead="or continue with"
+      :disabled="authStore.state.loading"
+      data-testid="google-login-button"
+      @click="handleGoogleLogin"
+    >
+      Continue with Google
+    </GoogleButton>
+    <!-- Signing up with Google needs a valid invite code first. -->
+    <GoogleButton
+      v-else-if="inviteInfo"
+      lead="or sign up with"
+      :disabled="authStore.state.loading"
+      data-testid="google-signup-button"
+      @click="handleGoogleSignUp"
+    >
+      Sign up with Google
+    </GoogleButton>
+
+    <template #footer>
+      <div data-testid="form-footer">
+        <template v-if="!showInviteSignup">
+          <p>
+            Have an invite code?
+            <AppButton
+              variant="quiet"
+              data-testid="signup-link"
+              @click="showInviteForm"
+            >
+              Click here to Sign Up
+            </AppButton>
+          </p>
+          <p>
+            <AppButton
+              variant="quiet"
+              data-testid="forgot-password-link"
+              @click="$emit('show-forgot-password')"
+            >
+              Forgot password?
+            </AppButton>
+          </p>
+        </template>
+        <template v-else>
+          <p>
+            Already have an account?
+            <AppButton
+              variant="quiet"
+              data-testid="login-link"
+              @click="showLoginForm"
+            >
+              Login
+            </AppButton>
+          </p>
+          <p class="mt-2" data-testid="invite-support-line">
+            Need help with your invite? Contact
+            <SupportEmailLink
+              :subject="supportSubjectForInvite"
+              :body="supportBodyForInvite"
+            />.
+          </p>
+        </template>
       </div>
-    </div>
-  </div>
+    </template>
+  </AuthPanel>
 </template>
 
 <script>
 import { ref, reactive, computed, onMounted, nextTick } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '@/constants/password';
-import { useTheme } from '@/composables/useTheme';
 import { getApiBaseUrl } from '../config/api';
 import SupportEmailLink from '@/components/SupportEmailLink.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
-import logoFull from '@/assets/logo-full.png';
-import logoFullDark from '@/assets/logo-full-dark.png';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppField from '@/components/ui/AppField.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import AuthPanel from '@/components/auth/AuthPanel.vue';
+import GoogleButton from '@/components/auth/GoogleButton.vue';
 
 export default {
   name: 'LoginForm',
-  components: { SupportEmailLink, PasswordInput },
+  components: {
+    AppButton,
+    AppField,
+    AppInput,
+    AppNotice,
+    AuthPanel,
+    GoogleButton,
+    PasswordInput,
+    SupportEmailLink,
+  },
   emits: ['login-success', 'show-forgot-password'],
   setup(props, { emit }) {
     const authStore = useAuthStore();
-    const { isDark } = useTheme();
-    const logoSrc = computed(() => (isDark.value ? logoFullDark : logoFull));
     const isSignup = ref(false);
     const showInviteSignup = ref(false);
     const inviteInfo = ref(null);
@@ -444,7 +393,6 @@ export default {
 
     return {
       authStore,
-      logoSrc,
       MIN_PASSWORD_LENGTH,
       isSignup,
       showInviteSignup,
@@ -466,237 +414,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.login-form {
-  display: flex;
-  flex-direction: column;
-}
-
-.form-container {
-  padding: 2rem 2rem 2rem;
-  background: rgb(var(--color-card));
-}
-
-.logo-container {
-  text-align: center;
-  margin-bottom: 1.75rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid rgb(var(--color-line));
-}
-
-.login-logo {
-  max-width: 220px;
-  height: auto;
-}
-
-.login-tagline {
-  margin: 0.75rem 0 0;
-  color: rgb(var(--color-fg-muted));
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.auth-form {
-  margin-bottom: 1rem;
-}
-
-.form-group {
-  margin-bottom: 1.1rem;
-}
-
-.form-group label {
-  display: block;
-  margin-bottom: 0.4rem;
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: rgb(var(--color-fg));
-}
-
-.form-group input,
-.form-group select {
-  width: 100%;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 6px;
-  font-size: 0.95rem;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
-  background: rgb(var(--color-surface-alt));
-  color: rgb(var(--color-fg));
-  box-sizing: border-box;
-}
-
-.form-group input:focus,
-.form-group select:focus {
-  outline: none;
-  border-color: #1e40af;
-  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.15);
-  background: rgb(var(--color-card));
-}
-
-.form-group input:disabled {
-  background-color: rgb(var(--color-surface-alt));
-  color: rgb(var(--color-fg-muted));
-  cursor: not-allowed;
-}
-
-.error-message {
-  background-color: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
-  padding: 0.75rem;
-  border-radius: 6px;
-  margin-bottom: 1rem;
-  font-size: 0.875rem;
-}
-
-.error-support-line {
-  margin: 0.5rem 0 0;
-  font-size: 0.8rem;
-  color: #7f1d1d;
-}
-
-.support-line {
-  margin-top: 0.75rem;
-  font-size: 0.85rem;
-  color: rgb(var(--color-fg-muted));
-}
-
-.form-actions {
-  margin-top: 1.25rem;
-}
-
-.submit-btn {
-  width: 100%;
-  background-color: #1e40af;
-  color: white;
-  padding: 0.75rem;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  letter-spacing: 0.01em;
-}
-
-.submit-btn:hover:not(:disabled) {
-  background-color: #1a3793;
-}
-
-.submit-btn:disabled {
-  background-color: rgb(var(--color-fg-muted));
-  cursor: not-allowed;
-}
-
-.form-footer {
-  text-align: center;
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid rgb(var(--color-line));
-  font-size: 0.875rem;
-  color: rgb(var(--color-fg-muted));
-}
-
-.form-footer p {
-  margin: 0.35rem 0;
-}
-
-.link-btn {
-  background: none;
-  border: none;
-  color: #1e40af;
-  cursor: pointer;
-  text-decoration: underline;
-  font-size: inherit;
-  font-weight: 500;
-}
-
-.link-btn:hover {
-  color: #1a3793;
-}
-
-.invite-info {
-  margin-top: 0.5rem;
-  padding: 0.65rem 0.75rem;
-  background-color: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  border-radius: 6px;
-  font-size: 0.875rem;
-}
-
-.invite-info p {
-  margin: 0;
-  color: #166534;
-  font-weight: 500;
-}
-
-/* Social Login */
-.social-login {
-  margin-top: 1.25rem;
-}
-
-.divider {
-  display: flex;
-  align-items: center;
-  margin: 1rem 0;
-}
-
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  border-bottom: 1px solid rgb(var(--color-line));
-}
-
-.divider span {
-  padding: 0 0.75rem;
-  color: rgb(var(--color-fg-muted));
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
-.google-btn {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 0.7rem 1rem;
-  border: 1px solid rgb(var(--color-line));
-  border-radius: 6px;
-  background-color: rgb(var(--color-card));
-  color: rgb(var(--color-fg));
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.google-btn:hover:not(:disabled) {
-  background-color: rgb(var(--color-surface-alt));
-  border-color: rgb(var(--color-line));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-.google-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.google-icon {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-/* Navy links unreadable on dark card -- lighten in dark mode (SB-159). */
-:global(.dark) .link-btn {
-  color: #779edb;
-}
-:global(.dark) .link-btn:hover {
-  color: #aac3ea;
-}
-</style>
