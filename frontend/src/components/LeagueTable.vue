@@ -206,6 +206,12 @@ import AppChip from './ui/AppChip.vue';
 import AppSelect from './ui/AppSelect.vue';
 import EmptyState from './ui/EmptyState.vue';
 import FilterPanel from './ui/FilterPanel.vue';
+import {
+  useAgeGroups,
+  useLeagues,
+  useSeasons,
+} from '../composables/useFilterLists';
+import { defaultLeagueId, seasonYears } from '../utils/referenceLists';
 import { filterSummary } from '../utils/filterSummary';
 import { teamDivisionFor } from '../utils/teamDivisions';
 
@@ -255,11 +261,16 @@ export default {
     const tableData = ref([]);
 
     const teams = ref([]); // Store all teams for name→id mapping
-    const ageGroups = ref([]);
+    const { ageGroups, load: loadAgeGroups } = useAgeGroups();
     const leagues = ref([]); // top-level divisions offered as chips
-    const allLeagues = ref([]); // including child leagues, for child → parent mapping
+    // every league, sub-leagues too, for child → parent mapping
+    const {
+      leagues: allLeagues,
+      offered: offeredLeagues,
+      load: loadLeagues,
+    } = useLeagues();
     const divisions = ref([]);
-    const seasons = ref([]);
+    const { seasons, load: loadSeasons } = useSeasons();
     const selectedAgeGroupId = ref(2); // Default to U14 (anonymous fallback)
     // True once the viewer picks an age group themselves, so a late-arriving
     // profile can't yank the table back to their own age group (SB-599).
@@ -308,23 +319,15 @@ export default {
     });
 
     const fetchAgeGroups = async () => {
-      try {
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/age-groups`
-        );
-        ageGroups.value = data.sort((a, b) => a.name.localeCompare(b.name));
-
-        // The viewer's preference, then their team's age group, then U14
-        // (SB-1286). A remembered pick overrides this later in onMounted.
-        const pick = pickDefaultAgeGroupId({
-          preferred: authStore.preferredAgeGroupId?.value,
-          team: authStore.userAgeGroupId?.value,
-          ageGroups: data,
-        });
-        if (pick !== null) selectedAgeGroupId.value = pick;
-      } catch (err) {
-        console.error('Error fetching age groups:', err);
-      }
+      if (!(await loadAgeGroups())) return;
+      // The viewer's preference, then their team's age group, then U14
+      // (SB-1286). A remembered pick overrides this later in onMounted.
+      const pick = pickDefaultAgeGroupId({
+        preferred: authStore.preferredAgeGroupId?.value,
+        team: authStore.userAgeGroupId?.value,
+        ageGroups: ageGroups.value,
+      });
+      if (pick !== null) selectedAgeGroupId.value = pick;
     };
 
     const fetchTeams = async () => {
@@ -341,31 +344,14 @@ export default {
     // all 2025-2026, so it used to appear on every season and yield an empty
     // table on all but one of them.
     const fetchLeagues = async () => {
-      try {
-        const params = new URLSearchParams({
-          season_id: selectedSeasonId.value,
-        });
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/leagues/available?${params}`
-        );
-        // Already in display_order (Homegrown, Academy, then the rest): the
-        // order lives on the row, not in a name list here (SB-1035). A league
-        // with a parent is one of its parent's competitions, not a division
-        // of its own (Flex → Homegrown, SB-1039), so it is not a chip. An API
-        // that predates the column sends nothing, and everything is offered.
-        allLeagues.value = data;
-        leagues.value = data.filter(l => !l.parent_league_id);
-      } catch (err) {
-        console.error('Error fetching leagues:', err);
-        return;
-      }
-
-      // Keep the current league when the new season still offers it; a season
-      // change should not silently move the viewer somewhere else.
-      if (leagues.value.some(l => l.id === selectedLeagueId.value)) return;
-
-      const homegrown = leagues.value.find(l => l.name === 'Homegrown');
-      selectedLeagueId.value = homegrown?.id ?? leagues.value[0]?.id ?? null;
+      if (!(await loadLeagues(selectedSeasonId.value))) return;
+      // Already in display_order; a sub-league is not a chip (SB-1035,
+      // SB-1039). A season change keeps the league while it is still offered.
+      leagues.value = offeredLeagues.value;
+      selectedLeagueId.value = defaultLeagueId(
+        leagues.value,
+        selectedLeagueId.value
+      );
     };
 
     // A competition the next fetchCompetitions() should select, by match type
@@ -405,12 +391,10 @@ export default {
       if (clubLeagueIds.size > 0) {
         leagues.value = leagues.value.filter(l => clubLeagueIds.has(l.id));
         // Re-select default if current selection was filtered out
-        if (!leagues.value.find(l => l.id === selectedLeagueId.value)) {
-          const homegrown = leagues.value.find(l => l.name === 'Homegrown');
-          selectedLeagueId.value = homegrown
-            ? homegrown.id
-            : leagues.value[0]?.id || null;
-        }
+        selectedLeagueId.value = defaultLeagueId(
+          leagues.value,
+          selectedLeagueId.value
+        );
       }
     };
 
@@ -473,33 +457,13 @@ export default {
     };
 
     const fetchSeasons = async () => {
-      try {
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/seasons`
-        );
-        // Sort seasons by start date (most recent first)
-        seasons.value = data.sort(
-          (a, b) => new Date(b.start_date) - new Date(a.start_date)
-        );
-
-        // Default to the admin-set current season (falls back to newest).
-        const current = data.find(s => s.is_current) || seasons.value[0];
-        if (current) {
-          selectedSeasonId.value = current.id;
-        }
-      } catch (err) {
-        console.error('Error fetching seasons:', err);
-      }
+      // Default to the admin-set current season (falls back to newest).
+      const current = await loadSeasons();
+      if (current) selectedSeasonId.value = current.id;
     };
 
-    const formatSeasonDates = season => {
-      const startYear = new Date(season.start_date).getFullYear();
-      const endYear = new Date(season.end_date).getFullYear();
-      return `${startYear}-${endYear}`;
-    };
+    const formatSeasonDates = seasonYears;
 
-    // Get team display name - now just returns the team name directly
-    // Teams are scoped by league in the new clubs architecture
     const getTeamDisplayName = teamName => {
       return teamName;
     };
@@ -746,6 +710,11 @@ export default {
     // The cascade in one place: competitions for the division, then the
     // conferences of the chosen competition, then the table.
     const refresh = async () => {
+      // A conference list still on its way was asked for the selection before
+      // this one. Retire it now, not when refresh asks again: it could land
+      // while the competitions load, miss a conference just set from a link,
+      // and move the viewer off it (SB-2178, SB-2268).
+      divisionsRequestSeq += 1;
       await fetchCompetitions();
       await fetchDivisions();
       await fetchTableData();

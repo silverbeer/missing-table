@@ -210,6 +210,11 @@ import MatchesSeasonSummary from '@/components/matches/MatchesSeasonSummary.vue'
 import MatchesTable from '@/components/matches/MatchesTable.vue';
 import { filterSummary, listSummary } from '@/utils/filterSummary';
 import MatchMobileList from '@/components/matches/MatchMobileList.vue';
+import {
+  useAgeGroups,
+  useLeagues,
+  useSeasons,
+} from '@/composables/useFilterLists';
 import { useMatchOfTheWeek } from '@/composables/useMatchOfTheWeek';
 import { subscribeToMatch } from '@/composables/useMatchRealtime';
 import { canEditMatch } from '@/utils/matchPermissions';
@@ -269,10 +274,10 @@ export default {
     const authStore = useAuthStore();
     const teams = ref([]);
     const matches = ref([]);
-    const ageGroups = ref([]);
-    const seasons = ref([]);
+    const { ageGroups, load: loadAgeGroups } = useAgeGroups();
+    const { seasons, load: loadSeasons } = useSeasons();
     const matchTypes = ref([]);
-    const leagues = ref([]);
+    const { leagues, load: loadLeagues } = useLeagues();
     const clubs = ref([]); // All clubs for Club dropdown
     const selectedViewTab = ref('all'); // Default to "All Matches" tab
     const selectedTeam = ref('');
@@ -443,34 +448,12 @@ export default {
     const editingMatch = ref(null);
     let liveMatchRefreshInterval = null; // Auto-refresh interval for live matches
 
-    const fetchAgeGroups = async () => {
-      try {
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/age-groups`
-        );
-        ageGroups.value = data.sort((a, b) => a.name.localeCompare(b.name));
-      } catch (err) {
-        console.error('Error fetching age groups:', err);
-      }
-    };
+    const fetchAgeGroups = () => loadAgeGroups();
 
     const fetchSeasons = async () => {
-      try {
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/seasons`
-        );
-        seasons.value = data.sort(
-          (a, b) => new Date(b.start_date) - new Date(a.start_date)
-        );
-
-        // Default to the admin-set current season (falls back to newest).
-        const current = data.find(s => s.is_current) || seasons.value[0];
-        if (current) {
-          selectedSeasonId.value = current.id;
-        }
-      } catch (err) {
-        console.error('Error fetching seasons:', err);
-      }
+      // Default to the admin-set current season (falls back to newest).
+      const current = await loadSeasons();
+      if (current) selectedSeasonId.value = current.id;
     };
 
     const fetchGameTypes = async () => {
@@ -488,20 +471,7 @@ export default {
     // decides which of a club's teams are worth showing, which is what kept
     // four Kick Futsal teams in IFA's picker two seasons after that league
     // stopped running.
-    const fetchLeagues = async () => {
-      try {
-        const params = new URLSearchParams({
-          season_id: selectedSeasonId.value,
-        });
-        const data = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/leagues/available?${params}`
-        );
-        leagues.value = data.sort((a, b) => a.name.localeCompare(b.name));
-      } catch (err) {
-        console.error('Error fetching leagues:', err);
-        leagues.value = [];
-      }
-    };
+    const fetchLeagues = () => loadLeagues(selectedSeasonId.value);
 
     const availableLeagueIds = computed(
       () => new Set((leagues.value || []).map(l => l.id))
