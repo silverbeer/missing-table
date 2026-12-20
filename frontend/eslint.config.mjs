@@ -18,6 +18,14 @@ export default [
       globals: { ...globals.browser, ...globals.node },
     },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
+    // A component used without its import is drawn as an unknown tag: no error,
+    // no button, and the tests still pass (SB-2248).
+    rules: {
+      'vue/no-undef-components': [
+        'error',
+        { ignorePatterns: ['RouterLink', 'RouterView'] },
+      ],
+    },
   },
   {
     files: ['src/__tests__/**/*.js'],

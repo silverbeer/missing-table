@@ -1,48 +1,31 @@
 <template>
-  <!-- Homegrown vs Academy (SB-1870): one segmented control, always on
-       screen with the day strip, so the split is never behind a sheet.
-       Offered only when the server lists the leagues. -->
-  <div
+  <!-- Homegrown vs Academy (SB-1870): always on screen with the day strip, so
+       the split is never behind a sheet. Offered only when the server lists
+       the leagues. -->
+  <AppSegmented
     v-if="options.length > 0"
-    role="group"
-    aria-label="League"
-    class="flex sm:inline-flex w-full sm:w-auto rounded-full border border-line bg-surface-alt/60 p-0.5"
+    label="League"
+    :options="options"
+    :model-value="selected"
+    :disabled="disabled"
     data-testid="tournament-league-toggle"
+    @update:model-value="emit('update:league', $event)"
   >
-    <button
-      v-for="opt in options"
-      :key="opt.key"
-      type="button"
-      :disabled="disabled"
-      :aria-pressed="opt.value === selected ? 'true' : 'false'"
-      :aria-label="opt.ariaLabel"
-      :data-league="opt.key"
-      data-testid="league-option"
-      :class="[
-        'flex-auto min-w-0 h-10 sm:h-9 px-2.5 sm:px-3.5 rounded-full whitespace-nowrap text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors',
-        'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
-        opt.value === selected
-          ? 'bg-brand-600 text-white shadow-xs'
-          : 'text-fg-muted hover:text-fg',
-      ]"
-      @click="emit('update:league', opt.value)"
-    >
-      <span class="truncate">{{ opt.label }}</span>
+    <template #option="{ option }">
+      <span class="truncate">{{ option.label }}</span>
       <span
-        v-if="opt.count != null"
-        :class="[
-          'text-xs font-medium tabular-nums',
-          opt.value === selected ? 'text-brand-100' : 'text-fg-muted',
-        ]"
+        v-if="option.count != null"
+        class="text-xs font-medium tabular-nums opacity-80"
         aria-hidden="true"
-        >{{ opt.count }}</span
+        >{{ option.count }}</span
       >
-    </button>
-  </div>
+    </template>
+  </AppSegmented>
 </template>
 
 <script setup>
 import { computed } from 'vue';
+import AppSegmented from './ui/AppSegmented.vue';
 import { LEAGUES } from '../utils/tournamentDays';
 
 const props = defineProps({
@@ -64,6 +47,17 @@ const aria = (label, count) =>
     ? label
     : `${label}, ${count} ${count === 1 ? 'match' : 'matches'}`;
 
+const option = (id, label, name, count) => ({
+  id,
+  label,
+  count,
+  attrs: {
+    'aria-label': aria(name, count),
+    'data-league': (id ?? 'all').toLowerCase(),
+    'data-testid': 'league-option',
+  },
+});
+
 // All first, then Homegrown, then Academy — whichever the server lists.
 const options = computed(() => {
   const list = Array.isArray(props.leagues) ? props.leagues : [];
@@ -75,23 +69,10 @@ const options = computed(() => {
   if (present.length === 0) return [];
   const all = countOf(props.allCount);
   return [
-    {
-      key: 'all',
-      value: null,
-      label: 'All',
-      count: all,
-      ariaLabel: aria('All leagues', all),
-    },
-    ...present.map(l => {
-      const count = countOf(l.match_count);
-      return {
-        key: l.league.toLowerCase(),
-        value: l.league,
-        label: l.league,
-        count,
-        ariaLabel: aria(l.league, count),
-      };
-    }),
+    option(null, 'All', 'All leagues', all),
+    ...present.map(l =>
+      option(l.league, l.league, l.league, countOf(l.match_count))
+    ),
   ];
 });
 </script>

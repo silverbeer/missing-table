@@ -11,35 +11,28 @@
         Post this card to the MissingTable Instagram Story?
       </p>
       <div class="mt-2 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          class="h-11 rounded-lg border border-line bg-card text-fg font-semibold disabled:opacity-60"
+        <AppButton
           data-testid="bracket-post-cancel"
           :disabled="busy"
           @click="confirming = false"
+          >Cancel</AppButton
         >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="h-11 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-60"
+        <AppButton
+          variant="primary"
           data-testid="bracket-post-confirm"
           :disabled="busy"
           @click="post"
+          >{{ busy ? 'Posting…' : 'Post' }}</AppButton
         >
-          {{ busy ? 'Posting…' : 'Post' }}
-        </button>
       </div>
     </template>
-    <button
+    <AppButton
       v-else
-      type="button"
-      class="w-full h-11 rounded-lg border border-brand-600 text-brand-600 font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30"
+      class="w-full"
       data-testid="bracket-post-open"
       @click="open"
+      >Post to Instagram Story</AppButton
     >
-      Post to Instagram Story
-    </button>
 
     <p
       v-if="postedText"
@@ -50,7 +43,7 @@
     </p>
     <p
       v-if="error"
-      class="mt-2 text-sm text-red-600 text-center"
+      class="mt-2 text-sm text-danger text-center"
       data-testid="bracket-post-error"
     >
       {{ error }}
@@ -60,6 +53,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+import AppButton from './ui/AppButton.vue';
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 

@@ -153,9 +153,15 @@ over the MT AI `ToolDeps` protocols and public data only.
   `{text, kind}`. `null` means never provided; `[]` means provided and empty. The
   distinction is kept in the data; on screen both render no "Why" list.
 
+### The strip
+
+Match of the Week and Match of the Day are the same strip (`featured/FeaturedStrip.vue`,
+SB-2248): one line with a gold edge, closed until asked. What a match says about itself
+(state, score, winner, countdown) is in `utils/featuredMatch.js`.
+
 ### On the tournament page (SB-1560)
 
-`TournamentMatchCenter` fetches `GET /api/tournaments/{id}/motd` alongside the
+`useTournamentMotd` fetches `GET /api/tournaments/{id}/motd` alongside the
 tournament, and again on each refresh. Picks are decoration: a failed fetch is
 logged and the page renders as if there were none.
 

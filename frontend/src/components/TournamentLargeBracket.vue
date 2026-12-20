@@ -10,28 +10,23 @@
       aria-label="Loading brackets"
     ></div>
 
-    <div
+    <EmptyState
       v-else-if="listError"
-      class="text-center py-10 text-fg-muted"
+      role="alert"
       data-testid="large-bracket-error"
     >
       Could not load the brackets.
-      <button
-        type="button"
-        class="ml-1 underline text-brand-600 dark:text-brand-400"
-        @click="loadList"
+      <template #actions
+        ><AppButton @click="loadList">Try again</AppButton></template
       >
-        Try again
-      </button>
-    </div>
+    </EmptyState>
 
-    <div
+    <EmptyState
       v-else-if="brackets.length === 0"
-      class="text-center py-10 text-fg-muted"
       data-testid="large-bracket-none"
     >
       This tournament has no knockout brackets yet.
-    </div>
+    </EmptyState>
 
     <template v-else>
       <div class="mb-4 flex flex-col gap-3">
@@ -41,17 +36,15 @@
           aria-label="Age group"
           class="flex gap-1 overflow-x-auto"
         >
-          <button
+          <AppChip
             v-for="ag in bracketAges"
             :key="ag.id"
-            type="button"
-            :aria-pressed="ag.id === ageGroupId ? 'true' : 'false'"
+            class="shrink-0"
+            :selected="ag.id === ageGroupId"
             data-testid="large-bracket-age"
-            :class="chipClass(ag.id === ageGroupId)"
             @click="selectAge(ag.id)"
+            >{{ ag.name }}</AppChip
           >
-            {{ ag.name }}
-          </button>
         </div>
         <div class="flex items-start gap-2">
           <div
@@ -59,14 +52,13 @@
             aria-label="Bracket"
             class="flex flex-wrap gap-1.5 flex-1 min-w-0"
           >
-            <button
+            <AppChip
               v-for="b in agesBrackets"
               :key="b.group"
-              type="button"
-              :aria-pressed="b.group === group ? 'true' : 'false'"
+              class="shrink-0"
+              :selected="b.group === group"
               :data-group="b.group"
               data-testid="large-bracket-group"
-              :class="chipClass(b.group === group)"
               @click="group = b.group"
             >
               {{ b.group }}
@@ -75,35 +67,29 @@
                 class="ml-1 text-[10px] font-semibold uppercase tracking-wide opacity-80"
                 >Yours</span
               >
-            </button>
+            </AppChip>
           </div>
           <!-- SB-2088: share this bracket as an Instagram card. -->
-          <button
+          <AppButton
             v-if="shareCard"
-            type="button"
-            class="shrink-0 h-9 px-3 rounded-full text-sm font-semibold border border-brand-600 text-brand-600 bg-card hover:bg-brand-50 dark:border-brand-400 dark:text-brand-400 dark:hover:bg-brand-900/30 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
+            class="shrink-0"
             data-testid="large-bracket-share"
             @click="shareOpen = true"
+            >Share</AppButton
           >
-            Share
-          </button>
         </div>
       </div>
 
-      <div
+      <EmptyState
         v-if="matchesError"
-        class="text-center py-10 text-fg-muted"
+        role="alert"
         data-testid="large-bracket-matches-error"
       >
         Could not load this bracket.
-        <button
-          type="button"
-          class="ml-1 underline text-brand-600 dark:text-brand-400"
-          @click="loadMatches"
+        <template #actions
+          ><AppButton @click="loadMatches">Try again</AppButton></template
         >
-          Try again
-        </button>
-      </div>
+      </EmptyState>
       <div
         v-else-if="matchesLoading && matches.length === 0"
         class="h-64 rounded-lg border border-line bg-surface-alt/60 animate-pulse"
@@ -140,6 +126,9 @@ import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import TournamentBracket from './TournamentBracket.vue';
 import IgBracketModal from './IgBracketModal.vue';
+import AppButton from './ui/AppButton.vue';
+import AppChip from './ui/AppChip.vue';
+import EmptyState from './ui/EmptyState.vue';
 import { bracketCard } from '../utils/bracketLayout';
 import { pickBracket, pickBracketAge } from '../utils/tournamentBrackets';
 
@@ -204,13 +193,6 @@ const shareFileName = computed(
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') + '.png'
 );
-
-const chipClass = active => [
-  'shrink-0 h-9 px-3 rounded-full text-sm font-semibold border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
-  active
-    ? 'bg-brand-600 border-brand-600 text-white dark:bg-brand-500 dark:border-brand-500'
-    : 'bg-card border-line text-fg hover:border-brand-400',
-];
 
 const selectAge = id => {
   ageGroupId.value = id;

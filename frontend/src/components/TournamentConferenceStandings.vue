@@ -4,54 +4,33 @@
        league. Computed on the server, so it works for a paged tournament. -->
   <div data-testid="conference-standings">
     <div class="mb-4 flex flex-col gap-3">
-      <div
-        role="group"
-        aria-label="League"
-        class="flex sm:inline-flex w-full sm:w-auto self-start rounded-full border border-line bg-surface-alt/60 p-0.5"
+      <AppSegmented
+        v-model="league"
+        class="self-start"
+        label="League"
+        :options="leagueOptions"
       >
-        <button
-          v-for="opt in LEAGUE_OPTIONS"
-          :key="opt.value"
-          type="button"
-          :aria-pressed="opt.value === league ? 'true' : 'false'"
-          :data-league="opt.value"
-          data-testid="conference-league-option"
-          :class="[
-            'flex-auto min-w-0 h-10 sm:h-9 px-2.5 sm:px-3.5 rounded-full whitespace-nowrap text-sm font-semibold transition-colors',
-            'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
-            opt.value === league
-              ? 'bg-brand-600 text-white shadow-xs'
-              : 'text-fg-muted hover:text-fg',
-          ]"
-          @click="league = opt.value"
-        >
-          <span class="sm:hidden">{{ opt.short }}</span>
-          <span class="hidden sm:inline">{{ opt.label }}</span>
-        </button>
-      </div>
+        <template #option="{ option }">
+          <span class="sm:hidden">{{ option.short }}</span>
+          <span class="hidden sm:inline">{{ option.label }}</span>
+        </template>
+      </AppSegmented>
 
       <div
         v-if="ageGroups.length > 0"
         role="group"
         aria-label="Age group"
-        class="flex gap-1 overflow-x-auto"
+        class="flex gap-1 overflow-x-auto p-0.5"
       >
-        <button
+        <AppChip
           v-for="ag in ageOptions"
           :key="ag.id ?? 'all'"
-          type="button"
-          :aria-pressed="ag.id === ageGroupId ? 'true' : 'false'"
+          class="shrink-0"
+          :selected="ag.id === ageGroupId"
           data-testid="conference-age-option"
-          :class="[
-            'shrink-0 h-9 px-3 rounded-full text-sm font-semibold border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500',
-            ag.id === ageGroupId
-              ? 'bg-brand-600 border-brand-600 text-white dark:bg-brand-500 dark:border-brand-500'
-              : 'bg-card border-line text-fg hover:border-brand-400',
-          ]"
           @click="ageGroupId = ag.id"
+          >{{ ag.name }}</AppChip
         >
-          {{ ag.name }}
-        </button>
       </div>
     </div>
 
@@ -62,29 +41,24 @@
       aria-label="Loading conference standings"
     ></div>
 
-    <div
+    <EmptyState
       v-else-if="error"
-      class="text-center py-10 text-fg-muted"
+      role="alert"
       data-testid="conference-standings-error"
     >
       Could not load conference standings.
-      <button
-        type="button"
-        class="ml-1 underline text-brand-600 dark:text-brand-400"
-        @click="load"
+      <template #actions
+        ><AppButton @click="load">Try again</AppButton></template
       >
-        Try again
-      </button>
-    </div>
+    </EmptyState>
 
     <!-- No conference of this league has a team here: say so, in words. -->
-    <div
+    <EmptyState
       v-else-if="data && data.conferences.length === 0"
-      class="text-center py-10 text-fg-muted"
       data-testid="conference-standings-empty"
     >
       No {{ data.label }} conferences play {{ ageLabel }} at this tournament.
-    </div>
+    </EmptyState>
 
     <template v-else-if="data">
       <div
@@ -213,6 +187,17 @@ import {
   initialConferenceLeague,
   shortConferenceName,
 } from '../utils/conferenceStandings';
+import AppButton from './ui/AppButton.vue';
+import AppChip from './ui/AppChip.vue';
+import AppSegmented from './ui/AppSegmented.vue';
+import EmptyState from './ui/EmptyState.vue';
+
+const leagueOptions = LEAGUE_OPTIONS.map(({ value, label, short }) => ({
+  id: value,
+  label,
+  short,
+  attrs: { 'data-league': value, 'data-testid': 'conference-league-option' },
+}));
 
 const props = defineProps({
   tournamentId: { type: Number, required: true },

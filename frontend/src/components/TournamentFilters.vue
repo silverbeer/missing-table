@@ -7,9 +7,8 @@
   <div class="min-w-0">
     <!-- Phone toolbar -->
     <div class="flex sm:hidden items-center gap-2 min-w-0">
-      <button
-        type="button"
-        class="shrink-0 inline-flex items-center gap-1.5 h-11 px-3.5 rounded-full border border-line bg-card text-sm font-semibold text-fg hover:border-brand-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
+      <AppButton
+        class="shrink-0"
         :aria-expanded="sheetOpen ? 'true' : 'false'"
         aria-controls="tournament-filter-panel"
         data-testid="tournament-filters-open"
@@ -25,33 +24,27 @@
           />
         </svg>
         Filters
-      </button>
+      </AppButton>
       <div class="flex-1 min-w-0 flex gap-1.5 overflow-x-auto no-scrollbar">
-        <button
+        <AppChip
           v-if="ageName"
-          type="button"
-          class="shrink-0 h-11 px-3 rounded-full bg-brand-50 dark:bg-brand-900 text-brand-700 dark:text-brand-100 text-sm font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
+          class="shrink-0"
+          :aria-pressed="null"
           :aria-label="`Age group ${ageName}. Change filters`"
           data-testid="active-filter-age"
           @click="openSheet"
+          >{{ ageName }}</AppChip
         >
-          {{ ageName }}
-        </button>
-        <button
+        <ClearChip
           v-for="chip in clearableChips"
           :key="chip.key"
-          type="button"
-          class="shrink-0 inline-flex items-center gap-1 h-11 pl-3 pr-2.5 rounded-full bg-brand-600 text-white text-sm font-medium max-w-44 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+          class="max-w-44 shrink-0"
           :aria-label="`Clear ${chip.kind} filter: ${chip.text}`"
           data-testid="active-filter-chip"
           :data-kind="chip.kind"
           @click="chip.clear"
+          >{{ chip.text }}</ClearChip
         >
-          <span class="truncate">{{ chip.text }}</span>
-          <span aria-hidden="true" class="text-base leading-none opacity-80"
-            >×</span
-          >
-        </button>
       </div>
     </div>
 
@@ -87,14 +80,12 @@
           ></div>
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-base font-bold text-fg">Filters</h2>
-            <button
-              type="button"
-              class="h-11 px-4 rounded-full bg-brand-600 text-white text-sm font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+            <AppButton
+              variant="primary"
               data-testid="tournament-filters-done"
               @click="closeSheet"
+              >Done</AppButton
             >
-              Done
-            </button>
           </div>
         </div>
 
@@ -106,19 +97,19 @@
             <label for="tournament-age-group" :class="labelClass"
               >Age Group</label
             >
-            <select
+            <AppSelect
               id="tournament-age-group"
               ref="firstControl"
-              :value="selectedAgeGroupId"
+              :model-value="selectedAgeGroupId"
               :disabled="disabled"
               data-testid="tournament-age-group-select"
-              :class="selectClass"
+              class="w-full disabled:opacity-60"
               @change="onAgeGroupChange"
             >
               <option v-for="ag in ageGroups" :key="ag.id" :value="ag.id">
                 {{ optionLabel(ag.name, ageCount(ag)) }}
               </option>
-            </select>
+            </AppSelect>
           </div>
 
           <!-- Hidden when this age has no groups ([]) and when the groups are not
@@ -126,12 +117,12 @@
              Narrowed to the chosen conference / league side and stage. -->
           <div v-if="hasGroups" class="sm:w-44">
             <label for="tournament-group" :class="labelClass">Group</label>
-            <select
+            <AppSelect
               id="tournament-group"
-              :value="selectedGroupId"
+              :model-value="selectedGroupId"
               :disabled="disabled"
               data-testid="tournament-group-select"
-              :class="selectClass"
+              class="w-full disabled:opacity-60"
               @change="onGroupChange"
             >
               <option value="">All groups</option>
@@ -142,7 +133,7 @@
               >
                 {{ optionLabel(groupText(g), g.matches) }}
               </option>
-            </select>
+            </AppSelect>
           </div>
         </div>
 
@@ -158,35 +149,23 @@
         >
           <span id="tournament-stage-label" :class="labelClass">Stage</span>
           <div class="flex flex-wrap gap-1.5">
-            <button
+            <AppChip
               v-for="opt in stageOptions"
               :key="opt.key ?? 'all'"
-              type="button"
+              class="inline-flex items-center gap-1.5"
               :disabled="disabled"
-              :aria-pressed="opt.key === selectedStage ? 'true' : 'false'"
+              :selected="opt.key === selectedStage"
               data-testid="stage-chip"
               :data-stage="opt.key ?? ''"
-              :class="[
-                'inline-flex items-center gap-1.5 h-11 sm:h-9 px-3.5 rounded-full border text-sm font-medium transition-colors',
-                'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60',
-                opt.key === selectedStage
-                  ? 'bg-brand-600 border-brand-600 text-white'
-                  : 'bg-card border-line text-fg hover:border-brand-400',
-              ]"
               @click="emit('update:stage', opt.key)"
             >
               <span>{{ opt.label }}</span>
               <span
                 v-if="opt.count != null"
-                :class="[
-                  'text-xs tabular-nums',
-                  opt.key === selectedStage
-                    ? 'text-brand-100'
-                    : 'text-fg-muted',
-                ]"
+                class="text-xs tabular-nums opacity-80"
                 >{{ opt.count }}</span
               >
-            </button>
+            </AppChip>
           </div>
           <p
             v-if="unstagedCount > 0"
@@ -209,13 +188,13 @@
           <label for="tournament-conference" :class="labelClass"
             >Conference</label
           >
-          <select
+          <AppSelect
             id="tournament-conference"
-            :value="selectedConferenceId ?? ''"
+            :model-value="selectedConferenceId ?? ''"
             :disabled="disabled"
             aria-describedby="tournament-conference-hint"
             data-testid="tournament-conference-select"
-            :class="selectClass"
+            class="w-full disabled:opacity-60"
             @change="onConferenceChange"
           >
             <option value="">All conferences</option>
@@ -228,7 +207,7 @@
                 {{ conferenceLabel(c) }}
               </option>
             </optgroup>
-          </select>
+          </AppSelect>
           <p
             id="tournament-conference-hint"
             class="mt-1 text-xs text-fg-muted"
@@ -269,6 +248,10 @@ import {
   groupOptionId,
   offeredGroupsFor,
 } from '../utils/tournamentDays';
+import AppButton from './ui/AppButton.vue';
+import AppChip from './ui/AppChip.vue';
+import AppSelect from './ui/AppSelect.vue';
+import ClearChip from './ui/ClearChip.vue';
 
 const props = defineProps({
   // [{ id, name, matches, matches_on_date }] — a null count is not counted.
@@ -308,8 +291,6 @@ const emit = defineEmits([
 
 const labelClass =
   'block text-xs font-semibold text-fg-muted uppercase tracking-wider mb-1';
-const selectClass =
-  'block w-full h-11 sm:h-10 pl-3 pr-9 border border-line bg-card text-fg rounded-lg shadow-xs text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:opacity-60';
 
 const selectedConference = computed(
   () =>
@@ -487,7 +468,7 @@ const firstControl = ref(null);
 const openSheet = async () => {
   sheetOpen.value = true;
   await nextTick();
-  firstControl.value?.focus?.();
+  firstControl.value?.$el.focus();
 };
 const closeSheet = () => {
   sheetOpen.value = false;

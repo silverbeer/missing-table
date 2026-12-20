@@ -65,10 +65,10 @@
             aria-hidden="true"
           >
             <span
-              class="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 animate-ping"
+              class="absolute inline-flex h-full w-full rounded-full bg-danger opacity-75 animate-ping"
             ></span>
             <span
-              class="relative inline-flex rounded-full w-1.5 h-1.5 bg-red-500"
+              class="relative inline-flex rounded-full w-1.5 h-1.5 bg-danger"
             ></span>
           </span>
           <MatchStatusLabel
@@ -92,25 +92,22 @@
         </button>
       </template>
       <div v-else class="flex items-center gap-1 shrink-0" @click.stop>
-        <button
-          type="button"
-          class="px-3 h-9 rounded-lg text-xs font-semibold bg-brand-500 text-white disabled:opacity-50"
+        <AppButton
+          variant="primary"
           data-testid="save-score-button"
           :disabled="saving || !canSubmit"
           @click.stop="submit"
+          >{{ saving ? '…' : 'Save' }}</AppButton
         >
-          {{ saving ? '…' : 'Save' }}
-        </button>
-        <button
-          type="button"
-          class="px-2 h-9 rounded-lg text-xs font-medium text-fg-muted hover:text-fg"
+        <AppButton
+          variant="quiet"
+          class="no-underline"
           aria-label="Cancel score edit"
           data-testid="cancel-score-button"
           :disabled="saving"
           @click.stop="cancel"
+          >✕</AppButton
         >
-          ✕
-        </button>
       </div>
     </div>
 
@@ -251,7 +248,7 @@
 
     <p
       v-if="editing && saveError"
-      class="mt-1.5 text-xs text-danger-500 text-right"
+      class="mt-1.5 text-xs text-danger text-right"
       role="alert"
       data-testid="save-score-error"
     >
@@ -263,6 +260,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import ClubLogo from './shared/ClubLogo.vue';
+import AppButton from './ui/AppButton.vue';
 import TournamentChip from './ui/TournamentChip.vue';
 import MatchStatusLabel from './ui/MatchStatusLabel.vue';
 import {
@@ -536,12 +534,12 @@ const isLiveScored = computed(
 const now = useMinuteClock();
 const phase = computed(() => unresolvedPhase(props.match, now.value));
 const statusPillClass = computed(() => {
-  if (isLiveScored.value) return 'bg-red-50 dark:bg-red-950/60';
+  if (isLiveScored.value) return 'bg-danger/10';
   if (isUnderWay.value || phase.value === 'in_progress') {
-    return 'bg-amber-50 dark:bg-amber-950/60';
+    return 'bg-warning/10';
   }
   if (props.match.match_status === 'completed' || phase.value === 'final') {
-    return 'bg-green-50 dark:bg-green-950/50';
+    return 'bg-success/10';
   }
   return 'bg-surface-alt';
 });

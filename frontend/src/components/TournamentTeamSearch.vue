@@ -101,15 +101,14 @@
               @keydown.enter.prevent="chooseActive"
             />
           </div>
-          <button
+          <AppButton
             v-if="overlayOpen"
-            type="button"
-            class="sm:hidden shrink-0 h-11 px-3 rounded-full text-sm font-semibold text-brand-600 dark:text-brand-300 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500"
+            variant="quiet"
+            class="shrink-0 sm:hidden"
             data-testid="team-search-cancel"
             @click="closeOverlay"
+            >Cancel</AppButton
           >
-            Cancel
-          </button>
         </div>
 
         <div
@@ -232,6 +231,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useAuthStore } from '../stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import ClubLogo from './shared/ClubLogo.vue';
+import AppButton from './ui/AppButton.vue';
 import TournamentChip from './ui/TournamentChip.vue';
 import { leagueBadge } from '../utils/tournamentDays';
 
