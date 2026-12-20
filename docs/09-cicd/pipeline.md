@@ -332,7 +332,7 @@ substitutions:
    ```bash
    # Backend
    uv run bandit -r .
-   uv run safety check
+   uv export --frozen --no-hashes --no-emit-project -q > /tmp/req.txt && uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip
    
    # Frontend
    npm audit

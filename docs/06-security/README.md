@@ -99,12 +99,12 @@ See: [Secret Management Guide](secret-management.md)
 
 **Daily**:
 - Trivy (vulnerabilities, secrets, misconfigurations)
-- Dependency scanning (npm audit, safety)
+- Dependency scanning (Trivy)
 
 **On Every PR**:
 - Gitleaks (secret detection)
 - detect-secrets (baseline comparison)
-- Container image scanning
+- Dependency scanning: the check fails on a high or critical vulnerability that has a fix
 
 **Weekly**:
 - Infrastructure security (Checkov, tfsec)
@@ -118,8 +118,19 @@ See: [Secret Management Guide](secret-management.md)
 | detect-secrets | Secret detection | Pre-commit, CI |
 | gitleaks | Git history scanning | CI |
 | Bandit | Python security issues | CI |
-| npm audit | JavaScript dependencies | CI |
+| Trivy dependency check | JavaScript and Python packages we ship | PRs, daily |
+| Dependabot | Update pull requests (`.github/dependabot.yml`) | Weekly |
 | Checkov | Infrastructure as Code | Weekly |
+
+### Package updates (SB-2235)
+
+Dependabot opens update pull requests every Saturday for the frontend, backend, card
+renderer, Docker images and GitHub Actions. Minor and patch updates come grouped; each
+major version comes alone. Releases less than a week old wait for the next round.
+
+- Merging one to `main` deploys it, like any other pull request.
+- Node's major version is ours to change: `frontend/.nvmrc` and `frontend/Dockerfile` together.
+- An accepted finding goes in `.trivyignore.yaml`, limited to its path, with the reason.
 
 ---
 
@@ -136,7 +147,7 @@ git add .
 detect-secrets scan --baseline .secrets.baseline
 
 # Check for vulnerabilities
-cd backend && uv run safety check
+cd backend && uv export --frozen --no-hashes --no-emit-project -q > /tmp/req.txt && uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip
 cd frontend && npm audit
 ```
 

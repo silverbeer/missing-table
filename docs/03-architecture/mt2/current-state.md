@@ -252,7 +252,7 @@ flowchart LR
 | `quality-journey.yml` | nightly TSC journey (admin → manager → player → fan) against prod, `is_test` partition |
 | `migration-drift.yml` | daily prod-vs-repo migration comparison |
 | `api-coverage-review.yml` | API inventory diff + a non-blocking Claude review comment (`claude-sonnet-4-20250514`) |
-| `security-scan.yml` | Trivy fs/config, npm audit, safety |
+| `security-scan.yml` | Trivy secrets, packages and config; fails on fixable high or critical package findings |
 
 Pre-commit: husky runs detect-secrets + lint-staged; `.pre-commit-config.yaml` adds
 ruff, mypy, bandit, hadolint (manual install).
