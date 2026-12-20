@@ -1,589 +1,313 @@
 <template>
-  <div
-    v-if="show"
-    class="modal-overlay"
-    @click="$emit('close')"
+  <AdminRecordDialog
+    v-if="show && match"
+    title="Edit Match"
+    max-width="max-w-[640px]"
+    save-label="Update Match"
+    :saving="saving"
+    :error="error"
     data-testid="edit-modal"
+    @save="save"
+    @close="$emit('close')"
   >
-    <div class="modal-content" @click.stop>
-      <div class="p-6">
-        <h3 class="text-lg font-medium text-fg mb-1">Edit Match</h3>
+    <!-- Which match this is. One team row covers U13 to U19, so the same clubs
+         can meet twice on a day. A score was once typed into the wrong one of
+         those (SB-911). -->
+    <p class="text-sm text-fg-muted" data-testid="edit-modal-subtitle">
+      <strong class="text-fg">{{ homeName }} vs {{ awayName }}</strong>
+      <template v-if="match.age_group_name">
+        · <strong class="text-fg">{{ match.age_group_name }}</strong></template
+      >
+      <template v-if="match.match_date"> · {{ match.match_date }}</template>
+      <template v-if="match.match_type_name">
+        · {{ match.match_type_name }}</template
+      >
+    </p>
+    <MatchAudit
+      v-if="match.match_id || match.created_at || match.updated_at"
+      :match="match"
+      :is-admin="!!isAdmin"
+    />
 
-        <!-- Which match this is. Teams are multi-age (one canonical "IFA"
-             row across U13-U19), so the fixture alone does not identify a
-             match: the same clubs can meet twice on one day at different
-             age groups. A score was once typed into the wrong one of those
-             (SB-911). -->
-        <p
-          v-if="match"
-          class="text-sm text-fg-muted mb-4"
-          data-testid="edit-modal-subtitle"
+    <div class="grid gap-4 sm:grid-cols-3">
+      <AppField label="Date" for="edit-date">
+        <AppInput
+          id="edit-date"
+          v-model="form.match_date"
+          type="date"
+          required
+          data-testid="date-input"
+        />
+      </AppField>
+      <AppField label="Kick-off Time" for="edit-time" optional>
+        <AppInput
+          id="edit-time"
+          v-model="form.kickoff_time"
+          type="time"
+          data-testid="kickoff-time-input"
+        />
+      </AppField>
+      <AppField label="Match Type" for="edit-type">
+        <AppSelect
+          id="edit-type"
+          v-model="form.match_type_id"
+          class="w-full"
+          required
+          data-testid="match-type-select"
         >
-          <span class="font-medium text-fg"
-            >{{ homeTeamName }} vs {{ awayTeamName }}</span
-          >
-          <span v-if="match.age_group_name">
-            ·
-            <span class="font-semibold text-fg">{{
-              match.age_group_name
-            }}</span></span
-          >
-          <span v-if="match.match_date"> · {{ match.match_date }}</span>
-          <span v-if="match.match_type_name">
-            · {{ match.match_type_name }}</span
-          >
-        </p>
+          <option v-for="t in matchTypes" :key="t.id" :value="t.id">
+            {{ t.name }}
+          </option>
+        </AppSelect>
+      </AppField>
+    </div>
 
-        <!-- Audit Trail Info -->
-        <div
-          v-if="
-            match && (match.match_id || match.created_at || match.updated_at)
-          "
-          class="mb-4 p-3 bg-surface-alt border border-line rounded-md text-xs text-fg-muted space-y-1"
-        >
-          <div v-if="isAdmin && match.id" class="flex items-center space-x-2">
-            <span class="font-medium">Match ID:</span>
-            <span class="font-mono text-fg">{{ match.id }}</span>
-          </div>
-          <div v-if="match.match_id" class="flex items-center space-x-2">
-            <span class="font-medium">External Match ID:</span>
-            <span class="font-mono text-fg">{{ match.match_id }}</span>
-          </div>
-          <div v-if="match.source" class="flex items-center space-x-2">
-            <span class="font-medium">Source:</span>
-            <span
-              :class="{
-                'px-2 py-0.5 rounded-sm text-xs font-medium': true,
-                'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300':
-                  match.source === 'match-scraper',
-                'bg-gray-100 text-gray-700 dark:bg-surface-alt dark:text-fg-muted':
-                  match.source === 'manual',
-                'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-300':
-                  match.source === 'import',
-              }"
-            >
-              {{ getSourceText(match.source) }}
-            </span>
-          </div>
-          <div v-if="match.created_at">
-            <span class="font-medium">Created:</span>
-            {{ formatDate(match.created_at) }}
-          </div>
-          <div v-if="match.updated_at">
-            <span class="font-medium">Last Updated:</span>
-            {{ formatDate(match.updated_at) }}
-          </div>
-        </div>
-
-        <form @submit.prevent="updateMatch()">
-          <div class="grid grid-cols-3 gap-4 mb-4">
-            <div>
-              <label class="block text-sm font-medium text-fg mb-2">Date</label>
-              <input
-                v-model="formData.match_date"
-                type="date"
-                required
-                data-testid="date-input"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-fg mb-2"
-                >Kick-off Time
-                <span class="text-fg-muted text-xs">(optional)</span></label
-              >
-              <input
-                v-model="formData.kickoff_time"
-                type="time"
-                data-testid="kickoff-time-input"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-fg mb-2"
-                >Match Type</label
-              >
-              <select
-                v-model="formData.match_type_id"
-                required
-                data-testid="match-type-select"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-              >
-                <option
-                  v-for="matchType in matchTypes"
-                  :key="matchType.id"
-                  :value="matchType.id"
-                >
-                  {{ matchType.name }}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label class="block text-sm font-medium text-fg mb-2"
-                >Home Team</label
-              >
-              <TeamCombobox
-                v-model="formData.home_team_id"
-                :teams="availableTeams"
-                label="Home team"
-                required
-                data-testid="home-team-select"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-fg mb-2"
-                >Away Team</label
-              >
-              <TeamCombobox
-                v-model="formData.away_team_id"
-                :teams="availableTeams"
-                label="Away team"
-                required
-                data-testid="away-team-select"
-              />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4 mb-4">
-            <div>
-              <label
-                class="block text-sm font-medium text-fg mb-2"
-                for="edit-home-score"
-                data-testid="home-score-label"
-                >{{ homeTeamName }}
-                <span class="text-fg-muted font-normal">(home)</span></label
-              >
-              <input
-                id="edit-home-score"
-                v-model.number="formData.home_score"
-                type="number"
-                min="0"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-                placeholder="Leave empty if not played"
-              />
-            </div>
-            <div>
-              <label
-                class="block text-sm font-medium text-fg mb-2"
-                for="edit-away-score"
-                data-testid="away-score-label"
-                >{{ awayTeamName }}
-                <span class="text-fg-muted font-normal">(away)</span></label
-              >
-              <input
-                id="edit-away-score"
-                v-model.number="formData.away_score"
-                type="number"
-                min="0"
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-                placeholder="Leave empty if not played"
-              />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4 mb-4">
-            <div>
-              <label class="block text-sm font-medium text-fg mb-2"
-                >Season</label
-              >
-              <select
-                v-model="formData.season_id"
-                required
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-              >
-                <option
-                  v-for="season in seasons"
-                  :key="season.id"
-                  :value="season.id"
-                >
-                  {{ season.name }}
-                </option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-fg mb-2"
-                >Age Group</label
-              >
-              <select
-                v-model="formData.age_group_id"
-                required
-                class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-              >
-                <option
-                  v-for="ageGroup in ageGroups"
-                  :key="ageGroup.id"
-                  :value="ageGroup.id"
-                >
-                  {{ ageGroup.name }}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-fg mb-2"
-              >Match Status</label
-            >
-            <select
-              v-model="formData.match_status"
-              required
-              data-testid="status-select"
-              class="w-full px-3 py-2 border border-line rounded-md bg-card text-fg focus:outline-hidden focus:ring-2 focus:ring-brand-500"
-            >
-              <option value="scheduled">Scheduled</option>
-              <option value="live">Live</option>
-              <option value="completed">Completed</option>
-              <option value="postponed">Postponed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-            <p class="mt-1 text-xs text-fg-muted">
-              Set to "Live" when the match is in progress
-            </p>
-          </div>
-
-          <!-- Error Display -->
-          <div
-            v-if="error"
-            class="mb-4 p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-900 rounded-md text-red-800 dark:text-red-300 text-sm"
-            data-testid="error-message"
-          >
-            {{ error }}
-          </div>
-
-          <div class="flex justify-end space-x-3">
-            <button
-              type="button"
-              @click="$emit('close')"
-              data-testid="cancel-button"
-              class="px-4 py-2 text-sm font-medium text-fg bg-surface-alt hover:bg-line rounded-md"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              :disabled="loading"
-              data-testid="submit-button"
-              class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-md disabled:opacity-50"
-            >
-              {{ loading ? 'Updating...' : 'Update Match' }}
-            </button>
-          </div>
-        </form>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div v-for="side in SIDES" :key="side.id">
+        <AppField :label="`${side.name} Team`" :for="`edit-${side.id}-team`">
+          <TeamCombobox
+            v-model="form[`${side.id}_team_id`]"
+            :input-id="`edit-${side.id}-team`"
+            :teams="offered"
+            :other-teams="others"
+            :label="`${side.name} team`"
+            required
+            :data-testid="`${side.id}-team-select`"
+          />
+        </AppField>
+        <PlaysAtSelect
+          v-if="showPlaysAt"
+          v-model="form[`${side.id}_age_group_id`]"
+          :age-groups="ageGroups"
+          :age-group-id="form.age_group_id"
+          :label="`${side.name} team plays at`"
+          :data-testid="`edit-${side.id}-age-group-select`"
+        />
       </div>
     </div>
-  </div>
+
+    <!-- The boxes name the team in each picker now, not the one the match
+         opened with: they have to follow a swap (SB-912). -->
+    <div class="grid grid-cols-2 items-end gap-4">
+      <div>
+        <label
+          for="edit-home-score"
+          class="mb-1 block text-sm font-semibold"
+          data-testid="home-score-label"
+          >{{ homeName }}
+          <span class="font-normal text-fg-muted">(home)</span></label
+        >
+        <AppInput
+          id="edit-home-score"
+          v-model="form.home_score"
+          type="number"
+          min="0"
+          placeholder="Not played"
+        />
+      </div>
+      <div>
+        <label
+          for="edit-away-score"
+          class="mb-1 block text-sm font-semibold"
+          data-testid="away-score-label"
+          >{{ awayName }}
+          <span class="font-normal text-fg-muted">(away)</span></label
+        >
+        <AppInput
+          id="edit-away-score"
+          v-model="form.away_score"
+          type="number"
+          min="0"
+          placeholder="Not played"
+        />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <AppField label="Season" for="edit-season">
+        <AppSelect
+          id="edit-season"
+          v-model="form.season_id"
+          class="w-full"
+          required
+        >
+          <option v-for="s in seasons" :key="s.id" :value="s.id">
+            {{ s.name }}
+          </option>
+        </AppSelect>
+      </AppField>
+      <AppField label="Age Group" for="edit-age">
+        <AppSelect
+          id="edit-age"
+          v-model="form.age_group_id"
+          class="w-full"
+          required
+        >
+          <option v-for="a in ageGroups" :key="a.id" :value="a.id">
+            {{ a.name }}
+          </option>
+        </AppSelect>
+      </AppField>
+    </div>
+
+    <AppField
+      label="Match Status"
+      for="edit-status"
+      hint='Set to "Live" when the match is in progress'
+    >
+      <AppSelect
+        id="edit-status"
+        v-model="form.match_status"
+        class="w-full"
+        required
+        data-testid="status-select"
+      >
+        <option v-for="(label, id) in MATCH_STATUSES" :key="id" :value="id">
+          {{ label }}
+        </option>
+      </AppSelect>
+    </AppField>
+  </AdminRecordDialog>
 </template>
 
-<script>
+<script setup>
 import { computed, ref, watch } from 'vue';
-import { useAuthStore } from '@/stores/auth';
-import { getApiBaseUrl } from '../config/api';
+import AdminRecordDialog from '@/components/admin/AdminRecordDialog.vue';
+import MatchAudit from '@/components/matches/MatchAudit.vue';
+import PlaysAtSelect from '@/components/matches/PlaysAtSelect.vue';
+import AppField from '@/components/ui/AppField.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import AppSelect from '@/components/ui/AppSelect.vue';
 import TeamCombobox from '@/components/ui/TeamCombobox.vue';
+import { getApiBaseUrl } from '@/config/api';
+import { useAuthStore } from '@/stores/auth';
+import {
+  MATCH_STATUSES,
+  matchForm,
+  matchPatch,
+  scoreProblem,
+} from '@/utils/matchEdit';
+import { allowsPlayingUp } from '@/utils/playingUp';
 
-export default {
-  name: 'MatchEditModal',
-  components: { TeamCombobox },
-  props: {
-    show: {
-      type: Boolean,
-      default: false,
-    },
-    match: {
-      type: Object,
-      default: null,
-    },
-    teams: {
-      type: Array,
-      default: () => [],
-    },
-    seasons: {
-      type: Array,
-      default: () => [],
-    },
-    matchTypes: {
-      type: Array,
-      default: () => [],
-    },
-    ageGroups: {
-      type: Array,
-      default: () => [],
-    },
+/** The one match editor: Fixtures and the admin list both open it (SB-2264). */
+const props = defineProps({
+  show: { type: Boolean, default: false },
+  match: { type: Object, default: null },
+  // Offered when the list for this match cannot be loaded.
+  teams: { type: Array, default: () => [] },
+  // Offered after the usual ones, for putting a wrong team right.
+  otherTeams: { type: Array, default: () => [] },
+  seasons: { type: Array, default: () => [] },
+  matchTypes: { type: Array, default: () => [] },
+  ageGroups: { type: Array, default: () => [] },
+});
+const emit = defineEmits(['close', 'updated']);
+
+const SIDES = [
+  { id: 'home', name: 'Home' },
+  { id: 'away', name: 'Away' },
+];
+
+const authStore = useAuthStore();
+const { isAdmin } = authStore;
+const form = ref({});
+const offered = ref([]);
+const saving = ref(false);
+const error = ref('');
+
+// The match's own teams are always offered: a picker that cannot show the team
+// it holds blocks the save without a word (SB-1011).
+const withOwnTeams = (list, match) => {
+  const rows = [...list];
+  for (const side of ['home', 'away']) {
+    const id = match[`${side}_team_id`];
+    if (id && !rows.some(t => t.id === id))
+      rows.push({ id, name: match[`${side}_team_name`] || `Team ${id}` });
+  }
+  return rows.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+};
+const others = computed(() =>
+  props.otherTeams.filter(t => !offered.value.some(o => o.id === t.id))
+);
+
+const loadTeams = async match => {
+  const params = new URLSearchParams({ for_match_edit: 'true' });
+  for (const field of ['match_type_id', 'age_group_id', 'division_id']) {
+    if (match[field]) params.set(field, match[field]);
+  }
+  let list = null;
+  try {
+    list = await authStore.apiRequest(`${getApiBaseUrl()}/api/teams?${params}`);
+  } catch (err) {
+    console.error('Could not load the teams for this match:', err);
+  }
+  // Another match may have been opened meanwhile.
+  if (match === props.match)
+    offered.value = withOwnTeams(
+      Array.isArray(list) ? list : props.teams,
+      match
+    );
+};
+
+watch(
+  [() => props.match, () => props.show],
+  ([match]) => {
+    if (!match) return;
+    form.value = matchForm(match);
+    error.value = '';
+    offered.value = withOwnTeams([], match);
+    loadTeams(match);
   },
-  emits: ['close', 'updated'],
-  setup(props, { emit }) {
-    const authStore = useAuthStore();
-    const loading = ref(false);
-    const error = ref(null);
-    const availableTeams = ref([]);
+  { immediate: true }
+);
 
-    // The two teams already on the match, as option-shaped rows.
-    //
-    // A <select required> whose current value has no matching <option> reports
-    // itself empty, so the browser blocks the submit and the whole form dies
-    // quietly — no error, nothing happens on Update Match. That is what every
-    // Flex match did (SB-1011). Whatever the filter returns, the match's own
-    // teams have to be in the list, because the control has to be able to
-    // represent the value it already holds.
-    const teamsOnMatch = match =>
-      [
-        match?.home_team_id && {
-          id: match.home_team_id,
-          name: match.home_team_name || `Team ${match.home_team_id}`,
-        },
-        match?.away_team_id && {
-          id: match.away_team_id,
-          name: match.away_team_name || `Team ${match.away_team_id}`,
-        },
-      ].filter(Boolean);
+const nameOf = side =>
+  offered.value
+    .concat(others.value)
+    .find(t => t.id === form.value[`${side}_team_id`])?.name ||
+  props.match?.[`${side}_team_name`] ||
+  '';
+const homeName = computed(() => nameOf('home'));
+const awayName = computed(() => nameOf('away'));
 
-    const withMatchTeams = (list, match) => {
-      const rows = Array.isArray(list) ? [...list] : [];
-      const seen = new Set(rows.map(t => t.id));
-      for (const team of teamsOnMatch(match)) {
-        if (!seen.has(team.id)) rows.push(team);
+// Where teams play up, or where a side already does, so it can be undone. Not
+// for a match that does not say: an empty picker would clear what is stored.
+const showPlaysAt = computed(() => {
+  if (props.match?.home_age_group_id === undefined) return false;
+  const type = props.matchTypes.find(t => t.id === form.value.match_type_id);
+  return (
+    allowsPlayingUp(type?.name) ||
+    !!props.match.home_age_group_id ||
+    !!props.match.away_age_group_id
+  );
+});
+
+const save = async () => {
+  error.value =
+    scoreProblem(form.value.home_score, form.value.away_score) || '';
+  if (error.value) return;
+  saving.value = true;
+  try {
+    const updated = await authStore.apiRequest(
+      `${getApiBaseUrl()}/api/matches/${props.match.id}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(
+          matchPatch(form.value, { playsAt: showPlaysAt.value })
+        ),
       }
-      return rows.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    };
-
-    const fetchTeamsForMatch = async match => {
-      if (!match) return;
-      const params = new URLSearchParams({ for_match_edit: 'true' });
-      if (match.match_type_id)
-        params.append('match_type_id', match.match_type_id);
-      if (match.age_group_id) params.append('age_group_id', match.age_group_id);
-      if (match.division_id) params.append('division_id', match.division_id);
-      try {
-        const result = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/teams?${params.toString()}`
-        );
-        availableTeams.value = withMatchTeams(
-          Array.isArray(result) ? result : props.teams,
-          match
-        );
-      } catch {
-        // Fall back to the teams passed by the parent
-        availableTeams.value = withMatchTeams(props.teams, match);
-      }
-    };
-
-    const formData = ref({
-      match_date: '',
-      kickoff_time: '',
-      home_team_id: '',
-      away_team_id: '',
-      home_score: null,
-      away_score: null,
-      match_type_id: '',
-      season_id: '',
-      age_group_id: '',
-      division_id: null,
-      match_status: 'scheduled',
-    });
-
-    // Extract local time from scheduled_kickoff (UTC ISO string)
-    const extractLocalTime = isoString => {
-      if (!isoString) return '';
-      const date = new Date(isoString);
-      // Format as HH:MM for time input
-      return date.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      });
-    };
-
-    // Watch for match prop changes to populate form and fetch relevant teams
-    watch(
-      () => props.match,
-      newMatch => {
-        if (newMatch) {
-          formData.value = {
-            match_date: newMatch.match_date,
-            kickoff_time: extractLocalTime(newMatch.scheduled_kickoff),
-            home_team_id: newMatch.home_team_id,
-            away_team_id: newMatch.away_team_id,
-            home_score: newMatch.home_score,
-            away_score: newMatch.away_score,
-            match_type_id: newMatch.match_type_id,
-            season_id: newMatch.season_id,
-            age_group_id: newMatch.age_group_id,
-            division_id: newMatch.division_id,
-            match_status: newMatch.match_status || 'scheduled',
-          };
-          error.value = null;
-          fetchTeamsForMatch(newMatch);
-        }
-      },
-      { immediate: true }
     );
-
-    // The team currently selected in each dropdown, not the one the match
-    // was opened with — the labels have to follow an edit that swaps sides.
-    // Falls back to the names the match arrived with while the team list is
-    // still loading.
-    const teamNameFor = (teamId, fallback) => {
-      const team = availableTeams.value.find(t => t.id === teamId);
-      return team?.name || fallback || '';
-    };
-
-    const homeTeamName = computed(() =>
-      teamNameFor(formData.value.home_team_id, props.match?.home_team_name)
+    emit('updated', updated);
+    emit('close');
+  } catch (err) {
+    const signedOut = /401|Invalid or expired token|Session expired/.test(
+      err.message
     );
-    const awayTeamName = computed(() =>
-      teamNameFor(formData.value.away_team_id, props.match?.away_team_name)
-    );
-
-    const formatDate = dateString => {
-      if (!dateString) return '';
-      const date = new Date(dateString);
-      return date.toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-    };
-
-    const getSourceText = source => {
-      const sourceMap = {
-        manual: 'Manually entered',
-        'match-scraper': 'Auto-scraped',
-        import: 'Imported from backup',
-      };
-      return sourceMap[source] || source;
-    };
-
-    // Convert local date + time to UTC ISO string for scheduled_kickoff
-    const toScheduledKickoffUTC = (date, time) => {
-      if (!date || !time) return null;
-      // Combine date and time into a local datetime, then convert to UTC
-      const localDateTime = new Date(`${date}T${time}`);
-      return localDateTime.toISOString();
-    };
-
-    const updateMatch = async () => {
-      if (!props.match) return;
-
-      try {
-        loading.value = true;
-        error.value = null;
-
-        // Build match data for API
-        const matchData = {
-          ...formData.value,
-          scheduled_kickoff: toScheduledKickoffUTC(
-            formData.value.match_date,
-            formData.value.kickoff_time
-          ),
-        };
-        // Remove kickoff_time as it's not a valid API field
-        delete matchData.kickoff_time;
-
-        // Parse scores - treat null/undefined/empty string as "no score entered"
-        // Note: 0 is a valid score (e.g., 3-0 match)
-        const homeScoreValue = formData.value.home_score;
-        const awayScoreValue = formData.value.away_score;
-
-        // Check if scores have been entered (not null, undefined, or empty string)
-        const homeScoreEntered =
-          homeScoreValue !== null &&
-          homeScoreValue !== undefined &&
-          homeScoreValue !== '';
-        const awayScoreEntered =
-          awayScoreValue !== null &&
-          awayScoreValue !== undefined &&
-          awayScoreValue !== '';
-
-        // Convert to numbers, defaulting to 0 if not entered
-        matchData.home_score = homeScoreEntered ? Number(homeScoreValue) : 0;
-        matchData.away_score = awayScoreEntered ? Number(awayScoreValue) : 0;
-
-        // Use the manually selected status
-        matchData.status = formData.value.match_status;
-
-        console.log('MatchEditModal - Update data:', {
-          homeScoreValue,
-          awayScoreValue,
-          homeScoreEntered,
-          awayScoreEntered,
-          status: matchData.status,
-          fullMatchData: matchData,
-        });
-
-        const updatedMatch = await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/matches/${props.match.id}`,
-          {
-            method: 'PATCH',
-            body: JSON.stringify(matchData),
-          }
-        );
-
-        console.log(
-          'MatchEditModal - Received updated match from API:',
-          updatedMatch
-        );
-
-        // Emit the updated match data so parent can update immediately
-        emit('updated', updatedMatch);
-        emit('close');
-      } catch (err) {
-        console.error('Update match error:', err);
-        if (
-          err.message.includes('401') ||
-          err.message.includes('Invalid or expired token') ||
-          err.message.includes('Session expired')
-        ) {
-          error.value =
-            'Your session has expired. Please refresh the page or log out and log back in to continue.';
-        } else {
-          error.value = err.message || 'Failed to update match';
-        }
-      } finally {
-        loading.value = false;
-      }
-    };
-
-    return {
-      formData,
-      loading,
-      error,
-      availableTeams,
-      homeTeamName,
-      awayTeamName,
-      isAdmin: authStore.isAdmin,
-      updateMatch,
-      formatDate,
-      getSourceText,
-    };
-  },
+    error.value = signedOut
+      ? 'Your session has expired. Please refresh the page or log out and log back in to continue.'
+      : err.message || 'Could not update the match.';
+  } finally {
+    saving.value = false;
+  }
 };
 </script>
-
-<style scoped>
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-overlay);
-}
-
-.modal-content {
-  background: rgb(var(--color-card));
-  border-radius: 0.5rem;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-  max-width: 600px;
-  width: 90%;
-  max-height: 90vh;
-  overflow-y: auto;
-}
-</style>

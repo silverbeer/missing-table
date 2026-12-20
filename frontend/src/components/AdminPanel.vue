@@ -7,7 +7,7 @@
       data-testid="admin-access-denied"
     >
       <div class="max-w-md mx-auto">
-        <div class="text-red-600 text-6xl mb-4">🚫</div>
+        <div class="text-6xl mb-4" aria-hidden="true">🚫</div>
         <h2 class="text-2xl font-bold text-fg mb-2">Access Denied</h2>
         <p class="text-fg-muted">
           You need administrator privileges to access this page.

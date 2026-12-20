@@ -27,7 +27,7 @@
         <AppButton :disabled="disabled" @click="input.click()"
           >Choose Image</AppButton
         >
-        <p class="mt-1 text-xs text-fg-muted">PNG or JPG, max 2MB</p>
+        <p class="mt-1 text-xs text-fg-muted">{{ hint }}</p>
       </div>
     </div>
     <AppNotice v-if="problem" class="mt-2">{{ problem }}</AppNotice>
@@ -46,6 +46,7 @@ defineProps({
   // The logo there is now.
   url: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
+  hint: { type: String, default: 'PNG or JPG, max 2MB' },
 });
 const file = defineModel({ type: Object, default: null });
 

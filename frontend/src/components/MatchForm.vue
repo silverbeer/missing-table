@@ -1,737 +1,430 @@
 <template>
-  <div class="bg-card rounded-lg shadow-sm p-4" data-testid="match-form">
-    <!-- Form Type Selection -->
-    <div class="mb-4">
-      <label class="block text-sm font-medium text-fg mb-2">Action Type</label>
-      <div class="flex space-x-4">
-        <label class="inline-flex items-center">
-          <input
-            type="radio"
+  <AppCard data-testid="match-form">
+    <form class="space-y-5" @submit.prevent="submitMatch">
+      <fieldset>
+        <legend class="mb-1 text-sm font-semibold">Action Type</legend>
+        <div class="flex flex-wrap gap-x-6">
+          <AppCheck
             v-model="formType"
+            type="radio"
+            name="form-type"
             value="schedule"
-            class="form-radio text-brand-600"
             data-testid="form-type-schedule"
-          />
-          <span class="ml-2">Schedule New Fixture</span>
-        </label>
-        <label class="inline-flex items-center">
-          <input
-            type="radio"
+            >Schedule New Fixture</AppCheck
+          >
+          <AppCheck
             v-model="formType"
+            type="radio"
+            name="form-type"
             value="score"
-            class="form-radio text-brand-600"
             data-testid="form-type-score"
-          />
-          <span class="ml-2">Score Match</span>
-        </label>
-      </div>
-    </div>
+            >Score Match</AppCheck
+          >
+        </div>
+      </fieldset>
 
-    <form @submit.prevent="submitMatch" class="space-y-3">
-      <!-- Season/Age Group/Match Type Row -->
-      <div class="grid grid-cols-3 gap-3 p-3 bg-surface-alt rounded-md">
-        <div>
-          <label class="block text-xs font-medium text-fg mb-1">Season</label>
-          <select
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <AppField label="Season" for="match-season">
+          <AppSelect
+            id="match-season"
             v-model="selectedSeason"
-            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
+            class="w-full"
             data-testid="season-select"
           >
-            <option
-              v-for="season in activeSeasons"
-              :key="season.id"
-              :value="season.id"
-            >
-              {{ season.name }}
+            <option v-for="s in activeSeasons" :key="s.id" :value="s.id">
+              {{ s.name }}
             </option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-fg mb-1"
-            >Age Group</label
-          >
-          <select
+          </AppSelect>
+        </AppField>
+        <AppField label="Age Group" for="match-age">
+          <AppSelect
+            id="match-age"
             v-model="selectedAgeGroup"
-            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
+            class="w-full"
             data-testid="age-group-select"
           >
-            <option
-              v-for="ageGroup in ageGroups"
-              :key="ageGroup.id"
-              :value="ageGroup.id"
-            >
-              {{ ageGroup.name }}
+            <option v-for="a in ageGroups" :key="a.id" :value="a.id">
+              {{ a.name }}
             </option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-fg mb-1"
-            >Match Type</label
-          >
-          <select
+          </AppSelect>
+        </AppField>
+        <AppField label="Match Type" for="match-type">
+          <AppSelect
+            id="match-type"
             v-model="selectedMatchType"
-            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
+            class="w-full"
             data-testid="match-type-select"
           >
-            <option
-              v-for="matchType in matchTypes"
-              :key="matchType.id"
-              :value="matchType.id"
-            >
-              {{ matchType.name }}
+            <option v-for="t in matchTypes" :key="t.id" :value="t.id">
+              {{ t.name }}
             </option>
-          </select>
-        </div>
-      </div>
+          </AppSelect>
+        </AppField>
 
-      <!-- Division Row (only for League matches) -->
-      <div
-        v-if="isLeagueMatch"
-        class="p-3 bg-brand-50 dark:bg-brand-500/10 rounded-md border border-brand-200 dark:border-brand-700"
-        data-testid="division-section"
-      >
-        <div class="grid grid-cols-1 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-fg mb-1"
-              >Division <span class="text-red-500">*</span></label
-            >
-            <select
-              v-model="selectedDivision"
-              class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
-              required
-              data-testid="division-select"
-            >
-              <option value="">Select Division</option>
-              <option
-                v-for="division in divisions"
-                :key="division.id"
-                :value="division.id"
-              >
-                {{ division.name }}
-              </option>
-            </select>
-            <p class="text-xs text-fg-muted mt-1">
-              Division is required for League matches so the table is calculated
-              correctly
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Match Status Row -->
-      <div
-        class="p-3 bg-green-50 dark:bg-green-500/10 rounded-md border border-green-200 dark:border-green-900"
-        data-testid="status-section"
-      >
-        <div class="grid grid-cols-1 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-fg mb-1"
-              >Match Status <span class="text-red-500">*</span></label
-            >
-            <select
-              v-model="selectedStatus"
-              class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
-              required
-              data-testid="status-select"
-            >
-              <option value="scheduled">Scheduled</option>
-              <option value="completed">Completed</option>
-              <option value="postponed">Postponed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-            <p class="text-xs text-fg-muted mt-1">
-              Status determines whether the match counts towards the table. Only
-              "Completed" matches affect the table.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Date, Time, and Teams Row -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-        <div>
-          <label class="block text-xs font-medium text-fg mb-1">Date</label>
-          <input
-            type="date"
-            v-model="matchData.date"
-            id="match_date"
+        <AppField
+          v-if="needsDivision"
+          label="Division"
+          for="match-division"
+          :hint="`Required for ${matchType.name} matches, so the table is right`"
+          data-testid="division-section"
+        >
+          <AppSelect
+            id="match-division"
+            v-model="selectedDivision"
+            class="w-full"
             required
-            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
+            data-testid="division-select"
+          >
+            <option :value="null" disabled>Select Division</option>
+            <option v-for="d in divisions" :key="d.id" :value="d.id">
+              {{ d.name }}{{ d.leagues?.name ? ` (${d.leagues.name})` : '' }}
+            </option>
+          </AppSelect>
+        </AppField>
+        <AppField
+          label="Match Status"
+          for="match-status"
+          hint="Only completed matches count towards the table"
+          data-testid="status-section"
+        >
+          <AppSelect
+            id="match-status"
+            v-model="selectedStatus"
+            class="w-full"
+            required
+            data-testid="status-select"
+          >
+            <option v-for="status in STATUSES" :key="status" :value="status">
+              {{ MATCH_STATUSES[status] }}
+            </option>
+          </AppSelect>
+        </AppField>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <AppField label="Date" for="match_date">
+          <AppInput
+            id="match_date"
+            v-model="matchData.date"
+            type="date"
+            required
             data-testid="date-input"
           />
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-fg mb-1"
-            >Kick-off Time
-            <span class="text-fg-muted text-[10px]">(optional)</span></label
-          >
-          <input
-            type="time"
-            v-model="matchData.kickoffTime"
+        </AppField>
+        <AppField label="Kick-off Time" for="kickoff_time" optional>
+          <AppInput
             id="kickoff_time"
-            class="block w-full rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-sm"
+            v-model="matchData.kickoffTime"
+            type="time"
             data-testid="kickoff-time-input"
           />
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-fg mb-1"
-            >Home Team</label
-          >
-          <TeamCombobox
-            v-model="matchData.homeTeam"
-            :teams="teams"
-            label="Home team"
-            :other-teams="otherTeams"
-            required
-            data-testid="home-team-select"
-          />
-          <!-- The age group this side fielded, for a side playing up
-               (SB-1444). Defaults to the match's; only differs by choice. -->
-          <select
+        </AppField>
+        <div v-for="side in SIDES" :key="side.id">
+          <AppField :label="`${side.name} Team`" :for="`match-${side.id}-team`">
+            <TeamCombobox
+              v-model="matchData[`${side.id}Team`]"
+              :input-id="`match-${side.id}-team`"
+              :teams="teams"
+              :other-teams="otherTeams"
+              :label="`${side.name} team`"
+              required
+              :data-testid="`${side.id}-team-select`"
+            />
+          </AppField>
+          <PlaysAtSelect
             v-if="playingUp"
-            v-model="matchData.homeAgeGroup"
-            class="mt-1 block w-full rounded-md border-line bg-card text-fg-muted shadow-xs focus:border-brand-500 focus:ring-brand-500 text-xs"
-            data-testid="home-age-group-select"
-          >
-            <option value="">Plays at {{ selectedAgeGroupName }} (same)</option>
-            <option
-              v-for="ag in ageGroups.filter(a => a.id !== selectedAgeGroup)"
-              :key="ag.id"
-              :value="ag.id"
-            >
-              Plays at {{ ag.name }}
-            </option>
-          </select>
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-fg mb-1"
-            >Away Team</label
-          >
-          <TeamCombobox
-            v-model="matchData.awayTeam"
-            :teams="teams"
-            label="Away team"
-            :other-teams="otherTeams"
-            required
-            data-testid="away-team-select"
+            v-model="matchData[`${side.id}AgeGroup`]"
+            :age-groups="ageGroups || []"
+            :age-group-id="selectedAgeGroup"
+            :label="`${side.name} team plays at`"
+            :data-testid="`${side.id}-age-group-select`"
           />
-          <!-- The age group this side fielded, for a side playing up
-               (SB-1444). Defaults to the match's; only differs by choice. -->
-          <select
-            v-if="playingUp"
-            v-model="matchData.awayAgeGroup"
-            class="mt-1 block w-full rounded-md border-line bg-card text-fg-muted shadow-xs focus:border-brand-500 focus:ring-brand-500 text-xs"
-            data-testid="away-age-group-select"
-          >
-            <option value="">Plays at {{ selectedAgeGroupName }} (same)</option>
-            <option
-              v-for="ag in ageGroups.filter(a => a.id !== selectedAgeGroup)"
-              :key="ag.id"
-              :value="ag.id"
-            >
-              Plays at {{ ag.name }}
-            </option>
-          </select>
         </div>
       </div>
 
-      <!-- Score Row (only show when scoring a match) -->
       <div
         v-if="formType === 'score'"
-        class="flex items-center justify-center space-x-4 py-2"
+        class="flex justify-center gap-6"
         data-testid="score-section"
       >
-        <div class="text-center">
-          <label class="block text-xs font-medium text-fg mb-1"
-            >Home Score</label
-          >
-          <input
-            type="number"
-            v-model="matchData.homeScore"
-            id="home_score"
-            required
-            min="0"
-            class="block w-20 rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-center text-lg font-bold"
-            data-testid="home-score-input"
-          />
-        </div>
-
-        <div class="text-xl font-bold text-fg-muted">vs</div>
-
-        <div class="text-center">
-          <label class="block text-xs font-medium text-fg mb-1"
-            >Away Score</label
-          >
-          <input
-            type="number"
-            v-model="matchData.awayScore"
-            id="away_score"
-            required
-            min="0"
-            class="block w-20 rounded-md border-line bg-card text-fg shadow-xs focus:border-brand-500 focus:ring-brand-500 text-center text-lg font-bold"
-            data-testid="away-score-input"
-          />
+        <div v-for="side in SIDES" :key="side.id" class="w-28">
+          <AppField :label="`${side.name} Score`" :for="`${side.id}_score`">
+            <AppInput
+              :id="`${side.id}_score`"
+              v-model="matchData[`${side.id}Score`]"
+              type="number"
+              min="0"
+              required
+              class="text-center font-bold"
+              :data-testid="`${side.id}-score-input`"
+            />
+          </AppField>
         </div>
       </div>
 
-      <!-- Submit Button -->
-      <div class="flex justify-end pt-2">
-        <button
+      <AppNotice
+        v-if="message"
+        :tone="error ? 'danger' : 'success'"
+        data-testid="message"
+        >{{ message }}</AppNotice
+      >
+      <div class="flex justify-end">
+        <AppButton
+          variant="primary"
           type="submit"
-          class="bg-brand-500 text-white px-4 py-1.5 rounded-md hover:bg-brand-600 focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 text-sm"
+          :disabled="saving"
           data-testid="submit-button"
+          >{{
+            formType === 'schedule' ? 'Schedule Fixture' : 'Submit Score'
+          }}</AppButton
         >
-          {{ formType === 'schedule' ? 'Schedule Fixture' : 'Submit Score' }}
-        </button>
       </div>
     </form>
-
-    <!-- Message Display -->
-    <div
-      v-if="message"
-      class="mt-3 p-2 rounded-md text-sm"
-      :class="{
-        'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300':
-          !error,
-        'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300': error,
-      }"
-      data-testid="message"
-    >
-      {{ message }}
-    </div>
-  </div>
+  </AppCard>
 </template>
 
-<script>
-import { ref, onMounted, watch, computed } from 'vue';
-import { useAuthStore } from '../stores/auth';
-import { getApiBaseUrl } from '../config/api';
-import { errorMessage } from '../utils/apiError';
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue';
+import PlaysAtSelect from '@/components/matches/PlaysAtSelect.vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppCard from '@/components/ui/AppCard.vue';
+import AppCheck from '@/components/ui/AppCheck.vue';
+import AppField from '@/components/ui/AppField.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import AppSelect from '@/components/ui/AppSelect.vue';
 import TeamCombobox from '@/components/ui/TeamCombobox.vue';
-import { allowsPlayingUp, groupTeamsForMatch } from '../utils/playingUp';
+import { useReferenceList } from '@/composables/useReferenceList';
+import { getApiBaseUrl } from '@/config/api';
+import { useAuthStore } from '@/stores/auth';
+import { MATCH_STATUSES, kickoffIso, scoreProblem } from '@/utils/matchEdit';
+import { allowsPlayingUp, groupTeamsForMatch } from '@/utils/playingUp';
 
-export default {
-  name: 'MatchForm',
-  components: { TeamCombobox },
-  setup() {
-    const { apiRequest } = useAuthStore();
-    const teams = ref([]);
-    // Teams outside the selected age group, offered only where playing up
-    // happens — Friendly and Tournament (SB-1443).
-    const otherTeams = ref([]);
-    const error = ref(false);
-    const message = ref('');
-    const formType = ref('schedule');
-    const matchData = ref({
-      date: '',
-      kickoffTime: '',
-      homeTeam: '',
-      awayTeam: '',
-      // '' = same age group as the match (SB-1444)
-      homeAgeGroup: '',
-      awayAgeGroup: '',
-      homeScore: 0,
-      awayScore: 0,
-    });
+const SIDES = [
+  { id: 'home', name: 'Home' },
+  { id: 'away', name: 'Away' },
+];
+const STATUSES = ['scheduled', 'completed', 'postponed', 'cancelled'];
 
-    const activeSeasons = ref([]);
-    const ageGroups = ref([]);
-    const matchTypes = ref([]);
-    const divisions = ref([]);
-    const selectedSeason = ref(null);
-    const selectedAgeGroup = ref(null);
-    const selectedMatchType = ref(null);
-    const selectedDivision = ref(null);
-    const selectedStatus = ref('scheduled');
+const { apiRequest } = useAuthStore();
+const api = path => `${getApiBaseUrl()}/api/${path}`;
 
-    // Computed property to check if current match type is League
-    const isLeagueMatch = computed(() => {
-      const leagueMatchType = matchTypes.value.find(gt => gt.name === 'League');
-      return selectedMatchType.value === leagueMatchType?.id;
-    });
+const formType = ref('schedule');
+const blank = () => ({
+  date: '',
+  kickoffTime: '',
+  homeTeam: '',
+  awayTeam: '',
+  // '' = same age group as the match (SB-1444)
+  homeAgeGroup: '',
+  awayAgeGroup: '',
+  homeScore: null,
+  awayScore: null,
+});
+const matchData = ref(blank());
 
-    const playingUp = computed(() => {
-      const matchType = matchTypes.value.find(
-        mt => mt.id === selectedMatchType.value
-      );
-      return allowsPlayingUp(matchType?.name);
-    });
+const { list: activeSeasons, load: loadSeasons } =
+  useReferenceList('active-seasons');
+const { list: ageGroups, load: loadAgeGroups } = useReferenceList('age-groups');
+const { list: matchTypes, load: loadMatchTypes } =
+  useReferenceList('match-types');
+const { list: divisions, load: loadDivisions } = useReferenceList('divisions');
 
-    const selectedAgeGroupName = computed(
-      () =>
-        ageGroups.value.find(ag => ag.id === selectedAgeGroup.value)?.name ||
-        'match age group'
-    );
+const selectedSeason = ref(null);
+const selectedAgeGroup = ref(null);
+const selectedMatchType = ref(null);
+const selectedDivision = ref(null);
+const selectedStatus = ref('scheduled');
 
-    const fetchTeams = async () => {
-      try {
-        console.log('=== FETCHING TEAMS ===');
-        console.log('Current selectedMatchType:', selectedMatchType.value);
-        console.log('Current selectedAgeGroup:', selectedAgeGroup.value);
-        console.log('Current selectedDivision:', selectedDivision.value);
+const matchType = computed(() =>
+  matchTypes.value?.find(t => t.id === selectedMatchType.value)
+);
+// The API refuses these without one: their table is per division.
+const needsDivision = computed(
+  () => !!matchType.value?.counts_for_qualification
+);
+const playingUp = computed(() => allowsPlayingUp(matchType.value?.name));
 
-        let url = `${getApiBaseUrl()}/api/teams`;
+// A score on a fixture that stays "scheduled" never reaches the table.
+watch(formType, type => {
+  if (type === 'score' && selectedStatus.value === 'scheduled')
+    selectedStatus.value = 'completed';
+  if (type === 'schedule' && selectedStatus.value === 'completed')
+    selectedStatus.value = 'scheduled';
+});
 
-        // Add filtering if both match type and age group are selected
-        if (selectedMatchType.value && selectedAgeGroup.value) {
-          url += `?match_type_id=${selectedMatchType.value}&age_group_id=${selectedAgeGroup.value}`;
-
-          // Add division filter for League matches when a division is selected
-          if (isLeagueMatch.value && selectedDivision.value) {
-            url += `&division_id=${selectedDivision.value}`;
-          }
-
-          console.log('Fetching filtered teams with URL:', url);
-        } else {
-          console.log('Fetching all teams (no filter)');
-        }
-
-        // Get auth token for authenticated requests
-        const token = localStorage.getItem('auth_token');
-        const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-
-        const response = await fetch(url, { headers: authHeaders });
-        if (!response.ok) throw new Error('Failed to fetch teams');
-        const data = await response.json();
-        console.log('Teams received count:', data.length);
-        console.log('Team names:', data.map(t => t.name).sort());
-        console.log('Previous teams count:', teams.value.length);
-
-        let all = [];
-        if (playingUp.value && selectedAgeGroup.value) {
-          // for_match_edit returns every team for any role; without it a
-          // club manager's list is narrowed to their own club.
-          const allResponse = await fetch(
-            `${getApiBaseUrl()}/api/teams?for_match_edit=true`,
-            { headers: authHeaders }
-          );
-          if (allResponse.ok) all = await allResponse.json();
-        }
-        const grouped = groupTeamsForMatch({
-          registered: data,
-          all,
-          playingUp: playingUp.value,
-        });
-        teams.value = grouped.registered;
-        otherTeams.value = grouped.others;
-        console.log('Teams updated, new count:', teams.value.length);
-        console.log('=== END FETCHING TEAMS ===');
-      } catch (err) {
-        console.error('Error fetching teams:', err);
-        message.value = 'Error loading teams';
-        error.value = true;
-      }
-    };
-
-    const fetchReferenceData = async () => {
-      try {
-        // Get auth token for authenticated requests
-        const token = localStorage.getItem('auth_token');
-        const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-
-        // Fetch active seasons (current and future)
-        const activeSeasonsResponse = await fetch(
-          `${getApiBaseUrl()}/api/active-seasons`,
-          { headers: authHeaders }
-        );
-        if (activeSeasonsResponse.ok) {
-          activeSeasons.value = await activeSeasonsResponse.json();
-          // Default to the admin-set current season if it's active, else the
-          // first active season.
-          const current =
-            activeSeasons.value.find(s => s.is_current) ||
-            activeSeasons.value[0];
-          if (current) {
-            selectedSeason.value = current.id;
-          }
-        }
-
-        // Fetch age groups
-        const ageGroupsResponse = await fetch(
-          `${getApiBaseUrl()}/api/age-groups`,
-          { headers: authHeaders }
-        );
-        if (ageGroupsResponse.ok) {
-          ageGroups.value = await ageGroupsResponse.json();
-          // Default to U14
-          selectedAgeGroup.value =
-            ageGroups.value.find(ag => ag.name === 'U14')?.id ||
-            ageGroups.value[0]?.id;
-        }
-
-        // Fetch match types
-        const matchTypesResponse = await fetch(
-          `${getApiBaseUrl()}/api/match-types`,
-          { headers: authHeaders }
-        );
-        if (matchTypesResponse.ok) {
-          matchTypes.value = await matchTypesResponse.json();
-          // Default to League
-          selectedMatchType.value =
-            matchTypes.value.find(gt => gt.name === 'League')?.id ||
-            matchTypes.value[0]?.id;
-        }
-
-        // Fetch divisions
-        const divisionsResponse = await fetch(
-          `${getApiBaseUrl()}/api/divisions`,
-          { headers: authHeaders }
-        );
-        if (divisionsResponse.ok) {
-          divisions.value = await divisionsResponse.json();
-          // Default to Northeast for League matches
-          if (divisions.value.length > 0) {
-            selectedDivision.value =
-              divisions.value.find(d => d.name === 'Northeast')?.id ||
-              divisions.value[0]?.id;
-          }
-        }
-
-        // After all defaults are set, fetch teams
-        if (selectedMatchType.value && selectedAgeGroup.value) {
-          await fetchTeams();
-        }
-      } catch (err) {
-        console.error('Error fetching reference data:', err);
-      }
-    };
-
-    const checkDuplicateMatch = async () => {
-      try {
-        const params = new URLSearchParams({
-          date: matchData.value.date,
-          homeTeam: matchData.value.homeTeam,
-          awayTeam: matchData.value.awayTeam,
-        });
-
-        const response = await fetch(
-          `${getApiBaseUrl()}/api/check-match?${params.toString()}`
-        );
-
-        if (!response.ok) {
-          throw new Error('Failed to check for duplicate match');
-        }
-
-        const result = await response.json();
-        return result;
-      } catch (err) {
-        console.error('Error checking for duplicate match:', err);
-        return { exists: false }; // Fail open if we can't check
-      }
-    };
-
-    // Convert local date + time to UTC ISO string for scheduled_kickoff
-    const toScheduledKickoffUTC = (date, time) => {
-      if (!date || !time) return null;
-      // Combine date and time into a local datetime, then convert to UTC
-      const localDateTime = new Date(`${date}T${time}`);
-      return localDateTime.toISOString();
-    };
-
-    const submitMatch = async () => {
-      console.log('Submitting match...');
-
-      const matchDataToSubmit = {
-        match_date: matchData.value.date,
-        home_team_id: parseInt(matchData.value.homeTeam),
-        away_team_id: parseInt(matchData.value.awayTeam),
-        home_score: matchData.value.homeScore,
-        away_score: matchData.value.awayScore,
-        season_id: selectedSeason.value,
-        age_group_id: selectedAgeGroup.value,
-        match_type_id: selectedMatchType.value,
-        status: selectedStatus.value,
-        scheduled_kickoff: toScheduledKickoffUTC(
-          matchData.value.date,
-          matchData.value.kickoffTime
-        ),
-      };
-
-      // Only a side that played up is sent; the API stores the rest as
-      // "same age group" (SB-1444).
-      if (playingUp.value) {
-        if (matchData.value.homeAgeGroup)
-          matchDataToSubmit.home_age_group_id = matchData.value.homeAgeGroup;
-        if (matchData.value.awayAgeGroup)
-          matchDataToSubmit.away_age_group_id = matchData.value.awayAgeGroup;
-      }
-
-      // Add division_id for League matches
-      const leagueMatchType = matchTypes.value.find(gt => gt.name === 'League');
-      if (selectedMatchType.value === leagueMatchType?.id) {
-        if (!selectedDivision.value) {
-          message.value = 'Division is required for League matches';
-          error.value = true;
-          return;
-        }
-        matchDataToSubmit.division_id = selectedDivision.value;
-      }
-
-      console.log('Match Data before stringification:', matchDataToSubmit);
-      const requestBody = JSON.stringify(matchDataToSubmit);
-      console.log('Request Body (JSON):', requestBody);
-
-      error.value = false;
-      message.value = '';
-
-      // Validate teams are different
-      if (matchData.value.homeTeam === matchData.value.awayTeam) {
-        message.value = 'Home and Away teams cannot be the same';
-        error.value = true;
-        return;
-      }
-
-      // Validate required IDs are available
-      if (
-        !selectedSeason.value ||
-        !selectedAgeGroup.value ||
-        !selectedMatchType.value
-      ) {
-        message.value =
-          'Missing required data. Please try refreshing the page.';
-        error.value = true;
-        return;
-      }
-
-      // Check for existing match
-      const matchCheck = await checkDuplicateMatch();
-
-      if (formType.value === 'schedule') {
-        // When scheduling, prevent duplicates
-        if (matchCheck.exists) {
-          message.value = 'This match is already scheduled for this date';
-          error.value = true;
-          return;
-        }
-      }
-
-      try {
-        let result;
-
-        if (
-          formType.value === 'score' &&
-          matchCheck.exists &&
-          matchCheck.match_id
-        ) {
-          // Update existing match
-          result = await apiRequest(
-            `${getApiBaseUrl()}/api/matches/${matchCheck.match_id}`,
-            {
-              method: 'PUT',
-              body: requestBody,
-            }
-          );
-        } else {
-          // Create new match
-          result = await apiRequest(`${getApiBaseUrl()}/api/matches`, {
-            method: 'POST',
-            body: requestBody,
-          });
-        }
-
-        if (result) {
-          message.value =
-            formType.value === 'schedule'
-              ? 'Match scheduled successfully'
-              : matchCheck.exists
-                ? 'Score updated successfully'
-                : 'Score submitted successfully';
-          error.value = false;
-          // Reset form
-          matchData.value = {
-            date: '',
-            kickoffTime: '',
-            homeTeam: '',
-            awayTeam: '',
-            homeAgeGroup: '',
-            awayAgeGroup: '',
-            homeScore: 0,
-            awayScore: 0,
-          };
-          formType.value = 'schedule';
-        } else {
-          message.value = errorMessage(result, 'Error submitting match');
-          error.value = true;
-        }
-      } catch (err) {
-        console.error('Error submitting match:', err);
-        message.value = 'Error submitting match';
-        error.value = true;
-      }
-    };
-
-    // Watch for changes in match type, age group, or division to refetch teams
-    watch(
-      [selectedMatchType, selectedAgeGroup, selectedDivision],
-      async (newValues, oldValues) => {
-        console.log('=== WATCHER TRIGGERED ===');
-        console.log('New values:', newValues);
-        console.log('Old values:', oldValues);
-        console.log('selectedMatchType.value:', selectedMatchType.value);
-        console.log('selectedAgeGroup.value:', selectedAgeGroup.value);
-        console.log('selectedDivision.value:', selectedDivision.value);
-
-        if (selectedMatchType.value && selectedAgeGroup.value) {
-          console.log('Match type and age group are set, fetching teams...');
-          await fetchTeams();
-          // Reset team selections when filter changes
-          console.log('Resetting team selections');
-          matchData.value.homeTeam = '';
-          matchData.value.awayTeam = '';
-          matchData.value.homeAgeGroup = '';
-          matchData.value.awayAgeGroup = '';
-        } else {
-          console.log('Match type or age group not set, skipping team fetch');
-        }
-        console.log('=== END WATCHER ===');
-      }
-    );
-
-    // Watch for changes in match type to handle division requirements
-    watch(selectedMatchType, newMatchType => {
-      const leagueMatchType = matchTypes.value.find(gt => gt.name === 'League');
-      if (newMatchType === leagueMatchType?.id) {
-        // Auto-select Northeast division for League matches if available
-        if (divisions.value.length > 0 && !selectedDivision.value) {
-          selectedDivision.value =
-            divisions.value.find(d => d.name === 'Northeast')?.id ||
-            divisions.value[0]?.id;
-        }
-      } else {
-        // Clear division for non-League matches
-        selectedDivision.value = null;
-      }
-    });
-
-    onMounted(async () => {
-      await fetchReferenceData();
-    });
-
-    return {
-      teams,
-      otherTeams,
-      playingUp,
-      selectedAgeGroupName,
-      matchData,
-      message,
-      error,
-      formType,
-      submitMatch,
-      checkDuplicateMatch,
-      activeSeasons,
-      ageGroups,
-      matchTypes,
-      divisions,
-      selectedSeason,
-      selectedAgeGroup,
-      selectedMatchType,
-      selectedDivision,
-      selectedStatus,
-      isLeagueMatch,
-    };
-  },
+const teams = ref([]);
+// Teams outside the age group, only where playing up happens (SB-1443).
+const otherTeams = ref([]);
+const message = ref('');
+const error = ref(false);
+const say = (text, failed) => {
+  message.value = text;
+  error.value = failed;
 };
+
+// An answer for an earlier choice must not land last.
+let asked = 0;
+const loadTeams = async () => {
+  const mine = ++asked;
+  const params = new URLSearchParams({
+    match_type_id: selectedMatchType.value,
+    age_group_id: selectedAgeGroup.value,
+  });
+  if (needsDivision.value && selectedDivision.value)
+    params.set('division_id', selectedDivision.value);
+  try {
+    const [registered, all] = await Promise.all([
+      apiRequest(api(`teams?${params}`)),
+      // for_match_edit returns every team for any role; without it a club
+      // manager's list is narrowed to their own club.
+      playingUp.value
+        ? apiRequest(api('teams?for_match_edit=true')).catch(() => [])
+        : [],
+    ]);
+    if (mine !== asked) return;
+    const grouped = groupTeamsForMatch({
+      registered,
+      all,
+      playingUp: playingUp.value,
+    });
+    teams.value = grouped.registered;
+    otherTeams.value = grouped.others;
+  } catch (err) {
+    console.error('Could not load teams:', err);
+    if (mine === asked)
+      say('Could not load the teams. Please refresh the page.', true);
+  }
+};
+
+watch(needsDivision, needed => {
+  selectedDivision.value = needed
+    ? ((
+        divisions.value?.find(d => d.name === 'Northeast') ||
+        divisions.value?.[0]
+      )?.id ?? null)
+    : null;
+});
+watch([selectedMatchType, selectedAgeGroup, selectedDivision], () => {
+  if (!selectedMatchType.value || !selectedAgeGroup.value) return;
+  Object.assign(matchData.value, {
+    homeTeam: '',
+    awayTeam: '',
+    homeAgeGroup: '',
+    awayAgeGroup: '',
+  });
+  loadTeams();
+});
+
+const problem = () => {
+  const { homeTeam, awayTeam, homeScore, awayScore } = matchData.value;
+  if (
+    !selectedSeason.value ||
+    !selectedAgeGroup.value ||
+    !selectedMatchType.value
+  )
+    return 'Missing required data. Please try refreshing the page.';
+  if (needsDivision.value && !selectedDivision.value)
+    return `Division is required for ${matchType.value.name} matches`;
+  if (homeTeam === awayTeam) return 'Home and Away teams cannot be the same';
+  return formType.value === 'score'
+    ? scoreProblem(homeScore, awayScore, { required: true })
+    : null;
+};
+
+// One team row covers U13 to U19, so the age group is part of the question.
+const findMatch = () =>
+  apiRequest(
+    api(
+      `check-match?${new URLSearchParams({
+        date: matchData.value.date,
+        homeTeam: matchData.value.homeTeam,
+        awayTeam: matchData.value.awayTeam,
+        age_group_id: selectedAgeGroup.value,
+      })}`
+    )
+  );
+
+const submitMatch = async () => {
+  const wrong = problem();
+  say(wrong || '', !!wrong);
+  if (wrong) return;
+
+  const { date, kickoffTime, homeTeam, awayTeam, ...typed } = matchData.value;
+  const scoring = formType.value === 'score';
+  const kickoff = kickoffIso(date, kickoffTime);
+  const result = {
+    home_score: scoring ? typed.homeScore : null,
+    away_score: scoring ? typed.awayScore : null,
+  };
+  saving.value = true;
+  try {
+    const found = await findMatch();
+    if (found.exists && !scoring) {
+      say('This match is already scheduled for this date', true);
+      return;
+    }
+    if (found.exists) {
+      // Only what was typed here; the rest of the match stays as it is.
+      await apiRequest(api(`matches/${found.match_id}`), {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...result,
+          match_status: selectedStatus.value,
+          ...(kickoff && { scheduled_kickoff: kickoff }),
+        }),
+      });
+    } else {
+      await apiRequest(api('matches'), {
+        method: 'POST',
+        body: JSON.stringify({
+          match_date: date,
+          home_team_id: Number(homeTeam),
+          away_team_id: Number(awayTeam),
+          ...result,
+          season_id: selectedSeason.value,
+          age_group_id: selectedAgeGroup.value,
+          match_type_id: selectedMatchType.value,
+          status: selectedStatus.value,
+          scheduled_kickoff: kickoff,
+          ...(needsDivision.value && { division_id: selectedDivision.value }),
+          // Only a side that played up is sent; the API stores the rest as
+          // "same age group" (SB-1444).
+          ...(playingUp.value &&
+            typed.homeAgeGroup && { home_age_group_id: typed.homeAgeGroup }),
+          ...(playingUp.value &&
+            typed.awayAgeGroup && { away_age_group_id: typed.awayAgeGroup }),
+        }),
+      });
+    }
+    say(
+      !scoring
+        ? 'Match scheduled successfully'
+        : found.exists
+          ? 'Score updated successfully'
+          : 'Score submitted successfully',
+      false
+    );
+    matchData.value = blank();
+    formType.value = 'schedule';
+  } catch (err) {
+    say(err.message || 'Could not save the match.', true);
+  } finally {
+    saving.value = false;
+  }
+};
+const saving = ref(false);
+
+onMounted(async () => {
+  await Promise.all([
+    loadSeasons(),
+    loadAgeGroups(),
+    loadMatchTypes(),
+    loadDivisions(),
+  ]);
+  const first = (list, wanted) => (list?.find(wanted) || list?.[0])?.id ?? null;
+  selectedSeason.value = first(activeSeasons.value, s => s.is_current);
+  selectedAgeGroup.value = first(ageGroups.value, a => a.name === 'U14');
+  selectedMatchType.value = first(matchTypes.value, t => t.name === 'League');
+});
 </script>

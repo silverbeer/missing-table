@@ -22,6 +22,9 @@ targets.
 | The add/edit dialog for one of those       | `admin/AdminRecordDialog`: shows a refused save next to the form                |
 | Edit and Delete at the end of a row        | `admin/AdminRowActions`; `keep-because` turns Delete off and says why           |
 | A club or tournament logo to upload        | `admin/LogoPicker`                                                              |
+| Edit a match                               | `MatchEditModal`, the only match editor; what is sent: `utils/matchEdit.js`     |
+| The age group one side fielded             | `matches/PlaysAtSelect`                                                         |
+| A match's status or result, in a list      | `statusLabel`, `statusTone`, `resultText` in `utils/matchEdit.js`               |
 | "Are you sure?", or it worked, from a script | `ask()` and `tell()` in `useMessages`; never the browser's `confirm()` or `alert()` |
 | Where one thing stands, in a word          | `StatusBadge`, `tone` `neutral`, `info`, `success`, `warning` or `danger`       |
 | An admin screen                            | `admin/AdminPage`: name, filters, and why the list is empty, loading or broken  |

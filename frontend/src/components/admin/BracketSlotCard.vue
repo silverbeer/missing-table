@@ -1,285 +1,151 @@
 <template>
   <div
-    class="border rounded-lg p-3 bg-card shadow-xs"
-    :class="{
-      'border-green-400': isCompleted,
-      'border-line': !isCompleted,
-    }"
+    :class="[
+      'rounded-lg border bg-card p-3',
+      completed ? 'border-success' : 'border-line',
+    ]"
+    :data-testid="`bracket-slot-${bracketSlot.id}`"
   >
-    <!-- Home team -->
-    <div
-      class="flex justify-between items-center py-1"
-      :class="{ 'font-bold text-green-700': isHomeWinner }"
-    >
-      <div class="flex items-center space-x-2">
-        <span
-          v-if="bracketSlot.home_seed"
-          class="text-xs text-fg-muted w-4 text-right"
-        >
-          {{ bracketSlot.home_seed }}
-        </span>
-        <span class="text-sm">
-          {{ bracketSlot.home_team_name || 'TBD' }}
-        </span>
-      </div>
-      <span class="text-sm font-mono">
-        {{ bracketSlot.home_score ?? '-' }}
-      </span>
-    </div>
-
-    <hr class="border-line" />
-
-    <!-- Away team -->
-    <div
-      class="flex justify-between items-center py-1"
-      :class="{ 'font-bold text-green-700': isAwayWinner }"
-    >
-      <div class="flex items-center space-x-2">
-        <span
-          v-if="bracketSlot.away_seed"
-          class="text-xs text-fg-muted w-4 text-right"
-        >
-          {{ bracketSlot.away_seed }}
-        </span>
-        <span class="text-sm">
-          {{ bracketSlot.away_team_name || 'TBD' }}
-        </span>
-      </div>
-      <span class="text-sm font-mono">
-        {{ bracketSlot.away_score ?? '-' }}
-      </span>
-    </div>
-
-    <!-- Date/Time display (view mode) -->
-    <div
-      v-if="bracketSlot.match_id && !editing"
-      class="mt-1 flex items-center justify-between text-xs text-fg-muted"
-    >
-      <span>
-        {{ displayDate }}
-        <span v-if="displayTime" class="ml-1">{{ displayTime }}</span>
-      </span>
-      <button
-        @click="startEditing"
-        class="ml-2 text-fg-muted hover:text-brand-600 dark:hover:text-brand-300"
-        title="Edit date/time"
+    <div class="divide-y divide-line text-sm">
+      <div
+        v-for="side in ['home', 'away']"
+        :key="side"
+        :class="[
+          'flex items-center justify-between gap-2 py-1.5',
+          winner === side && 'font-bold text-success',
+        ]"
       >
-        &#9998;
-      </button>
-    </div>
-
-    <!-- Date/Time inline edit mode -->
-    <div v-if="editing" class="mt-2 space-y-2">
-      <div class="flex space-x-2">
-        <input
-          type="date"
-          v-model="editDate"
-          class="flex-1 text-xs border border-line rounded-sm px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
-        />
-        <input
-          type="time"
-          v-model="editTime"
-          class="flex-1 text-xs border border-line rounded-sm px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
-        />
-      </div>
-      <div class="flex justify-end space-x-2">
-        <button
-          @click="cancelEditing"
-          class="text-xs px-2 py-1 text-fg-muted border border-line rounded-sm hover:bg-surface-alt"
-        >
-          Cancel
-        </button>
-        <button
-          @click="saveDateTime"
-          :disabled="saving"
-          class="text-xs px-2 py-1 bg-brand-600 text-white rounded-sm hover:bg-brand-700 disabled:opacity-50"
-        >
-          {{ saving ? 'Saving...' : 'Save' }}
-        </button>
+        <span class="min-w-0">
+          <span
+            v-if="bracketSlot[`${side}_seed`]"
+            class="mr-1 text-xs font-normal text-fg-muted"
+            >{{ bracketSlot[`${side}_seed`] }}</span
+          >
+          {{ bracketSlot[`${side}_team_name`] || 'TBD' }}
+        </span>
+        <span class="tabular-nums">{{
+          bracketSlot[`${side}_score`] ?? '—'
+        }}</span>
       </div>
     </div>
 
-    <!-- Status & Actions -->
-    <div class="mt-2 flex justify-between items-center">
-      <span class="text-xs" :class="statusClass">
-        {{ statusLabel }}
-      </span>
-      <button
-        v-if="canAdvance"
-        @click="$emit('advance', bracketSlot.id)"
+    <form v-if="editing" class="mt-2 space-y-2" @submit.prevent="save">
+      <AppInput v-model="date" type="date" required aria-label="Match date" />
+      <AppInput v-model="time" type="time" aria-label="Kick-off time" />
+      <AppNotice v-if="error">{{ error }}</AppNotice>
+      <div class="flex justify-end gap-2">
+        <AppButton @click="editing = false">Cancel</AppButton>
+        <AppButton variant="primary" type="submit" :disabled="saving">{{
+          saving ? 'Saving…' : 'Save'
+        }}</AppButton>
+      </div>
+    </form>
+    <div
+      v-else-if="bracketSlot.match_id"
+      class="-mr-2 flex items-center justify-between text-xs text-fg-muted"
+    >
+      <span
+        >{{ calendarDay(bracketSlot.match_date) }}
+        <template v-if="bracketSlot.scheduled_kickoff">{{
+          clock(bracketSlot.scheduled_kickoff)
+        }}</template></span
+      >
+      <AppButton variant="quiet" aria-label="Edit date and time" @click="edit"
+        >Edit</AppButton
+      >
+    </div>
+
+    <div class="mt-1 flex flex-wrap items-center justify-between gap-2">
+      <StatusBadge
+        :tone="
+          bracketSlot.match_id
+            ? statusTone(bracketSlot.match_status)
+            : 'neutral'
+        "
+        >{{
+          bracketSlot.match_id
+            ? statusLabel(bracketSlot.match_status || 'scheduled')
+            : 'Awaiting teams'
+        }}</StatusBadge
+      >
+      <AppButton
+        v-if="winner && bracketSlot.round !== 'final'"
         :disabled="actionLoading"
-        class="text-xs px-2 py-1 bg-brand-600 text-white rounded-sm hover:bg-brand-700 disabled:opacity-50"
+        @click="$emit('advance', bracketSlot.id)"
+        >Advance Winner</AppButton
       >
-        Advance Winner
-      </button>
     </div>
   </div>
 </template>
 
-<script>
-import { ref, computed } from 'vue';
+<script setup>
+import { computed, ref } from 'vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import StatusBadge from '@/components/ui/StatusBadge.vue';
+import { getApiBaseUrl } from '@/config/api';
 import { useAuthStore } from '@/stores/auth';
-import { getApiBaseUrl } from '../../config/api';
+import { calendarDay, clock } from '@/utils/dates';
+import {
+  kickoffIso,
+  localTime,
+  statusLabel,
+  statusTone,
+} from '@/utils/matchEdit';
 
-export default {
-  name: 'BracketSlotCard',
-  props: {
-    bracketSlot: { type: Object, required: true },
-    actionLoading: { type: Boolean, default: false },
-  },
-  emits: ['advance', 'updated'],
-  setup(props, { emit }) {
-    const authStore = useAuthStore();
+const props = defineProps({
+  bracketSlot: { type: Object, required: true },
+  actionLoading: { type: Boolean, default: false },
+});
+const emit = defineEmits(['advance', 'updated']);
 
-    const editing = ref(false);
-    const saving = ref(false);
-    const editDate = ref('');
-    const editTime = ref('');
+const completed = computed(
+  () => props.bracketSlot.match_status === 'completed'
+);
+// 'home', 'away', or null: not finished, no score, or a draw.
+const winner = computed(() => {
+  const { home_score: home, away_score: away } = props.bracketSlot;
+  if (!completed.value || home == null || away == null || home === away)
+    return null;
+  return home > away ? 'home' : 'away';
+});
 
-    const isCompleted = computed(
-      () => props.bracketSlot.match_status === 'completed'
-    );
+const authStore = useAuthStore();
+const editing = ref(false);
+const date = ref('');
+const time = ref('');
+const saving = ref(false);
+const error = ref('');
 
-    const isHomeWinner = computed(
-      () =>
-        isCompleted.value &&
-        props.bracketSlot.home_score != null &&
-        props.bracketSlot.away_score != null &&
-        props.bracketSlot.home_score > props.bracketSlot.away_score
-    );
+const edit = () => {
+  date.value = props.bracketSlot.match_date || '';
+  time.value = localTime(props.bracketSlot.scheduled_kickoff);
+  error.value = '';
+  editing.value = true;
+};
 
-    const isAwayWinner = computed(
-      () =>
-        isCompleted.value &&
-        props.bracketSlot.home_score != null &&
-        props.bracketSlot.away_score != null &&
-        props.bracketSlot.away_score > props.bracketSlot.home_score
-    );
-
-    const canAdvance = computed(
-      () =>
-        isCompleted.value &&
-        props.bracketSlot.home_score !== props.bracketSlot.away_score &&
-        props.bracketSlot.round !== 'final'
-    );
-
-    const statusLabel = computed(() => {
-      if (!props.bracketSlot.match_id) return 'Awaiting teams';
-      if (props.bracketSlot.match_status === 'completed') return 'Completed';
-      if (props.bracketSlot.match_status === 'live') return 'Live';
-      return 'Scheduled';
-    });
-
-    const statusClass = computed(() => {
-      if (!props.bracketSlot.match_id) return 'text-fg-muted';
-      if (props.bracketSlot.match_status === 'completed')
-        return 'text-green-600';
-      if (props.bracketSlot.match_status === 'live')
-        return 'text-red-600 font-bold';
-      return 'text-brand-600';
-    });
-
-    // --- Date/Time display helpers ---
-
-    const displayDate = computed(() => {
-      const d = props.bracketSlot.match_date;
-      if (!d) return '';
-      return d;
-    });
-
-    const displayTime = computed(() => {
-      return formatLocalTime(props.bracketSlot.scheduled_kickoff);
-    });
-
-    const formatLocalTime = isoString => {
-      if (!isoString) return null;
-      const d = new Date(isoString);
-      return d.toLocaleTimeString('en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true,
-      });
-    };
-
-    const extractLocalTime = isoString => {
-      if (!isoString) return '';
-      const d = new Date(isoString);
-      return d.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      });
-    };
-
-    const toScheduledKickoffUTC = (dateStr, time) => {
-      if (!dateStr || !time) return null;
-      const localDateTime = new Date(`${dateStr}T${time}`);
-      return localDateTime.toISOString();
-    };
-
-    // --- Edit mode ---
-
-    const startEditing = () => {
-      editDate.value = props.bracketSlot.match_date || '';
-      editTime.value = extractLocalTime(props.bracketSlot.scheduled_kickoff);
-      editing.value = true;
-    };
-
-    const cancelEditing = () => {
-      editing.value = false;
-    };
-
-    const saveDateTime = async () => {
-      if (!props.bracketSlot.match_id) return;
-
-      try {
-        saving.value = true;
-
-        const body = {};
-        if (editDate.value) {
-          body.match_date = editDate.value;
-        }
-        if (editDate.value && editTime.value) {
-          body.scheduled_kickoff = toScheduledKickoffUTC(
-            editDate.value,
-            editTime.value
-          );
-        }
-
-        await authStore.apiRequest(
-          `${getApiBaseUrl()}/api/matches/${props.bracketSlot.match_id}`,
-          {
-            method: 'PATCH',
-            body: JSON.stringify(body),
-          }
-        );
-
-        editing.value = false;
-        emit('updated');
-      } catch (err) {
-        console.error('Failed to update match date/time:', err);
-      } finally {
-        saving.value = false;
+const save = async () => {
+  saving.value = true;
+  error.value = '';
+  const kickoff = kickoffIso(date.value, time.value);
+  try {
+    await authStore.apiRequest(
+      `${getApiBaseUrl()}/api/matches/${props.bracketSlot.match_id}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          match_date: date.value,
+          ...(kickoff && { scheduled_kickoff: kickoff }),
+        }),
       }
-    };
-
-    return {
-      editing,
-      saving,
-      editDate,
-      editTime,
-      isCompleted,
-      isHomeWinner,
-      isAwayWinner,
-      canAdvance,
-      statusLabel,
-      statusClass,
-      displayDate,
-      displayTime,
-      startEditing,
-      cancelEditing,
-      saveDateTime,
-    };
-  },
+    );
+    editing.value = false;
+    emit('updated');
+  } catch (err) {
+    error.value = err.message || 'Could not save the date.';
+  } finally {
+    saving.value = false;
+  }
 };
 </script>

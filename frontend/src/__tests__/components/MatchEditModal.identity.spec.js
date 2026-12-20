@@ -8,9 +8,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 import MatchEditModal from '@/components/MatchEditModal.vue';
 import { pickOption } from '../helpers/picker';
+
+config.global.stubs = { teleport: true };
 
 let mockAuthStore;
 

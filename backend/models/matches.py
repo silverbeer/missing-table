@@ -13,8 +13,9 @@ class EnhancedMatch(BaseModel):
     match_date: str
     home_team_id: int
     away_team_id: int
-    home_score: int
-    away_score: int
+    # Named, but null until somebody plays it: 0 would claim a goalless draw.
+    home_score: int | None
+    away_score: int | None
     season_id: int
     age_group_id: int
     match_type_id: int

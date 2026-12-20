@@ -58,11 +58,12 @@ async function expand({ matchCount, loaded, counted }) {
   };
   const wrapper = mount(AdminTournaments);
   await flushPromises();
-  await wrapper.vm.toggleTournament(wrapper.vm.tournaments[0]);
+  await wrapper.find('[data-testid="tournament-toggle"]').trigger('click');
   await flushPromises();
   return wrapper;
 }
 
+const header = w => w.find('[data-testid="tournament-6"]').text();
 const note = w => w.find('[data-testid="admin-matches-truncated"]');
 const page = total => ({ matches: [], total, limit: 1, offset: 0 });
 
@@ -74,7 +75,7 @@ describe('AdminTournaments — truncated match list', () => {
       counted: page(2400),
     });
 
-    expect(w.vm.tournaments[0].match_count).toBe(2400);
+    expect(header(w)).toContain('2400 matches');
     expect(note(w).exists()).toBe(true);
     expect(note(w).text()).toBe('Showing the first 1000 of 2400 matches.');
     expect(w.text()).toContain('2400 matches');
@@ -93,13 +94,13 @@ describe('AdminTournaments — truncated match list', () => {
   it('shows no note when every match is loaded', async () => {
     const w = await expand({ matchCount: 12, loaded: 12, counted: page(12) });
     expect(note(w).exists()).toBe(false);
-    expect(w.vm.tournaments[0].match_count).toBe(12);
+    expect(header(w)).toContain('12 matches');
   });
 
   it('follows the server down when a match was removed', async () => {
     // The list row still says 12; the tournament now has 11.
     const w = await expand({ matchCount: 12, loaded: 11, counted: page(11) });
-    expect(w.vm.tournaments[0].match_count).toBe(11);
+    expect(header(w)).toContain('11 matches');
     expect(note(w).exists()).toBe(false);
   });
 
@@ -109,14 +110,14 @@ describe('AdminTournaments — truncated match list', () => {
       loaded: 12,
       counted: new Error('offline'),
     });
-    expect(w.vm.tournaments[0].match_count).toBe(12);
+    expect(header(w)).toContain('12 matches');
     expect(note(w).exists()).toBe(false);
-    expect(w.vm.error).toBe(null);
+    expect(w.find('[role="alert"]').exists()).toBe(false);
   });
 
   it('never reports fewer than the rows it is showing', async () => {
     const w = await expand({ matchCount: 3, loaded: 5, counted: page(3) });
-    expect(w.vm.tournaments[0].match_count).toBe(5);
+    expect(header(w)).toContain('5 matches');
     expect(note(w).exists()).toBe(false);
   });
 });

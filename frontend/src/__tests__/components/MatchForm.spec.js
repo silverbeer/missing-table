@@ -34,16 +34,11 @@ vi.mock('@/config/api', () => ({
   getApiBaseUrl: () => 'http://localhost:8000',
 }));
 
-// Mock localStorage
-const mockLocalStorage = {
-  getItem: vi.fn(() => 'test-token'),
-  setItem: vi.fn(),
-  removeItem: vi.fn(),
-};
-Object.defineProperty(global, 'localStorage', { value: mockLocalStorage });
-
-// Mock fetch for reference data
-const createMockFetch = (overrides = {}) => {
+// Answers reads from here, and writes with `write`.
+const createApi = (
+  overrides = {},
+  write = () => Promise.resolve({ id: 1 })
+) => {
   const defaultResponses = {
     '/api/active-seasons': createMockSeasons(),
     '/api/age-groups': createMockAgeGroups(),
@@ -55,19 +50,14 @@ const createMockFetch = (overrides = {}) => {
 
   const responses = { ...defaultResponses, ...overrides };
 
-  return vi.fn(url => {
+  return vi.fn((url, opts) => {
+    if (opts?.method) return write(url, opts);
     for (const [pattern, data] of Object.entries(responses)) {
       if (url.includes(pattern)) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(data),
-        });
+        return Promise.resolve(data);
       }
     }
-    return Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve([]),
-    });
+    return Promise.resolve([]);
   });
 };
 
@@ -87,8 +77,8 @@ const mountMatchForm = (options = {}) => {
 describe('MatchForm', () => {
   beforeEach(() => {
     mockAuthStore = createMockAuthStore();
-    global.fetch = createMockFetch();
     vi.clearAllMocks();
+    mockAuthStore.apiRequest = createApi();
   });
 
   describe('initial rendering', () => {
@@ -248,9 +238,8 @@ describe('MatchForm', () => {
       mountMatchForm();
       await flushPromises();
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/api/active-seasons'),
-        expect.any(Object)
+      expect(mockAuthStore.apiRequest).toHaveBeenCalledWith(
+        expect.stringContaining('/api/active-seasons')
       );
     });
 
@@ -258,9 +247,8 @@ describe('MatchForm', () => {
       mountMatchForm();
       await flushPromises();
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/api/age-groups'),
-        expect.any(Object)
+      expect(mockAuthStore.apiRequest).toHaveBeenCalledWith(
+        expect.stringContaining('/api/age-groups')
       );
     });
 
@@ -268,9 +256,8 @@ describe('MatchForm', () => {
       mountMatchForm();
       await flushPromises();
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/api/match-types'),
-        expect.any(Object)
+      expect(mockAuthStore.apiRequest).toHaveBeenCalledWith(
+        expect.stringContaining('/api/match-types')
       );
     });
 
@@ -278,9 +265,8 @@ describe('MatchForm', () => {
       mountMatchForm();
       await flushPromises();
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/api/divisions'),
-        expect.any(Object)
+      expect(mockAuthStore.apiRequest).toHaveBeenCalledWith(
+        expect.stringContaining('/api/divisions')
       );
     });
 
@@ -398,9 +384,8 @@ describe('MatchForm', () => {
       mountMatchForm();
       await flushPromises();
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/api/teams'),
-        expect.any(Object)
+      expect(mockAuthStore.apiRequest).toHaveBeenCalledWith(
+        expect.stringContaining('/api/teams')
       );
     });
 
@@ -446,21 +431,15 @@ describe('MatchForm', () => {
     };
 
     beforeEach(() => {
-      const base = createMockFetch();
-      global.fetch = vi.fn(url => {
+      const base = createApi();
+      mockAuthStore.apiRequest = vi.fn((url, opts) => {
         if (url.includes('/api/teams?for_match_edit=true')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve([...registered, academyU16]),
-          });
+          return Promise.resolve([...registered, academyU16]);
         }
         if (url.includes('/api/teams')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve(registered),
-          });
+          return Promise.resolve(registered);
         }
-        return base(url);
+        return base(url, opts);
       });
     });
 
@@ -503,14 +482,12 @@ describe('MatchForm', () => {
       const rows = await awayRows(wrapper);
       expect(rows).toHaveLength(registered.length);
       expect(rows.some(r => r.playingUp)).toBe(false);
-      expect(global.fetch).not.toHaveBeenCalledWith(
-        expect.stringContaining('for_match_edit'),
-        expect.anything()
+      expect(mockAuthStore.apiRequest).not.toHaveBeenCalledWith(
+        expect.stringContaining('for_match_edit')
       );
     });
 
     it('submits a playing-up opponent with the selected age group', async () => {
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve({ id: 1 }));
       const wrapper = mountMatchForm();
       await flushPromises();
       wrapper.vm.selectedMatchType = 3;
@@ -537,7 +514,6 @@ describe('MatchForm', () => {
     // SB-1444: each side's age group defaults to the match's. Nothing extra is
     // sent unless someone picks a different one.
     const submitFriendly = async awayAgeGroup => {
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve({ id: 1 }));
       const wrapper = mountMatchForm();
       await flushPromises();
       wrapper.vm.selectedMatchType = 3;
@@ -631,8 +607,7 @@ describe('MatchForm', () => {
 
   describe('form submission', () => {
     it('calls apiRequest on valid form submit', async () => {
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve({ id: 1 }));
-      global.fetch = createMockFetch({
+      mockAuthStore.apiRequest = createApi({
         '/api/check-match': { exists: false },
       });
       const wrapper = mountMatchForm();
@@ -654,8 +629,7 @@ describe('MatchForm', () => {
     });
 
     it('uses POST method for new match', async () => {
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve({ id: 1 }));
-      global.fetch = createMockFetch({
+      mockAuthStore.apiRequest = createApi({
         '/api/check-match': { exists: false },
       });
       const wrapper = mountMatchForm();
@@ -670,15 +644,20 @@ describe('MatchForm', () => {
       await wrapper.find('form').trigger('submit');
       await flushPromises();
 
-      expect(mockAuthStore.apiRequest).toHaveBeenCalledWith(
-        expect.stringContaining('/api/matches'),
-        expect.objectContaining({ method: 'POST' })
+      const write = mockAuthStore.apiRequest.mock.calls.find(
+        ([, opts]) => opts?.method
       );
+      expect(write[1].method).toBe('POST');
+      // Nobody played it yet, and 0 would say a goalless draw.
+      expect(JSON.parse(write[1].body)).toMatchObject({
+        home_score: null,
+        away_score: null,
+        status: 'scheduled',
+      });
     });
 
     it('shows success message on successful submit', async () => {
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve({ id: 1 }));
-      global.fetch = createMockFetch({
+      mockAuthStore.apiRequest = createApi({
         '/api/check-match': { exists: false },
       });
       const wrapper = mountMatchForm();
@@ -698,8 +677,7 @@ describe('MatchForm', () => {
     });
 
     it('resets form after successful submit', async () => {
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve({ id: 1 }));
-      global.fetch = createMockFetch({
+      mockAuthStore.apiRequest = createApi({
         '/api/check-match': { exists: false },
       });
       const wrapper = mountMatchForm();
@@ -720,12 +698,12 @@ describe('MatchForm', () => {
     });
 
     it('shows error message on submission failure', async () => {
-      mockAuthStore.apiRequest = vi.fn(() =>
-        Promise.reject(new Error('Network error'))
+      mockAuthStore.apiRequest = createApi(
+        {
+          '/api/check-match': { exists: false },
+        },
+        () => Promise.reject(new Error('Network error'))
       );
-      global.fetch = createMockFetch({
-        '/api/check-match': { exists: false },
-      });
       const wrapper = mountMatchForm();
       await flushPromises();
 
@@ -739,7 +717,7 @@ describe('MatchForm', () => {
       await flushPromises();
 
       expect(wrapper.find('[data-testid="message"]').exists()).toBe(true);
-      expect(wrapper.text()).toContain('Error');
+      expect(wrapper.text()).toContain('Network error');
     });
   });
 
@@ -749,8 +727,7 @@ describe('MatchForm', () => {
 
   describe('score mode submission', () => {
     it('includes scores in submission when in score mode', async () => {
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve({ id: 1 }));
-      global.fetch = createMockFetch({
+      mockAuthStore.apiRequest = createApi({
         '/api/check-match': { exists: false },
       });
       const wrapper = mountMatchForm();
@@ -769,10 +746,14 @@ describe('MatchForm', () => {
       await flushPromises();
 
       expect(mockAuthStore.apiRequest).toHaveBeenCalled();
-      const callArgs = mockAuthStore.apiRequest.mock.calls[0];
+      const callArgs = mockAuthStore.apiRequest.mock.calls.find(
+        ([, opts]) => opts?.method === 'POST'
+      );
       const body = JSON.parse(callArgs[1].body);
       expect(body.home_score).toBe(3);
       expect(body.away_score).toBe(1);
+      // A score on a match that stays "scheduled" never reaches the table.
+      expect(body.status).toBe('completed');
     });
   });
 
@@ -782,8 +763,7 @@ describe('MatchForm', () => {
 
   describe('duplicate match check', () => {
     it('checks for existing match before scheduling', async () => {
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve({ id: 1 }));
-      global.fetch = createMockFetch({
+      mockAuthStore.apiRequest = createApi({
         '/api/check-match': { exists: false },
       });
       const wrapper = mountMatchForm();
@@ -798,16 +778,17 @@ describe('MatchForm', () => {
       await wrapper.find('form').trigger('submit');
       await flushPromises();
 
-      // The check-match call happens during form submission (GET request without options)
-      const fetchCalls = global.fetch.mock.calls;
+      // The check-match call happens during form submission
+      const fetchCalls = mockAuthStore.apiRequest.mock.calls;
       const checkMatchCall = fetchCalls.find(call =>
         call[0].includes('/api/check-match')
       );
-      expect(checkMatchCall).toBeTruthy();
+      // One team row covers U13 to U19: the age group is part of the question.
+      expect(checkMatchCall[0]).toContain('age_group_id=3');
     });
 
     it('shows error when match already exists in schedule mode', async () => {
-      global.fetch = createMockFetch({
+      mockAuthStore.apiRequest = createApi({
         '/api/check-match': { exists: true, match_id: 99 },
       });
 
@@ -827,11 +808,10 @@ describe('MatchForm', () => {
       expect(wrapper.text()).toContain('already scheduled');
     });
 
-    it('uses PUT to update existing match in score mode', async () => {
-      global.fetch = createMockFetch({
+    it('adds the score to a match that exists, and changes nothing else', async () => {
+      mockAuthStore.apiRequest = createApi({
         '/api/check-match': { exists: true, match_id: 99 },
       });
-      mockAuthStore.apiRequest = vi.fn(() => Promise.resolve({ id: 99 }));
 
       const wrapper = mountMatchForm();
       await flushPromises();
@@ -848,10 +828,40 @@ describe('MatchForm', () => {
       await wrapper.find('form').trigger('submit');
       await flushPromises();
 
-      expect(mockAuthStore.apiRequest).toHaveBeenCalledWith(
-        expect.stringContaining('/api/matches/99'),
-        expect.objectContaining({ method: 'PUT' })
+      const write = mockAuthStore.apiRequest.mock.calls.find(
+        ([, opts]) => opts?.method
       );
+      expect(write[0]).toContain('/api/matches/99');
+      expect(write[1].method).toBe('PATCH');
+      expect(JSON.parse(write[1].body)).toEqual({
+        home_score: 2,
+        away_score: 1,
+        match_status: 'completed',
+      });
+    });
+
+    it('saves nothing when it cannot tell whether the match exists', async () => {
+      const api = createApi();
+      mockAuthStore.apiRequest = vi.fn((url, opts) =>
+        url.includes('/api/check-match')
+          ? Promise.reject(new Error('Could not check for an existing match'))
+          : api(url, opts)
+      );
+      const wrapper = mountMatchForm();
+      await flushPromises();
+      Object.assign(wrapper.vm.matchData, {
+        date: '2025-01-15',
+        homeTeam: 1,
+        awayTeam: 2,
+      });
+      await wrapper.find('form').trigger('submit');
+      await flushPromises();
+      expect(wrapper.find('[data-testid="message"]').text()).toContain(
+        'Could not check'
+      );
+      expect(
+        mockAuthStore.apiRequest.mock.calls.some(([, opts]) => opts?.method)
+      ).toBe(false);
     });
   });
 });
