@@ -1,11 +1,14 @@
 <template>
-  <nav class="flex gap-1 border-b-2 border-line" :aria-label="label">
+  <nav
+    class="flex gap-1 overflow-x-auto shadow-[inset_0_-2px_0_rgb(var(--color-line))] [scrollbar-width:none]"
+    :aria-label="label"
+  >
     <button
       v-for="tab in tabs"
       :key="tab.id"
       type="button"
       :class="[
-        '-mb-0.5 min-h-[48px] border-b-4 px-4 text-[17px] font-extrabold transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400',
+        'min-h-[48px] shrink-0 whitespace-nowrap border-b-4 px-4 text-[17px] font-extrabold transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-400',
         tab.id === modelValue
           ? 'border-brand-500 text-fg dark:border-brand-400'
           : 'border-transparent text-fg-muted hover:text-fg',
