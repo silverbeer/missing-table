@@ -50,7 +50,7 @@ Missing Table is a **production-ready web application** designed for managing co
 <td width="50%">
 
 ### 💻 Modern Tech Stack
-- **Backend**: FastAPI (Python 3.13+)
+- **Backend**: FastAPI (Python, see `backend/.python-version`)
 - **Frontend**: Vue.js 3 with Composition API
 - **Database**: PostgreSQL via Supabase
 - **Infrastructure**: 100% IaC via [platform-bootstrap](https://github.com/silverbeer/missingtable-platform-bootstrap)
@@ -82,7 +82,7 @@ Missing Table is a **production-ready web application** designed for managing co
 
 Before you begin, ensure you have the following installed:
 
-- **Python 3.13+** - Modern Python version
+- **uv** - installs the Python in `backend/.python-version` and the locked dependencies
 - **uv** - Modern Python package manager ([Install uv](https://docs.astral.sh/uv/getting-started/installation/))
 - **Node.js 26** and **npm** - For the frontend (the version in `frontend/.nvmrc`)
 - **Supabase CLI** - For local development (`brew install supabase/tap/supabase`)
@@ -355,7 +355,7 @@ We **love** contributions! This project is designed to be welcoming to developer
 
 ## 🛠️ Technologies Used
 
-- **Backend**: FastAPI, Python 3.13, uv, Supabase, PyJWT
+- **Backend**: FastAPI, Python, uv, Supabase, PyJWT
 - **Frontend**: Vue.js 3, Pinia, Tailwind CSS, Vite
 - **Database**: PostgreSQL (via Supabase)
 - **Authentication**: Supabase Auth with JWT
