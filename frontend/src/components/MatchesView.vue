@@ -205,6 +205,13 @@ import {
 import { useAuthStore } from '@/stores/auth';
 import { getApiBaseUrl } from '../config/api';
 import { pickDefaultAgeGroupId } from '../utils/defaultAgeGroup';
+import {
+  addressFromProps,
+  earlyFilters,
+  readsMemory,
+  rowFilters,
+  startFilters,
+} from '../utils/matchesStartFilters';
 import MatchEditModal from '@/components/MatchEditModal.vue';
 import { useRouter } from 'vue-router';
 import { openMatch } from '@/router';
@@ -227,11 +234,7 @@ import {
 import { useMatchOfTheWeek } from '@/composables/useMatchOfTheWeek';
 import { useLiveRows } from '@/composables/useLiveRows';
 import { canEditMatch } from '@/utils/matchPermissions';
-import {
-  useFilterMemory,
-  keepKnownIds,
-  knownId,
-} from '@/composables/useFilterMemory';
+import { useFilterMemory } from '@/composables/useFilterMemory';
 import { liveFirst } from '@/utils/matchRow';
 import { weekBoundaries, weekLabel } from '@/utils/matchWeek';
 import { seasonStats as computeSeasonStats } from '@/utils/seasonStats';
@@ -957,23 +960,32 @@ export default {
       }
     );
 
-    onMounted(async () => {
-      // Personalize before the fetches so team/league auto-selection resolves
-      // against the viewer's own age group rather than the U14 fallback
-      // (SB-599): their preference first, then their team's (SB-1286).
-      // Checked against the real list once it has loaded, below.
-      const early =
-        authStore.preferredAgeGroupId?.value ?? authStore.userAgeGroupId?.value;
-      if (early && !props.initialAgeGroupId) {
-        selectedAgeGroupId.value = early;
-      }
+    // Apply what a start-up rule decided (SB-2281). Absent keys stay as they
+    // are; the rules themselves live in utils/matchesStartFilters.js.
+    const applyFilters = patch => {
+      if ('ageGroupId' in patch) selectedAgeGroupId.value = patch.ageGroupId;
+      if (patch.ageGroupTouched) ageGroupTouched.value = true;
+      if ('seasonId' in patch) selectedSeasonId.value = patch.seasonId;
+      if ('viewTab' in patch) selectedViewTab.value = patch.viewTab;
+      if ('matchTypeId' in patch) selectedMatchTypeId.value = patch.matchTypeId;
+      if ('leagueId' in patch) selectedLeagueId.value = patch.leagueId;
+      if ('clubId' in patch) selectedClubId.value = patch.clubId;
+      if ('teamId' in patch) selectedTeam.value = patch.teamId;
+      if ('divisionIds' in patch) selectedDivisionIds.value = patch.divisionIds;
+    };
 
-      // Pre-select user's club if they have one (club fans, club managers).
-      // Done before the fetches so the selectedClubId watcher can't clear the
-      // team that fetchTeams auto-selects.
-      if (authStore.userClubId.value) {
-        selectedClubId.value = authStore.userClubId.value;
-      }
+    const viewerProfile = () => ({
+      preferredAgeGroupId: authStore.preferredAgeGroupId?.value,
+      teamAgeGroupId: authStore.userAgeGroupId?.value,
+      clubId: authStore.userClubId.value,
+    });
+
+    onMounted(async () => {
+      const address = addressFromProps(props);
+
+      // Before the fetches, so team and league auto-selection resolve
+      // against the viewer's own age group and club.
+      applyFilters(earlyFilters({ address, profile: viewerProfile() }));
 
       // Seasons first: fetchLeagues asks about the selected season, so
       // fetching them together would race.
@@ -986,179 +998,38 @@ export default {
       ]);
       await fetchLeagues();
 
-      // A preference is stored without a foreign key, so it can name an age
-      // group that is gone. Fall through to the next rung rather than leave
-      // the dropdown on something it cannot show (SB-1286).
-      if (
-        !props.initialAgeGroupId &&
-        !ageGroups.value.some(ag => ag.id === selectedAgeGroupId.value)
-      ) {
-        const pick = pickDefaultAgeGroupId({
-          preferred: authStore.preferredAgeGroupId?.value,
-          team: authStore.userAgeGroupId?.value,
+      // The address, then memory, then the profile. Split around
+      // fetchMatches: age group and season drive the query, while the
+      // division chips and the competition filter the rows it returns.
+      const saved = readsMemory(address) ? filterMemory.load() : null;
+      applyFilters(
+        startFilters({
+          address,
+          saved,
+          profile: viewerProfile(),
+          current: {
+            ageGroupId: selectedAgeGroupId.value,
+            clubId: selectedClubId.value,
+          },
           ageGroups: ageGroups.value,
-        });
-        if (pick !== null) selectedAgeGroupId.value = pick;
-      }
-
-      // Apply initial filters from props if provided (navigation from FanProfile
-      // or from clicking a team on the League Table)
-      if (props.filterKey > 0) {
-        // The address's view; a link to a team's schedule opens My Club.
-        if (props.initialViewTab) {
-          selectedViewTab.value = props.initialViewTab;
-        } else if (
-          props.initialTeamId ||
-          props.initialClubId ||
-          props.initialLeagueId ||
-          props.initialDivisionId
-        ) {
-          selectedViewTab.value = 'myclub';
-        }
-
-        if (props.initialAgeGroupId) {
-          selectedAgeGroupId.value = props.initialAgeGroupId;
-        }
-        if (props.initialSeasonId) {
-          selectedSeasonId.value = props.initialSeasonId;
-        }
-        if (props.initialMatchTypeId !== undefined) {
-          selectedMatchTypeId.value = props.initialMatchTypeId;
-        }
-        if (props.initialLeagueId) {
-          selectedLeagueId.value = props.initialLeagueId;
-        }
-        // initialDivisionId deliberately does NOT become a filter (SB-1116).
-        //
-        // A conference scopes a *table*; this lands on My Club, which is one
-        // team's schedule, and that schedule is the same one whichever table
-        // you arrived from. Pinning it hid Metropolitan Oval's five Flex
-        // fixtures — they sit in the Empire conference, the chips are built
-        // from the rows that survive the conference filter, and a competition
-        // with no rows gets no chip. Five fixtures gone, and no Flex chip to
-        // reveal them.
-        //
-        // The same trap SB-849 fixed one filter over: handleNavigateToTeam
-        // sends matchTypeId: null because "pinning League here hid their Flex
-        // fixtures behind a filter they had not chosen".
-        //
-        // The prop still arrives, and team resolution below still reads it —
-        // a club can field more than one team at an age group.
-        if (props.initialClubId) {
-          selectedClubId.value = props.initialClubId;
-        }
-
-        // Resolve team. Prefer explicit team id; fall back to
-        // (club_id, age_group_id, league_id, division_id) lookup.
-        let resolvedTeam = null;
-        if (props.initialTeamId) {
-          resolvedTeam = teams.value.find(
-            t => Number(t.id) === Number(props.initialTeamId)
-          );
-        }
-        if (!resolvedTeam && selectedClubId.value && props.initialLeagueId) {
-          resolvedTeam = teams.value.find(team => {
-            if (Number(team.club_id) !== Number(selectedClubId.value))
-              return false;
-            return teamDivisions(team, selectedAgeGroupId.value).some(
-              division =>
-                Number(division.league_id) === Number(props.initialLeagueId) &&
-                (!props.initialDivisionId ||
-                  Number(division.id) === Number(props.initialDivisionId))
-            );
-          });
-        }
-        if (resolvedTeam) {
-          if (!selectedClubId.value) {
-            selectedClubId.value = resolvedTeam.club_id;
-          }
-          selectedTeam.value = String(resolvedTeam.id);
-        }
-      }
-
-      // Restore what the viewer last had, unless they arrived here by
-      // clicking a specific team — that means *that* team, not where they
-      // were last (SB-1112). Split around fetchMatches because age group and
-      // season drive the query, while the division chips and the competition
-      // filter the rows it returns and cannot be checked until they exist.
-      //
-      // An address that names filters wins (SB-2172). One that names a team
-      // — directly, or by club / league / conference as a profile's link
-      // does — means that schedule, so memory is not read at all; otherwise
-      // memory fills in only what the address leaves out.
-      const linked = props.filterKey > 0;
-      const namesSchedule =
-        props.initialTeamId ||
-        props.initialClubId ||
-        props.initialLeagueId ||
-        props.initialDivisionId;
-      const saved = linked && namesSchedule ? null : filterMemory.load();
-      const named = {
-        ageGroupId: linked && props.initialAgeGroupId != null,
-        seasonId: linked && props.initialSeasonId != null,
-        viewTab: linked && !!props.initialViewTab,
-        divisionIds: linked && props.initialDivisionIds != null,
-        matchTypeId: linked && props.initialMatchTypeId !== undefined,
-      };
-
-      if (saved) {
-        const ageGroupId = named.ageGroupId
-          ? null
-          : knownId(saved.ageGroupId, ageGroups.value);
-        if (ageGroupId !== null) {
-          selectedAgeGroupId.value = ageGroupId;
-          // Otherwise SB-599's late-profile watcher yanks it back to the
-          // viewer's own age group a beat after it restores.
-          ageGroupTouched.value = true;
-        }
-
-        const seasonId = named.seasonId
-          ? null
-          : knownId(saved.seasonId, seasons.value);
-        if (seasonId !== null) selectedSeasonId.value = seasonId;
-
-        if (
-          !named.viewTab &&
-          (saved.viewTab === 'myclub' || saved.viewTab === 'all')
-        ) {
-          selectedViewTab.value = saved.viewTab;
-        }
-
-        const clubId = knownId(saved.clubId, clubs.value);
-        if (clubId !== null) selectedClubId.value = clubId;
-
-        const teamId = knownId(saved.teamId, teams.value);
-        if (teamId !== null) selectedTeam.value = String(teamId);
-      }
+          seasons: seasons.value,
+          clubs: clubs.value,
+          teams: teams.value,
+        })
+      );
 
       // Fetch matches for the default "All Matches" tab with current week
       await fetchMatches();
 
-      // Divisions come from the matches on screen, so an id from a season
-      // the viewer no longer has simply is not there — drop it and keep the
-      // rest. All of them gone lands on [], which is every division.
-      if (named.divisionIds) {
-        selectedDivisionIds.value = keepKnownIds(
-          props.initialDivisionIds,
-          visibleDivisions.value
-        );
-      } else if (saved) {
-        selectedDivisionIds.value = keepKnownIds(
-          saved.divisionIds,
-          visibleDivisions.value
-        );
-      }
-
-      // A competition with no chip has no matches here, and selecting it
-      // would filter the list to nothing with no chip lit to explain why.
-      const chipValues = matchTypeChips.value.map(chip => chip.value);
-      if (named.matchTypeId) {
-        if (!chipValues.includes(selectedMatchTypeId.value)) {
-          selectedMatchTypeId.value = null;
-        }
-      } else if (saved && chipValues.includes(saved.matchTypeId ?? null)) {
-        selectedMatchTypeId.value = saved.matchTypeId ?? null;
-      }
+      applyFilters(
+        rowFilters({
+          address,
+          saved,
+          matchTypeId: selectedMatchTypeId.value,
+          visibleDivisions: visibleDivisions.value,
+          chipValues: matchTypeChips.value.map(chip => chip.value),
+        })
+      );
 
       filtersRestored.value = true;
       emitFilters();
