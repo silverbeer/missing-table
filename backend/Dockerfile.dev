@@ -1,5 +1,5 @@
 # See docs/02-development/python-toolchain.md: FROM matches .python-version.
-FROM python:3.13-slim
+FROM python:3.14-slim
 
 WORKDIR /app
 

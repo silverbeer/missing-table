@@ -11,7 +11,7 @@ This guide will help you set up the Missing Table application for local developm
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
 # Install essential development tools
-brew install git node python@3.13
+brew install git node   # uv installs Python (backend/.python-version)
 
 # Install Docker Desktop for Mac
 # Download from: https://www.docker.com/products/docker-desktop/

@@ -1,7 +1,7 @@
 # card-renderer (SB-2007): FastAPI + Playwright headless Chromium.
 # Python and dependencies follow docs/02-development/python-toolchain.md:
 # the FROM minor matches .python-version, uv is pinned, the lock is enforced.
-FROM python:3.13-slim
+FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

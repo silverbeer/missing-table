@@ -119,9 +119,9 @@ refresh_runner() {
 }
 
 # Run backup_database.py from the runner, writing its output to the file in $1.
-# A fresh checkout builds its own environment: backend/.python-version pins
-# Python 3.13 (psycopg2-binary has no 3.14 wheel, and uv would otherwise pick
-# the newest interpreter), and --frozen keeps the job from rewriting uv.lock.
+# A fresh checkout builds its own environment: uv installs the Python that
+# backend/.python-version names (it would otherwise pick the newest
+# interpreter), and --frozen keeps the job from rewriting uv.lock.
 backup_py() {
     local output="$1"
     shift

@@ -69,7 +69,7 @@ flowchart LR
 
 ## Backend
 
-**FastAPI, Python ≥ 3.13, managed with `uv`** (`backend/pyproject.toml`).
+**FastAPI, on the Python in `backend/.python-version`, managed with `uv`** (`backend/pyproject.toml`).
 
 - **Monolith entry point.** `backend/app.py` is 8,736 lines and defines **171 routes
   directly** with `@app.<verb>`. Nine `APIRouter`s in `backend/api/` and

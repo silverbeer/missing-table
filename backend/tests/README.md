@@ -61,7 +61,7 @@ backend/tests/
 
 ### Required Software
 
-- **Python 3.13+** (managed via `uv`)
+- **Python** — the version in `backend/.python-version`, installed by `uv`
 - **Supabase** (local or cloud instance)
 - **PostgreSQL** (via Supabase)
 - **Redis** (optional, for some integration tests)

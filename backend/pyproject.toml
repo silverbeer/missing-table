@@ -2,7 +2,7 @@
 name = "missing-table-backend"
 version = "0.1.0"
 description = "Sports league management backend"
-requires-python = "==3.13.*"
+requires-python = "==3.14.*"
 dependencies = [
     # HOLD fastapi <0.137 (2026-07-19): 0.137 added _IncludedRouter, which
     # crashes prometheus-fastapi-instrumentator's route-name lookup (500 on
@@ -139,7 +139,7 @@ dev = [
 
 # Ruff configuration - Ultra-fast Python linter and formatter
 [tool.ruff]
-target-version = "py313"
+target-version = "py314"
 line-length = 120
 
 [tool.ruff.lint]
@@ -161,6 +161,13 @@ select = [
 ]
 ignore = [
     "S101",   # Use of assert detected (OK for tests)
+    # Python 3.14 evaluates annotations lazily (PEP 649), so ruff now offers to
+    # move annotation-only imports under TYPE_CHECKING and to unquote
+    # annotations. FastAPI and Pydantic read annotations at runtime to validate
+    # requests and models, so a name hidden under TYPE_CHECKING breaks an
+    # endpoint in a way no lint or type check catches (SB-2288).
+    "TC001", "TC002", "TC003",
+    "UP037",
     "S608",   # Possible SQL injection (we'll handle with careful review)
     "B008",   # Do not perform function calls in argument defaults (OK for FastAPI)
     "ARG001", # Unused function argument (common in FastAPI for Depends)
@@ -212,7 +219,7 @@ line-ending = "auto"
 # MyPy configuration - Static type checking
 # Note: strict mode disabled to reduce noise; enable incrementally as codebase matures
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.14"
 warn_return_any = false
 warn_unused_configs = true
 check_untyped_defs = true

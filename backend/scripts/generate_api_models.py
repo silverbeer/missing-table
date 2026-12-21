@@ -55,7 +55,7 @@ def main() -> None:
                 "--snake-case-field",
                 "--strict-nullable",
                 "--target-python-version",
-                "3.13",
+                (backend_dir / ".python-version").read_text().strip(),
             ],
             check=True,
         )

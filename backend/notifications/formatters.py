@@ -9,7 +9,7 @@ All timestamps are rendered in the home club's timezone.
 from __future__ import annotations
 
 from datetime import datetime
-from zoneinfo import ZoneInfo  # noqa: TC003 — used at runtime for tz conversion
+from zoneinfo import ZoneInfo
 
 # Event type → emoji prefix
 _EMOJI = {

@@ -1,7 +1,7 @@
 # Production Dockerfile for Sports League Backend
 # Python and dependencies follow docs/02-development/python-toolchain.md: the
 # FROM minor matches .python-version, uv is pinned, and the lock is enforced.
-FROM python:3.13-slim
+FROM python:3.14-slim
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \

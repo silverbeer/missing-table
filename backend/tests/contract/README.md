@@ -153,16 +153,15 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
-      - name: Set up Python
-        uses: actions/setup-python@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10
         with:
-          python-version: '3.13'
+          version-file: backend/pyproject.toml   # uv installs backend/.python-version
 
       - name: Install dependencies
         run: |
           cd backend
-          pip install uv
-          uv sync
+          uv sync --locked
 
       - name: Run contract tests
         run: |

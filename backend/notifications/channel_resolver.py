@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 import structlog
 
-from dao.club_notifications_dao import ClubNotificationsDAO  # noqa: TC001 — used at runtime for type check
+from dao.club_notifications_dao import ClubNotificationsDAO
 from notifications.audience import players_allowed_at
 from notifications.preferences import is_player_only
 

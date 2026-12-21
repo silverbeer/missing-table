@@ -285,18 +285,15 @@ jobs:
     steps:
     - uses: actions/checkout@v3
     
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.13'
-    
     - name: Install uv
-      run: pip install uv
+      uses: astral-sh/setup-uv@v10
+      with:
+        version-file: backend/pyproject.toml   # uv installs backend/.python-version
     
     - name: Install dependencies
       run: |
         cd backend
-        uv sync --dev
+        uv sync --locked
     
     - name: Setup Supabase
       run: |
