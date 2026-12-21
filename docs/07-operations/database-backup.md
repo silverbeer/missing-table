@@ -400,7 +400,7 @@ one. A backup taken before a table was added shows `older format` instead; it is
 
 ### Environment Requirements
 
-- Python 3.13+ with uv package manager
+- uv (it installs the Python in `backend/.python-version`)
 - Supabase CLI installed and configured
 - Local Supabase instance running
 - Proper environment variables in `backend/.env.local`

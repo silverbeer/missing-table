@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Terminology
 
 - **MT** = missingtable.com (project shorthand)
-- **MT backend** = FastAPI backend (Python 3.13+, located in `backend/`)
+- **MT backend** = FastAPI backend (located in `backend/`; Python version in `backend/.python-version`)
 - **MT frontend** = Vue.js application (located in `frontend/`)
 - **MT scraper** = match-scraper repository (separate repo)
 - **MT db** = Supabase databases (local/prod environments)
@@ -119,7 +119,7 @@ If code mixes business logic with database queries, **STOP and communicate**:
 ## Project Overview
 
 Full-stack web application for MLS Next sports league standings and match schedules.
-- **Backend**: FastAPI (Python 3.13+) in `backend/`
+- **Backend**: FastAPI in `backend/`. Python version and dependencies: [docs/02-development/python-toolchain.md](docs/02-development/python-toolchain.md)
 - **Frontend**: Vue 3 in `frontend/`
 - **Database**: Supabase (local/prod)
 

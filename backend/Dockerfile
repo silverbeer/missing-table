@@ -1,11 +1,14 @@
 # Production Dockerfile for Sports League Backend
+# Python and dependencies follow docs/02-development/python-toolchain.md: the
+# FROM minor matches .python-version, uv is pinned, and the lock is enforced.
 FROM python:3.13-slim
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    UV_PYTHON_DOWNLOADS=never
 
 # Install system dependencies
 # `git` is required because uv syncs telegram-notify and discord-notify
@@ -30,8 +33,8 @@ WORKDIR /app
 RUN useradd --create-home --shell /bin/bash appuser && \
     chown appuser:appuser /app
 
-# Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+# uv, pinned: the same version as [tool.uv] required-version in pyproject.toml.
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 
 # Everything below runs as appuser, so the venv and application code are
 # written with the right ownership and never need chowning afterwards.
@@ -39,8 +42,10 @@ USER appuser
 
 # Copy project configuration and install dependencies
 COPY --chown=appuser:appuser pyproject.toml uv.lock ./
-RUN uv sync --frozen && \
-    uv pip install slowapi redis
+# --locked: fail the build if uv.lock does not match pyproject.toml, rather
+# than install something nobody reviewed. slowapi and redis come from the lock
+# like everything else (they used to be added unlocked here).
+RUN uv sync --locked
 
 # Copy application code
 COPY --chown=appuser:appuser . .

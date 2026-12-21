@@ -2,11 +2,13 @@
 name = "missing-table-backend"
 version = "0.1.0"
 description = "Sports league management backend"
-requires-python = ">=3.13"
+requires-python = "==3.13.*"
 dependencies = [
-    # fastapi 0.137 introduced _IncludedRouter, which crashes
-    # prometheus-fastapi-instrumentator's route-name lookup (500 on every
-    # router-included endpoint). Unpin once the instrumentator supports it.
+    # HOLD fastapi <0.137 (2026-07-19): 0.137 added _IncludedRouter, which
+    # crashes prometheus-fastapi-instrumentator's route-name lookup (500 on
+    # every router-included endpoint).
+    # Lift when: the instrumentator handles it, or we drop the instrumentator
+    # (request timing already reaches Loki through the access log).
     "fastapi>=0.115.4,<0.137",
     "uvicorn>=0.32.0",
     "pydantic>=2.9.2",
@@ -55,7 +57,17 @@ dependencies = [
     "sb-notify",
     "pywebpush>=2.0.1",
     "python-multipart>=0.0.32",
+    # HOLD google-adk ==2.16.1 (2026-12-19): MT AI relies on ADK behaviour read
+    # from the installed code (McpToolset, header_provider, tool_filter), and
+    # 2.16.1 is the first release that allows the OpenTelemetry fix (SB-2237).
+    # Lift when: never automatically. Move it deliberately and re-check
+    # "Verified library facts" in docs/03-architecture/mt2/mcp.md.
     "google-adk[mcp]==2.16.1",
+    # HOLD mcp ==2.3.0 (2026-10-10): mt-mcp is built on MCPServer internals
+    # verified against this release (token_verifier, middleware hook,
+    # streamable_http_app, DNS-rebinding defaults).
+    # Lift when: never automatically. Move it deliberately and re-check
+    # "Verified library facts" in docs/03-architecture/mt2/mcp.md.
     "mcp==2.3.0",
     "h2>=4.1.0",
 ]
@@ -67,9 +79,12 @@ sb-notify = { git = "https://github.com/silverbeer/sb-notify", tag = "v0.4.0" }
 
 [project.optional-dependencies]
 # MT AI against a local Ollama model (mt_ai/models.py). Never in the prod image.
-# Pinned exactly: litellm 1.82.7/1.82.8 were malicious PyPI releases (March 2026).
 local-ai = [
-    "litellm==1.113.3",  # CVE-2026-114612 is fixed from 1.100.4 on
+    # HOLD litellm ==1.113.3 (2026-10-10): litellm 1.82.7/1.82.8 were malicious
+    # PyPI releases (March 2026), so it never moves without a person reading the
+    # release. CVE-2026-114612 is fixed from 1.100.4 on.
+    # Lift when: never automatically. Review the release, then move the pin.
+    "litellm==1.113.3",
 ]
 dev = [
     "pytest>=8.3.3",
@@ -93,6 +108,11 @@ packages = ["."]
 [project.scripts]
 mt-cli = "cli:app"
 mt = "mt_cli:app"
+
+[tool.uv]
+# The uv this project is built with. CI's setup-uv reads it from here; the
+# Dockerfiles copy the same version. See docs/02-development/python-toolchain.md.
+required-version = ">=0.14,<0.15"
 
 [dependency-groups]
 dev = [

@@ -27,9 +27,9 @@ in-cluster frontend on :8080), `CARD_TIMEOUT_S` (15), `CARD_CONCURRENCY` (1).
 
 ```bash
 cd card-renderer
-uv venv -p 3.13 && uv pip install -r requirements-dev.txt
-.venv/bin/python -m playwright install --only-shell chromium
-.venv/bin/python -m pytest tests     # real renders against a stand-in page
+uv sync                              # Python from .python-version, packages from uv.lock
+uv run playwright install --only-shell chromium
+uv run pytest tests                  # real renders against a stand-in page
 ```
 
 The image tag is the git tree hash of this directory; CI builds it only when

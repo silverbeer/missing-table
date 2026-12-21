@@ -81,7 +81,7 @@ npm install -g supabase
 #### Windows
 - Install [Git for Windows](https://git-scm.com/download/win)
 - Install [Node.js](https://nodejs.org/)
-- Install [Python 3.13](https://www.python.org/downloads/)
+- Python: nothing to install. uv installs the version in `backend/.python-version` on the first `uv sync`
 - Install [Docker Desktop](https://www.docker.com/products/docker-desktop)
 - Install [UV](https://docs.astral.sh/uv/getting-started/installation/)
 - Install Supabase CLI: `npm install -g supabase`

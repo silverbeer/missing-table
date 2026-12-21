@@ -16,12 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.13'
-
-      - name: Install psycopg2
-        run: pip install "psycopg2-binary>=2.9.10"
+          version-file: backend/pyproject.toml
 
       - name: Check prod migration drift
         id: drift
@@ -32,7 +29,7 @@ jobs:
           # (1) from a misconfiguration like a missing DB URL (2). The job still
           # goes red on any non-zero, but only exit 1 should file a Linear issue.
           set +e
-          python scripts/check_migration_drift.py --env prod | tee drift_report.txt
+          uv run --no-project --python "$(cat backend/.python-version)" --with "psycopg2-binary>=2.9.10" python scripts/check_migration_drift.py --env prod | tee drift_report.txt
           code=${PIPESTATUS[0]}
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit "$code"
@@ -43,7 +40,7 @@ jobs:
         if: always()
         env:
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
-        run: python scripts/check_oauth_guard.py --env prod
+        run: uv run --no-project --python "$(cat backend/.python-version)" --with "psycopg2-binary>=2.9.10" python scripts/check_oauth_guard.py --env prod
 
       - name: File/update Linear issue on drift
         # Only on real drift (exit 1) — NOT on config failures (exit 2), which
