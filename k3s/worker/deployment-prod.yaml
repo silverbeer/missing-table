@@ -224,14 +224,11 @@ spec:
           runAsUser: 1000
           runAsGroup: 1000
           allowPrivilegeEscalation: false
-          # KSV-0014 (read-only root filesystem) is NOT set, and this is not
-          # an oversight. The entrypoint runs `uv run`, which reconciles
-          # /app/.venv at startup; with a read-only root it dies on
-          #   error: failed to remove directory `/app/.venv/include`:
-          #   Read-only file system (os error 30)
-          # and the pod crash-loops. Making this true means making the image
-          # not rebuild its venv at boot — a Dockerfile/entrypoint change,
-          # not a manifest one.
+          # KSV-0014 (read-only root filesystem) is NOT set yet. It used to be
+          # impossible: the entrypoint ran `uv run`, which rebuilt /app/.venv
+          # at every start. Since SB-2284 the entrypoint runs the venv's
+          # Python directly, so what is left is a writable /tmp (an emptyDir)
+          # for beat's --schedule file, then this can be true.
           readOnlyRootFilesystem: false
           capabilities:
             drop:

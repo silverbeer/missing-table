@@ -296,7 +296,7 @@ def stash_public_video(mp4: bytes) -> str:
     response_class=Response,
     responses={200: {"content": {"image/jpeg": {}}, "description": "A card parked for Instagram"}},
 )
-async def get_public_card(key: str):
+def get_public_card(key: str):
     """A card parked for Instagram to download (SB-2017). Public by design:
     Meta fetches it without a login. 404 once the key expires."""
     cache = get_cache()
@@ -316,7 +316,7 @@ async def get_public_card(key: str):
     response_class=Response,
     responses={200: {"content": {"video/mp4": {}}, "description": "A reel parked for Instagram"}},
 )
-async def get_public_video(key: str):
+def get_public_video(key: str):
     """A reel parked for Instagram to download (SB-2179). Public by design,
     like the card route above: Meta fetches it without a login. 404 once the
     key expires."""

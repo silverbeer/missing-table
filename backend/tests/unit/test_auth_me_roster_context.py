@@ -10,7 +10,6 @@ No database — `player_dao` is patched.
 
 from __future__ import annotations
 
-import asyncio
 from unittest.mock import patch
 
 import pytest
@@ -46,9 +45,7 @@ def _call_me(profile: dict, teams: list[dict]) -> dict:
         patch.object(app_module.player_dao, "get_user_profile_with_relationships", return_value=profile),
         patch.object(app_module.player_dao, "get_all_current_player_teams", return_value=teams),
     ):
-        result = asyncio.run(
-            app_module.get_current_user_info(current_user={"user_id": "u-1", "email": "gabe@example.com"})
-        )
+        result = app_module.get_current_user_info(current_user={"user_id": "u-1", "email": "gabe@example.com"})
     return result["user"]["profile"]
 
 

@@ -461,7 +461,7 @@ Secrets are managed via Kubernetes Secrets - NEVER committed to git.
 ## Architecture
 
 ### Backend (`backend/`)
-- FastAPI application in `app.py`
+- FastAPI application in `app.py`. Handlers are plain `def` unless they await (CI-enforced): [docs/02-development/api-performance.md](docs/02-development/api-performance.md)
 - DAO pattern: `dao/enhanced_data_access_fixed.py`, `dao/supabase_data_access.py`
 - Auth: `auth.py` (JWT, roles: admin, team_manager, user)
 - Dependencies: `uv` + `pyproject.toml`

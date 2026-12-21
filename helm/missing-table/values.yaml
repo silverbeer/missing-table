@@ -99,18 +99,11 @@ backend:
     #   CACHE_ENABLED: "true"
     extra: {}
   
-  command:
-    - "uv"
-    - "run"
-    - "uvicorn"
-    - "app:app"
-    - "--host"
-    - "0.0.0.0"
-    - "--port"
-    - "8000"
-    
-  # Note: To use the minimal test version (for testing only), change to:
-  # - "test_minimal_app:app"
+  # No command: the image's entrypoint starts uvicorn from its virtualenv and
+  # logs the build SHA first. A command here would skip both, and `uv run`
+  # would re-check the lock at start-up, fetching git-sourced packages
+  # (SB-2284). Set UVICORN_WORKERS in env to run more than one process.
+  command: []
   
   resources:
     requests:

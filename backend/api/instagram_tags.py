@@ -64,7 +64,7 @@ def _check_id(entity_id: int) -> None:
 
 
 @router.get("/api/admin/{kind}/{entity_id}/instagram")
-async def get_instagram_tags(
+def get_instagram_tags(
     kind: Kind, entity_id: int, current_user: dict[str, Any] = Depends(require_admin)
 ) -> dict[str, Any]:
     _check_id(entity_id)
@@ -76,7 +76,7 @@ async def get_instagram_tags(
 
 
 @router.patch("/api/admin/{kind}/{entity_id}/instagram")
-async def set_instagram_tags(
+def set_instagram_tags(
     kind: Kind,
     entity_id: int,
     body: dict[str, Any],

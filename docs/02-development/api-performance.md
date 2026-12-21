@@ -1,0 +1,53 @@
+# API performance: handlers, processes, start-up
+
+How the backend serves requests concurrently, and the rules that keep it that
+way (SB-2284, epic _MT — Performance_).
+
+## `def`, not `async def`, unless the handler awaits
+
+A FastAPI handler declared `async def` runs on the event loop. If its body only
+makes blocking calls, as almost every MT handler does (the supabase client's
+`.execute()` is synchronous), each request blocks **every other request in the
+process** until it returns. A plain `def` handler runs in FastAPI's thread pool
+(40 threads by default), so a slow query only holds its own thread.
+
+| Write       | When                                                                                     |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| `def`       | The handler calls DAOs, the supabase client, or anything else synchronous. The default.  |
+| `async def` | The handler awaits something: an async HTTP client, `await request.json()`, a websocket. |
+
+`tests/unit/test_no_blocking_async_routes.py` fails CI on an `async def` route
+whose body never awaits. Auth dependencies (`get_current_user_required`, ...)
+are already plain `def`, and the access log's request id follows a request into
+its thread (anyio copies context variables).
+
+Measured locally with k6 (10 parallel GETs per page; 10 users for 35 s), before
+and after converting 245 handlers:
+
+| p50 / p95                | Before           | After            |
+| ------------------------ | ---------------- | ---------------- |
+| Page, 1 user             | 274 / 355 ms     | 176 / 240 ms     |
+| Page, 10 users           | 2,705 / 3,311 ms | 2,003 / 2,680 ms |
+| `/api/version`, 10 users | 702 / 1,262 ms   | 7 / 169 ms       |
+| Pages served in the run  | 135              | 176              |
+
+## One process, for now
+
+Prod runs one uvicorn process in a pod limited to 1 CPU. Under the load test the
+process sits at about 93% CPU, so the remaining wait is Python work, not
+blocking. Two workers halved the busy page time locally (p50 962 ms), but on a
+laptop with spare cores. In prod they would share one CPU, add about 265 MiB,
+and split the `/metrics` counters between processes (prometheus_client needs
+multiprocess mode for that). Prod traffic is far below the test's, so the
+lever is kept in reserve: set `UVICORN_WORKERS` in the backend's env. The rate
+limiter already counts in Redis and the notification retry worker claims rows
+atomically, so neither assumes one process.
+
+The slowest call under load is `/api/leagues/available`; slow endpoints are
+SB-2286.
+
+## Start-up: the virtualenv, not `uv run`
+
+See [python-toolchain.md](python-toolchain.md#in-mt): containers run
+`uvicorn` and `python -m celery` from the image's virtualenv. `uv run` re-checks
+the lock at every start and needs GitHub to do it.

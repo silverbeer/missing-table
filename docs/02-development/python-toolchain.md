@@ -48,10 +48,11 @@ Python 3.14 they offer to move annotation-only imports under `TYPE_CHECKING`,
 but FastAPI and Pydantic read annotations at runtime, so a hidden import
 breaks an endpoint where no lint or type check sees it.
 
-Not covered yet: the Helm deployment starts the API with `uv run uvicorn …`
-(`helm/missing-table/values-prod.yaml`), which re-checks the environment at
-start-up. It works, but the image could run the venv's `uvicorn` directly;
-that change belongs with the worker-count work in SB-2284.
+Containers start from the image's virtualenv, never `uv run` (SB-2284). The
+virtualenv is on `PATH`, and `backend/docker-entrypoint.sh` runs `uvicorn` and
+`python -m celery` directly. `uv run` re-checks the lock at every start and
+fetches the git-sourced packages to do it: in the image it took 32 s and
+failed without network, so a pod could not restart while GitHub was down.
 
 ## Who provides Python
 

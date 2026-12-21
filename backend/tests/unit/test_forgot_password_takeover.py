@@ -74,7 +74,7 @@ def call():
             patch.object(app_module, "EmailService", return_value=mailer),
             patch.object(app_module, "auth_service_client", auth_client),
         ):
-            response = await app_module.forgot_password(
+            response = app_module.forgot_password(
                 make_request(next_ip()), ForgotPasswordRequest(identifier="tom")
             )
         return response, mailer, auth_client
@@ -118,7 +118,7 @@ class TestTheResponseGivesNothingAway:
         with (
             patch.object(app_module.player_dao, "get_user_for_password_reset", return_value=None),
         ):
-            unknown = await app_module.forgot_password(
+            unknown = app_module.forgot_password(
                 make_request(next_ip()), ForgotPasswordRequest(identifier="nobody")
             )
 
