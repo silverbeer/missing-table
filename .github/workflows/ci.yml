@@ -185,7 +185,7 @@ jobs:
       - name: Build and push backend
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
-          docker build -t ghcr.io/silverbeer/missing-table-backend:${SHORT_SHA} -f backend/Dockerfile backend/
+          docker build --build-arg GIT_SHA=${SHORT_SHA} -t ghcr.io/silverbeer/missing-table-backend:${SHORT_SHA} -f backend/Dockerfile backend/
           docker push ghcr.io/silverbeer/missing-table-backend:${SHORT_SHA}
       - name: Build and push frontend
         run: |
