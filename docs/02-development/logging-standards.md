@@ -107,13 +107,24 @@ multi-line text (SB-1283).
 
 uvicorn's own access log is disabled. `TraceMiddleware` writes one
 `http_request` event per request instead, with `method`, `path`, `status`,
-`duration_ms`, `client_ip` and the trace IDs. Its level follows the status:
+`response_ms`, `duration_ms`, `client_ip` and the trace IDs. Its level follows the status:
 
 | Status | Level |
 |--------|-------|
 | 5xx, or an unhandled exception | `ERROR` (with `exception`) |
 | 4xx | `WARNING` |
 | other | `INFO` (`DEBUG` for `/health` and `/metrics`) |
+
+The two times answer different questions (SB-2283):
+
+| Field | Stops when | Use it for |
+|-------|------------|------------|
+| `response_ms` | the last byte of the response is sent | how long the caller waited |
+| `duration_ms` | the app returns, after any `BackgroundTasks` | total work, including notifications and delayed Instagram stories |
+
+`response_ms` is `null` when the response never finished: an unhandled
+exception, or a stream cut off part-way. It is not zero. Neither field includes
+time a request spent queued before the middleware ran.
 
 An unhandled exception is logged once, on its `http_request` line; uvicorn's
 duplicate "Exception in ASGI application" record is filtered out.
@@ -213,7 +224,7 @@ except Exception as e:
 
 ### Find slow requests
 ```logql
-{app="missing-table"} | json | event="http_request" | duration_ms > 1000
+{app="missing-table"} | json | event="http_request" | response_ms > 1000
 ```
 
 ### Find failed requests

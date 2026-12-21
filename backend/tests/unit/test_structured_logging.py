@@ -10,9 +10,11 @@ from __future__ import annotations
 import io
 import json
 import logging
+import time
 
 import pytest
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from logging_config import DropAlreadyLoggedASGIException, setup_logging
@@ -60,6 +62,28 @@ def client_and_logs():
     def boom():
         raise RuntimeError('relation "public.channel_requests" does not exist')
 
+    @app.get("/background")
+    def background(tasks: BackgroundTasks):
+        tasks.add_task(time.sleep, 0.3)
+        return {"ok": True}
+
+    @app.get("/stream")
+    def stream_slowly():
+        def chunks():
+            yield b"a"
+            time.sleep(0.3)
+            yield b"b"
+
+        return StreamingResponse(chunks())
+
+    @app.get("/stream-cut")
+    def stream_cut():
+        def chunks():
+            yield b"a"
+            raise RuntimeError("cut off")
+
+        return StreamingResponse(chunks())
+
     def lines():
         return [json.loads(line) for line in stream.getvalue().splitlines()]
 
@@ -80,6 +104,33 @@ def test_success_is_one_info_json_line_with_request_id(client_and_logs):
     assert line["status"] == 200
     assert line["path"] == "/ok"
     assert line["request_id"] == "mt-req-abc12345"
+
+
+def test_response_time_leaves_out_background_tasks(client_and_logs):
+    client, lines = client_and_logs
+    client.get("/background")
+
+    [line] = _request_lines(lines())
+    assert line["duration_ms"] >= 300
+    assert line["duration_ms"] - line["response_ms"] >= 290
+
+
+def test_response_time_runs_to_the_last_byte_of_a_stream(client_and_logs):
+    client, lines = client_and_logs
+    client.get("/stream")
+
+    [line] = _request_lines(lines())
+    assert line["response_ms"] >= 300
+
+
+@pytest.mark.parametrize("path", ["/boom", "/stream-cut"])
+def test_response_that_never_finished_has_no_response_time(client_and_logs, path):
+    client, lines = client_and_logs
+    client.get(path)
+
+    [line] = _request_lines(lines())
+    assert line["response_ms"] is None
+    assert line["duration_ms"] is not None
 
 
 def test_4xx_is_warning(client_and_logs):

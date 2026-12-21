@@ -15,6 +15,11 @@ status (5xx ERROR, 4xx WARNING), with an unhandled exception folded into
 that same line. It is pure ASGI rather than BaseHTTPMiddleware so the trace
 IDs stay bound while the response is sent and while the exception
 propagates - BaseHTTPMiddleware unbinds them before either (SB-1283).
+
+The line carries two times (SB-2283). `response_ms` stops when the last byte
+of the response is sent: what the caller waited. `duration_ms` stops when the
+app returns, which is after any BackgroundTasks, so a goal that schedules a
+delayed Instagram story reads as tens of seconds there.
 """
 
 import logging
@@ -126,14 +131,20 @@ class TraceMiddleware:
         structlog.contextvars.bind_contextvars(session_id=session_id, request_id=request_id)
 
         status: int | None = None
+        response_ms: float | None = None  # stays None if the response never finished
         started = time.perf_counter()
 
+        def elapsed_ms() -> float:
+            return round((time.perf_counter() - started) * 1000, 1)
+
         async def send_with_trace(message: Message) -> None:
-            nonlocal status
+            nonlocal status, response_ms
             if message["type"] == "http.response.start":
                 status = message["status"]
                 MutableHeaders(scope=message)["X-Request-ID"] = request_id
             await send(message)
+            if message["type"] == "http.response.body" and not message.get("more_body", False):
+                response_ms = elapsed_ms()
 
         exc: BaseException | None = None
         try:
@@ -154,7 +165,8 @@ class TraceMiddleware:
                 method=scope["method"],
                 path=loggable_path(scope),
                 status=final_status,
-                duration_ms=round((time.perf_counter() - started) * 1000, 1),
+                response_ms=response_ms,
+                duration_ms=elapsed_ms(),
                 client_ip=client[0] if client else None,
                 exc_info=exc,
             )
