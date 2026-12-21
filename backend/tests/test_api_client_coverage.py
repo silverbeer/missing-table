@@ -40,9 +40,10 @@ def load_inventory():
 def get_fastapi_routes():
     """Get all (method, path) tuples from the FastAPI app."""
     from app import app
+    from route_table import flat_routes
 
     routes = set()
-    for route in app.routes:
+    for route in flat_routes(app.routes):
         if not hasattr(route, "methods"):
             continue
         path = route.path

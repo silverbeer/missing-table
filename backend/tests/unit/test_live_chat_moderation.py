@@ -114,9 +114,10 @@ class TestPostMessage:
 
     def test_the_chat_route_carries_a_limit(self):
         import app as app_module
+        from route_table import flat_routes
 
         route = next(
-            r for r in app_module.app.routes if getattr(r, "path", "") == "/api/matches/{match_id}/live/message"
+            r for r in flat_routes(app_module.app.routes) if getattr(r, "path", "") == "/api/matches/{match_id}/live/message"
         )
         assert hasattr(route.endpoint, "__wrapped__")
 

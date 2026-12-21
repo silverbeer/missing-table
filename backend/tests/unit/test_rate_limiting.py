@@ -129,10 +129,11 @@ class TestTheConfigIsHonest:
 
     def test_the_auth_routes_carry_a_limit(self):
         import app as app_module
+        from route_table import flat_routes
 
         limited = {
             route.path
-            for route in app_module.app.routes
+            for route in flat_routes(app_module.app.routes)
             if getattr(route, "endpoint", None) and hasattr(route.endpoint, "__wrapped__")
         }
         for path in (

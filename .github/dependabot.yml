@@ -33,26 +33,22 @@ updates:
     # held by another package's own cap, so pyproject.toml has nothing to
     # annotate: the HOLD lives here only.
     ignore:
-      # HOLD fastapi <0.137 (2026-07-19): crashes prometheus-fastapi-instrumentator.
-      # Lift when: the instrumentator handles it, or we drop it.
-      - dependency-name: fastapi
-        versions: ['>=0.137']
-      # HOLD google-adk ==2.16.1 (2026-12-19), mcp ==2.3.0 (2026-10-10),
+      # HOLD google-adk ==2.17.1 (2026-12-21), mcp ==2.4.0 (2026-12-21),
       # litellm ==1.113.3 (2026-10-10): moved by hand only, after re-checking
       # docs/03-architecture/mt2/mcp.md (litellm: after reading the release).
       - dependency-name: google-adk
       - dependency-name: mcp
       - dependency-name: litellm
-      # HOLD httpx <0.29 (2026-12-19): supabase requires <0.29; only its 3.0
-      # alpha accepts 0.29. Lift when: a stable supabase allows 0.29.
+      # HOLD httpx <0.29 (2026-12-21): supabase 2.34.3 requires <0.29; only its
+      # 3.0 alphas accept 0.29. Lift when: a stable supabase allows 0.29.
       - dependency-name: httpx
         versions: ['>=0.29']
-      # HOLD python-dateutil <3 (2026-12-19): celery 5.7 requires exactly
-      # 2.9.0.post0, so 4.x would downgrade celery. Lift when: celery allows it.
+      # HOLD python-dateutil <3 (2026-12-21): celery 5.7.0 (latest) requires
+      # exactly 2.9.0.post0, so 4.x would downgrade celery. Lift when: celery allows it.
       - dependency-name: python-dateutil
         versions: ['>=3']
-      # HOLD opentelemetry 1.45.2 / instrumentation 0.66b2 (2026-12-19):
-      # google-adk 2.16.1 caps OpenTelemetry there. Lift when: google-adk moves.
+      # HOLD opentelemetry 1.45.2 / instrumentation 0.66b2 (2026-12-21):
+      # google-adk 2.17.1 (latest) caps OpenTelemetry there. Lift when: google-adk moves.
       - dependency-name: opentelemetry-api
         versions: ['>1.45.2']
       - dependency-name: opentelemetry-sdk
