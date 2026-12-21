@@ -56,9 +56,10 @@ def get_fastapi_routes():
             os.environ[var] = default
 
     from app import app
+    from route_table import flat_routes
 
     routes = []
-    for route in app.routes:
+    for route in flat_routes(app.routes):
         if not hasattr(route, "methods"):
             continue
         path = route.path

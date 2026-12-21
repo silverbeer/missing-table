@@ -1,9 +1,9 @@
 """Every route requires a login unless it is on PUBLIC_ROUTES (SB-1768).
 
 MT is invite-only: no club, team, player or match data is served to a caller
-who is not logged in. This walks the real app's route table — included routers
-are flattened into it — and fails on any route whose dependency tree does not
-reach an auth dependency that rejects a missing or bad token. A new route
+who is not logged in. This walks the real app's route table — included
+routers expanded by ``route_table.flat_routes`` — and fails on any route whose
+dependency tree does not reach an auth dependency that rejects a missing or bad token. A new route
 without auth fails CI here; making it public means adding it below with the
 reason, in review.
 """
@@ -11,6 +11,8 @@ reason, in review.
 import pytest
 from fastapi.routing import APIRoute, APIWebSocketRoute
 from starlette.routing import Mount, Route
+
+from route_table import flat_routes
 
 # (method, path) → why a logged-out caller may reach it.
 PUBLIC_ROUTES = {
@@ -107,7 +109,7 @@ class TestRouteAuthGuard:
     def test_every_route_requires_login_unless_listed_public(self):
         from app import app
 
-        unguarded = _unguarded(app.routes, _auth_dependencies(), _skipped_paths())
+        unguarded = _unguarded(flat_routes(app.routes), _auth_dependencies(), _skipped_paths())
         assert not unguarded, (
             f"Routes reachable without a login (add auth, or PUBLIC_ROUTES with a reason): {unguarded}"
         )
@@ -136,7 +138,7 @@ class TestRouteAuthGuard:
         ]
         assert any(isinstance(r, APIWebSocketRoute) for r in injected)
 
-        unguarded = _unguarded([*app.routes, *injected], _auth_dependencies(), _skipped_paths())
+        unguarded = _unguarded(flat_routes([*app.routes, *injected]), _auth_dependencies(), _skipped_paths())
 
         assert unguarded == [
             "APIWebSocketRoute /api/live/{match_id}",
@@ -148,7 +150,7 @@ class TestRouteAuthGuard:
         # A stale entry would let a later route reuse the path unguarded.
         from app import app
 
-        present = {(m, r.path) for r in app.routes if isinstance(r, APIRoute) for m in r.methods}
+        present = {(m, r.path) for r in flat_routes(app.routes) if isinstance(r, APIRoute) for m in r.methods}
         assert set(PUBLIC_ROUTES) - present == set()
 
     def test_public_routes_really_are_public(self):
@@ -158,7 +160,7 @@ class TestRouteAuthGuard:
         auth_deps = _auth_dependencies()
         guarded = {
             (m, r.path)
-            for r in app.routes
+            for r in flat_routes(app.routes)
             if isinstance(r, APIRoute) and _requires_login(r, auth_deps)
             for m in r.methods
         }
@@ -173,7 +175,7 @@ class TestRouteAuthGuard:
         assert not hasattr(auth, "get_current_user_optional")
         offenders = [
             f"{sorted(r.methods)} {r.path}"
-            for r in app.routes
+            for r in flat_routes(app.routes)
             if isinstance(r, APIRoute)
             and any(getattr(c, "__name__", "") == "get_current_user_optional" for c in _calls(r.dependant))
         ]

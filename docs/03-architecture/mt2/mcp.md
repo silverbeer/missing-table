@@ -422,20 +422,20 @@ wants it.
 
 ---
 
-## Verified library facts (2026-10-10)
+## Verified library facts (2026-12-21)
 
 Read from installed code, not from memory. Re-check when either version moves.
 
-**google-adk 2.10.0** (`backend/` moved to 2.16.1 on 2026-12-19; MT AI through mt-mcp re-tested)
+**google-adk 2.17.1** (re-checked 2026-12-21, SB-2289; first written against 2.10.0)
 - `google.adk.tools.mcp_tool.McpToolset` with `StreamableHTTPConnectionParams`
   (also SSE, stdio).
-- `header_provider: Callable[[ReadonlyContext], dict[str, str]]` sets headers per
-  request — how MT AI forwards the caller's bearer. ADK caches tool lists per header
+- `header_provider: Callable[[ReadonlyContext], dict[str, str] | Awaitable[...]]`
+  (may be async in 2.17.1) sets headers per request — how MT AI forwards the caller's bearer. ADK caches tool lists per header
   identity.
 - `tool_filter` (list or predicate) for the client-side cap.
-- Requires the `google-adk[mcp]` extra (`mcp>=1.24,<3`); `mcp` is not installed today.
+- Requires the `google-adk[mcp]` extra (`mcp>=1.24,<3`), installed with the backend.
 
-**mcp (Python SDK) 2.3.0** (latest at time of writing)
+**mcp (Python SDK) 2.4.0** (re-checked 2026-12-21, SB-2289; first written against 2.3.0)
 - The high-level server is `mcp.server.mcpserver.MCPServer`. The 1.x
   `mcp.server.fastmcp` path is gone — most examples online are 1.x.
 - `MCPServer(token_verifier=..., auth=...)`; `TokenVerifier.verify_token(token)` is
@@ -444,6 +444,8 @@ Read from installed code, not from memory. Re-check when either version moves.
 - `streamable_http_app(streamable_http_path="/mcp", stateless_http=..., host=...,
   transport_security=...)` returns a Starlette app to mount; its session manager must
   run inside the FastAPI lifespan (the backend has none yet).
+  2.4.0 adds `max_sessions`, `session_idle_timeout`, `json_cancel_on_disconnect`
+  and `max_request_body_size`; mt-mcp leaves them at their defaults.
 - Role-filtered listing uses the public `middleware=[...]` hook (`ServerMiddleware`:
   `(ctx, call_next)`), not an override of the private `_handle_list_tools`. `mcp` is
   still pinned exactly.

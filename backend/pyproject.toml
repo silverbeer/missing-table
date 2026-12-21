@@ -4,12 +4,8 @@ version = "0.1.0"
 description = "Sports league management backend"
 requires-python = "==3.14.*"
 dependencies = [
-    # HOLD fastapi <0.137 (2026-07-19): 0.137 added _IncludedRouter, which
-    # crashes prometheus-fastapi-instrumentator's route-name lookup (500 on
-    # every router-included endpoint).
-    # Lift when: the instrumentator handles it, or we drop the instrumentator
-    # (request timing already reaches Loki through the access log).
-    "fastapi>=0.115.4,<0.137",
+    # 0.137+ makes app.routes a tree; walk it with route_table.flat_routes.
+    "fastapi>=0.168.4",
     "uvicorn>=0.32.0",
     "pydantic>=2.9.2",
     "pandas>=2.2.3",
@@ -37,7 +33,7 @@ dependencies = [
     "opentelemetry-instrumentation-requests>=0.49b0",
     "opentelemetry-instrumentation-redis>=0.49b0",
     "user-agents>=2.2.0",
-    "celery>=5.5.3",
+    "celery>=5.7.0",
     "structlog>=25.4.0",
     "prometheus-fastapi-instrumentator>=7.0.0",
     "jsonschema>=4.25.1",
@@ -57,18 +53,18 @@ dependencies = [
     "sb-notify",
     "pywebpush>=2.0.1",
     "python-multipart>=0.0.32",
-    # HOLD google-adk ==2.16.1 (2026-12-19): MT AI relies on ADK behaviour read
-    # from the installed code (McpToolset, header_provider, tool_filter), and
-    # 2.16.1 is the first release that allows the OpenTelemetry fix (SB-2237).
+    # HOLD google-adk ==2.17.1 (2026-12-21): MT AI relies on ADK behaviour read
+    # from the installed code (McpToolset, header_provider, tool_filter),
+    # re-checked for 2.17.1 (SB-2289).
     # Lift when: never automatically. Move it deliberately and re-check
     # "Verified library facts" in docs/03-architecture/mt2/mcp.md.
-    "google-adk[mcp]==2.16.1",
-    # HOLD mcp ==2.3.0 (2026-10-10): mt-mcp is built on MCPServer internals
+    "google-adk[mcp]==2.17.1",
+    # HOLD mcp ==2.4.0 (2026-12-21): mt-mcp is built on MCPServer internals
     # verified against this release (token_verifier, middleware hook,
     # streamable_http_app, DNS-rebinding defaults).
     # Lift when: never automatically. Move it deliberately and re-check
     # "Verified library facts" in docs/03-architecture/mt2/mcp.md.
-    "mcp==2.3.0",
+    "mcp==2.4.0",
     "h2>=4.1.0",
 ]
 
