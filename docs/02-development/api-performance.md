@@ -51,3 +51,26 @@ SB-2286.
 See [python-toolchain.md](python-toolchain.md#in-mt): containers run
 `uvicorn` and `python -m celery` from the image's virtualenv. `uv run` re-checks
 the lock at every start and needs GitHub to do it.
+
+## Polling
+
+Two polls were 59% of all prod requests (14 days to 2026-12-21): the LIVE tab's
+`GET /api/matches/live` (every signed-in tab, every 30 s) and the admin badge's
+`GET /api/admin/attention/counts` (every 60 s). SB-2285:
+
+- **Hidden tabs do not poll.** `frontend/src/utils/pollWhileVisible.js` stops
+  the timer while the tab is hidden and fetches at once when it is shown
+  again. Use it for any new poll.
+- **`/api/matches/live` is cached 15 s** in Redis (`LIVE_MATCHES_CACHE_TTL`),
+  keyed by both of its arguments. Kick-off, goals, full time and cancellation
+  clear it through `MATCHES_CACHE_PATTERN`; the TTL bounds anything written
+  where the API's cache cannot be cleared (the ingest worker).
+- **The attention counts run in parallel.** Five count queries one after
+  another took about 250 ms, and with a 60 s poll against a 30 s cache nearly
+  every poll was a miss.
+- **A failed read is not an empty one.** `get_live_matches` raises instead of
+  returning `[]` (which told every tab nothing was live), and an uncountable
+  app-access queue is `null`, shown as "could not be counted", never 0.
+
+What is left on every request is authentication's own `user_profiles` lookup
+(one Supabase round trip, about 50 ms from the cluster): see SB-2286.

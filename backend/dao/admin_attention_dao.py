@@ -15,6 +15,7 @@ count queries).
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import structlog
@@ -42,6 +43,7 @@ class AdminAttentionDAO(BaseDAO):
               "channel_requests": int,
               "support_inbox": int,
               "content_reports": int,
+              "app_access_requests": int | None,
               "total": int,
             }
 
@@ -50,14 +52,33 @@ class AdminAttentionDAO(BaseDAO):
         channel_requests counts distinct rows with either telegram_status
         or discord_status in 'pending'; support_inbox sums unread messages
         across threads in 'new' or 'awaiting_admin'.
-        """
-        invite_requests = self._count_pending_invite_requests()
-        channel_requests = self._count_pending_channel_requests()
-        support_inbox = EmailThreadsDAO(self.connection_holder).unread_count_for_attention()
-        content_reports = self._count_pending_content_reports()
-        app_access = self._count_pending_app_access()
 
-        total = invite_requests + channel_requests + support_inbox + content_reports + app_access
+        The five counts run at once (SB-2285): one after another they took
+        about 250 ms in prod, and the badge polls every 60 s, longer than the
+        cache lives, so nearly every poll paid for all five.
+
+        app_access_requests is None when it could not be counted. The total
+        is then the sum of the queues that were counted, never a 0 standing
+        in for an unknown.
+        """
+        counters = {
+            "invite_requests": self._count_pending_invite_requests,
+            "channel_requests": self._count_pending_channel_requests,
+            "support_inbox": EmailThreadsDAO(self.connection_holder).unread_count_for_attention,
+            "content_reports": self._count_pending_content_reports,
+            "app_access_requests": self._count_pending_app_access,
+        }
+        with ThreadPoolExecutor(max_workers=len(counters), thread_name_prefix="attention") as pool:
+            futures = {name: pool.submit(count) for name, count in counters.items()}
+            counts = {name: future.result() for name, future in futures.items()}
+
+        invite_requests = counts["invite_requests"]
+        channel_requests = counts["channel_requests"]
+        support_inbox = counts["support_inbox"]
+        content_reports = counts["content_reports"]
+        app_access = counts["app_access_requests"]
+
+        total = sum(count for count in counts.values() if count is not None)
         return {
             "invite_requests": invite_requests,
             "channel_requests": channel_requests,
@@ -76,11 +97,11 @@ class AdminAttentionDAO(BaseDAO):
         )
         return response.count or 0
 
-    def _count_pending_app_access(self) -> int:
+    def _count_pending_app_access(self) -> int | None:
         """Android app / iPhone beta requests waiting for a decision (SB-1957).
 
-        0 when the count fails, so the badge still shows the other queues
-        (and before the table's migration reaches an environment).
+        None when the count fails, so the badge still shows the other queues
+        and says this one is unknown, rather than claiming none are waiting.
         """
         try:
             response = (
@@ -91,7 +112,7 @@ class AdminAttentionDAO(BaseDAO):
             )
         except Exception:
             logger.warning("Could not count app access requests")
-            return 0
+            return None
         return response.count or 0
 
     def _count_pending_content_reports(self) -> int:

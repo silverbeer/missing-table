@@ -6,7 +6,7 @@ exercise the wiring + the `total` math without touching the DB.
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
@@ -38,6 +38,7 @@ class TestAttentionCountsEndpoint:
                 "channel_requests": 1,
                 "support_inbox": 2,
                 "content_reports": 4,
+                "app_access_requests": 0,
                 "total": 10,
             },
         ):
@@ -161,3 +162,58 @@ class TestAdminAttentionDAO:
 
         assert dao._count_pending_channel_requests() == 4
         dao.client.table.assert_called_once_with("channel_access_requests")
+
+
+@pytest.mark.unit
+class TestAdminAttentionUnknownCounts:
+    def test_the_endpoint_passes_an_unknown_count_through_as_null(self, admin_client):
+        client, module = admin_client
+        counts = {"invite_requests": 1, "channel_requests": 0, "support_inbox": 0, "content_reports": 0}
+        with patch.object(module._dao, "get_counts", return_value=counts | {"app_access_requests": None, "total": 1}):
+            body = client.get("/api/admin/attention/counts").json()
+        assert body["app_access_requests"] is None
+        assert body["total"] == 1
+
+    """SB-2285: an uncountable queue is unknown, never zero."""
+
+    def _make_dao(self):
+        from dao.admin_attention_dao import AdminAttentionDAO
+
+        dao = AdminAttentionDAO.__new__(AdminAttentionDAO)
+        dao.connection_holder = MagicMock()
+        dao.client = MagicMock()
+        return dao
+
+    def test_app_access_that_cannot_be_counted_is_none_not_zero(self):
+        dao = self._make_dao()
+        dao.client.table.side_effect = RuntimeError("relation does not exist")
+        assert dao._count_pending_app_access() is None
+
+    def test_total_sums_only_the_queues_that_were_counted(self):
+        dao = self._make_dao()
+        with (
+            patch.object(dao, "_count_pending_invite_requests", return_value=3),
+            patch.object(dao, "_count_pending_channel_requests", return_value=1),
+            patch.object(dao, "_count_pending_content_reports", return_value=4),
+            patch.object(dao, "_count_pending_app_access", return_value=None),
+            patch("dao.admin_attention_dao.EmailThreadsDAO") as mock_email_threads_cls,
+        ):
+            mock_email_threads_cls.return_value.unread_count_for_attention.return_value = 2
+            result = dao.get_counts()
+
+        assert result["app_access_requests"] is None
+        assert result["total"] == 10
+
+    def test_a_failing_required_count_fails_the_call(self):
+        # Only app access has a soft failure; the others raise, so the badge
+        # keeps its previous value instead of showing a partial total as real.
+        dao = self._make_dao()
+        with (
+            patch.object(dao, "_count_pending_invite_requests", side_effect=RuntimeError("db down")),
+            patch.object(dao, "_count_pending_channel_requests", return_value=1),
+            patch.object(dao, "_count_pending_content_reports", return_value=0),
+            patch.object(dao, "_count_pending_app_access", return_value=0),
+            patch("dao.admin_attention_dao.EmailThreadsDAO"),
+            pytest.raises(RuntimeError),
+        ):
+            dao.get_counts()
