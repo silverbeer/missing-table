@@ -50,7 +50,8 @@ class AttentionCounts(BaseModel):
     channel_requests: int
     support_inbox: int
     content_reports: int
-    app_access_requests: int = 0
+    # None when the count failed: unknown, not zero (SB-2285).
+    app_access_requests: int | None = None
     total: int
 
 

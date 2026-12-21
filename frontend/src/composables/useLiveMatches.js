@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { getApiBaseUrl } from '@/config/api';
 import { tabPath } from '@/router';
 import { useAuthStore } from '@/stores/auth';
+import { pollWhileVisible } from '@/utils/pollWhileVisible';
 import { liveMatchesQuery } from '@/utils/roles';
 
 /** The LIVE tab: which matches are on now, and which one is open. */
@@ -21,7 +22,6 @@ export function useLiveMatches() {
       ? liveMatches.value[0].match_id
       : null;
   });
-  let liveMatchPollInterval = null;
 
   // Fetch live matches for the LIVE tab
   const fetchLiveMatches = async () => {
@@ -42,19 +42,11 @@ export function useLiveMatches() {
     }
   };
 
-  // Start/stop live match polling
-  const startLiveMatchPolling = () => {
-    if (liveMatchPollInterval) return;
-    fetchLiveMatches(); // Fetch immediately
-    liveMatchPollInterval = setInterval(fetchLiveMatches, 30000); // Poll every 30s
-  };
-
-  const stopLiveMatchPolling = () => {
-    if (liveMatchPollInterval) {
-      clearInterval(liveMatchPollInterval);
-      liveMatchPollInterval = null;
-    }
-  };
+  // Every 30 s while the tab is visible; a hidden tab does not poll, and
+  // catches up the moment it is shown again (SB-2285).
+  const livePoll = pollWhileVisible(fetchLiveMatches, 30000);
+  const startLiveMatchPolling = livePoll.start;
+  const stopLiveMatchPolling = livePoll.stop;
 
   // Watch for auth changes to start/stop live match polling
   watch(

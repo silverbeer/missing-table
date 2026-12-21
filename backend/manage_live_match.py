@@ -157,7 +157,7 @@ def list_live(
             )
     else:
         # Get only currently live matches
-        matches = match_dao.get_live_matches()
+        matches = match_dao.get_live_matches(include_test=False, live_scored_only=True)
         title = "Live Matches"
 
     if not matches:

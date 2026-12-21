@@ -3,13 +3,15 @@
  * global top-nav "Admin" link.
  *
  * Reactive singleton (same pattern as useSupportInbox; not Pinia). Polls
- * `GET /api/admin/attention/counts` every 60s while an admin is logged in.
+ * `GET /api/admin/attention/counts` every 60s while an admin is logged in
+ * and the tab is visible (SB-2285).
  * Exposes a `total` ref + a `breakdown` ref the tooltip can render.
  */
 
 import { ref, computed } from 'vue';
 import { useAuthStore } from '../stores/auth';
 import { getApiBaseUrl } from '../config/api';
+import { pollWhileVisible } from '../utils/pollWhileVisible';
 
 const POLL_MS = 60_000;
 
@@ -25,7 +27,7 @@ const breakdown = ref({
 });
 const lastError = ref(null);
 
-let pollHandle = null;
+let poll = null;
 
 // ── Public API ─────────────────────────────────────────────────────────────
 
@@ -54,7 +56,11 @@ export function useAdminAttentionCounts() {
         channel_requests: data.channel_requests || 0,
         support_inbox: data.support_inbox || 0,
         content_reports: data.content_reports || 0,
-        app_access_requests: data.app_access_requests || 0,
+        // An explicit null: the server could not count it. Unknown, not zero.
+        app_access_requests:
+          data.app_access_requests === null
+            ? null
+            : data.app_access_requests || 0,
       };
       total.value = data.total || 0;
       lastError.value = null;
@@ -66,16 +72,12 @@ export function useAdminAttentionCounts() {
   }
 
   function startPolling() {
-    if (pollHandle) return;
-    fetchCounts();
-    pollHandle = setInterval(fetchCounts, POLL_MS);
+    if (!poll) poll = pollWhileVisible(fetchCounts, POLL_MS);
+    poll.start();
   }
 
   function stopPolling() {
-    if (pollHandle) {
-      clearInterval(pollHandle);
-      pollHandle = null;
-    }
+    poll?.stop();
   }
 
   // Pluralizing helper for the tooltip — keeps the template clean.
@@ -106,6 +108,9 @@ export function useAdminAttentionCounts() {
       parts.push(
         `${b.app_access_requests} app access request${b.app_access_requests === 1 ? '' : 's'}`
       );
+    }
+    if (b.app_access_requests === null) {
+      parts.push('app access requests could not be counted');
     }
     return parts.length ? parts.join(' · ') : 'No items need attention';
   });

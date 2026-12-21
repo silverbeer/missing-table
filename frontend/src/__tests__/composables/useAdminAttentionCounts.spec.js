@@ -135,6 +135,27 @@ describe('useAdminAttentionCounts.tooltip', () => {
     expect(inbox.tooltip.value).toBe('1 content report');
   });
 
+  it('says an uncounted queue is unknown, never "nothing pending" (SB-2285)', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          invite_requests: 0,
+          channel_requests: 0,
+          support_inbox: 0,
+          content_reports: 0,
+          app_access_requests: null,
+          total: 0,
+        }),
+    });
+    const inbox = useAdminAttentionCounts();
+    await inbox.fetchCounts();
+    expect(inbox.breakdown.value.app_access_requests).toBeNull();
+    expect(inbox.tooltip.value).toBe(
+      'app access requests could not be counted'
+    );
+  });
+
   it('falls back to a friendly empty message when nothing is pending', async () => {
     fetchMock.mockResolvedValue({
       ok: true,

@@ -47,6 +47,13 @@ MATCHES_CACHE_PATTERN = "mt:dao:matches:*"
 # Same bound as the tournament reads (TOURNAMENT_SCORE_CACHE_TTL, SB-1756).
 MATCH_BY_ID_CACHE_TTL = 60
 
+# The LIVE tab's poll (GET /api/matches/live): every signed-in tab asks every
+# 30 s, and almost always learns that nothing is live (SB-2285). Writes through
+# this DAO clear it at once (kick-off, goal, full time all invalidate
+# MATCHES_CACHE_PATTERN); the TTL bounds anything written elsewhere, such as
+# the ingest worker, which cannot reach the API's cache.
+LIVE_MATCHES_CACHE_TTL = 15
+
 
 class _Unset:
     """A field the caller never mentioned, as distinct from one set to null.
@@ -2264,6 +2271,7 @@ class MatchDAO(BaseDAO):
 
     # === Live Match Methods ===
 
+    @dao_cache("matches:live:{include_test}:{live_scored_only}", ttl=LIVE_MATCHES_CACHE_TTL)
     def get_live_matches(self, include_test: bool = False, live_scored_only: bool = True) -> list[dict]:
         """Get matches that are under way.
 
@@ -2277,6 +2285,11 @@ class MatchDAO(BaseDAO):
         include_test gates the SB-591 test partition. This is the endpoint an
         Android dry run drives, so a rehearsal must not appear on the public
         LIVE tab.
+
+        Cached for LIVE_MATCHES_CACHE_TTL seconds, per both arguments: pass
+        them by name, or the cache cannot build its key and is skipped. A
+        failed read raises rather than returning [], which would tell every
+        tab that nothing is live (SB-2285).
         """
         try:
             query = (
@@ -2288,6 +2301,8 @@ class MatchDAO(BaseDAO):
                     match_date,
                     home_score,
                     away_score,
+                    home_penalty_score,
+                    away_penalty_score,
                     kickoff_time,
                     home_team:teams!matches_home_team_id_fkey(id, name),
                     away_team:teams!matches_away_team_id_fkey(id, name)
@@ -2325,7 +2340,7 @@ class MatchDAO(BaseDAO):
 
         except Exception:
             logger.exception("Error getting live matches")
-            return []
+            raise
 
     def get_live_match_state(self, match_id: int, include_test: bool = False) -> dict | None:
         """Get full live match state including clock timestamps.
@@ -2644,6 +2659,7 @@ class MatchDAO(BaseDAO):
             logger.exception("Error recording shootout", match_id=match_id)
             return False
 
+    @invalidates_cache(MATCHES_CACHE_PATTERN)
     def update_match_score(
         self,
         match_id: int,
@@ -2910,6 +2926,7 @@ class MatchDAO(BaseDAO):
             for m in rows[:page_size]
         ]
 
+    @invalidates_cache(MATCHES_CACHE_PATTERN, PLAYOFF_CACHE_PATTERN, TOURNAMENTS_CACHE_PATTERN)
     def cancel_match(
         self,
         home_team: str,
