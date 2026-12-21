@@ -9,6 +9,11 @@
 #   docker run <image>                    # Runs API mode
 #   docker run <image> worker             # Runs Celery worker
 #   docker run <image> worker --loglevel=debug  # Celery worker with debug logging
+#
+# Both run from the image's virtualenv (on PATH), never through `uv run`: that
+# re-checks the lock at every start and fetches the git-sourced packages to do
+# it, so a pod could not start while GitHub was unreachable (SB-2284).
+# UVICORN_WORKERS sets the API's process count (default 1, as in prod).
 
 set -e
 
@@ -25,8 +30,8 @@ fi
 if [ "$MODE" = "worker" ]; then
     echo "🔄 Starting Celery worker..."
     shift  # Remove 'worker' from arguments
-    exec uv run celery -A celery_app worker "$@"
+    exec python -m celery -A celery_app worker "$@"
 else
     echo "🚀 Starting FastAPI application..."
-    exec uv run uvicorn app:app --host 0.0.0.0 --port 8000 --workers 2
+    exec uvicorn app:app --host 0.0.0.0 --port 8000 --workers "${UVICORN_WORKERS:-1}"
 fi

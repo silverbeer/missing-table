@@ -8,7 +8,6 @@ cleared by clearing everything, and "rosters" never matched the DAO's
 cannot drift again.
 """
 
-import asyncio
 import re
 from pathlib import Path
 from unittest.mock import patch
@@ -41,7 +40,7 @@ def _written_namespaces() -> set[str]:
 def _clear(cache_type):
     from app import clear_cache_by_type
 
-    return asyncio.run(clear_cache_by_type(cache_type=cache_type, current_user={"username": "admin"}))
+    return clear_cache_by_type(cache_type=cache_type, current_user={"username": "admin"})
 
 
 @pytest.mark.unit

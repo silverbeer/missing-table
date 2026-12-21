@@ -155,7 +155,7 @@ class InviteRequestStats(BaseModel):
 # Public endpoint - no auth required
 @router.post("", status_code=201)
 @rate_limit(RATE_LIMITS["invite_request"])
-async def create_invite_request(request: Request, payload: InviteRequestCreate, background_tasks: BackgroundTasks):
+def create_invite_request(request: Request, payload: InviteRequestCreate, background_tasks: BackgroundTasks):
     """
     Submit a new invite request (public endpoint).
 
@@ -251,7 +251,7 @@ async def create_invite_request(request: Request, payload: InviteRequestCreate, 
 
 # Admin endpoints
 @router.get("", response_model=list[InviteRequestResponse])
-async def list_invite_requests(
+def list_invite_requests(
     current_user=Depends(get_current_user_required),
     status: str | None = Query(None, pattern="^(pending|approved|rejected|existing_user)$"),
     ios_beta: bool | None = Query(None, description="Filter by the iPhone-beta opt-in"),
@@ -294,7 +294,7 @@ async def list_invite_requests(
 
 
 @router.get("/stats", response_model=InviteRequestStats)
-async def get_invite_request_stats(current_user=Depends(get_current_user_required)):
+def get_invite_request_stats(current_user=Depends(get_current_user_required)):
     """
     Get statistics about invite requests (admin only).
     """
@@ -322,7 +322,7 @@ async def get_invite_request_stats(current_user=Depends(get_current_user_require
 
 
 @router.get("/{request_id}", response_model=InviteRequestResponse)
-async def get_invite_request(request_id: str, current_user=Depends(get_current_user_required)):
+def get_invite_request(request_id: str, current_user=Depends(get_current_user_required)):
     """
     Get a specific invite request by ID (admin only).
     """
@@ -345,7 +345,7 @@ async def get_invite_request(request_id: str, current_user=Depends(get_current_u
 
 
 @router.post("/test-rejection-email")
-async def send_test_rejection_email(
+def send_test_rejection_email(
     payload: TestRejectionEmail,
     current_user=Depends(get_current_user_required),
 ):
@@ -373,7 +373,7 @@ async def send_test_rejection_email(
 
 
 @router.put("/{request_id}/status")
-async def update_invite_request_status(
+def update_invite_request_status(
     request_id: str,
     status_update: InviteRequestStatusUpdate,
     current_user=Depends(get_current_user_required),
@@ -456,7 +456,7 @@ async def update_invite_request_status(
 
 
 @router.delete("/{request_id}")
-async def delete_invite_request(request_id: str, current_user=Depends(get_current_user_required)):
+def delete_invite_request(request_id: str, current_user=Depends(get_current_user_required)):
     """
     Delete an invite request (admin only).
 

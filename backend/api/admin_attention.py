@@ -55,7 +55,7 @@ class AttentionCounts(BaseModel):
 
 
 @router.get("/counts", response_model=AttentionCounts)
-async def get_attention_counts(
+def get_attention_counts(
     _admin: dict[str, Any] = Depends(require_admin),
 ) -> dict[str, int]:
     """Per-queue pending counts for the admin nav badge.

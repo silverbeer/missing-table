@@ -92,7 +92,7 @@ class ChannelAccessStats(BaseModel):
 # ============================================================
 
 @router.get("/me")
-async def get_my_channel_request(current_user=Depends(get_current_user_required)):
+def get_my_channel_request(current_user=Depends(get_current_user_required)):
     """Get the current user's channel access request (if any)."""
     user_id = current_user.get("user_id") or current_user.get("id") or current_user.get("sub")
     try:
@@ -115,7 +115,7 @@ async def get_my_channel_request(current_user=Depends(get_current_user_required)
 
 
 @router.post("", status_code=201)
-async def create_channel_request(
+def create_channel_request(
     request: ChannelAccessRequestCreate,
     current_user=Depends(get_current_user_required),
 ):
@@ -245,7 +245,7 @@ async def create_channel_request(
 
 
 @router.delete("/me/{platform}")
-async def withdraw_channel_request(
+def withdraw_channel_request(
     platform: Literal["telegram", "discord"],
     current_user=Depends(get_current_user_required),
 ):
@@ -296,7 +296,7 @@ def _require_admin_or_club_manager(current_user):
 
 
 @router.get("", response_model=list[ChannelAccessRequestResponse])
-async def list_channel_requests(
+def list_channel_requests(
     current_user=Depends(get_current_user_required),
     status: str | None = Query(None, pattern="^(pending|approved|denied)$"),
     platform: str | None = Query(None, pattern="^(telegram|discord)$"),
@@ -370,7 +370,7 @@ async def list_channel_requests(
 
 
 @router.get("/stats", response_model=ChannelAccessStats)
-async def get_channel_request_stats(current_user=Depends(get_current_user_required)):
+def get_channel_request_stats(current_user=Depends(get_current_user_required)):
     """Get statistics about channel access requests (admin/club_manager only)."""
     _require_admin_or_club_manager(current_user)
 
@@ -416,7 +416,7 @@ async def get_channel_request_stats(current_user=Depends(get_current_user_requir
 
 
 @router.get("/{request_id}", response_model=ChannelAccessRequestResponse)
-async def get_channel_request(request_id: str, current_user=Depends(get_current_user_required)):
+def get_channel_request(request_id: str, current_user=Depends(get_current_user_required)):
     """Get a specific channel access request by ID (admin/club_manager only)."""
     _require_admin_or_club_manager(current_user)
 
@@ -451,7 +451,7 @@ async def get_channel_request(request_id: str, current_user=Depends(get_current_
 
 
 @router.put("/{request_id}/status")
-async def update_channel_request_status(
+def update_channel_request_status(
     request_id: str,
     status_update: ChannelAccessStatusUpdate,
     current_user=Depends(get_current_user_required),
@@ -506,7 +506,7 @@ async def update_channel_request_status(
 
 
 @router.delete("/{request_id}")
-async def delete_channel_request(request_id: str, current_user=Depends(get_current_user_required)):
+def delete_channel_request(request_id: str, current_user=Depends(get_current_user_required)):
     """Delete a channel access request (admin only)."""
     if current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Only admins can delete channel requests")

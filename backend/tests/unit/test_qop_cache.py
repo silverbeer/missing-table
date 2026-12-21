@@ -11,14 +11,14 @@ Covers:
 - Admin DELETE /api/admin/cache/{cache_type} accepts "qop"
 """
 
-import asyncio
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 
-def _run(coro):
-    return asyncio.run(coro)
+def _run(result):
+    # The handlers are plain functions since SB-2284; kept so the calls read the same.
+    return result
 
 
 @pytest.mark.unit

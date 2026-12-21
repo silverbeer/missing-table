@@ -129,7 +129,7 @@ def _parse_statuses(raw: str | None) -> list[str]:
 
 
 @router.get("/threads")
-async def list_threads(
+def list_threads(
     status: str | None = Query(
         default=None,
         description="CSV of status values; default 'new,awaiting_admin'.",
@@ -147,7 +147,7 @@ async def list_threads(
 
 
 @router.get("/unread-count")
-async def get_unread_count(
+def get_unread_count(
     _admin: dict[str, Any] = Depends(require_admin),
 ) -> dict[str, int]:
     """Sum of unread_count across threads in (new, awaiting_admin)."""
@@ -155,7 +155,7 @@ async def get_unread_count(
 
 
 @router.get("/threads/{thread_id_or_case_number}")
-async def get_thread(
+def get_thread(
     thread_id_or_case_number: str,
     _admin: dict[str, Any] = Depends(require_admin),
 ) -> dict[str, Any]:
@@ -170,7 +170,7 @@ async def get_thread(
 
 
 @router.post("/threads/{thread_id}/reply")
-async def reply_to_thread(
+def reply_to_thread(
     thread_id: str,
     request: ReplyRequest,
     current_user: dict[str, Any] = Depends(require_admin),
@@ -200,7 +200,7 @@ async def reply_to_thread(
 
 
 @router.patch("/threads/{thread_id}/status")
-async def patch_status(
+def patch_status(
     thread_id: str,
     request: StatusUpdateRequest,
     _admin: dict[str, Any] = Depends(require_admin),
@@ -217,7 +217,7 @@ async def patch_status(
 
 
 @router.patch("/threads/{thread_id}/read")
-async def mark_read(
+def mark_read(
     thread_id: str,
     _admin: dict[str, Any] = Depends(require_admin),
 ) -> dict[str, Any]:

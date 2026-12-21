@@ -60,7 +60,7 @@ class AppAccessDecision(BaseModel):
 
 
 @router.get("/me")
-async def my_app_access(
+def my_app_access(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     service: AppAccessService = Depends(get_service),
 ):
@@ -75,7 +75,7 @@ async def my_app_access(
 
 
 @router.post("/requests", status_code=201)
-async def request_app_access(
+def request_app_access(
     payload: AppAccessCreate,
     background_tasks: BackgroundTasks,
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -98,7 +98,7 @@ async def request_app_access(
 
 
 @router.get("/admin/requests")
-async def list_app_access_requests(
+def list_app_access_requests(
     status: str | None = Query(None, pattern="^(pending|approved|declined)$"),
     _admin: dict[str, Any] = Depends(require_admin),
     service: AppAccessService = Depends(get_service),
@@ -124,7 +124,7 @@ def _decide(fn, request_id: str, *args):
 
 
 @router.post("/admin/requests/{request_id}/approve")
-async def approve_app_access(
+def approve_app_access(
     request_id: str,
     payload: AppAccessDecision | None = None,
     admin: dict[str, Any] = Depends(require_admin),
@@ -135,7 +135,7 @@ async def approve_app_access(
 
 
 @router.post("/admin/requests/{request_id}/decline")
-async def decline_app_access(
+def decline_app_access(
     request_id: str,
     payload: AppAccessDecision | None = None,
     admin: dict[str, Any] = Depends(require_admin),
@@ -145,7 +145,7 @@ async def decline_app_access(
 
 
 @router.post("/admin/requests/{request_id}/testflight/retry")
-async def retry_app_access_testflight(
+def retry_app_access_testflight(
     request_id: str,
     _admin: dict[str, Any] = Depends(require_admin),
     service: AppAccessService = Depends(get_service),

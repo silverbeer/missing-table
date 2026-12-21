@@ -22,7 +22,7 @@ class VersionInfo(BaseModel):
 
 
 @router.get("/version", response_model=VersionInfo)
-async def get_version():
+def get_version():
     """
     Get application version and build information.
 

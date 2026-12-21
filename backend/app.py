@@ -683,7 +683,7 @@ def _discard_unredeemed_signup(user_id: str) -> None:
 
 @app.post("/api/auth/login")
 @rate_limit(RATE_LIMITS["login"])
-async def login(request: Request, user_data: UserLogin):
+def login(request: Request, user_data: UserLogin):
     """User login endpoint with username authentication."""
     from auth import username_to_internal_email
 
@@ -815,7 +815,7 @@ def _backfill_profile_email(user_id: str, email: str, log) -> None:
 
 @app.post("/api/auth/forgot-password")
 @rate_limit(RATE_LIMITS["password_reset"])
-async def forgot_password(request: Request, body: ForgotPasswordRequest):
+def forgot_password(request: Request, body: ForgotPasswordRequest):
     """
     Initiate password reset flow.
 
@@ -904,7 +904,7 @@ async def forgot_password(request: Request, body: ForgotPasswordRequest):
 
 @app.post("/api/auth/reset-password")
 @rate_limit(RATE_LIMITS["password_reset"])
-async def reset_password(request: Request, body: ResetPasswordRequest):
+def reset_password(request: Request, body: ResetPasswordRequest):
     """
     Complete password reset: validate token and update the user's password.
     No authentication header required — the token is the proof of identity.
@@ -975,7 +975,7 @@ async def check_username_availability(username: str):
 
 
 @app.post("/api/auth/logout")
-async def logout(
+def logout(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
@@ -1235,7 +1235,7 @@ async def oauth_callback(callback_data: OAuthCallbackData, request: Request):
 
 
 @app.get("/api/auth/profile")
-async def get_profile(current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_profile(current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get current user's profile."""
     try:
         profile = player_dao.get_user_profile_with_relationships(current_user["user_id"])
@@ -1354,7 +1354,7 @@ async def set_my_squad_follows(picks: SquadFollows, current_user: dict[str, Any]
 
 
 @app.put("/api/auth/profile")
-async def update_profile(profile_data: UserProfile, current_user: dict[str, Any] = Depends(get_current_user_required)):
+def update_profile(profile_data: UserProfile, current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Update current user's profile."""
     try:
         update_data = {}
@@ -1449,7 +1449,7 @@ async def update_profile(profile_data: UserProfile, current_user: dict[str, Any]
 
 
 @app.put("/api/auth/filter-memory/{view}")
-async def save_filter_memory(
+def save_filter_memory(
     view: View,
     update: FilterMemoryUpdate,
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -1607,7 +1607,7 @@ async def upload_player_photo(
 
 
 @app.delete("/api/auth/profile/photo/{slot}")
-async def delete_player_photo(slot: int, current_user: dict[str, Any] = Depends(require_player_role)):
+def delete_player_photo(slot: int, current_user: dict[str, Any] = Depends(require_player_role)):
     """Delete a profile photo from a slot (1, 2, or 3). Players only.
 
     If this was the profile photo, auto-selects the next available photo.
@@ -1663,7 +1663,7 @@ async def delete_player_photo(slot: int, current_user: dict[str, Any] = Depends(
 
 
 @app.put("/api/auth/profile/photo/profile-slot")
-async def set_profile_photo_slot(
+def set_profile_photo_slot(
     slot_data: ProfilePhotoSlot, current_user: dict[str, Any] = Depends(require_player_role)
 ):
     """Set which photo slot is the profile picture. Players only.
@@ -1700,7 +1700,7 @@ async def set_profile_photo_slot(
 
 
 @app.put("/api/auth/profile/customization")
-async def update_player_customization(
+def update_player_customization(
     customization: PlayerCustomization, current_user: dict[str, Any] = Depends(require_player_role)
 ):
     """Update player profile customization (colors, style). Players only.
@@ -1764,7 +1764,7 @@ async def update_player_customization(
 
 
 @app.get("/api/auth/profile/history")
-async def get_player_history(current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_player_history(current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get player's team history across all seasons.
 
     Returns history entries ordered by season (most recent first),
@@ -1781,7 +1781,7 @@ async def get_player_history(current_user: dict[str, Any] = Depends(get_current_
 
 
 @app.get("/api/auth/profile/history/current")
-async def get_current_team_assignment(
+def get_current_team_assignment(
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """Get player's current team assignment (is_current=true).
@@ -1800,7 +1800,7 @@ async def get_current_team_assignment(
 
 
 @app.get("/api/auth/profile/teams/current")
-async def get_all_current_teams(current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_all_current_teams(current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get ALL current team assignments for a player.
 
     Returns all team assignments where is_current=true.
@@ -1821,7 +1821,7 @@ async def get_all_current_teams(current_user: dict[str, Any] = Depends(get_curre
 
 
 @app.post("/api/auth/profile/history")
-async def create_player_history(
+def create_player_history(
     history_data: PlayerHistoryCreate,
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
@@ -1856,7 +1856,7 @@ async def create_player_history(
 
 
 @app.put("/api/auth/profile/history/{history_id}")
-async def update_player_history(
+def update_player_history(
     history_id: int,
     history_data: PlayerHistoryUpdate,
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -1896,7 +1896,7 @@ async def update_player_history(
 
 
 @app.delete("/api/auth/profile/history/{history_id}")
-async def delete_player_history(history_id: int, current_user: dict[str, Any] = Depends(get_current_user_required)):
+def delete_player_history(history_id: int, current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Delete a player team history entry.
 
     Players can only delete their own history entries.
@@ -1929,7 +1929,7 @@ async def delete_player_history(history_id: int, current_user: dict[str, Any] = 
 
 
 @app.get("/api/admin/players")
-async def get_admin_players(
+def get_admin_players(
     search: str | None = None,
     club_id: int | None = None,
     team_id: int | None = None,
@@ -1965,7 +1965,7 @@ async def get_admin_players(
 
 
 @app.put("/api/admin/players/{player_id}")
-async def update_admin_player(
+def update_admin_player(
     player_id: str,
     data: AdminPlayerUpdate,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
@@ -1998,7 +1998,7 @@ async def update_admin_player(
 
 
 @app.post("/api/admin/players/{player_id}/teams")
-async def add_admin_player_team(
+def add_admin_player_team(
     player_id: str,
     data: AdminPlayerTeamAssignment,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
@@ -2075,7 +2075,7 @@ async def add_admin_player_team(
 
 
 @app.put("/api/admin/players/teams/{history_id}/end")
-async def end_admin_player_team(
+def end_admin_player_team(
     history_id: int,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
 ):
@@ -2106,7 +2106,7 @@ async def end_admin_player_team(
 
 
 @app.get("/api/auth/users")
-async def get_users(current_user: dict[str, Any] = Depends(require_admin)):
+def get_users(current_user: dict[str, Any] = Depends(require_admin)):
     """Get all users (admin only)."""
     try:
         return player_dao.get_all_user_profiles()
@@ -2117,7 +2117,7 @@ async def get_users(current_user: dict[str, Any] = Depends(require_admin)):
 
 
 @app.post("/api/auth/refresh")
-async def refresh_token(request: Request, refresh_data: RefreshTokenRequest):
+def refresh_token(request: Request, refresh_data: RefreshTokenRequest):
     """Refresh JWT token using refresh token."""
     refresh_logger = logger.bind(flow="auth_refresh", client_ip=get_client_ip(request))
     try:
@@ -2158,7 +2158,7 @@ async def refresh_token(request: Request, refresh_data: RefreshTokenRequest):
 
 
 @app.get("/api/auth/me")
-async def get_current_user_info(current_user: dict = Depends(get_current_user_required)):
+def get_current_user_info(current_user: dict = Depends(get_current_user_required)):
     """Get current user info for frontend auth state."""
     try:
         # Get fresh profile data with team AND club info
@@ -2240,13 +2240,13 @@ async def get_current_user_info(current_user: dict = Depends(get_current_user_re
 
 
 @app.get("/api/positions")
-async def get_positions(current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_positions(current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get all available player positions."""
     return PLAYER_POSITIONS
 
 
 @app.put("/api/auth/users/role")
-async def update_user_role(role_data: RoleUpdate, current_user: dict[str, Any] = Depends(require_admin)):
+def update_user_role(role_data: RoleUpdate, current_user: dict[str, Any] = Depends(require_admin)):
     """Update user role (admin only)."""
     try:
         from datetime import datetime
@@ -2266,7 +2266,7 @@ async def update_user_role(role_data: RoleUpdate, current_user: dict[str, Any] =
 
 
 @app.put("/api/auth/users/profile")
-async def update_user_profile(
+def update_user_profile(
     profile_data: UserProfileUpdate,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -2437,7 +2437,7 @@ def _guard_user_deletion(target: dict[str, Any], current_user: dict[str, Any]) -
 
 
 @app.get("/api/auth/users/{user_id}/delete-preflight")
-async def delete_user_preflight(
+def delete_user_preflight(
     user_id: str,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -2468,7 +2468,7 @@ async def delete_user_preflight(
 
 
 @app.delete("/api/auth/users/{user_id}")
-async def delete_user(
+def delete_user(
     user_id: str,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -2582,7 +2582,7 @@ async def get_csrf_token_endpoint(request: Request, response: Response):
 
 
 @app.get("/api/age-groups")
-async def get_age_groups(current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_age_groups(current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get all age groups."""
     try:
         logger.info(f"age-groups endpoint - current_user: {current_user}")
@@ -2597,7 +2597,7 @@ async def get_age_groups(current_user: dict[str, Any] = Depends(get_current_user
 
 
 @app.get("/api/seasons")
-async def get_seasons(current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_seasons(current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get all seasons."""
     try:
         seasons = season_dao.get_all_seasons()
@@ -2610,7 +2610,7 @@ async def get_seasons(current_user: dict[str, Any] = Depends(get_current_user_re
 
 
 @app.get("/api/seasons/match-counts")
-async def get_season_match_counts(current_user: dict[str, Any] = Depends(require_admin)):
+def get_season_match_counts(current_user: dict[str, Any] = Depends(require_admin)):
     """Per-season match counts for the Admin → Seasons page (SB-61).
 
     Replaces the previous client-side approach of fetching all matches via
@@ -2628,7 +2628,7 @@ async def get_season_match_counts(current_user: dict[str, Any] = Depends(require
 
 
 @app.get("/api/current-season")
-async def get_current_season(current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_current_season(current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get the current active season."""
     try:
         current_season = season_dao.get_current_season()
@@ -2643,7 +2643,7 @@ async def get_current_season(current_user: dict[str, Any] = Depends(get_current_
 
 
 @app.get("/api/active-seasons")
-async def get_active_seasons(current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_active_seasons(current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get active seasons (current and future) for scheduling new matches."""
     try:
         active_seasons = season_dao.get_active_seasons()
@@ -2654,7 +2654,7 @@ async def get_active_seasons(current_user: dict[str, Any] = Depends(get_current_
 
 
 @app.get("/api/match-types")
-async def get_match_types(current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_match_types(current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get all match types."""
     try:
         match_types = match_type_dao.get_all_match_types()
@@ -2665,7 +2665,7 @@ async def get_match_types(current_user: dict[str, Any] = Depends(get_current_use
 
 
 @app.get("/api/match-types/available")
-async def get_available_match_types(
+def get_available_match_types(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     season_id: int | None = Query(None, description="Filter by season ID"),
     age_group_id: int | None = Query(None, description="Filter by age group ID"),
@@ -2706,7 +2706,7 @@ async def get_available_match_types(
 
 
 @app.get("/api/divisions")
-async def get_divisions(
+def get_divisions(
     current_user: dict[str, Any] = Depends(get_current_user_required), league_id: int | None = None
 ):
     """Get all divisions, optionally filtered by league."""
@@ -2752,7 +2752,7 @@ def divisions_worth_offering(divisions: list[dict], counts: dict[int, dict]) -> 
 
 
 @app.get("/api/divisions/available")
-async def get_available_divisions(
+def get_available_divisions(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     season_id: int | None = Query(None, description="Season the viewer is looking at"),
     age_group_id: int | None = Query(None, description="Age group the viewer is looking at"),
@@ -2799,7 +2799,7 @@ async def get_available_divisions(
 
 
 @app.get("/api/teams")
-async def get_teams(
+def get_teams(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     match_type_id: int | None = None,
     age_group_id: int | None = None,
@@ -2921,7 +2921,7 @@ async def get_teams(
 
 
 @app.post("/api/teams")
-async def add_team(
+def add_team(
     request: Request,
     team: Team,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
@@ -3012,7 +3012,7 @@ def _viewer_can_manage(current_user: dict[str, Any] | None, match: dict) -> bool
 
 
 @app.get("/api/matches")
-async def get_matches(
+def get_matches(
     request: Request,
     current_user: dict[str, Any] = Depends(get_current_user_required),
     season_id: int | None = Query(None, description="Filter by season ID"),
@@ -3065,7 +3065,7 @@ async def get_matches(
 
 
 @app.get("/api/matches/live")
-async def get_live_matches(
+def get_live_matches(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     include_manual: bool = Query(
         False,
@@ -3093,7 +3093,7 @@ async def get_live_matches(
 
 
 @app.get("/api/matches/preview/{home_team_id}/{away_team_id}")
-async def get_match_preview(
+def get_match_preview(
     home_team_id: int,
     away_team_id: int,
     season_id: int | None = Query(None, description="Season ID for recent form and common opponents"),
@@ -3197,7 +3197,7 @@ async def get_match_preview(
 
 
 @app.get("/api/matches/{match_id}")
-async def get_match(
+def get_match(
     request: Request,
     match_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -3295,7 +3295,7 @@ async def final_score_alert(
 
 
 @app.post("/api/matches")
-async def add_match(
+def add_match(
     request: Request,
     match: EnhancedMatch,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -3344,7 +3344,7 @@ async def add_match(
 
 
 @app.put("/api/matches/{match_id}")
-async def update_match(
+def update_match(
     match_id: int,
     match: EnhancedMatch,
     background_tasks: BackgroundTasks,
@@ -3402,7 +3402,7 @@ async def update_match(
 
 
 @app.patch("/api/matches/{match_id}")
-async def patch_match(
+def patch_match(
     match_id: int,
     match_patch: MatchPatch,
     background_tasks: BackgroundTasks,
@@ -3548,7 +3548,7 @@ async def patch_match(
 
 
 @app.delete("/api/matches/{match_id}")
-async def delete_match(match_id: int, current_user: dict[str, Any] = Depends(require_team_manager_or_admin)):
+def delete_match(match_id: int, current_user: dict[str, Any] = Depends(require_team_manager_or_admin)):
     """Delete a match (admin or team manager only)."""
     try:
         # Get current match to check permissions
@@ -3698,7 +3698,7 @@ async def upload_match_photo(
 
 
 @app.delete("/api/matches/{match_id}/photo")
-async def delete_match_photo(
+def delete_match_photo(
     match_id: int,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
 ):
@@ -3734,7 +3734,7 @@ async def delete_match_photo(
 
 
 @app.get("/api/matches/team/{team_id}")
-async def get_matches_by_team(
+def get_matches_by_team(
     team_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
     season_id: int | None = Query(None, description="Filter by season ID"),
@@ -3839,7 +3839,7 @@ def _blocked_by(current_user: dict[str, Any]) -> list[str]:
 
 
 @app.get("/api/matches/{match_id}/live")
-async def get_live_match_state(
+def get_live_match_state(
     match_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
@@ -3893,7 +3893,7 @@ class InstagramStoriesToggle(BaseModel):
 
 
 @app.put("/api/matches/{match_id}/live/instagram-stories")
-async def set_instagram_stories(
+def set_instagram_stories(
     match_id: int,
     toggle: InstagramStoriesToggle,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -3938,7 +3938,7 @@ class InstagramFinalPost(BaseModel):
 
 
 @app.get("/api/matches/{match_id}/live/instagram-final")
-async def get_instagram_final(
+def get_instagram_final(
     match_id: int,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
 ):
@@ -3981,7 +3981,7 @@ _optional_bearer = HTTPBearer(auto_error=False)
 
 
 @app.post("/api/matches/{match_id}/live/clock")
-async def update_match_clock(
+def update_match_clock(
     match_id: int,
     clock: LiveMatchClock,
     background_tasks: BackgroundTasks,
@@ -4263,7 +4263,7 @@ def _live_state_with_kicks(match_id: int) -> dict | None:
 
 
 @app.post("/api/matches/{match_id}/live/reopen")
-async def reopen_match(
+def reopen_match(
     match_id: int,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
 ):
@@ -4323,7 +4323,7 @@ def _goal_still_stands(event_id: int) -> bool:
 
 
 @app.post("/api/matches/{match_id}/live/goal")
-async def post_goal(
+def post_goal(
     match_id: int,
     goal: GoalEvent,
     background_tasks: BackgroundTasks,
@@ -4547,7 +4547,7 @@ def _record_second_yellow_red(
 
 
 @app.post("/api/matches/{match_id}/live/card")
-async def post_live_card(
+def post_live_card(
     match_id: int,
     card: LiveCardEvent,
     background_tasks: BackgroundTasks,
@@ -4689,7 +4689,7 @@ async def post_live_card(
 
 @app.post("/api/matches/{match_id}/live/message")
 @rate_limit(RATE_LIMITS["chat_message"], key_func=user_key)
-async def post_message(
+def post_message(
     request: Request,
     match_id: int,
     message: MessageEvent,
@@ -4755,7 +4755,7 @@ async def post_message(
 
 
 @app.post("/api/matches/{match_id}/live/substitution")
-async def post_live_substitution(
+def post_live_substitution(
     match_id: int,
     sub: LiveSubstitutionEvent,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -4866,7 +4866,7 @@ async def post_live_substitution(
 
 
 @app.post("/api/matches/{match_id}/live/position")
-async def post_live_position_change(
+def post_live_position_change(
     match_id: int,
     change: LivePositionChangeEvent,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -4954,7 +4954,7 @@ async def post_live_position_change(
 
 
 @app.post("/api/matches/{match_id}/live/penalty")
-async def post_live_penalty_kick(
+def post_live_penalty_kick(
     match_id: int,
     kick: LivePenaltyKick,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -5084,7 +5084,7 @@ def _resync_shootout_score(match_id: int, match: dict, user_id: str | None) -> N
 
 
 @app.put("/api/matches/{match_id}/shootout")
-async def put_recorded_shootout(
+def put_recorded_shootout(
     match_id: int,
     shootout: RecordedShootout,
     dry_run: bool = False,
@@ -5196,7 +5196,7 @@ async def put_recorded_shootout(
 
 
 @app.delete("/api/matches/{match_id}/live/events/{event_id}")
-async def delete_event(
+def delete_event(
     match_id: int,
     event_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -5275,7 +5275,7 @@ async def delete_event(
 
 
 @app.get("/api/matches/{match_id}/live/events")
-async def get_match_events(
+def get_match_events(
     match_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
     limit: int = Query(50, le=100, description="Maximum events to return"),
@@ -5328,7 +5328,7 @@ def _suspension_risk(match: dict, team_id: int, current_user: dict[str, Any]) ->
 
 
 @app.get("/api/matches/{match_id}/suspension-risk/{team_id}")
-async def get_suspension_risk(
+def get_suspension_risk(
     match_id: int,
     team_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -5397,7 +5397,7 @@ def _full_time_facts(match: dict, team_id: int, team_name: str, events: list[dic
 
 
 @app.get("/api/matches/{match_id}/checks")
-async def get_match_checks(
+def get_match_checks(
     match_id: int,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
 ):
@@ -5439,7 +5439,7 @@ async def get_match_checks(
 
 
 @app.get("/api/matches/{match_id}/lineup/{team_id}")
-async def get_lineup(
+def get_lineup(
     match_id: int,
     team_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -5482,7 +5482,7 @@ def _maybe_notify_lineup(
 
 
 @app.put("/api/matches/{match_id}/lineup/{team_id}")
-async def save_lineup(
+def save_lineup(
     match_id: int,
     team_id: int,
     lineup: LineupSave,
@@ -5573,7 +5573,7 @@ def validate_post_match_access(user: dict[str, Any], match: dict, team_id: int) 
 
 
 @app.post("/api/matches/{match_id}/post-match/goal")
-async def post_match_add_goal(
+def post_match_add_goal(
     match_id: int,
     goal: PostMatchGoal,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -5672,7 +5672,7 @@ async def post_match_add_goal(
 
 
 @app.delete("/api/matches/{match_id}/post-match/goal/{event_id}")
-async def post_match_remove_goal(
+def post_match_remove_goal(
     match_id: int,
     event_id: int,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -5735,7 +5735,7 @@ async def post_match_remove_goal(
 
 
 @app.post("/api/matches/{match_id}/post-match/substitution")
-async def post_match_add_substitution(
+def post_match_add_substitution(
     match_id: int,
     sub: PostMatchSubstitution,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -5802,7 +5802,7 @@ async def post_match_add_substitution(
 
 
 @app.delete("/api/matches/{match_id}/post-match/substitution/{event_id}")
-async def post_match_remove_substitution(
+def post_match_remove_substitution(
     match_id: int,
     event_id: int,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -5851,7 +5851,7 @@ async def post_match_remove_substitution(
 
 
 @app.post("/api/matches/{match_id}/post-match/card")
-async def post_match_add_card(
+def post_match_add_card(
     match_id: int,
     card: PostMatchCard,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -5933,7 +5933,7 @@ async def post_match_add_card(
 
 
 @app.delete("/api/matches/{match_id}/post-match/card/{event_id}")
-async def post_match_remove_card(
+def post_match_remove_card(
     match_id: int,
     event_id: int,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -5993,7 +5993,7 @@ async def post_match_remove_card(
 
 
 @app.get("/api/matches/{match_id}/post-match/stats/{team_id}")
-async def post_match_get_stats(
+def post_match_get_stats(
     match_id: int,
     team_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -6018,7 +6018,7 @@ async def post_match_get_stats(
 
 
 @app.put("/api/matches/{match_id}/post-match/stats/{team_id}")
-async def post_match_update_stats(
+def post_match_update_stats(
     match_id: int,
     team_id: int,
     batch: BatchPlayerStatsUpdate,
@@ -6070,7 +6070,7 @@ async def post_match_update_stats(
 
 
 @app.get("/api/table")
-async def get_table(
+def get_table(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     season_id: int | None = Query(None, description="Filter by season ID"),
     age_group_id: int | None = Query(None, description="Filter by age group ID"),
@@ -6188,7 +6188,7 @@ async def get_table(
 
 
 @app.get("/api/leaderboards/goals")
-async def get_goals_leaderboard(
+def get_goals_leaderboard(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     season_id: int = Query(..., description="Season ID (required)"),
     league_id: int | None = Query(None, description="Filter by league ID"),
@@ -6238,7 +6238,7 @@ async def get_goals_leaderboard(
 
 # Age Groups CRUD
 @app.post("/api/age-groups")
-async def create_age_group(age_group: AgeGroupCreate, current_user: dict[str, Any] = Depends(require_admin)):
+def create_age_group(age_group: AgeGroupCreate, current_user: dict[str, Any] = Depends(require_admin)):
     """Create a new age group (admin only)."""
     try:
         result = season_dao.create_age_group(age_group.name)
@@ -6249,7 +6249,7 @@ async def create_age_group(age_group: AgeGroupCreate, current_user: dict[str, An
 
 
 @app.put("/api/age-groups/{age_group_id}")
-async def update_age_group(
+def update_age_group(
     age_group_id: int,
     age_group: AgeGroupUpdate,
     current_user: dict[str, Any] = Depends(require_admin),
@@ -6268,7 +6268,7 @@ async def update_age_group(
 
 
 @app.delete("/api/age-groups/{age_group_id}")
-async def delete_age_group(age_group_id: int, current_user: dict[str, Any] = Depends(require_admin)):
+def delete_age_group(age_group_id: int, current_user: dict[str, Any] = Depends(require_admin)):
     """Delete an age group (admin only)."""
     try:
         result = season_dao.delete_age_group(age_group_id)
@@ -6284,7 +6284,7 @@ async def delete_age_group(age_group_id: int, current_user: dict[str, Any] = Dep
 
 # Seasons CRUD
 @app.post("/api/seasons")
-async def create_season(season: SeasonCreate, current_user: dict[str, Any] = Depends(require_admin)):
+def create_season(season: SeasonCreate, current_user: dict[str, Any] = Depends(require_admin)):
     """Create a new season (admin only)."""
     try:
         result = season_dao.create_season(season.name, season.start_date, season.end_date, is_current=season.is_current)
@@ -6295,7 +6295,7 @@ async def create_season(season: SeasonCreate, current_user: dict[str, Any] = Dep
 
 
 @app.put("/api/seasons/{season_id}")
-async def update_season(season_id: int, season: SeasonUpdate, current_user: dict[str, Any] = Depends(require_admin)):
+def update_season(season_id: int, season: SeasonUpdate, current_user: dict[str, Any] = Depends(require_admin)):
     """Update a season (admin only)."""
     try:
         result = season_dao.update_season(
@@ -6312,7 +6312,7 @@ async def update_season(season_id: int, season: SeasonUpdate, current_user: dict
 
 
 @app.put("/api/seasons/{season_id}/current")
-async def set_current_season(season_id: int, current_user: dict[str, Any] = Depends(require_admin)):
+def set_current_season(season_id: int, current_user: dict[str, Any] = Depends(require_admin)):
     """Mark a season as the current season (admin only). Clears the flag from
     all other seasons — exactly one season is current at a time."""
     try:
@@ -6328,7 +6328,7 @@ async def set_current_season(season_id: int, current_user: dict[str, Any] = Depe
 
 
 @app.delete("/api/seasons/{season_id}")
-async def delete_season(season_id: int, current_user: dict[str, Any] = Depends(require_admin)):
+def delete_season(season_id: int, current_user: dict[str, Any] = Depends(require_admin)):
     """Delete a season (admin only)."""
     try:
         result = season_dao.delete_season(season_id)
@@ -6344,7 +6344,7 @@ async def delete_season(season_id: int, current_user: dict[str, Any] = Depends(r
 
 # Leagues CRUD
 @app.get("/api/leagues")
-async def get_leagues(
+def get_leagues(
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """Get all leagues (logged-in, SB-1768).
@@ -6393,7 +6393,7 @@ def in_display_order(leagues: list[dict]) -> list[dict]:
 
 
 @app.get("/api/leagues/available")
-async def get_available_leagues(
+def get_available_leagues(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     season_id: int | None = Query(None, description="Season the viewer is looking at"),
 ):
@@ -6430,7 +6430,7 @@ async def get_available_leagues(
 
 
 @app.get("/api/leagues/{league_id}")
-async def get_league(
+def get_league(
     league_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
@@ -6456,7 +6456,7 @@ async def get_league(
 
 
 @app.post("/api/leagues")
-async def create_league(league: LeagueCreate, current_user: dict[str, Any] = Depends(require_admin)):
+def create_league(league: LeagueCreate, current_user: dict[str, Any] = Depends(require_admin)):
     """Create a new league (admin only)."""
     try:
         league_data = league.model_dump()
@@ -6468,7 +6468,7 @@ async def create_league(league: LeagueCreate, current_user: dict[str, Any] = Dep
 
 
 @app.put("/api/leagues/{league_id}")
-async def update_league(
+def update_league(
     league_id: int,
     league: LeagueUpdate,
     current_user: dict[str, Any] = Depends(require_admin),
@@ -6489,7 +6489,7 @@ async def update_league(
 
 
 @app.delete("/api/leagues/{league_id}")
-async def delete_league(league_id: int, current_user: dict[str, Any] = Depends(require_admin)):
+def delete_league(league_id: int, current_user: dict[str, Any] = Depends(require_admin)):
     """Delete a league (admin only). Will fail if divisions exist."""
     try:
         league_dao.delete_league(league_id)
@@ -6506,7 +6506,7 @@ async def delete_league(league_id: int, current_user: dict[str, Any] = Depends(r
 
 # Divisions CRUD
 @app.post("/api/divisions")
-async def create_division(division: DivisionCreate, current_user: dict[str, Any] = Depends(require_admin)):
+def create_division(division: DivisionCreate, current_user: dict[str, Any] = Depends(require_admin)):
     """Create a new division (admin only)."""
     try:
         division_data = division.model_dump()
@@ -6518,7 +6518,7 @@ async def create_division(division: DivisionCreate, current_user: dict[str, Any]
 
 
 @app.put("/api/divisions/{division_id}")
-async def update_division(
+def update_division(
     request: Request,
     division_id: int,
     division: DivisionUpdate,
@@ -6539,7 +6539,7 @@ async def update_division(
 
 
 @app.delete("/api/divisions/{division_id}")
-async def delete_division(division_id: int, current_user: dict[str, Any] = Depends(require_admin)):
+def delete_division(division_id: int, current_user: dict[str, Any] = Depends(require_admin)):
     """Delete a division (admin only)."""
     try:
         result = league_dao.delete_division(division_id)
@@ -6555,7 +6555,7 @@ async def delete_division(division_id: int, current_user: dict[str, Any] = Depen
 
 # Teams CRUD (update existing)
 @app.put("/api/teams/{team_id}")
-async def update_team(
+def update_team(
     request: Request,
     team_id: int,
     team: TeamUpdate,
@@ -6576,7 +6576,7 @@ async def update_team(
 
 
 @app.delete("/api/teams/{team_id}")
-async def delete_team(team_id: int, current_user: dict[str, Any] = Depends(require_admin)):
+def delete_team(team_id: int, current_user: dict[str, Any] = Depends(require_admin)):
     """Delete a team (admin only)."""
     try:
         result = team_dao.delete_team(team_id)
@@ -6591,7 +6591,7 @@ async def delete_team(team_id: int, current_user: dict[str, Any] = Depends(requi
 
 
 @app.get("/api/teams/{team_id}/match-types")
-async def get_team_match_type_participation(
+def get_team_match_type_participation(
     team_id: int,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -6608,7 +6608,7 @@ async def get_team_match_type_participation(
 
 
 @app.post("/api/teams/{team_id}/match-types")
-async def add_team_match_type_participation(
+def add_team_match_type_participation(
     team_id: int,
     mapping: TeamMatchTypeMapping,
     current_user: dict[str, Any] = Depends(require_admin),
@@ -6628,7 +6628,7 @@ async def add_team_match_type_participation(
 
 
 @app.delete("/api/teams/{team_id}/match-types/{match_type_id}/{age_group_id}")
-async def remove_team_match_type_participation(
+def remove_team_match_type_participation(
     team_id: int,
     match_type_id: int,
     age_group_id: int,
@@ -6652,7 +6652,7 @@ async def remove_team_match_type_participation(
 
 
 @app.get("/api/clubs")
-async def get_clubs(include_teams: bool = True, current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_clubs(include_teams: bool = True, current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get all clubs.
 
     Args:
@@ -6699,7 +6699,7 @@ async def get_clubs(include_teams: bool = True, current_user: dict[str, Any] = D
 
 
 @app.get("/api/clubs/{club_id}")
-async def get_club(club_id: int, current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_club(club_id: int, current_user: dict[str, Any] = Depends(get_current_user_required)):
     """Get a single club by ID."""
     try:
         clubs = club_dao.get_all_clubs()
@@ -6715,7 +6715,7 @@ async def get_club(club_id: int, current_user: dict[str, Any] = Depends(get_curr
 
 
 @app.get("/api/clubs/{club_id}/teams")
-async def get_club_teams(
+def get_club_teams(
     club_id: int,
     include_stats: bool = True,
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -6739,7 +6739,7 @@ async def get_club_teams(
 
 
 @app.post("/api/clubs")
-async def create_club(club: Club, current_user: dict[str, Any] = Depends(require_admin)):
+def create_club(club: Club, current_user: dict[str, Any] = Depends(require_admin)):
     """Create a new club, or return the existing club if one with the same name exists.
 
     Idempotent on the club's name (case-insensitive). A duplicate-name insert
@@ -6786,7 +6786,7 @@ async def create_club(club: Club, current_user: dict[str, Any] = Depends(require
 
 
 @app.put("/api/clubs/{club_id}")
-async def update_club(club_id: int, club: Club, current_user: dict[str, Any] = Depends(require_admin)):
+def update_club(club_id: int, club: Club, current_user: dict[str, Any] = Depends(require_admin)):
     """Update a club (admin only)."""
     try:
         updated_club = club_dao.update_club(
@@ -6906,7 +6906,7 @@ async def upload_club_logo(
 
 
 @app.delete("/api/clubs/{club_id}")
-async def delete_club(club_id: int, current_user: dict[str, Any] = Depends(require_admin)):
+def delete_club(club_id: int, current_user: dict[str, Any] = Depends(require_admin)):
     """Delete a club (admin only).
 
     Note: This will fail if there are teams still associated with this club.
@@ -6935,7 +6935,7 @@ async def delete_club(club_id: int, current_user: dict[str, Any] = Depends(requi
 
 
 @app.post("/api/admin/clubs/{from_id}/merge-into/{into_id}")
-async def merge_club_into(
+def merge_club_into(
     from_id: int,
     into_id: int,
     dry_run: bool = True,
@@ -6966,7 +6966,7 @@ async def merge_club_into(
 
 
 @app.get("/api/admin/clubs/logo-gaps")
-async def get_club_logo_gaps(
+def get_club_logo_gaps(
     season_id: int | None = None,
     include_all: bool = Query(False, alias="all"),
     current_user: dict[str, Any] = Depends(require_admin),
@@ -6994,7 +6994,7 @@ async def get_club_logo_gaps(
 
 # Team Mappings CRUD
 @app.post("/api/team-mappings")
-async def create_team_mapping(
+def create_team_mapping(
     mapping: TeamMappingCreate,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
 ):
@@ -7013,7 +7013,7 @@ async def create_team_mapping(
 
 
 @app.delete("/api/team-mappings/{team_id}/{age_group_id}/{division_id}")
-async def delete_team_mapping(
+def delete_team_mapping(
     team_id: int,
     age_group_id: int,
     division_id: int,
@@ -7037,7 +7037,7 @@ async def delete_team_mapping(
 
 # Division guests: teams with no row in a table they play fixtures in (SB-1598)
 @app.get("/api/admin/division-guests")
-async def list_division_guests(
+def list_division_guests(
     season_id: int | None = None,
     age_group_id: int | None = None,
     division_id: int | None = None,
@@ -7052,7 +7052,7 @@ async def list_division_guests(
 
 
 @app.post("/api/admin/division-guests")
-async def add_division_guest(
+def add_division_guest(
     guest: DivisionGuestCreate,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -7065,7 +7065,7 @@ async def add_division_guest(
 
 
 @app.delete("/api/admin/division-guests/{guest_id}")
-async def remove_division_guest(
+def remove_division_guest(
     guest_id: int,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -7084,7 +7084,7 @@ async def remove_division_guest(
 
 
 @app.post("/api/matches/submit")
-async def submit_match_async(
+def submit_match_async(
     match_data: MatchSubmissionData,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
 ):
@@ -7136,7 +7136,7 @@ async def submit_match_async(
 
 
 @app.get("/api/matches/task/{task_id}")
-async def get_task_status(task_id: str, current_user: dict[str, Any] = Depends(require_match_management_permission)):
+def get_task_status(task_id: str, current_user: dict[str, Any] = Depends(require_match_management_permission)):
     """
     Get the status of a queued match processing task.
 
@@ -7266,7 +7266,7 @@ async def add_or_update_scraped_match(
 
 
 @app.get("/api/check-match")
-async def check_match(
+def check_match(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     date: str = Query(..., description="Match date"),
     homeTeam: str = Query(..., description="Home team id"),
@@ -7352,7 +7352,7 @@ def _ensure_own_club(current_user: dict[str, Any], club_id: int | None) -> None:
 
 
 @app.get("/api/clubs/{club_id}/my-club")
-async def get_my_club(club_id: int, current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_my_club(club_id: int, current_user: dict[str, Any] = Depends(get_current_user_required)):
     """My Club's header and team picker (SB-2222): the club's teams by league and age group.
 
     Own club only, admins any. `squad_size` counts this season's squad, so the
@@ -7378,7 +7378,7 @@ async def get_my_club(club_id: int, current_user: dict[str, Any] = Depends(get_c
 
 
 @app.get("/api/teams/{team_id}/squad")
-async def get_team_squad(
+def get_team_squad(
     team_id: int,
     age_group_id: int | None = Query(None, description="Only players in this age group"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -7404,7 +7404,7 @@ async def get_team_squad(
 
 
 @app.get("/api/teams/{team_id}/usual-lineup")
-async def get_usual_lineup(
+def get_usual_lineup(
     team_id: int,
     age_group_id: int | None = Query(None, description="Only matches and players in this age group"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -7432,7 +7432,7 @@ async def get_usual_lineup(
 
 
 @app.get("/api/teams/{team_id}/players")
-async def get_team_players(
+def get_team_players(
     team_id: int,
     age_group_id: int | None = Query(
         None,
@@ -7497,7 +7497,7 @@ async def get_team_players(
 
 
 @app.get("/api/teams/{team_id}/roster")
-async def get_team_roster(
+def get_team_roster(
     team_id: int,
     season_id: int = Query(..., description="Season ID"),
     age_group_id: int | None = Query(
@@ -7541,7 +7541,7 @@ async def get_team_roster(
 
 
 @app.post("/api/teams/{team_id}/roster")
-async def create_roster_entry(
+def create_roster_entry(
     team_id: int,
     player: RosterPlayerCreate,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
@@ -7597,7 +7597,7 @@ async def create_roster_entry(
 
 
 @app.post("/api/teams/{team_id}/roster/bulk")
-async def bulk_create_roster(
+def bulk_create_roster(
     team_id: int,
     data: BulkRosterCreate,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
@@ -7658,7 +7658,7 @@ async def bulk_create_roster(
 
 
 @app.patch("/api/teams/{team_id}/players/age-group")
-async def bulk_assign_player_age_group(
+def bulk_assign_player_age_group(
     team_id: int,
     data: BulkAgeGroupUpdate,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
@@ -7707,7 +7707,7 @@ async def bulk_assign_player_age_group(
 
 
 @app.put("/api/teams/{team_id}/roster/{player_id}")
-async def update_roster_entry(
+def update_roster_entry(
     team_id: int,
     player_id: int,
     data: RosterPlayerUpdate,
@@ -7749,7 +7749,7 @@ async def update_roster_entry(
 
 
 @app.put("/api/teams/{team_id}/roster/{player_id}/number")
-async def update_jersey_number(
+def update_jersey_number(
     team_id: int,
     player_id: int,
     data: JerseyNumberUpdate,
@@ -7796,7 +7796,7 @@ async def update_jersey_number(
 
 
 @app.post("/api/teams/{team_id}/roster/renumber")
-async def bulk_renumber_roster(
+def bulk_renumber_roster(
     team_id: int,
     data: BulkRenumberRequest,
     season_id: int = Query(..., description="Season ID"),
@@ -7845,7 +7845,7 @@ async def bulk_renumber_roster(
 
 
 @app.delete("/api/teams/{team_id}/roster/{player_id}")
-async def delete_roster_entry(
+def delete_roster_entry(
     team_id: int,
     player_id: int,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
@@ -7889,7 +7889,7 @@ async def delete_roster_entry(
 
 
 @app.get("/api/roster/{player_id}/stats")
-async def get_player_stats(
+def get_player_stats(
     player_id: int,
     season_id: int = Query(..., description="Season ID for stats"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -7936,7 +7936,7 @@ async def get_player_stats(
 
 
 @app.get("/api/teams/{team_id}/stats")
-async def get_team_stats(
+def get_team_stats(
     team_id: int,
     season_id: int = Query(..., description="Season ID for stats"),
     # Repeatable (SB-1599): ?match_type_id=1&match_type_id=2 totals League +
@@ -8011,7 +8011,7 @@ async def get_team_stats(
 
 
 @app.get("/api/me/player-stats")
-async def get_my_player_stats(
+def get_my_player_stats(
     season_id: int = Query(..., description="Season ID for stats"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
@@ -8078,7 +8078,7 @@ async def get_my_player_stats(
 
 
 @app.get("/api/players/{user_id}/profile")
-async def get_player_profile(user_id: str, current_user: dict[str, Any] = Depends(get_current_user_required)):
+def get_player_profile(user_id: str, current_user: dict[str, Any] = Depends(get_current_user_required)):
     """
     Get a specific player's full profile for the player detail view.
 
@@ -8210,7 +8210,7 @@ async def get_player_profile(user_id: str, current_user: dict[str, Any] = Depend
 
 
 @app.get("/api/playoffs/bracket")
-async def get_playoff_bracket(
+def get_playoff_bracket(
     current_user: dict[str, Any] = Depends(get_current_user_required),
     league_id: int = Query(..., description="League ID"),
     season_id: int = Query(..., description="Season ID"),
@@ -8226,7 +8226,7 @@ async def get_playoff_bracket(
 
 
 @app.post("/api/playoffs/advance")
-async def advance_playoff_winner_by_manager(
+def advance_playoff_winner_by_manager(
     request: AdvanceWinnerRequest,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
 ):
@@ -8301,7 +8301,7 @@ async def advance_playoff_winner_by_manager(
 
 
 @app.post("/api/playoffs/forfeit")
-async def forfeit_playoff_match_by_manager(
+def forfeit_playoff_match_by_manager(
     request: ForfeitMatchRequest,
     current_user: dict[str, Any] = Depends(require_team_manager_or_admin),
 ):
@@ -8363,7 +8363,7 @@ async def forfeit_playoff_match_by_manager(
 
 
 @app.post("/api/admin/playoffs/forfeit")
-async def forfeit_playoff_match(
+def forfeit_playoff_match(
     request: ForfeitMatchRequest,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -8379,7 +8379,7 @@ async def forfeit_playoff_match(
 
 
 @app.post("/api/admin/playoffs/generate")
-async def generate_playoff_bracket(
+def generate_playoff_bracket(
     request: GenerateBracketRequest,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -8433,7 +8433,7 @@ async def generate_playoff_bracket(
 
 
 @app.post("/api/admin/playoffs/advance")
-async def advance_playoff_winner(
+def advance_playoff_winner(
     request: AdvanceWinnerRequest,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -8449,7 +8449,7 @@ async def advance_playoff_winner(
 
 
 @app.delete("/api/admin/playoffs/bracket")
-async def delete_playoff_bracket(
+def delete_playoff_bracket(
     current_user: dict[str, Any] = Depends(require_admin),
     league_id: int = Query(..., description="League ID"),
     season_id: int = Query(..., description="Season ID"),
@@ -8477,7 +8477,7 @@ async def delete_playoff_bracket(
 
 
 @app.get("/api/admin/goals")
-async def get_goal_events(
+def get_goal_events(
     current_user: dict[str, Any] = Depends(require_match_management_permission),
     season_id: int | None = Query(None, description="Filter by season"),
     age_group_id: int | None = Query(None, description="Filter by age group"),
@@ -8503,7 +8503,7 @@ async def get_goal_events(
 
 
 @app.patch("/api/admin/goals/{event_id}")
-async def update_goal_event(
+def update_goal_event(
     event_id: int,
     update: GoalEventUpdate,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -8604,7 +8604,7 @@ async def update_goal_event(
 
 
 @app.get("/api/admin/cache")
-async def get_cache_stats(current_user: dict[str, Any] = Depends(require_admin)):
+def get_cache_stats(current_user: dict[str, Any] = Depends(require_admin)):
     """Get cache statistics and keys grouped by type (admin only)."""
     from dao.base_dao import get_redis_client
 
@@ -8654,7 +8654,7 @@ class TeamReconcileRequest(BaseModel):
 
 
 @app.post("/api/teams/reconcile")
-async def reconcile_team_names(
+def reconcile_team_names(
     request: TeamReconcileRequest,
     current_user: dict[str, Any] = Depends(require_match_management_permission),
 ):
@@ -8714,7 +8714,7 @@ from mt_tools.ingest import last_seen_before as _last_seen_before
 
 
 @app.get("/api/admin/ingest-failures")
-async def get_ingest_failures(
+def get_ingest_failures(
     since: str | None = None,
     limit: int = 200,
     kind: str | None = None,
@@ -8786,7 +8786,7 @@ class IngestFailureResolve(BaseModel):
 
 
 @app.patch("/api/admin/ingest-failures/{failure_id}")
-async def resolve_ingest_failure(
+def resolve_ingest_failure(
     failure_id: int,
     body: IngestFailureResolve | None = None,
     current_user: dict[str, Any] = Depends(require_admin),
@@ -8847,7 +8847,7 @@ class IngestPlanRequest(BaseModel):
 
 
 @app.post("/api/admin/ingest-plan")
-async def plan_ingest(
+def plan_ingest(
     request: IngestPlanRequest,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -8885,7 +8885,7 @@ class IngestPlanApplyRequest(BaseModel):
 
 
 @app.post("/api/admin/ingest-plan/apply")
-async def apply_ingest_plan(
+def apply_ingest_plan(
     request: IngestPlanApplyRequest,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -8926,7 +8926,7 @@ from mt_tools.ai_gaps import list_ai_gaps
 
 
 @app.get("/api/admin/ai/gaps")
-async def get_ai_gaps(
+def get_ai_gaps(
     days: int = Query(DEFAULT_AI_GAP_DAYS, ge=1, le=MAX_AI_GAP_DAYS),
     tool: str | None = Query(None, max_length=100),
     current_user: dict[str, Any] = Depends(require_admin),
@@ -8945,7 +8945,7 @@ async def get_ai_gaps(
 
 
 @app.delete("/api/admin/cache")
-async def clear_all_cache(current_user: dict[str, Any] = Depends(require_admin)):
+def clear_all_cache(current_user: dict[str, Any] = Depends(require_admin)):
     """Clear all DAO cache entries (admin only)."""
     from dao.base_dao import clear_cache
 
@@ -8959,7 +8959,7 @@ async def clear_all_cache(current_user: dict[str, Any] = Depends(require_admin))
 
 
 @app.delete("/api/admin/cache/{cache_type}")
-async def clear_cache_by_type(
+def clear_cache_by_type(
     cache_type: str,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -8997,7 +8997,7 @@ async def clear_cache_by_type(
 
 
 @app.get("/api/admin/users")
-async def get_all_users(current_user: dict[str, Any] = Depends(require_admin)):
+def get_all_users(current_user: dict[str, Any] = Depends(require_admin)):
     """Get all users with their last login time (admin only)."""
     try:
         profiles_resp = (
@@ -9154,7 +9154,7 @@ def _validated_admin_email(value: str | None, user_id: str) -> str | None:
 
 
 @app.patch("/api/admin/users/{user_id}")
-async def update_user_profile_admin(
+def update_user_profile_admin(
     user_id: str,
     payload: AdminUserUpdate,
     current_user: dict[str, Any] = Depends(require_admin),
@@ -9305,7 +9305,7 @@ class TeamAliasCreate(BaseModel):
 
 
 @app.get("/api/admin/teams/{team_id}/aliases")
-async def list_team_aliases(team_id: int, current_user: dict[str, Any] = Depends(require_admin)):
+def list_team_aliases(team_id: int, current_user: dict[str, Any] = Depends(require_admin)):
     """Every alternate string that resolves to this team."""
     try:
         if not team_dao.get_team_by_id(team_id):
@@ -9319,7 +9319,7 @@ async def list_team_aliases(team_id: int, current_user: dict[str, Any] = Depends
 
 
 @app.post("/api/admin/teams/{team_id}/aliases", status_code=201)
-async def create_team_alias(
+def create_team_alias(
     team_id: int,
     payload: TeamAliasCreate,
     current_user: dict[str, Any] = Depends(require_admin),
@@ -9407,7 +9407,7 @@ def _log_incomplete_dry_run(result: dict, what: str, from_id: int, into_id: int)
 
 
 @app.post("/api/admin/teams/{from_id}/merge-into/{into_id}")
-async def merge_team_into(
+def merge_team_into(
     from_id: int,
     into_id: int,
     dry_run: bool = True,
@@ -9440,7 +9440,7 @@ async def merge_team_into(
 
 
 @app.get("/api/admin/users/login-events")
-async def get_login_events(
+def get_login_events(
     limit: int = 100,
     offset: int = 0,
     username: str | None = None,
@@ -9480,7 +9480,7 @@ async def get_login_events(
 # private R2 bucket and is never anonymously downloadable. Any authenticated
 # user may fetch a short-lived presigned URL to install/update the app.
 @app.get("/api/android/apk-url")
-async def get_android_apk_url(
+def get_android_apk_url(
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
     """Return a short-lived presigned download URL for the latest Android APK."""
@@ -9512,13 +9512,13 @@ async def get_android_apk_url(
 
 # Health check
 @app.get("/health")
-async def health_check():
+def health_check():
     """Basic health check endpoint."""
     return {"status": "healthy", "version": "2.0.0", "schema": "enhanced"}
 
 
 @app.get("/health/full")
-async def full_health_check():
+def full_health_check():
     """Comprehensive health check including database connectivity."""
     health_status = {
         "status": "healthy",
@@ -9625,7 +9625,7 @@ async def full_health_check():
 
 
 @app.get("/api/agent/match-summary")
-async def get_agent_match_summary(
+def get_agent_match_summary(
     season: str = Query(..., description="Season name, e.g. '2025-26'"),
     score_from: str | None = Query(None, description="needs_score window start (YYYY-MM-DD)"),
     score_to: str | None = Query(None, description="needs_score window end (YYYY-MM-DD)"),
@@ -9667,7 +9667,7 @@ async def get_agent_match_summary(
 
 
 @app.get("/api/agent/matches")
-async def get_agent_matches(
+def get_agent_matches(
     team: str = Query(..., description="MT canonical team name, e.g. 'IFA'"),
     age_group: str = Query(..., description="e.g. 'U14'"),
     league: str = Query(..., description="e.g. 'Homegrown'"),
@@ -9702,7 +9702,7 @@ async def get_agent_matches(
 
 
 @app.get("/api/agent/season-matches")
-async def get_agent_season_matches(
+def get_agent_season_matches(
     season_id: int = Query(..., description="Season id"),
     start_date: date | None = Query(None, description="On or after this date (YYYY-MM-DD)"),
     end_date: date | None = Query(None, description="On or before this date (YYYY-MM-DD)"),
@@ -9762,7 +9762,7 @@ async def get_agent_season_matches(
 
 
 @app.patch("/api/agent/matches/cancel")
-async def cancel_agent_match(
+def cancel_agent_match(
     payload: dict[str, Any],
     current_user: dict[str, Any] = Depends(require_match_management_permission),
 ):
@@ -9802,7 +9802,7 @@ async def cancel_agent_match(
 
 
 @app.get("/api/agent/audit/next-team")
-async def get_audit_next_team(
+def get_audit_next_team(
     season: str = Query(..., description="e.g. '2025-2026'"),
     division: str = Query(..., description="e.g. 'Northeast'"),
     league: str = Query(..., description="e.g. 'Homegrown'"),
@@ -9824,7 +9824,7 @@ async def get_audit_next_team(
 
 
 @app.get("/api/agent/audit/teams")
-async def get_audit_teams(
+def get_audit_teams(
     season: str = Query(..., description="e.g. '2025-2026'"),
     division: str = Query(..., description="e.g. 'Northeast'"),
     league: str = Query(..., description="e.g. 'Homegrown'"),
@@ -9840,7 +9840,7 @@ async def get_audit_teams(
 
 
 @app.post("/api/agent/audit/events")
-async def post_audit_events(
+def post_audit_events(
     payload: dict[str, Any],
     current_user: dict[str, Any] = Depends(require_match_management_permission),
 ):
@@ -9871,7 +9871,7 @@ async def post_audit_events(
 
 
 @app.get("/api/agent/audit/events")
-async def get_audit_events(
+def get_audit_events(
     season: str = Query(..., description="e.g. '2025-2026'"),
     status: str = Query("pending", description="pending | processed | ignored"),
     team: str | None = Query(None),
@@ -9888,7 +9888,7 @@ async def get_audit_events(
 
 
 @app.patch("/api/agent/audit/events/{event_id}")
-async def patch_audit_event(
+def patch_audit_event(
     event_id: str,
     payload: dict[str, Any],
     current_user: dict[str, Any] = Depends(require_match_management_permission),
@@ -9912,7 +9912,7 @@ async def patch_audit_event(
 
 
 @app.get("/api/agent/audit/summary")
-async def get_audit_summary(
+def get_audit_summary(
     season: str = Query(..., description="e.g. '2025-2026'"),
     division: str = Query(..., description="e.g. 'Northeast'"),
     league: str = Query(..., description="e.g. 'Homegrown'"),
@@ -10038,7 +10038,7 @@ def _visible_tournament_or_404(tournament_id: int, current_user: dict[str, Any])
 
 
 @app.get("/api/tournaments")
-async def get_tournaments(
+def get_tournaments(
     season_id: int | None = None,
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
@@ -10055,7 +10055,7 @@ async def get_tournaments(
 
 
 @app.get("/api/tournaments/{tournament_id}")
-async def get_tournament(
+def get_tournament(
     tournament_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
@@ -10081,7 +10081,7 @@ async def get_tournament(
 
 
 @app.get("/api/tournaments/{tournament_id}/matches")
-async def get_tournament_matches(
+def get_tournament_matches(
     tournament_id: int,
     age_group_id: str | None = Query(None, description="Only this age group"),
     group: str | None = Query(None, description="Only this tournament_group, e.g. 'HD · A'"),
@@ -10152,7 +10152,7 @@ async def get_tournament_matches(
 
 
 @app.get("/api/tournaments/{tournament_id}/filters")
-async def get_tournament_filters(
+def get_tournament_filters(
     tournament_id: int,
     age_group_id: str | None = Query(None, description="List the groups of this age group"),
     on_date: str | None = Query(None, description="Also count each age group's matches on this day (YYYY-MM-DD)"),
@@ -10196,7 +10196,7 @@ async def get_tournament_filters(
 
 
 @app.get("/api/tournaments/{tournament_id}/teams")
-async def search_tournament_teams(
+def search_tournament_teams(
     tournament_id: int,
     q: str | None = Query(None, description="Part of a team or club name, at least 2 characters"),
     limit: int = Query(tournament_filters.TEAM_SEARCH_DEFAULT_LIMIT, description="Most results (max 50)"),
@@ -10227,7 +10227,7 @@ async def search_tournament_teams(
 
 
 @app.get("/api/tournaments/{tournament_id}/brackets")
-async def get_tournament_brackets(
+def get_tournament_brackets(
     tournament_id: int,
     age_group_id: str | None = Query(None, description="Only this age group's brackets"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -10315,7 +10315,7 @@ def _day_key(day: str | None, age_group_id: int | None) -> str:
 
 
 @app.get("/api/tournaments/{tournament_id}/instagram-day")
-async def get_instagram_day(
+def get_instagram_day(
     tournament_id: int,
     club_id: str | None = Query(None, description="The club whose day to post"),
     team_id: str | None = Query(None, description="The team whose day to post"),
@@ -10419,7 +10419,7 @@ def _motd_story_match(match_id: int, current_user: dict[str, Any]) -> dict[str, 
 
 
 @app.get("/api/matches/{match_id}/instagram-motd-story")
-async def get_instagram_motd_story(
+def get_instagram_motd_story(
     match_id: int,
     current_user: dict[str, Any] = Depends(get_current_user_required),
 ):
@@ -10516,7 +10516,7 @@ def _match_story_match(match_id: int, mode: str, current_user: dict[str, Any]) -
 
 
 @app.get("/api/matches/{match_id}/instagram-story")
-async def get_instagram_match_story(
+def get_instagram_match_story(
     match_id: int,
     mode: Literal["preview", "result"] = Query(..., description="preview (the matchup) or result (the score)"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -10612,7 +10612,7 @@ def _conference_day_day(date: str | None) -> str:
 
 
 @app.get("/api/tournaments/{tournament_id}/instagram-conference-day")
-async def get_instagram_conference_day(
+def get_instagram_conference_day(
     tournament_id: int,
     age_group_id: int = Query(..., gt=0, description="The age group"),
     stage: str = Query(..., min_length=1, description="The stage key, as the stage filter takes it"),
@@ -10736,7 +10736,7 @@ def _conference_table(
 
 
 @app.get("/api/tournaments/{tournament_id}/instagram-conference-table")
-async def get_instagram_conference_table(
+def get_instagram_conference_table(
     tournament_id: int,
     conference_id: int = Query(..., gt=0, description="The conference to highlight (division id)"),
     age_group_id: int | None = Query(None, gt=0, description="One age group; absent for every age group"),
@@ -10836,7 +10836,7 @@ def _image_story_match(match_id: int, current_user: dict[str, Any]) -> dict[str,
 
 
 @app.get("/api/matches/{match_id}/instagram-story/image")
-async def get_instagram_image_story(
+def get_instagram_image_story(
     match_id: int,
     template: str = Query(..., description="The share modal's card, e.g. fest-photo"),
     current_user: dict[str, Any] = Depends(get_current_user_required),
@@ -10974,7 +10974,7 @@ async def post_instagram_reel(
 
 
 @app.get("/api/tournaments/{tournament_id}/instagram-bracket")
-async def get_instagram_bracket(
+def get_instagram_bracket(
     tournament_id: int,
     age_group_id: str | None = Query(None, description="The bracket's age group"),
     group: str | None = Query(None, description="The bracket (its tournament_group)"),
@@ -11052,7 +11052,7 @@ async def post_instagram_bracket(
 
 
 @app.get("/api/tournaments/{tournament_id}/conference-standings")
-async def get_tournament_conference_standings(
+def get_tournament_conference_standings(
     tournament_id: int,
     league: str = Query(..., description="homegrown, academy or ppp (Pro Player Pathway)"),
     age_group_id: str | None = Query(None, description="Only this age group; every age group when absent"),
@@ -11114,7 +11114,7 @@ async def get_tournament_conference_standings(
 
 
 @app.get("/api/admin/teams/lookup")
-async def admin_team_lookup(
+def admin_team_lookup(
     name: str,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -11131,7 +11131,7 @@ async def admin_team_lookup(
 
 
 @app.get("/api/admin/tournaments")
-async def admin_get_tournaments(
+def admin_get_tournaments(
     current_user: dict[str, Any] = Depends(require_admin),
 ):
     """List all tournaments including inactive ones (admin)."""
@@ -11142,7 +11142,7 @@ async def admin_get_tournaments(
 
 
 @app.post("/api/admin/tournaments", status_code=201)
-async def admin_create_tournament(
+def admin_create_tournament(
     payload: TournamentCreate,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -11164,7 +11164,7 @@ async def admin_create_tournament(
 
 
 @app.put("/api/admin/tournaments/{tournament_id}")
-async def admin_update_tournament(
+def admin_update_tournament(
     tournament_id: int,
     payload: TournamentUpdate,
     current_user: dict[str, Any] = Depends(require_admin),
@@ -11193,7 +11193,7 @@ async def admin_update_tournament(
 
 
 @app.delete("/api/admin/tournaments/{tournament_id}", status_code=204)
-async def admin_delete_tournament(
+def admin_delete_tournament(
     tournament_id: int,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -11264,7 +11264,7 @@ async def admin_upload_tournament_logo(
 
 
 @app.post("/api/admin/tournaments/{tournament_id}/matches", status_code=201)
-async def admin_create_tournament_match(
+def admin_create_tournament_match(
     tournament_id: int,
     payload: TournamentMatchCreate,
     background_tasks: BackgroundTasks,
@@ -11313,7 +11313,7 @@ async def admin_create_tournament_match(
 
 
 @app.put("/api/admin/tournaments/{tournament_id}/matches/{match_id}")
-async def admin_update_tournament_match(
+def admin_update_tournament_match(
     tournament_id: int,
     match_id: int,
     payload: TournamentMatchUpdate,
@@ -11363,7 +11363,7 @@ async def admin_update_tournament_match(
 
 
 @app.delete("/api/admin/tournaments/{tournament_id}/matches/{match_id}", status_code=204)
-async def admin_delete_tournament_match(
+def admin_delete_tournament_match(
     tournament_id: int,
     match_id: int,
     current_user: dict[str, Any] = Depends(require_admin),
@@ -11395,7 +11395,7 @@ class QoPSnapshot(BaseModel):
 
 
 @app.post("/api/qop-rankings")
-async def ingest_qop_rankings(
+def ingest_qop_rankings(
     snapshot: QoPSnapshot,
     current_user: dict[str, Any] = Depends(require_admin_or_service_account),
 ):
@@ -11420,7 +11420,7 @@ async def ingest_qop_rankings(
 
 
 @app.get("/api/qop-rankings")
-async def get_qop_rankings(
+def get_qop_rankings(
     division_id: int = Query(..., description="Division ID"),
     age_group_id: int = Query(..., description="Age group ID"),
     snapshot_id: int | None = Query(
@@ -11503,7 +11503,7 @@ def _motw_pool(pool: str | None) -> str | None:
 
 
 @app.get("/api/motw")
-async def get_match_of_the_week(
+def get_match_of_the_week(
     week_start: str | None = None,
     age_group_id: int | None = None,
     pool: str | None = None,
@@ -11739,7 +11739,7 @@ async def get_matchup(
 
 
 @app.get("/api/admin/coverage")
-async def get_competition_coverage(
+def get_competition_coverage(
     season_id: int | None = None,
     current_user: dict[str, Any] = Depends(require_admin),
 ):
@@ -11824,7 +11824,7 @@ async def recompute_power_rating(
 
 
 @app.post("/api/admin/motw")
-async def set_match_of_the_week(
+def set_match_of_the_week(
     body: MotwPick,
     current_user: dict[str, Any] = Depends(require_motw_editor),
 ):
@@ -11861,7 +11861,7 @@ async def set_match_of_the_week(
 
 
 @app.delete("/api/admin/motw/{week_start}")
-async def clear_match_of_the_week(
+def clear_match_of_the_week(
     week_start: str,
     age_group_id: int | None = None,
     pool: str | None = None,
@@ -11931,7 +11931,7 @@ def _iso_date(value: str, label: str) -> str:
 
 
 @app.get("/api/tournaments/{tournament_id}/motd")
-async def get_tournament_match_of_the_day(
+def get_tournament_match_of_the_day(
     tournament_id: int,
     date: str | None = None,
     age_group_id: int | None = None,
@@ -11983,7 +11983,7 @@ async def get_tournament_match_of_the_day(
 
 
 @app.post("/api/admin/tournaments/{tournament_id}/motd")
-async def set_tournament_match_of_the_day(
+def set_tournament_match_of_the_day(
     tournament_id: int,
     body: MotdPick,
     current_user: dict[str, Any] = Depends(require_motd_editor),
@@ -12024,7 +12024,7 @@ async def set_tournament_match_of_the_day(
 
 
 @app.delete("/api/admin/tournaments/{tournament_id}/motd/{match_date}")
-async def clear_tournament_match_of_the_day(
+def clear_tournament_match_of_the_day(
     tournament_id: int,
     match_date: str,
     age_group_id: int | None = None,

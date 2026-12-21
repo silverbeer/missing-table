@@ -5,7 +5,6 @@ day. The check must find the match at the age group asked for, or a score goes
 on the wrong one.
 """
 
-import asyncio
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -35,7 +34,7 @@ def _check(dao, **query):
     asked = {"date": "2026-12-05", "homeTeam": "19", "awayTeam": "601", "external_match_id": None}
     asked |= dict.fromkeys(("season_id", "age_group_id", "match_type_id", "division_id"))
     with patch.object(app, "match_dao", dao):
-        return asyncio.run(app.check_match(current_user={"role": "admin"}, **(asked | query)))
+        return app.check_match(current_user={"role": "admin"}, **(asked | query))
 
 
 @pytest.mark.unit

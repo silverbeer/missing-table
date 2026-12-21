@@ -112,7 +112,7 @@ class TestForgotPasswordLogsTheTruth:
                 patch.object(app_module.auth_manager, "create_password_reset_token", return_value="tok"),
                 patch.object(app_module, "EmailService", return_value=mailer),
             ):
-                return await app_module.forgot_password(
+                return app_module.forgot_password(
                     request, ForgotPasswordRequest(identifier="check")
                 )
 

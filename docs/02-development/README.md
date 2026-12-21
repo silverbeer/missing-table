@@ -20,6 +20,7 @@ This section covers daily development workflows, tools, and best practices for w
 | **[Adding a Division](adding-a-division.md)** | End-to-end guide for adding a new MLS Next division |
 | **[Docker Guide](docker-guide.md)** | Building images, platform considerations |
 | **[Python Version and Dependencies](python-toolchain.md)** | One Python version, pinned uv, locked dependencies, documented holds; the SB standard |
+| **[API Performance](api-performance.md)** | `def` vs `async def` handlers, worker count, container start-up |
 | **[Logging Standards](logging-standards.md)** | Frontend/backend logging, trace IDs, Grafana Loki |
 | **[API Development](api-development.md)** | Creating new API endpoints |
 | **[Shared Web Components](web-components.md)** | Buttons, tabs, selects, cards and empty states to reuse |

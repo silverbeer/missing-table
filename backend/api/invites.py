@@ -182,7 +182,7 @@ class InviteResponse(BaseModel):
 
 # Public endpoint - no auth required
 @router.get("/validate/{invite_code}")
-async def validate_invite_code(invite_code: str):
+def validate_invite_code(invite_code: str):
     """Validate an invite code without authentication"""
     # Use service client for validation to read any invite code
     invite_service = InviteService(service_client)
@@ -197,7 +197,7 @@ async def validate_invite_code(invite_code: str):
 
 # Admin endpoints
 @router.post("/admin/club-manager")
-async def create_club_manager_invite(
+def create_club_manager_invite(
     request: CreateClubManagerInviteRequest, current_user=Depends(get_current_user_required)
 ):
     """Create a club manager invitation (admin only)"""
@@ -235,7 +235,7 @@ async def create_club_manager_invite(
 
 
 @router.post("/admin/team-manager")
-async def create_team_manager_invite(request: CreateInviteRequest, current_user=Depends(get_current_user_required)):
+def create_team_manager_invite(request: CreateInviteRequest, current_user=Depends(get_current_user_required)):
     """Create a team manager invitation (admin only)"""
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Only admins can create team manager invites")
@@ -280,7 +280,7 @@ async def create_team_manager_invite(request: CreateInviteRequest, current_user=
 
 
 @router.post("/admin/club-fan")
-async def create_club_fan_invite_admin(
+def create_club_fan_invite_admin(
     request: CreateClubManagerInviteRequest, current_user=Depends(get_current_user_required)
 ):
     """Create a club fan invitation (admin only)"""
@@ -318,7 +318,7 @@ async def create_club_fan_invite_admin(
 
 
 @router.post("/admin/team-fan")
-async def create_team_fan_invite_admin(request: CreateInviteRequest, current_user=Depends(get_current_user_required)):
+def create_team_fan_invite_admin(request: CreateInviteRequest, current_user=Depends(get_current_user_required)):
     """Create a team fan invitation (admin) - DEPRECATED: Use club-fan instead"""
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Unauthorized")
@@ -356,7 +356,7 @@ async def create_team_fan_invite_admin(request: CreateInviteRequest, current_use
 @router.post(
     "/admin/team-player",
 )
-async def create_team_player_invite_admin(
+def create_team_player_invite_admin(
     request: CreateInviteRequest, current_user=Depends(get_current_user_required)
 ):
     """Create a team player invitation (admin).
@@ -405,7 +405,7 @@ async def create_team_player_invite_admin(
 
 # Club manager endpoints
 @router.post("/club-manager/club-fan")
-async def create_club_fan_invite_club_manager(
+def create_club_fan_invite_club_manager(
     request: CreateClubManagerInviteRequest, current_user=Depends(get_current_user_required)
 ):
     """Create a club fan invitation (club manager or admin)"""
@@ -446,7 +446,7 @@ async def create_club_fan_invite_club_manager(
 
 # Team manager endpoints
 @router.post("/team-manager/team-fan")
-async def create_team_fan_invite(request: CreateInviteRequest, current_user=Depends(get_current_user_required)):
+def create_team_fan_invite(request: CreateInviteRequest, current_user=Depends(get_current_user_required)):
     """Create a team fan invitation (team manager) - DEPRECATED: Use club-fan instead"""
     if current_user["role"] not in ["admin", "team-manager", "team_manager"]:
         raise HTTPException(status_code=403, detail="Unauthorized")
@@ -489,7 +489,7 @@ async def create_team_fan_invite(request: CreateInviteRequest, current_user=Depe
 @router.post(
     "/team-manager/team-player",
 )
-async def create_team_player_invite(request: CreateInviteRequest, current_user=Depends(get_current_user_required)):
+def create_team_player_invite(request: CreateInviteRequest, current_user=Depends(get_current_user_required)):
     """Create a team player invitation (team manager).
 
     If player_id is provided, the invitation will be linked to an existing roster entry.
@@ -540,7 +540,7 @@ async def create_team_player_invite(request: CreateInviteRequest, current_user=D
 
 
 @router.post("/admin/{invite_id}/testflight/retry")
-async def retry_invite_testflight(invite_id: str, current_user=Depends(get_current_user_required)):
+def retry_invite_testflight(invite_id: str, current_user=Depends(get_current_user_required)):
     """Retry adding an iPhone beta invite's tester to TestFlight (admin only, SB-1314).
 
     Returns the invitation with its new testflight_* fields. A TestFlight
@@ -559,7 +559,7 @@ async def retry_invite_testflight(invite_id: str, current_user=Depends(get_curre
 
 
 @router.post("/admin/{invite_id}/resend-email")
-async def resend_invite_email(invite_id: str, current_user=Depends(get_current_user_required)):
+def resend_invite_email(invite_id: str, current_user=Depends(get_current_user_required)):
     """Send an invitation's email again; reopens an expired or cancelled one (admin only, SB-1392, SB-1962)."""
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Only admins can resend invitation emails")
@@ -580,7 +580,7 @@ async def resend_invite_email(invite_id: str, current_user=Depends(get_current_u
 @router.get(
     "/my-invites",
 )
-async def get_my_invitations(
+def get_my_invitations(
     current_user=Depends(get_current_user_required),
     status: str | None = Query(None, pattern="^(pending|used|expired|cancelled)$"),
 ):
@@ -606,7 +606,7 @@ async def get_my_invitations(
 @router.delete(
     "/{invite_id}",
 )
-async def cancel_invitation(invite_id: str, current_user=Depends(get_current_user_required)):
+def cancel_invitation(invite_id: str, current_user=Depends(get_current_user_required)):
     """Cancel a pending invitation"""
     supabase = service_client
     invite_service = InviteService(supabase)
@@ -630,7 +630,7 @@ async def cancel_invitation(invite_id: str, current_user=Depends(get_current_use
 @router.get(
     "/team-manager/assignments",
 )
-async def get_team_manager_assignments(current_user=Depends(get_current_user_required)):
+def get_team_manager_assignments(current_user=Depends(get_current_user_required)):
     """Get team assignments for the current user"""
     if current_user["role"] not in ["admin", "team-manager", "team_manager"]:
         raise HTTPException(status_code=403, detail="Unauthorized")
