@@ -72,5 +72,22 @@ Two polls were 59% of all prod requests (14 days to 2026-12-21): the LIVE tab's
   returning `[]` (which told every tab nothing was live), and an uncountable
   app-access queue is `null`, shown as "could not be counted", never 0.
 
-What is left on every request is authentication's own `user_profiles` lookup
-(one Supabase round trip, about 50 ms from the cluster): see SB-2286.
+## The signed-in user's profile
+
+Authentication read `user_profiles` on every request: one Supabase round trip,
+about 50 ms from the cluster, before any handler ran. Since SB-2286 the row is
+cached in Redis for 60 s (`dao/profile_cache.py`).
+
+The trade-off, agreed 2026-12-21: faster requests everywhere, in exchange for
+changes made outside the API taking up to 60 s to apply. A CLI script
+(`manage_users.py`) or SQL in the Supabase dashboard cannot clear the API's
+cache, so a role change or ban made there reaches requests within a minute,
+not at once. Changes made through the API apply at once:
+
+- **Every writer of `user_profiles` calls `forget_user_profile(user_id)`**
+  after the write, or is a `player_dao` method that clears
+  `mt:dao:players:*`. `tests/unit/test_profile_cache.py` fails CI on a new
+  writer that does neither.
+- Team and club merges clear `mt:dao:*`.
+- Only found profiles are cached, so a new signup works on its first request.
+- With Redis off (local by default, tests), nothing is cached.

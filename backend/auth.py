@@ -16,6 +16,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from supabase import Client
 
+from dao.profile_cache import cached_profile_rows, remember_profile_rows
+
 load_dotenv()
 
 # JWKS client for ES256 token verification (cached)
@@ -175,17 +177,20 @@ class AuthManager:
                 logger.warning("OAuth client token refused outside mt-mcp")
                 return None
 
-            # Get user profile with role
-            logger.debug(f"Querying user_profiles for user_id: {user_id}")
-            profile_response = self.supabase.table("user_profiles").select("*").eq("id", user_id).execute()
+            # Get user profile with role. Cached for 60 s (SB-2286): this ran on
+            # every authenticated request. See dao/profile_cache.py.
+            profile_rows = cached_profile_rows(user_id)
+            if profile_rows is None:
+                profile_rows = self.supabase.table("user_profiles").select("*").eq("id", user_id).execute().data or []
+                remember_profile_rows(user_id, profile_rows)
 
-            if not profile_response.data or len(profile_response.data) == 0:
+            if not profile_rows:
                 logger.warning(f"No profile found for user {user_id}")
                 return None
 
             # If multiple profiles exist, take the first one (should be fixed by cleanup script)
-            profile = profile_response.data[0]
-            if len(profile_response.data) > 1:
+            profile = profile_rows[0]
+            if len(profile_rows) > 1:
                 logger.warning(f"Multiple profiles found for user {user_id}, using first one")
 
             # An API account's auth user has no password and is banned, so no

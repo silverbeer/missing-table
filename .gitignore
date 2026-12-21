@@ -44,6 +44,8 @@ __pycache__/
 
 # Virtual environments
 .venv/
+# A linear.sh worktree symlinks .venv to the main checkout; .venv/ matches only a directory.
+.venv
 venv/
 ENV/
 # Database backups and temporary data

@@ -149,6 +149,7 @@ from dao.player_dao import PlayerDAO
 from dao.player_stats_dao import PlayerStatsDAO
 from dao.playoff_dao import PlayoffDAO
 from dao.power_rating_dao import PowerRatingDAO
+from dao.profile_cache import forget_user_profile
 from dao.qop_rankings_dao import QoPRankingsDAO
 from dao.roster_dao import RosterDAO
 from dao.season_dao import SeasonDAO
@@ -677,6 +678,7 @@ def _discard_unredeemed_signup(user_id: str) -> None:
         logger.exception("Could not remove the auth user of a refused signup", user_id=user_id)
     try:
         auth_service_client.table("user_profiles").delete().eq("id", user_id).execute()
+        forget_user_profile(user_id)
     except Exception:
         logger.exception("Could not remove the profile of a refused signup", user_id=user_id)
 
@@ -808,6 +810,7 @@ def _backfill_profile_email(user_id: str, email: str, log) -> None:
     """
     try:
         auth_service_client.table("user_profiles").update({"email": email}).eq("id", user_id).execute()
+        forget_user_profile(user_id)
         log.info("forgot_password_profile_email_backfilled", user_id=user_id)
     except Exception as err:
         log.warning("forgot_password_profile_email_backfill_failed", user_id=user_id, error=str(err))
@@ -1181,11 +1184,13 @@ async def oauth_callback(callback_data: OAuthCallbackData, request: Request):
             # Update the stub profile created by Supabase trigger
             oauth_logger.info("oauth_updating_trigger_stub", user_id=user_id)
             db_conn_holder_obj.client.table("user_profiles").update(profile_data).eq("id", user_id).execute()
+            forget_user_profile(user_id)
         else:
             # Create new profile (shouldn't happen if trigger exists, but handle it)
             profile_data["id"] = user_id
             profile_data["created_at"] = datetime.utcnow().isoformat()
             db_conn_holder_obj.client.table("user_profiles").insert(profile_data).execute()
+            forget_user_profile(user_id)
 
         # Redeem the invite (marks as used) - do this for both update and insert.
         # The redemption is the claim, and it needs the profile row to exist
@@ -1197,8 +1202,10 @@ async def oauth_callback(callback_data: OAuthCallbackData, request: Request):
             if is_trigger_stub:
                 stub_values = {field: existing_by_id.get(field) for field in profile_data}
                 db_conn_holder_obj.client.table("user_profiles").update(stub_values).eq("id", user_id).execute()
+                forget_user_profile(user_id)
             else:
                 db_conn_holder_obj.client.table("user_profiles").delete().eq("id", user_id).execute()
+                forget_user_profile(user_id)
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(temp_client.auth.sign_out)
             raise HTTPException(status_code=400, detail="Invalid or expired invite code")
@@ -2513,6 +2520,7 @@ def delete_user(
 
         # Explicitly delete from user_profiles (no FK cascade exists)
         auth_service_client.table("user_profiles").delete().eq("id", user_id).execute()
+        forget_user_profile(user_id)
 
         # An iPhone beta tester leaves the TestFlight group with the account
         # (SB-1314). Best effort: logs, never raises.
@@ -9251,6 +9259,7 @@ def update_user_profile_admin(
             return {"success": True, "user_id": user_id, "changes": {}}
 
         auth_service_client.table("user_profiles").update(updates).eq("id", user_id).execute()
+        forget_user_profile(user_id)
 
         # Record before returning. A privilege change with no trail of who made
         # it is the part of this feature that would be hard to live with.

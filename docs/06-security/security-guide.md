@@ -333,6 +333,16 @@ link) is logged and the result is still `REDEEMED` - the invite is used.
 The OAuth callback's "account already exists" error no longer includes the
 username.
 
+### A role change can take up to 60 s outside the API (SB-2286)
+
+Authentication caches each user's profile (role, team, club, chat ban) in
+Redis for 60 s. Changes made through the API clear it at once. Changes made
+anywhere else, `scripts/manage_users.py` or SQL in the Supabase dashboard,
+reach requests within 60 s. **To cut off access immediately, demote, ban or
+delete the user through the admin UI or API, not a script.**
+
+Details: [api-performance.md](../02-development/api-performance.md#the-signed-in-users-profile).
+
 ### Row Level Security (RLS)
 
 Database-level security is enforced via Supabase RLS policies:

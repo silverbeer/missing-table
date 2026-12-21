@@ -12,6 +12,7 @@ from enum import Enum
 from supabase import Client
 
 from dao.base_dao import clear_cache
+from dao.profile_cache import forget_user_profile
 
 logger = logging.getLogger(__name__)
 
@@ -784,6 +785,7 @@ class InviteService:
         if invitation.get("android_user"):
             try:
                 self.supabase.table("user_profiles").update({"android_user": True}).eq("id", user_id).execute()
+                forget_user_profile(user_id)
             except Exception as e:
                 logger.error(f"Invitation {invite_code_ref(code)}: could not mark user {user_id} an Android user: {e}")
 
