@@ -14,6 +14,7 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from dao.profile_cache import forget_user_profile
 from dao.supabase_client import create_supabase_client
 
 logger = structlog.get_logger(__name__)
@@ -181,6 +182,7 @@ def create_channel_request(
             profile_update["discord_handle"] = dc_handle
         if profile_update:
             service_client.table("user_profiles").update(profile_update).eq("id", user_id).execute()
+            forget_user_profile(user_id)
 
         now = datetime.utcnow().isoformat()
 

@@ -18,6 +18,8 @@ from datetime import UTC, datetime
 
 import structlog
 
+from dao.profile_cache import forget_user_profile
+
 logger = structlog.get_logger(__name__)
 
 TABLE = "app_access_requests"
@@ -185,6 +187,7 @@ class AppAccessService:
             raise AppAccessError(f"This request is already {req.get('status')}.")
         if req["platform"] == "android":
             self.client.table("user_profiles").update({"android_user": True}).eq("id", req["user_id"]).execute()
+            forget_user_profile(req["user_id"])
             return self._review(request_id, admin_id, "approved", admin_notes)
         reviewed = self._review(request_id, admin_id, "approved", admin_notes)
         return self._add_to_testflight({**req, **reviewed})

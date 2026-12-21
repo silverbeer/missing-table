@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 import structlog
 
 from dao.base_dao import BaseDAO
+from dao.profile_cache import forget_user_profile
 
 logger = structlog.get_logger()
 
@@ -129,6 +130,7 @@ class ModerationDAO(BaseDAO):
             .is_("chat_banned_at", "null")
             .execute()
         )
+        forget_user_profile(user_id)
         logger.info("user_chat_banned", user_id=user_id)
 
     # ------------------------------------------------------------------
