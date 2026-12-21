@@ -19,6 +19,7 @@ This section covers daily development workflows, tools, and best practices for w
 | **[Schema Migrations](schema-migrations.md)** | Creating, testing, and deploying migrations |
 | **[Adding a Division](adding-a-division.md)** | End-to-end guide for adding a new MLS Next division |
 | **[Docker Guide](docker-guide.md)** | Building images, platform considerations |
+| **[Python Version and Dependencies](python-toolchain.md)** | One Python version, pinned uv, locked dependencies, documented holds; the SB standard |
 | **[Logging Standards](logging-standards.md)** | Frontend/backend logging, trace IDs, Grafana Loki |
 | **[API Development](api-development.md)** | Creating new API endpoints |
 | **[Shared Web Components](web-components.md)** | Buttons, tabs, selects, cards and empty states to reuse |
@@ -203,7 +204,7 @@ npm run build --report
 ## 🔧 Tools & Setup
 
 ### Required Tools
-- **Python 3.13+** with uv package manager
+- **uv**, which installs the Python in `backend/.python-version` ([python-toolchain.md](python-toolchain.md))
 - **Node.js 26** with npm (the version in `frontend/.nvmrc`)
 - **Docker** for Supabase
 - **Supabase CLI** for database management

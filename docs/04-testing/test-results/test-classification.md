@@ -91,7 +91,7 @@ This document defines the test classification system for Missing Table, enabling
 
 | Marker | Description | Language | Framework |
 |--------|-------------|----------|-----------|
-| `backend` | Python tests | Python 3.13+ | pytest |
+| `backend` | Python tests | Python (`backend/.python-version`) | pytest |
 | `frontend` | JavaScript tests | ES6+ | Vitest (planned) |
 
 ### 3. Module/Feature Area

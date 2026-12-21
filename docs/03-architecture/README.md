@@ -57,7 +57,7 @@ This section documents the system architecture, design decisions, and technical 
 - Vite (Build Tool)
 
 **Backend:**
-- FastAPI (Python 3.13+)
+- FastAPI (Python: `backend/.python-version`)
 - Pydantic (Data Validation)
 - PyJWT (Authentication)
 - uvicorn (ASGI Server)

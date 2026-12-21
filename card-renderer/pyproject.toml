@@ -1,0 +1,23 @@
+[project]
+name = "missing-table-card-renderer"
+version = "0.1.0"
+description = "Share-card renderer: FastAPI + Playwright headless Chromium (SB-2007)"
+# Its own versions, not tied to the backend: nothing here uses the metrics
+# package that holds the backend's FastAPI back.
+requires-python = "==3.13.*"
+dependencies = [
+    "fastapi>=0.168.0",
+    "uvicorn>=0.56.0",
+    "pydantic>=2.14.4",
+    "playwright>=1.66.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+
+[tool.uv]
+required-version = ">=0.14,<0.15"
+package = false

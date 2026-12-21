@@ -14,9 +14,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  PYTHON_VERSION: '3.13'
-
 permissions:
   contents: read
   packages: write
@@ -28,18 +25,17 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Python standard (one version, pinned uv, explained holds)
+        run: bash scripts/check-python-version.sh
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version-file: backend/pyproject.toml
           enable-cache: true
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
       - name: Install dependencies
         run: |
           cd backend
-          uv sync
+          uv sync --locked
       - name: Run Ruff (Python lint)
         run: |
           cd backend
@@ -75,15 +71,12 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version-file: backend/pyproject.toml
           enable-cache: true
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
       - name: Install dependencies
         run: |
           cd backend
-          uv sync
+          uv sync --locked
       - name: Run unit tests
         run: |
           cd backend
@@ -116,19 +109,20 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          version-file: card-renderer/pyproject.toml
+          enable-cache: true
       - name: Install dependencies and Chromium
         run: |
           cd card-renderer
-          pip install -r requirements-dev.txt
-          python -m playwright install --with-deps --only-shell chromium
+          uv sync --locked
+          uv run playwright install --with-deps --only-shell chromium
       - name: Run tests
         run: |
           cd card-renderer
-          python -m pytest -v tests
+          uv run pytest -v tests
 
   test-summary:
     name: Test Summary

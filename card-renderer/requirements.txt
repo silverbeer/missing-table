@@ -1,6 +1,0 @@
-# Own versions, not tied to the backend: nothing here uses the metrics package that
-# keeps the backend's FastAPI below 0.137.
-fastapi==0.168.0
-uvicorn==0.56.0
-pydantic==2.14.4
-playwright==1.66.0

@@ -51,6 +51,7 @@ Welcome to the Missing Table documentation! This guide will help you get started
 
 - **[Daily Workflow](02-development/daily-workflow.md)** - Common commands and patterns
 - **[Environment Management](02-development/environment-management.md)** - Local and prod environments
+- **[Python Version and Dependencies](02-development/python-toolchain.md)** - One Python version, pinned uv, locked dependencies, documented holds
 - **[Database Operations](02-development/database-operations.md)** - Backup, restore, database management
 - **[Schema Migrations](02-development/schema-migrations.md)** - Creating and deploying migrations
 - **[Docker Guide](02-development/docker-guide.md)** - Building images, platform considerations
