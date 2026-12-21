@@ -43,6 +43,11 @@ project with its own `.python-version`, `pyproject.toml` and `uv.lock`:
 | The check  | `scripts/check-python-version.sh`, first step of CI's `lint` job. Run it locally the same way.                                                                                                                                                                                                 |
 | Holds      | `backend/pyproject.toml` (fastapi, google-adk, mcp, litellm) and `.github/dependabot.yml`. httpx, python-dateutil and OpenTelemetry are held by _another_ package's cap, so they have nothing to annotate in `pyproject.toml`; their HOLD is the Dependabot entry alone.                       |
 
+Ruff's type-checking-import rules (`TC001`–`TC003`, `UP037`) stay off. From
+Python 3.14 they offer to move annotation-only imports under `TYPE_CHECKING`,
+but FastAPI and Pydantic read annotations at runtime, so a hidden import
+breaks an endpoint where no lint or type check sees it.
+
 Not covered yet: the Helm deployment starts the API with `uv run uvicorn …`
 (`helm/missing-table/values-prod.yaml`), which re-checks the environment at
 start-up. It works, but the image could run the venv's `uvicorn` directly;

@@ -52,7 +52,7 @@ Install these tools if you don't have them:
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
 # Install required tools
-brew install git node python@3.13
+brew install git node   # uv installs Python (backend/.python-version)
 brew install --cask docker
 
 # Install Python UV (modern package manager)
@@ -66,7 +66,7 @@ brew install supabase/tap/supabase
 ```bash
 # Install Node.js, Python
 sudo apt-get update
-sudo apt-get install -y git nodejs npm python3.13
+sudo apt-get install -y git nodejs npm   # uv installs Python (backend/.python-version)
 
 # Install Docker
 # Follow instructions at: https://docs.docker.com/engine/install/

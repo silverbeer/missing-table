@@ -17,13 +17,13 @@ from __future__ import annotations
 
 import hashlib
 import os
-from datetime import date  # noqa: TC003 — FastAPI resolves it at runtime
+from datetime import date
 from typing import Any, Literal
 
 import httpx
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from fastapi.security import HTTPAuthorizationCredentials  # noqa: TC002 — FastAPI resolves it at runtime
+from fastapi.security import HTTPAuthorizationCredentials
 
 from auth import get_current_user_required, security
 

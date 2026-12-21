@@ -19,7 +19,7 @@ The local development stack consists of:
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
 # Core tools
-brew install git node python@3.13 helm
+brew install git node helm   # uv installs Python (backend/.python-version)
 
 # Python package manager
 curl -LsSf https://astral.sh/uv/install.sh | sh
