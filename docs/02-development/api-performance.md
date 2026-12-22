@@ -125,8 +125,10 @@ once.
 
 ## Cache what every viewer sees alike
 
-`GET /api/leaderboards` rebuilt its boards from a whole league's season on
-every call (~0.9 s p50). The result is the same for every viewer, so it is
-cached 5 minutes under `mt:dao:matches:leaderboards:*` (SB-2286): a match write
-through the API clears it, and the TTL bounds what the ingest worker writes.
-Only a successful build is cached.
+The leaderboards were rebuilt from a whole league's season on every call
+(~0.9 s p50). The result is the same for every viewer, so
+`mt_tools.leaderboards.get_leaderboards` caches it 5 minutes under
+`mt:dao:matches:leaderboards:*` (SB-2286): a match write through the API clears
+it, and the TTL bounds what the ingest worker writes. Cache in the builder, not
+the endpoint: the matchup's badges and mt-mcp call the builder directly. Only a
+successful build is cached, and never one with an explicit `today`.

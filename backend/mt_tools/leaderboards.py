@@ -527,6 +527,12 @@ def _team_club(index: TeamIndex, team_id: int) -> TeamClub:
     return TeamClub(club_id, (club or {}).get("logo_url") or None)
 
 
+# A board is built from a whole league's season (~0.9 s) and is the same for
+# every viewer: public data only. Cached under matches:, so a match write through
+# the API clears it; the TTL bounds what the ingest worker writes (SB-2286).
+LEADERBOARDS_CACHE_TTL = 300
+
+
 def get_leaderboards(
     deps: ToolDeps,
     league: str = "Homegrown",
@@ -539,7 +545,39 @@ def get_leaderboards(
     """Cross-conference boards for `league` (with its Flex) at `age_group`, public data only.
 
     `season` is a season name ("2026-2027"); default the current season.
+
+    Cached for LEADERBOARDS_CACHE_TTL seconds for every caller (the web
+    endpoint, the matchup's badges, mt-mcp), except when `today` is given:
+    that is a what-if for a test, not the current boards. Failures are never
+    cached.
     """
+    if today is not None:
+        return _build_leaderboards(deps, league, age_group, season, limit=limit, today=today)
+
+    from dao.base_dao import cache_get, cache_set
+
+    key = f"mt:dao:matches:leaderboards:{league}:{age_group}:{season}:{limit}"
+    cached = cache_get(key)
+    if cached is not None:
+        try:
+            return LeaderboardsResult.model_validate(cached)
+        except Exception:
+            logger.warning("leaderboards_cache_unreadable", key=key)
+    result = _build_leaderboards(deps, league, age_group, season, limit=limit)
+    if result.error is None:
+        cache_set(key, result.model_dump(mode="json"), ttl=LEADERBOARDS_CACHE_TTL)
+    return result
+
+
+def _build_leaderboards(
+    deps: ToolDeps,
+    league: str,
+    age_group: str,
+    season: str | None,
+    *,
+    limit: int,
+    today: date | None = None,
+) -> LeaderboardsResult:
 
     def fail(kind: Literal["unavailable", "invalid_args"], message: str) -> LeaderboardsResult:
         return LeaderboardsResult(league=league, error=ToolError(kind=kind, message=message))

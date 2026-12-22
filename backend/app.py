@@ -11600,9 +11600,6 @@ async def get_motw_candidates(
     return result.model_dump(mode="json")
 
 
-LEADERBOARDS_CACHE_TTL = 300
-
-
 @app.get("/api/leaderboards")
 async def get_leaderboards(
     age_group: str,
@@ -11619,25 +11616,16 @@ async def get_leaderboards(
     An age group with nothing played is 200 with empty boards and a `reason`;
     an unknown league, age group or season is 400; a failed read is 503.
     """
-    from dao.base_dao import cache_get, cache_set
     from mt_tools.leaderboards import get_leaderboards as build_leaderboards
 
-    # Built from a whole league's season, ~0.9 s, and the same for every viewer.
-    # Under matches:, so a match write through the API clears it; the TTL bounds
-    # what the ingest worker writes (SB-2286).
-    key = f"mt:dao:matches:leaderboards:{league}:{age_group}:{season}:{limit}"
-    cached = cache_get(key)
-    if cached is not None:
-        return cached
-
+    # Cached in the builder for 5 minutes (SB-2286), so the matchup's badges
+    # and mt-mcp share the same boards.
     result = await asyncio.to_thread(build_leaderboards, _my_team_deps(), league, age_group, season, limit=limit)
     if result.error and result.error.kind == "invalid_args":
         raise HTTPException(status_code=400, detail=result.error.message)
     if result.error:
         raise HTTPException(status_code=503, detail="Leaderboards are unavailable right now")
-    body = result.model_dump(mode="json")
-    cache_set(key, body, ttl=LEADERBOARDS_CACHE_TTL)
-    return body
+    return result.model_dump(mode="json")
 
 
 @app.get("/api/rankings")

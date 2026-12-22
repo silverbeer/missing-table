@@ -56,6 +56,7 @@ Badge fact ids are `t<team>:a<age>:board:<league_id>:<key>`, with the season age
 """
 
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from typing import Literal
 
@@ -468,10 +469,12 @@ def get_matchup(deps: ToolDeps, match_id: int, *, viewer: Viewer, now: datetime 
         return fail("unavailable", UNAVAILABLE)
 
     home_id, away_id = match["home_team_id"], match["away_team_id"]
-    home_dossier, away_dossier = (
-        get_team_dossier(deps, team_id, None, for_match_id=match_id, viewer=viewer, now=current)
-        for team_id in (home_id, away_id)
-    )
+    # The two dossiers are independent reads: build them side by side (SB-2286).
+    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="matchup") as pool:
+        home_dossier, away_dossier = pool.map(
+            lambda team_id: get_team_dossier(deps, team_id, None, for_match_id=match_id, viewer=viewer, now=current),
+            (home_id, away_id),
+        )
 
     # Badges and meetings degrade on their own: neither blanks the dossiers.
     index: TeamIndex | None = None
