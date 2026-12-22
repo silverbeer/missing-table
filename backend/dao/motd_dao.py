@@ -26,6 +26,7 @@ of the frontend already knows.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import structlog
@@ -51,6 +52,12 @@ def stage_of(match: dict[str, Any]) -> tuple[str, str | None]:
     if stage is None:
         return NO_STAGE, None
     return stage.key, stage.label
+
+
+# Concurrent match reads for a tournament's picks (SB-2286), bounded.
+MATCH_READ_WORKERS = 8
+# _hydrate's match argument when the caller has not read it yet.
+_NOT_READ = object()
 
 
 class MotdPickError(ValueError):
@@ -194,8 +201,32 @@ class MotdDAO(BaseDAO):
             self._match_dao = MatchDAO(self.connection_holder)
         return self._match_dao
 
-    def _hydrate(self, row: dict[str, Any], *, include_test: bool) -> dict[str, Any] | None:
-        match = self.match_dao.get_match_by_id(row["match_id"], include_test=include_test)
+    def _matches(self, match_ids: list[int], *, include_test: bool) -> dict[int, dict[str, Any] | None]:
+        """Each match by id, read at once rather than one after another (SB-2286).
+
+        A tournament's picks are one match read each; with dozens of picks and a
+        cold cache, in turn, the list took seconds. Same reads, same cache.
+        """
+        unique = list(dict.fromkeys(match_ids))
+        if not unique:
+            return {}
+        with ThreadPoolExecutor(max_workers=min(MATCH_READ_WORKERS, len(unique)), thread_name_prefix="motd") as pool:
+            found = pool.map(
+                lambda match_id: self.match_dao.get_match_by_id(match_id, include_test=include_test), unique
+            )
+            return dict(zip(unique, found, strict=True))
+
+    def _hydrate_all(self, rows: list[dict[str, Any]], *, include_test: bool) -> list[dict[str, Any]]:
+        """Every row as a pick, its match read alongside the others; rows with no visible match drop out."""
+        matches = self._matches([row["match_id"] for row in rows], include_test=include_test)
+        picks = (self._hydrate(row, include_test=include_test, match=matches[row["match_id"]]) for row in rows)
+        return [p for p in picks if p is not None]
+
+    def _hydrate(
+        self, row: dict[str, Any], *, include_test: bool, match: dict[str, Any] | object | None = _NOT_READ
+    ) -> dict[str, Any] | None:
+        if match is _NOT_READ:
+            match = self.match_dao.get_match_by_id(row["match_id"], include_test=include_test)
         if match is None:
             # The pick outlived its match's visibility (a test match picked by
             # an admin, read by a visitor). Report no pick rather than a banner
@@ -244,8 +275,9 @@ class MotdDAO(BaseDAO):
             logger.exception("Could not read cup finals", tournament_id=tournament_id, match_date=match_date)
             return []
         out = []
+        matches = self._matches(ids, include_test=include_test)
         for match_id in ids:
-            match = self.match_dao.get_match_by_id(match_id, include_test=include_test)
+            match = matches[match_id]
             pick = final_pick(match) if match is not None else None
             if pick is not None:
                 out.append(pick)
@@ -264,8 +296,7 @@ class MotdDAO(BaseDAO):
                 .eq("match_date", match_date)
                 .execute()
             )
-            picks = (self._hydrate(row, include_test=include_test) for row in (response.data or []))
-            stored = [p for p in picks if p is not None]
+            stored = self._hydrate_all(response.data or [], include_test=include_test)
         except Exception:
             logger.exception("Could not read match of the day", tournament_id=tournament_id, match_date=match_date)
             stored = []
@@ -304,8 +335,7 @@ class MotdDAO(BaseDAO):
         except Exception:
             logger.exception("Could not list matches of the day", tournament_id=tournament_id)
             return []
-        picks = (self._hydrate(row, include_test=include_test) for row in (response.data or []))
-        stored = [p for p in picks if p is not None]
+        stored = self._hydrate_all(response.data or [], include_test=include_test)
         return with_finals(stored, self._finals(tournament_id, match_date=None, include_test=include_test))
 
     def set_for_match(

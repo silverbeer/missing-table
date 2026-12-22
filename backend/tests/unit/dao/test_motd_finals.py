@@ -131,3 +131,52 @@ class TestDaoReads:
         dao.client.table.side_effect = table
         picks = dao.list_for_day(FEST, "2026-12-04")
         assert [p["match"]["id"] for p in picks] == [13865]
+
+
+class TestConcurrentMatchReads:
+    """SB-2286: a tournament's picks read their matches at once, not one after another."""
+
+    def _picks(self, n):
+        rows = [{**STORED_ROW, "id": i, "match_id": 20000 + i} for i in range(n)]
+        matches = {20000 + i: match(20000 + i, round_key="group_stage") for i in range(n)}
+        return rows, matches
+
+    def test_every_pick_keeps_its_own_match_in_stored_order(self):
+        rows, matches = self._picks(12)
+        picks = _dao(rows, [], matches).list_for_tournament(FEST)
+        assert [p["match"]["id"] for p in picks] == [r["match_id"] for r in rows]
+
+    def test_the_reads_overlap(self):
+        import threading
+        import time
+
+        rows, matches = self._picks(12)
+        dao = _dao(rows, [], matches)
+        in_flight, peak, lock = 0, 0, threading.Lock()
+
+        def slow(match_id, include_test=False):
+            nonlocal in_flight, peak
+            with lock:
+                in_flight += 1
+                peak = max(peak, in_flight)
+            time.sleep(0.03)
+            with lock:
+                in_flight -= 1
+            return matches.get(match_id)
+
+        dao._match_dao.get_match_by_id.side_effect = slow
+        dao.list_for_tournament(FEST)
+        assert peak > 1
+
+    def test_a_match_read_once_serves_every_pick_of_it(self):
+        rows = [STORED_ROW, {**STORED_ROW, "id": 2, "stage": "showcase"}]
+        dao = _dao(rows, [], {13865: FINAL_A})
+        dao.list_for_tournament(FEST)
+        reads = [c.args[0] for c in dao._match_dao.get_match_by_id.call_args_list]
+        assert reads.count(13865) == 1
+
+    def test_a_pick_whose_match_is_not_visible_still_drops_out(self):
+        rows, matches = self._picks(3)
+        del matches[20001]
+        picks = _dao(rows, [], matches).list_for_tournament(FEST)
+        assert [p["match"]["id"] for p in picks] == [20000, 20002]
