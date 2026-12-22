@@ -72,6 +72,19 @@ Two polls were 59% of all prod requests (14 days to 2026-12-21): the LIVE tab's
   returning `[]` (which told every tab nothing was live), and an uncountable
   app-access queue is `null`, shown as "could not be counted", never 0.
 
+## One request per query on the page
+
+A page with several filters must not fetch once per filter watcher. Start-up sets
+the age group, season and tab together, and the Fixtures page (`MatchesView.vue`)
+used to answer each of those with its own `/api/matches` request — three per load,
+whichever landed last winning (SB-2282).
+
+The pattern now: one `computed` key describes the query, one watcher fetches only
+when that key differs from the last one requested, start-up makes the first
+request itself once the filters have settled, and a sequence number drops any
+response older than the newest request. `MatchesFetchCount.spec.js` pins one
+request for a cold, linked, remembered and team-manager load.
+
 ## The signed-in user's profile
 
 Authentication read `user_profiles` on every request: one Supabase round trip,

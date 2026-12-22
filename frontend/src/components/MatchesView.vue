@@ -502,8 +502,9 @@ export default {
               }
             }
 
-            // Fetch matches for the user's team
-            await fetchMatches();
+            // Fetch matches for the user's team, unless start-up is still
+            // settling the filters: onMounted fetches once they have.
+            if (matchesStarted.value) await fetchMatches();
           }
         }
       } catch (err) {
@@ -514,7 +515,37 @@ export default {
       }
     };
 
+    // Which /api/matches query the filters describe. The filter watchers fetch
+    // only when it changes, so start-up and a filter that lands on the same
+    // query make one request, not one per watcher (SB-2282).
+    const matchesQueryKey = computed(() =>
+      selectedViewTab.value === 'all'
+        ? `all:${weekOffset.value}:${selectedSeasonId.value}:${selectedAgeGroupId.value}`
+        : `myclub:${selectedTeam.value}:${selectedSeasonId.value}:${selectedAgeGroupId.value}`
+    );
+    // Set when onMounted has applied the start-up filters; before then the
+    // watchers leave fetching to onMounted.
+    const matchesStarted = ref(false);
+    let requestedQueryKey = null;
+    let matchesRequestSeq = 0;
+
+    // Only the newest request's rows are applied: a slow, older response
+    // must not overwrite a newer one (SB-2282).
     const fetchMatches = async () => {
+      requestedQueryKey = matchesQueryKey.value;
+      const seq = ++matchesRequestSeq;
+      const rows = await requestMatches();
+      if (rows !== undefined && seq === matchesRequestSeq) matches.value = rows;
+    };
+
+    const fetchMatchesIfQueryChanged = () => {
+      if (!matchesStarted.value) return;
+      if (matchesQueryKey.value === requestedQueryKey) return;
+      fetchMatches();
+    };
+
+    // The rows for the current filters, or undefined when the request failed.
+    const requestMatches = async () => {
       if (selectedViewTab.value === 'all') {
         // All Matches view - fetch with date range
         console.log(
@@ -529,19 +560,17 @@ export default {
             `start_date=${start_date}&end_date=${end_date}` +
             `&season_id=${selectedSeasonId.value}` +
             `&age_group_id=${selectedAgeGroupId.value}`;
-          matches.value = await authStore.apiRequest(url);
-          console.log('All Matches received:', matches.value);
+          return await authStore.apiRequest(url);
         } catch (err) {
           error.value = err.message;
+          return undefined;
         }
-        return; // Exit after fetching All Matches
       }
 
       // My Club view - fetch team-specific matches
       if (!selectedTeam.value) {
         // No team selected yet in My Club tab
-        matches.value = [];
-        return;
+        return [];
       }
 
       try {
@@ -554,16 +583,15 @@ export default {
           selectedAgeGroupId.value
         );
         const url = `${getApiBaseUrl()}/api/matches/team/${selectedTeam.value}?season_id=${selectedSeasonId.value}&age_group_id=${selectedAgeGroupId.value}`;
-        matches.value = await authStore.apiRequest(url);
-        console.log('Games received:', matches.value);
+        return await authStore.apiRequest(url);
       } catch (err) {
         error.value = err.message;
+        return undefined;
       }
     };
 
-    const onTeamChange = async () => {
-      console.log('Selected team:', selectedTeam.value);
-      await fetchMatches();
+    const onTeamChange = () => {
+      fetchMatchesIfQueryChanged();
     };
 
     // TeamCombobox (SB-964) works with a numeric id; `selectedTeam` stays a
@@ -757,37 +785,18 @@ export default {
       }
     });
 
-    // Watch for tab changes to refetch matches
-    watch(selectedViewTab, () => {
-      fetchMatches();
-    });
+    // One watcher over the query the filters describe (tab, week, team,
+    // season, age group) fetches matches when it changes (SB-2282).
+    watch(matchesQueryKey, fetchMatchesIfQueryChanged);
 
-    // Watch for team changes to fetch matches (My Club tab)
-    watch(selectedTeam, () => {
-      if (selectedViewTab.value === 'myclub') {
-        fetchMatches();
-      }
-    });
-
-    // Watch for season changes to refetch matches
+    // Which leagues are worth offering depends on the season, and so does
+    // which of a club's teams are worth showing.
     watch(selectedSeasonId, () => {
-      // Which leagues are worth offering depends on the season, and so does
-      // which of a club's teams are worth showing.
       fetchLeagues();
-      fetchMatches();
     });
 
-    // Watch for age group changes to refetch matches
-    watch(selectedAgeGroupId, () => {
-      fetchMatches();
-    });
-
-    // Watch for week offset changes to refetch matches for All Matches view
     watch(weekOffset, () => {
-      if (selectedViewTab.value === 'all') {
-        fetchMatches();
-        fetchMotw();
-      }
+      if (selectedViewTab.value === 'all') fetchMotw();
     });
 
     // A team that does not belong to the newly selected club is stale, so it
@@ -1018,7 +1027,8 @@ export default {
         })
       );
 
-      // Fetch matches for the default "All Matches" tab with current week
+      // The one start-up fetch, for the filters as start-up left them.
+      matchesStarted.value = true;
       await fetchMatches();
 
       applyFilters(
