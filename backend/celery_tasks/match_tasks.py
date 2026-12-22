@@ -1537,6 +1537,7 @@ def process_match_data(self: DatabaseTask, match_data: dict[str, Any]) -> dict[s
                         "home_score": match_data.get("home_score"),
                         "away_score": match_data.get("away_score"),
                         "match_status": match_data.get("match_status", "scheduled"),
+                        "match_date": match_data.get("match_date"),
                     },
                 )
                 result = {

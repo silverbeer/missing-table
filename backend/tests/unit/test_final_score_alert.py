@@ -154,6 +154,22 @@ class TestWorkerCaller:
         post = MagicMock(return_value=MagicMock(status_code=200, json=lambda: {}))
         assert alert_if_new_final_score(None, AFTER, post=post) is True
 
+    def test_a_past_result_loaded_in_bulk_does_not_call(self, configured):
+        # SB-2295: the API refuses these as too_old; asking cost 5,600 calls a day.
+        post = MagicMock()
+        old = AFTER | {"match_date": "2026-09-12"}
+        assert alert_if_new_final_score(None, old, post=post, today=date(2026, 12, 21)) is False
+        post.assert_not_called()
+
+    def test_a_match_played_today_still_calls(self, configured):
+        post = MagicMock(return_value=MagicMock(status_code=200, json=lambda: {}))
+        fresh = AFTER | {"match_date": "2026-12-21"}
+        assert alert_if_new_final_score(None, fresh, post=post, today=date(2026, 12, 21)) is True
+
+    def test_a_write_without_a_date_still_asks_and_the_api_decides(self, configured):
+        post = MagicMock(return_value=MagicMock(status_code=200, json=lambda: {}))
+        assert alert_if_new_final_score(None, AFTER, post=post, today=date(2026, 12, 21)) is True
+
     def test_dormant_without_config(self, monkeypatch):
         monkeypatch.delenv("MT_API_URL", raising=False)
         post = MagicMock()
