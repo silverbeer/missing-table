@@ -91,3 +91,17 @@ not at once. Changes made through the API apply at once:
 - Team and club merges clear `mt:dao:*`.
 - Only found profiles are cached, so a new signup works on its first request.
 - With Redis off (local by default, tests), nothing is cached.
+
+## Count in the database, not in Python
+
+`read_all_pages` exists so a read of a whole season is not silently cut at
+PostgREST's 1,000-row cap. It is the right tool for rows you need; it is the
+wrong tool for a count. The leagues/divisions/competitions-present filters
+paged all 15,700 matches of 2026-2027 (16 sequential round trips, 2-3.5 s on a
+cache miss) only to count them. Since SB-2286 they call the `match_counts`
+RPC, which groups in Postgres and returns a few hundred rows
+(`MatchDAO._match_counts`). `count_matches` is the same rule in Python, used
+when the RPC is missing (a backend deployed ahead of its migration).
+
+PostgREST's own aggregates (`select=division_id,count()`) are disabled in
+Supabase by default, so a count that needs grouping is an RPC.

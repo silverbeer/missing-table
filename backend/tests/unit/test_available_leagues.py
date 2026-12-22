@@ -109,6 +109,9 @@ def no_cached_counts():
 def _dao(match_rows, division_rows):
     dao = object.__new__(MatchDAO)
     client = MagicMock()
+    # These count raw match rows: the paged fallback used before the
+    # match_counts RPC exists in an environment (SB-2286).
+    client.rpc.side_effect = RuntimeError("match_counts is not deployed")
 
     matches_chain = MagicMock()
     matches_chain.select.return_value = matches_chain

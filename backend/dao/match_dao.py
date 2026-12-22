@@ -213,6 +213,36 @@ AGENT_SEASON_PAGE = 500
 AGENT_SEASON_PAGE_MAX = _SEASON_PAGE
 
 
+def count_matches(matches: list[dict]) -> list[dict]:
+    """Count matches the way the `match_counts` RPC does (SB-2286). Pure.
+
+    One row per (division_id, age_group_id, match_type_id) with `matches` and
+    `played`; played is filter_completed_matches' rule. The match type is read
+    from `match_type_id` or an embedded `match_type`, whose name is kept.
+    """
+    played_ids = {id(m) for m in filter_completed_matches(matches)}
+    counts: dict[tuple, dict] = {}
+    for match in matches:
+        match_type = match.get("match_type") or {}
+        type_id = match.get("match_type_id", match_type.get("id"))
+        key = (match.get("division_id"), match.get("age_group_id"), type_id)
+        row = counts.setdefault(
+            key,
+            {
+                "division_id": key[0],
+                "age_group_id": key[1],
+                "match_type_id": key[2],
+                "match_type_name": match_type.get("name"),
+                "matches": 0,
+                "played": 0,
+            },
+        )
+        row["matches"] += 1
+        if id(match) in played_ids:
+            row["played"] += 1
+    return list(counts.values())
+
+
 def read_all_pages(build_query) -> list[dict]:
     """Every row a query matches, read in pages under PostgREST's max_rows (SB-2266).
 
@@ -1900,6 +1930,44 @@ class MatchDAO(BaseDAO):
             query = query.eq("is_test", False)
         return bool(query.limit(1).execute().data)
 
+    def _match_counts(
+        self, season_id: int | None = None, age_group_id: int | None = None, include_test: bool = False
+    ) -> list[dict]:
+        """Match counts per (division_id, age_group_id, match_type_id): `matches` and `played` (SB-2286).
+
+        The database groups them (`match_counts` RPC): a few hundred rows
+        instead of paging a season's 15,700 matches through PostgREST to count
+        them here. Until the migration reaches an environment the RPC is
+        missing, and the same rows are counted from a paged read, so a backend
+        deployed ahead of its migration answers correctly, only slower.
+        """
+        try:
+            rows = (
+                self.client.rpc(
+                    "match_counts",
+                    {"p_season_id": season_id, "p_age_group_id": age_group_id, "p_include_test": include_test},
+                )
+                .execute()
+                .data
+            )
+            return [{**row, "matches": int(row["matches"]), "played": int(row["played"])} for row in rows or []]
+        except Exception as e:
+            logger.warning("match_counts_rpc_unavailable", error=str(e)[:200])
+
+        def build():
+            query = self.client.table(MATCHES_READ_RELATION).select(
+                "id, division_id, age_group_id, match_type_id, match_status, match_date"
+            )
+            if not include_test:
+                query = query.eq("is_test", False)
+            if season_id:
+                query = query.eq("season_id", season_id)
+            if age_group_id:
+                query = query.eq("age_group_id", age_group_id)
+            return query.order("id")
+
+        return count_matches(read_all_pages(build))
+
     @dao_cache("matches:leagues_present:{season_id}:{include_test}")
     def get_leagues_present(self, season_id: int | None = None, include_test: bool = False) -> list[dict]:
         """How many matches each league has in a season.
@@ -1921,25 +1989,16 @@ class MatchDAO(BaseDAO):
         keying on it would hide the newest competition in the product.
         """
         try:
-
-            def build():
-                query = self.client.table(MATCHES_READ_RELATION).select("division_id")
-                if not include_test:
-                    query = query.eq("is_test", False)
-                if season_id:
-                    query = query.eq("season_id", season_id)
-                return query.order("id")
-
-            matches = read_all_pages(build)
+            rows = self._match_counts(season_id=season_id, include_test=include_test)
 
             divisions = self.client.table("divisions").select("id, league_id").execute().data or []
             league_of = {d["id"]: d.get("league_id") for d in divisions}
 
             counts: dict[int, int] = {}
-            for match in matches:
-                league_id = league_of.get(match.get("division_id"))
+            for row in rows:
+                league_id = league_of.get(row.get("division_id"))
                 if league_id is not None:
-                    counts[league_id] = counts.get(league_id, 0) + 1
+                    counts[league_id] = counts.get(league_id, 0) + row["matches"]
             return [{"league_id": league_id, "matches": n} for league_id, n in sorted(counts.items())]
         except Exception:
             logger.exception("Error counting matches per league")
@@ -1968,28 +2027,16 @@ class MatchDAO(BaseDAO):
         the division should be hidden.
         """
         try:
-
-            def build():
-                query = self.client.table(MATCHES_READ_RELATION).select("division_id, match_status")
-                if not include_test:
-                    query = query.eq("is_test", False)
-                if season_id:
-                    query = query.eq("season_id", season_id)
-                if age_group_id:
-                    query = query.eq("age_group_id", age_group_id)
-                return query.order("id")
-
-            matches = read_all_pages(build)
+            rows = self._match_counts(season_id=season_id, age_group_id=age_group_id, include_test=include_test)
 
             counts: dict[int, dict[str, int]] = {}
-            for match in matches:
-                division_id = match.get("division_id")
+            for counted in rows:
+                division_id = counted.get("division_id")
                 if division_id is None:
                     continue
                 row = counts.setdefault(division_id, {"matches": 0, "played": 0})
-                row["matches"] += 1
-                if match.get("match_status") in ("completed", "forfeit"):
-                    row["played"] += 1
+                row["matches"] += counted["matches"]
+                row["played"] += counted["played"]
             return [{"division_id": division_id, **row} for division_id, row in sorted(counts.items())]
         except Exception:
             logger.exception("Error counting matches per division")
@@ -2048,41 +2095,41 @@ class MatchDAO(BaseDAO):
           would be the hardcoding this endpoint exists to remove.
         """
         try:
-            matches = self._fetch_matches_for_standings(season_id, age_group_id, None, include_test=include_test)
-
             own_division_ids: set[int] | None = None
             if division_id:
+                # Scoped to the division's *teams*, so this needs the matches
+                # themselves: one age group, about 1,700 rows.
+                matches = self._fetch_matches_for_standings(season_id, age_group_id, None, include_test=include_test)
                 roster = teams_in_division(matches, division_id)
-                matches = filter_matches_involving(matches, roster)
-            elif league_id:
-                in_family, own_division_ids = self.league_family_divisions(league_id)
-                matches = [m for m in matches if m.get("division_id") in in_family]
-
-            played_ids = {m["id"] for m in filter_completed_matches(matches) if m.get("id") is not None}
+                counted = count_matches(filter_matches_involving(matches, roster))
+            else:
+                # Counts alone answer it, grouped in the database (SB-2286).
+                counted = self._match_counts(season_id=season_id, age_group_id=age_group_id, include_test=include_test)
+                if league_id:
+                    in_family, own_division_ids = self.league_family_divisions(league_id)
+                    counted = [c for c in counted if c.get("division_id") in in_family]
 
             totals: dict[int, dict] = {}
-            for match in matches:
-                match_type = match.get("match_type") or {}
-                type_id = match_type.get("id")
+            for count in counted:
+                type_id = count.get("match_type_id")
                 if type_id is None:
                     continue
                 row = totals.setdefault(
                     type_id,
-                    {"id": type_id, "name": match_type.get("name"), "matches": 0, "played": 0, "in_division": 0},
+                    {"id": type_id, "name": count.get("match_type_name"), "matches": 0, "played": 0, "in_division": 0},
                 )
-                row["matches"] += 1
-                if match.get("id") in played_ids:
-                    row["played"] += 1
+                row["matches"] += count["matches"]
+                row["played"] += count["played"]
                 # "Own" is the division asked for, or — for a league query —
                 # any conference the league holds directly rather than
                 # through a child league.
-                filed_to = match.get("division_id")
+                filed_to = count.get("division_id")
                 if division_id:
                     own = filed_to == division_id
                 else:
                     own = own_division_ids is not None and filed_to in own_division_ids
                 if own:
-                    row["in_division"] += 1
+                    row["in_division"] += count["matches"]
 
             if not totals:
                 return []
