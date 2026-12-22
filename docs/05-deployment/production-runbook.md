@@ -327,6 +327,33 @@ kubectl scale deployment missing-table-frontend --replicas=3 -n missing-table-pr
 
 ---
 
+## Redis
+
+Prod runs one Redis pod, `missing-table-redis`, image **`redis:8.12.2-alpine`**, pinned in
+`helm/missing-table/values.yaml` (SB-2290; it was the floating `redis:7-alpine`, 7.4.12).
+
+**Why `redis` and not Valkey.** Redis 8 is available under the AGPLv3, among its three
+licences. MT runs the unmodified server as a private cache, which the AGPL allows, so the
+official image stays. Revisit only if Redis drops the AGPL option.
+
+**What it holds: caches and counters only.** The DAO cache (`mt:dao:*`, `CACHE_ENABLED=true`),
+the signed-in profile cache (60 s), rate-limit counters, the share-card byte cache and club
+notification state. Every key has an expiry. A restart, or a lost disk, costs a cold cache
+and reset rate limits, nothing else: the database is the source of truth.
+
+**Upgrading.** Dependabot's `docker` ecosystem watches `helm/missing-table` and opens a PR
+for a new tag. Before merging a new minor or major:
+
+1. Read the release notes for breaking changes.
+2. Check that the new server loads the old one's data: run the old image on a Docker volume,
+   write a key with an expiry, `redis-cli save`, then start the new image on the same volume
+   and read the key back.
+3. Merge. The Deployment uses `Recreate` (its disk is ReadWriteOnce), so Redis is down for
+   the few seconds the new pod takes to start. The caches fall back to the database
+   meanwhile, but the rate limiter chose Redis when the backend started, so a
+   rate-limited endpoint (login, signup) can fail for those seconds. Merge at a quiet
+   time. The post-deploy cache-flush Job uses the same image for `redis-cli`.
+
 ## Rollback Procedures
 
 ### Automatic Rollback

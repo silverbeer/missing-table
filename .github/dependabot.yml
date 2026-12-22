@@ -74,7 +74,8 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: docker
-    directories: ['/backend', '/frontend', '/card-renderer']
+    # helm/missing-table: the Redis image in values.yaml (SB-2290).
+    directories: ['/backend', '/frontend', '/card-renderer', '/helm/missing-table']
     schedule:
       interval: weekly
       day: saturday
