@@ -1,6 +1,6 @@
 """get_leaderboards over mt-mcp, and GET /api/leaderboards (SB-1781)."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -141,3 +141,30 @@ class TestApi:
 
         r = TestClient(app_module.app).get("/api/leaderboards", params={"age_group": "U15"})
         assert r.status_code in (401, 403)
+
+
+class TestApiCache:
+    """SB-2286: the boards are the same for every viewer, so they are cached 5 minutes."""
+
+    def test_a_cached_board_is_served_without_rebuilding(self, api):
+        import app as app_module
+
+        built = MagicMock(side_effect=AssertionError("rebuilt"))
+        with (
+            patch("dao.base_dao.cache_get", return_value={"boards": [], "cached": True}),
+            patch.object(app_module, "_my_team_deps", built),
+        ):
+            body = api.get("/api/leaderboards", params={"age_group": "U15"}).json()
+        assert body == {"boards": [], "cached": True}
+
+    def test_a_built_board_is_cached_under_matches_for_five_minutes(self, api):
+        with patch("dao.base_dao.cache_get", return_value=None), patch("dao.base_dao.cache_set") as put:
+            api.get("/api/leaderboards", params={"age_group": "U15", "limit": 2})
+        key = put.call_args.args[0]
+        assert key == "mt:dao:matches:leaderboards:Homegrown:U15:None:2"
+        assert put.call_args.kwargs["ttl"] == 300
+
+    def test_a_refused_request_is_not_cached(self, api):
+        with patch("dao.base_dao.cache_get", return_value=None), patch("dao.base_dao.cache_set") as put:
+            assert api.get("/api/leaderboards", params={"age_group": "U99"}).status_code == 400
+        put.assert_not_called()
