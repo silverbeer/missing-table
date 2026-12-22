@@ -22,6 +22,7 @@ load_dotenv()
 
 # JWKS client for ES256 token verification (cached)
 _jwks_client: PyJWKClient | None = None
+JWKS_LIFESPAN_SECONDS = 3600
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +151,12 @@ class AuthManager:
                 jwks_url = f"{supabase_url}/auth/v1/.well-known/jwks.json"
 
                 if _jwks_client is None:
-                    _jwks_client = PyJWKClient(jwks_url)
+                    # PyJWT re-downloads the key set every 300 s by default, inside
+                    # whichever request comes next: at MT's traffic, a real share of
+                    # requests (SB-2286). An unknown kid still refetches at once, so a
+                    # new key works immediately; a key Supabase removes stays trusted
+                    # for up to JWKS_LIFESPAN_SECONDS.
+                    _jwks_client = PyJWKClient(jwks_url, lifespan=JWKS_LIFESPAN_SECONDS, timeout=5)
 
                 signing_key = _jwks_client.get_signing_key_from_jwt(token)
                 payload = jwt.decode(

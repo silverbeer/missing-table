@@ -105,3 +105,20 @@ when the RPC is missing (a backend deployed ahead of its migration).
 
 PostgREST's own aggregates (`select=division_id,count()`) are disabled in
 Supabase by default, so a count that needs grouping is an RPC.
+
+## Response size
+
+Responses over 1 KiB are gzipped by the app (`GZipMiddleware`, SB-2286); the
+nginx ingress does not compress. `GET /api/teams` with no filter is 1.7 MB of
+JSON (each team carries its age groups and divisions three ways:
+`team_mappings`, `divisions_by_age_group`, `divisions_by_age_group_all`) and
+68 KB gzipped. Event streams are never compressed.
+
+For large lists that are already plain JSON from PostgREST, return
+`JSONResponse(rows)` rather than the list: FastAPI's `jsonable_encoder` walks
+every nested dict (about 70 ms for /api/teams on a laptop, several times that
+on the prod pod), and plain JSON has nothing for it to convert.
+
+The JWKS signing keys are cached for an hour (`JWKS_LIFESPAN_SECONDS` in
+`auth.py`) instead of PyJWT's 5 minutes; an unknown key id still refetches at
+once.
