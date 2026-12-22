@@ -143,28 +143,45 @@ class TestApi:
         assert r.status_code in (401, 403)
 
 
-class TestApiCache:
-    """SB-2286: the boards are the same for every viewer, so they are cached 5 minutes."""
 
-    def test_a_cached_board_is_served_without_rebuilding(self, api):
-        import app as app_module
+class TestBoardsCache:
+    """SB-2286: boards are the same for every viewer, so the builder caches them
+    5 minutes, for the endpoint, the matchup's badges and mt-mcp alike."""
 
-        built = MagicMock(side_effect=AssertionError("rebuilt"))
-        with (
-            patch("dao.base_dao.cache_get", return_value={"boards": [], "cached": True}),
-            patch.object(app_module, "_my_team_deps", built),
-        ):
-            body = api.get("/api/leaderboards", params={"age_group": "U15"}).json()
-        assert body == {"boards": [], "cached": True}
+    def test_a_built_board_is_cached_under_matches_for_five_minutes(self):
+        from mt_tools.leaderboards import get_leaderboards
 
-    def test_a_built_board_is_cached_under_matches_for_five_minutes(self, api):
         with patch("dao.base_dao.cache_get", return_value=None), patch("dao.base_dao.cache_set") as put:
-            api.get("/api/leaderboards", params={"age_group": "U15", "limit": 2})
-        key = put.call_args.args[0]
-        assert key == "mt:dao:matches:leaderboards:Homegrown:U15:None:2"
+            result = get_leaderboards(deps(full_season()), "Homegrown", "U15", limit=2)
+        assert result.error is None
+        assert put.call_args.args[0] == "mt:dao:matches:leaderboards:Homegrown:U15:None:2"
         assert put.call_args.kwargs["ttl"] == 300
 
-    def test_a_refused_request_is_not_cached(self, api):
+    def test_a_cached_board_is_served_without_reading_matches(self):
+        from mt_tools.leaderboards import get_leaderboards
+
         with patch("dao.base_dao.cache_get", return_value=None), patch("dao.base_dao.cache_set") as put:
-            assert api.get("/api/leaderboards", params={"age_group": "U99"}).status_code == 400
+            built = get_leaderboards(deps(full_season()), "Homegrown", "U15", limit=2)
+        cached = put.call_args.args[1]
+
+        no_reads = MagicMock(side_effect=AssertionError("read the database"))
+        with patch("dao.base_dao.cache_get", return_value=cached):
+            again = get_leaderboards(no_reads, "Homegrown", "U15", limit=2)
+        assert again == built
+
+    def test_a_refused_request_is_not_cached(self):
+        from mt_tools.leaderboards import get_leaderboards
+
+        with patch("dao.base_dao.cache_get", return_value=None), patch("dao.base_dao.cache_set") as put:
+            assert get_leaderboards(deps(full_season()), "Homegrown", "U99").error is not None
+        put.assert_not_called()
+
+    def test_an_as_of_date_is_never_cached(self):
+        from datetime import date
+
+        from mt_tools.leaderboards import get_leaderboards
+
+        with patch("dao.base_dao.cache_get") as get, patch("dao.base_dao.cache_set") as put:
+            get_leaderboards(deps(full_season()), "Homegrown", "U15", today=date(2026, 12, 1))
+        get.assert_not_called()
         put.assert_not_called()
