@@ -3,6 +3,8 @@
 How the backend serves requests concurrently, and the rules that keep it that
 way (SB-2284, epic _MT — Performance_).
 
+To see the effect of a change in prod: [API speed dashboard](../07-operations/api-dashboard.md).
+
 ## `def`, not `async def`, unless the handler awaits
 
 A FastAPI handler declared `async def` runs on the event loop. If its body only

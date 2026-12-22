@@ -14,6 +14,7 @@ Documentation for running, monitoring, and maintaining the Missing Table applica
 |----------|-------------|
 | **[Database Backup](database-backup.md)** | Backup and restore procedures |
 | **[Monitoring](monitoring.md)** | Health checks, metrics, logging |
+| **[API Speed Dashboard](api-dashboard.md)** | Grafana: latency, server time per endpoint, slowest requests |
 | **[Uptime Testing](uptime-testing.md)** | Automated health verification |
 | **[Incident Response](incident-response.md)** | When things go wrong |
 | **[Instagram Posting](instagram-posting.md)** | Auto-posting live-scored matches to Instagram |
