@@ -16,14 +16,14 @@ secret the API verifies service tokens with). Without either it stays dormant.
 from __future__ import annotations
 
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
 import jwt
 
 from logging_config import get_logger
-from notifications.score_change import is_new_final_score
+from notifications.score_change import final_alert_blocker, is_new_final_score
 
 logger = get_logger(__name__)
 
@@ -48,13 +48,20 @@ def service_token(secret: str, now: datetime | None = None) -> str:
     return jwt.encode(payload, secret, algorithm="HS256")
 
 
-def alert_if_new_final_score(before: dict[str, Any] | None, after: dict[str, Any], post=None) -> bool:
+def alert_if_new_final_score(
+    before: dict[str, Any] | None, after: dict[str, Any], post=None, today: date | None = None
+) -> bool:
     """Request the alert when the write set a new final score. Returns whether it asked.
 
     The API re-checks everything (completed, both scores, recent, not already
-    sent), so this only avoids calling it for writes that changed no score.
+    sent), so this only avoids calls it would refuse: writes that changed no
+    score, and matches dated too long ago to alert about. A bulk load of past
+    results used to send one refused request per match, 5,600 a day (SB-2295).
+    A write that carries no match_date still asks, and the API decides.
     """
     if not is_new_final_score(before, after):
+        return False
+    if after.get("match_date") and final_alert_blocker(after, today or datetime.now(UTC).date()) == "too_old":
         return False
     match_id = after.get("id")
     base = (os.getenv("MT_API_URL") or "").rstrip("/")
