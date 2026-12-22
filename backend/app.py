@@ -12,6 +12,8 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator
 from supabase_auth.errors import AuthApiError
@@ -300,6 +302,11 @@ app.add_middleware(
 
 # Add trace middleware for distributed logging (session_id, request_id)
 app.add_middleware(TraceMiddleware)
+
+# Compress responses (SB-2286). The ingress does not, and GET /api/teams alone is
+# 1.7 MB of JSON that gzips to 68 KB. Starlette leaves text/event-stream (mt-mcp,
+# live updates) uncompressed, and skips anything under minimum_size.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
 # Initialize Supabase connection - use CLI for local development
 supabase_url = os.getenv("SUPABASE_URL", "")
@@ -2918,9 +2925,12 @@ def get_teams(
 
                 enriched_teams.append(team_data)
 
-            return enriched_teams
+            return JSONResponse(enriched_teams)
 
-        return teams
+        # Plain JSON from PostgREST, so skip jsonable_encoder: it walked every
+        # nested dict of 487 teams, ~70 ms here and several times that on the
+        # 1-CPU prod pod, on every call including cache hits (SB-2286).
+        return JSONResponse(teams)
     except Exception as e:
         logger.error(f"Error retrieving teams: {e!s}", exc_info=True)
         raise HTTPException(
