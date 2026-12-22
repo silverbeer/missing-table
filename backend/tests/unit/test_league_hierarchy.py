@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from app import league_for_competition
-from dao.match_dao import MatchDAO
+from dao.match_dao import MatchDAO, count_matches
 
 LEAGUE, FLEX = 1, 5
 HOMEGROWN = {"id": 1, "name": "Homegrown", "parent_league_id": None, "match_type_id": LEAGUE}
@@ -120,6 +120,8 @@ def _dao():
     client.table.side_effect = table
     dao.client = client
     dao._fetch_matches_for_standings = MagicMock(return_value=MATCHES)
+    # A league query counts in the database (SB-2286); the same rows, counted.
+    dao._match_counts = MagicMock(return_value=count_matches(MATCHES))
     return dao
 
 
