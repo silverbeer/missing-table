@@ -7,6 +7,8 @@ Handles all database operations for player statistics:
 - Goal increment/decrement for live game
 """
 
+from concurrent.futures import ThreadPoolExecutor
+
 import structlog
 
 from dao.base_dao import MATCHES_READ_RELATION, BaseDAO, dao_cache, invalidates_cache
@@ -47,6 +49,11 @@ def match_in_competitions(match: dict, match_type_id: int | list[int] | None, ra
         return False
     wanted = {match_type_id} if isinstance(match_type_id, int) else set(match_type_id)
     return match.get("match_type_id") in wanted
+
+
+# Concurrent season reads for one squad (SB-2286); bounded so a big squad
+# does not open a connection per player.
+TEAM_STATS_WORKERS = 8
 
 
 class PlayerStatsDAO(BaseDAO):
@@ -263,16 +270,22 @@ class PlayerStatsDAO(BaseDAO):
 
             players = query.execute().data or []
 
-            result = []
-            for player in players:
-                # Get season stats for each player
-                stats = self.get_player_season_stats(
+            # One season aggregation per player, read at once rather than one
+            # after another: a 20-player squad took about a second (SB-2286).
+            def season_stats(player: dict) -> dict | None:
+                return self.get_player_season_stats(
                     player["id"],
                     season_id,
                     include_test=include_test,
                     match_type_id=match_type_id,
                     rated_tournaments=rated_tournaments,
                 )
+
+            with ThreadPoolExecutor(max_workers=TEAM_STATS_WORKERS, thread_name_prefix="team-stats") as pool:
+                all_stats = list(pool.map(season_stats, players))
+
+            result = []
+            for player, stats in zip(players, all_stats, strict=True):
                 if stats:
                     result.append(
                         {
