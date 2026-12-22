@@ -29,6 +29,10 @@ metadata:
     app.kubernetes.io/component: redis
 spec:
   replicas: {{ .Values.redis.replicaCount }}
+  # Its disk is ReadWriteOnce: a rolling update's new pod, scheduled on another
+  # node, would wait forever for a disk the old pod still holds (SB-2290).
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ include "missing-table.name" . }}

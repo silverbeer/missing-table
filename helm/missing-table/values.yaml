@@ -55,10 +55,12 @@ redis:
   enabled: false  # Set to true for local K3s with caching
   replicaCount: 1
   
+  # Pinned (SB-2290). Dependabot's docker ecosystem watches this chart; the
+  # choice and the upgrade check are in docs/05-deployment/production-runbook.md.
   image:
     repository: redis
-    tag: "7-alpine"
-    pullPolicy: Always
+    tag: "8.12.2-alpine"
+    pullPolicy: IfNotPresent
   
   persistence:
     size: 1Gi
