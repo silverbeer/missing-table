@@ -461,11 +461,12 @@ export default {
           selectedDivisionId.value = personalDivisionId;
         } else {
           try {
-            // Fetch the user's team to get its league and division
-            const teams = await authStore.apiRequest(
-              `${getApiBaseUrl()}/api/teams`
-            );
-            const userTeam = teams.find(
+            // The user's team, for its league and division. The list loaded
+            // on mount has it: a second GET /api/teams cost 1.7 MB (SB-2286).
+            const allTeams = teams.value.length
+              ? teams.value
+              : await authStore.apiRequest(`${getApiBaseUrl()}/api/teams`);
+            const userTeam = allTeams.find(
               t => t.id === authStore.userCurrentTeamId?.value
             );
 
