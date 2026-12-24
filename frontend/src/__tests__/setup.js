@@ -32,6 +32,11 @@ const localStorageMock = {
   clear: vi.fn(() => {
     localStorageMock.store = {};
   }),
+  // Enumeration, as on a real Storage (the auth store scans for supabase keys).
+  key: vi.fn(i => Object.keys(localStorageMock.store)[i] ?? null),
+  get length() {
+    return Object.keys(localStorageMock.store).length;
+  },
 };
 
 // Make it available globally (like in a real browser)

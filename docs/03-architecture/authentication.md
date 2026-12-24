@@ -506,6 +506,17 @@ def test_auth_endpoints():
 
 ### Frontend Changes
 
+**Ending a session removes the session, nothing else (SB-245).** Every path that
+drops a login (logout, a rejected refresh token, a bad token on page load) calls
+`clearStoredAuth()` in `stores/auth.js`. It removes the keys in
+`AUTH_STORAGE_KEYS` plus supabase-js's `sb-*-auth-token`, and leaves the
+theme, saved filters, the changelog marker and dismissed prompts alone: those
+belong to the device. Never call `localStorage.clear()` or
+`sessionStorage.clear()`; the latter would also drop `mt_return_path`, the
+page a user returns to after logging in. A new auth key goes in
+`AUTH_STORAGE_KEYS`.
+
+
 #### 1. Simplified Auth Store
 ```javascript
 // frontend/src/stores/auth.js - COMPLETE REWRITE
@@ -689,7 +700,7 @@ export const useAuthStore = () => {
       setUser(null);
       setSession(null);  
       setProfile(null);
-      localStorage.clear();
+      clearStoredAuth(); // auth keys only (SB-245)
       setError(error.message);
       return { success: false, error: error.message };
     } finally {
@@ -726,7 +737,7 @@ export const useAuthStore = () => {
       setUser(null);
       setSession(null);
       setProfile(null);
-      localStorage.clear();
+      clearStoredAuth(); // auth keys only (SB-245)
       return { success: false, error: error.message };
     }
   };
@@ -751,12 +762,12 @@ export const useAuthStore = () => {
         setSession({ access_token: token }); // Minimal session object
       } else {
         // Invalid token, clear storage
-        localStorage.clear();
+        clearStoredAuth(); // auth keys only (SB-245)
       }
 
     } catch (error) {
       console.error('Auth initialization error:', error);
-      localStorage.clear();
+      clearStoredAuth(); // auth keys only (SB-245)
     } finally {
       setLoading(false);
     }

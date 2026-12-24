@@ -19,6 +19,32 @@ import {
 
 // Supabase client imported for OAuth only - regular API calls go through backend
 
+// Every key this store writes. Losing a session removes these and nothing
+// else: the theme, saved filters and dismissed prompts belong to the device,
+// not to the session, and must survive an expired login (SB-245).
+export const AUTH_STORAGE_KEYS = [
+  'auth_token',
+  'refresh_token',
+  'token_expires_at',
+  'auth_profile',
+  'oauth_invite_code',
+  'oauth_flow_type',
+  'oauth_display_name',
+];
+
+// supabase-js keeps its OAuth session under sb-<project-ref>-auth-token.
+const SUPABASE_SESSION_KEY = /^sb-.+-auth-token$/;
+
+export const clearStoredAuth = () => {
+  AUTH_STORAGE_KEYS.forEach(key => localStorage.removeItem(key));
+  const supabaseKeys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (SUPABASE_SESSION_KEY.test(key)) supabaseKeys.push(key);
+  }
+  supabaseKeys.forEach(key => localStorage.removeItem(key));
+};
+
 // Auth store
 const state = reactive({
   user: null,
@@ -551,10 +577,7 @@ export const useAuthStore = () => {
       setUser(null);
       setSession(null);
       setProfile(null);
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('refresh_token');
-      localStorage.removeItem('token_expires_at');
-      localStorage.removeItem('sb-localhost-auth-token');
+      clearStoredAuth();
       clearCSRFToken();
 
       // Record logout metric and clear user context
@@ -567,7 +590,7 @@ export const useAuthStore = () => {
       setUser(null);
       setSession(null);
       setProfile(null);
-      localStorage.clear();
+      clearStoredAuth();
       setError(error.message);
       return { success: false, error: error.message };
     } finally {
@@ -583,8 +606,7 @@ export const useAuthStore = () => {
     state.profile = null;
     state.loading = false;
     state.error = null;
-    localStorage.clear();
-    sessionStorage.clear();
+    clearStoredAuth();
   };
 
   const fetchProfile = async () => {
@@ -689,8 +711,8 @@ export const useAuthStore = () => {
           setSession({ access_token: token }); // Only set session after verification
           console.log('Initialize - Profile loaded:', profileData);
         } else {
-          // Invalid response, clear storage
-          localStorage.clear();
+          // Invalid response, clear the stored session
+          clearStoredAuth();
         }
       } else if (response.status === 401) {
         // Token expired, try to refresh
@@ -732,15 +754,15 @@ export const useAuthStore = () => {
             return;
           }
         }
-        // Genuine auth failure or no refresh token — clear storage.
-        localStorage.clear();
+        // Genuine auth failure or no refresh token — clear the stored session.
+        clearStoredAuth();
       } else {
-        // Other error, clear storage
-        localStorage.clear();
+        // Other error, clear the stored session
+        clearStoredAuth();
       }
     } catch (error) {
       console.error('Auth initialization error:', error);
-      localStorage.clear();
+      clearStoredAuth();
     } finally {
       setLoading(false);
     }
@@ -910,7 +932,7 @@ export const useAuthStore = () => {
     setUser(null);
     setSession(null);
     setProfile(null);
-    localStorage.clear();
+    clearStoredAuth();
   };
 
   // Refresh the access token. Returns:
