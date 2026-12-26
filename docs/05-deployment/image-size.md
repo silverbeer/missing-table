@@ -1,8 +1,9 @@
 # Backend image size
 
 The prod backend image (`backend/Dockerfile`) has a size budget, checked in CI
-by `scripts/check-image-size.sh` (SB-1220). The default is 600 MB uncompressed,
-as `docker image inspect` reports it on the GitHub runner.
+by `scripts/check-image-size.sh` (SB-1220): 450 MB of filesystem inside the
+image (`du -sx /`). Not `docker image inspect`'s size, which means compressed
+content on some engines and unpacked bytes on others.
 
 | | Before (v1.215.7) | After (SB-243 / SB-1220) |
 |---|---|---|

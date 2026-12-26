@@ -3,21 +3,19 @@
 #
 #   scripts/check-image-size.sh <image> [budget-MB]
 #
-# The budget is the uncompressed size `docker image inspect` reports on the CI
-# runner. The backend went from ~2.0 GB to ~0.4 GB when it stopped shipping
-# dead dependencies, the dev group and the build tools; the budget sits a
-# little above that so a new heavyweight dependency has to be a decision.
+# Size is the image's filesystem as the container sees it (`du -sx /`), not
+# `docker image inspect`'s .Size: that reports compressed content on some
+# engines and unpacked bytes on others, so a built and a pulled copy of the
+# same image disagree by 15x. The backend went from 1,457 MB to 375 MB when it
+# stopped shipping dead dependencies, the dev group and build tools; the
+# budget leaves ~20% headroom, so a new heavyweight dependency is a decision.
 # Raise it in this file, with the reason, when one is.
-#
-# Locally (Docker Desktop / Rancher with containerd) the inspected size can
-# differ from the runner's; CI is the number that counts.
 set -euo pipefail
 
 IMAGE="${1:?usage: check-image-size.sh <image> [budget-MB]}"
-BUDGET_MB="${2:-${BACKEND_IMAGE_BUDGET_MB:-600}}"
+BUDGET_MB="${2:-${BACKEND_IMAGE_BUDGET_MB:-450}}"
 
-bytes=$(docker image inspect --format '{{.Size}}' "$IMAGE")
-size_mb=$((bytes / 1000000))
+size_mb=$(docker run --rm --entrypoint sh "$IMAGE" -c 'du -sxm / 2>/dev/null | tail -1' | cut -f1)
 
 echo "image:  $IMAGE"
 echo "size:   ${size_mb} MB"
