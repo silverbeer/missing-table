@@ -232,7 +232,7 @@ kubectl exec -n match-scraper messaging-rabbitmq-0 -- rabbitmqctl list_bindings
 kubectl get configmap -n match-scraper missing-table-worker-prod-config -o yaml
 
 # Test database connection from pod
-kubectl exec -n match-scraper <pod-name> -- uv run python -c "from dao.enhanced_data_access_fixed import SupabaseConnection; print(SupabaseConnection().client.table('teams').select('count').execute())"
+kubectl exec -n match-scraper <pod-name> -- python -c "from dao.enhanced_data_access_fixed import SupabaseConnection; print(SupabaseConnection().client.table('teams').select('count').execute())"
 ```
 
 ### Rebuild and Redeploy

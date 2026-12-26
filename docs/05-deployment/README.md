@@ -13,6 +13,7 @@ Documentation for deploying the Missing Table application across different envir
 | Document | Description |
 |----------|-------------|
 | **[Production Runbook](production-runbook.md)** | ⭐ Complete production operations guide |
+| **[Backend Image Size](image-size.md)** | Size budget, what keeps the image small, what to do when the check fails |
 | **[GKE Deployment](gke-deployment.md)** | Google Kubernetes Engine deployment |
 | **[HTTPS Setup](https-setup.md)** | SSL certificates and custom domains |
 | **[HTTPS Architecture](https-architecture.md)** | 📚 **Learning Guide** - How HTTPS and load balancers work |

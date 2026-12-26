@@ -169,6 +169,34 @@ jobs:
           echo "| Backend Unit Tests | ${{ needs.test-backend.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Unit Tests | ${{ needs.test-frontend.result }} |" >> $GITHUB_STEP_SUMMARY
 
+  # Builds the backend image on a PR that changes what goes into it, and fails
+  # over the size budget (SB-1220). Other PRs exit in seconds, so this costs
+  # Actions minutes only when the image can actually change (SB-355).
+  backend-image-size:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Did the image inputs change?
+        id: inputs
+        run: |
+          if git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- \
+              backend/Dockerfile backend/.dockerignore backend/pyproject.toml \
+              backend/uv.lock scripts/check-image-size.sh; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Image inputs unchanged; nothing to build."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build backend image and check its size
+        if: steps.inputs.outputs.changed == 'true'
+        run: |
+          docker build -t missing-table-backend:pr -f backend/Dockerfile backend/
+          scripts/check-image-size.sh missing-table-backend:pr
+
   build-and-push:
     needs: [test-backend, test-frontend, test-card-renderer]
     runs-on: ubuntu-latest
@@ -186,6 +214,8 @@ jobs:
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           docker build --build-arg GIT_SHA=${SHORT_SHA} -t ghcr.io/silverbeer/missing-table-backend:${SHORT_SHA} -f backend/Dockerfile backend/
+          # A bloated image never ships (SB-1220).
+          scripts/check-image-size.sh ghcr.io/silverbeer/missing-table-backend:${SHORT_SHA}
           docker push ghcr.io/silverbeer/missing-table-backend:${SHORT_SHA}
       - name: Build and push frontend
         run: |
